@@ -2,10 +2,10 @@
 import { DropdownSelect } from "@mis/ui/dropdown-select";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
 import { Button, AddButton } from "@mis/ui/button";
+import { DatePicker } from "@mis/ui/date-picker";
 import { DeleteConfirmationModal } from "@mis/ui/delete-confirmation-modal";
 import { Dropdown } from "@mis/ui/dropdown";
 import { EmptyState } from "@mis/ui/empty-state";
@@ -14,6 +14,7 @@ import { Input } from "@mis/ui/input";
 import { NumberInput } from "@mis/ui/number-input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Pagination } from "@mis/ui/pagination";
+import { RadioButton } from "@mis/ui/radio-button";
 import { useToast } from "@mis/ui/toast";
 import { useApi } from "@/hooks/use-api";
 import { WithdrawConfirmation } from "./dialog/withdraw-confirmation";
@@ -166,10 +167,10 @@ function QuotationPreviewCard({
           <LordIcon src="receipt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
         </div>
         <div className="flex-1 inline-flex flex-col justify-center items-start gap-0.5 min-w-0">
-          <div className="self-stretch truncate text-gray-600 text-base font-medium font-['DM_Sans']">
+          <div className="self-stretch truncate text-gray-600 text-base font-medium font-sans">
             {quotationCode || "-"}
           </div>
-          <div className="self-stretch truncate text-zinc-950/60 text-sm font-medium font-['DM_Sans']">
+          <div className="self-stretch truncate text-zinc-950/60 text-sm font-medium font-sans">
             {accountName || "-"}
           </div>
         </div>
@@ -182,54 +183,54 @@ function QuotationPreviewCard({
         <div className="self-stretch inline-flex justify-start items-start gap-6">
           <div className="w-36 flex shrink-0 justify-start items-center gap-2">
             <LordIcon src="avatar-circle" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-['DM_Sans']">PIC</div>
+            <div className="text-zinc-950/60 text-sm font-normal font-sans">PIC</div>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-['DM_Sans']">
+          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
             {picName || "-"}
           </div>
         </div>
         <div className="self-stretch inline-flex justify-start items-start gap-6">
           <div className="w-36 flex shrink-0 justify-start items-center gap-2">
             <LordIcon src="mail" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-['DM_Sans']">PIC Email</div>
+            <div className="text-zinc-950/60 text-sm font-normal font-sans">PIC Email</div>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-['DM_Sans']">
+          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
             {picEmail || "-"}
           </div>
         </div>
         <div className="self-stretch inline-flex justify-start items-start gap-6">
           <div className="w-36 flex shrink-0 justify-start items-center gap-2">
             <LordIcon src="book" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-['DM_Sans']">Course</div>
+            <div className="text-zinc-950/60 text-sm font-normal font-sans">Course</div>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-['DM_Sans']">
+          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
             {courseName || "-"}
           </div>
         </div>
         <div className="self-stretch inline-flex justify-start items-start gap-6">
           <div className="w-36 flex shrink-0 justify-start items-center gap-2">
             <LordIcon src="bookmark" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-['DM_Sans']">Course Type</div>
+            <div className="text-zinc-950/60 text-sm font-normal font-sans">Course Type</div>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-['DM_Sans']">
+          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
             {courseType || "-"}
           </div>
         </div>
         <div className="self-stretch inline-flex justify-start items-start gap-6">
           <div className="w-36 flex shrink-0 justify-start items-center gap-2">
             <LordIcon src="users" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-['DM_Sans']">Amount Student</div>
+            <div className="text-zinc-950/60 text-sm font-normal font-sans">Amount Student</div>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-['DM_Sans']">
+          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
             {amountStudent || "-"}
           </div>
         </div>
         <div className="self-stretch inline-flex justify-start items-center gap-6">
           <div className="w-36 flex shrink-0 justify-start items-center gap-2">
             <LordIcon src="calendar-dots" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-['DM_Sans']">Requested Date</div>
+            <div className="text-zinc-950/60 text-sm font-normal font-sans">Requested Date</div>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-['DM_Sans']">
+          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
             {requestedDate || "-"}
           </div>
         </div>
@@ -238,86 +239,6 @@ function QuotationPreviewCard({
   );
 }
 
-function MultiDateCalendar({ dates, onChange }: { dates: string[]; onChange: (dates: string[]) => void }) {
-  const [month, setMonth] = useState(() => {
-    const first = dates[0] ? new Date(`${dates[0]}T00:00:00`) : new Date();
-    return new Date(first.getFullYear(), first.getMonth(), 1);
-  });
-  const year = month.getFullYear();
-  const monthIndex = month.getMonth();
-  const firstWeekday = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-  const cells = Array.from(
-    { length: Math.ceil((firstWeekday + daysInMonth) / 7) * 7 },
-    (_, index) => {
-      const day = index - firstWeekday + 1;
-      return day > 0 && day <= daysInMonth ? day : null;
-    },
-  );
-  const chosen = new Set(dates);
-  const dateFor = (day: number) =>
-    `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  function toggleDate(value: string) {
-    onChange(chosen.has(value) ? dates.filter((date) => date !== value) : [...dates, value].sort());
-  }
-  return (
-    <div className="space-y-3 rounded-xl border border-rose-600 bg-neutral-50 p-3">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          aria-label="Previous month"
-          className="rounded-full p-2 text-rose-600 hover:bg-rose-50"
-          onClick={() => setMonth(new Date(year, monthIndex - 1, 1))}
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <span className="text-sm font-medium text-gray-600">
-          {new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(month)}
-        </span>
-        <button
-          type="button"
-          aria-label="Next month"
-          className="rounded-full p-2 text-rose-600 hover:bg-rose-50"
-          onClick={() => setMonth(new Date(year, monthIndex + 1, 1))}
-        >
-          <ChevronRight size={18} />
-        </button>
-      </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-xs text-zinc-950/60">
-        {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((day) => (
-          <span className="py-1" key={day}>
-            {day}
-          </span>
-        ))}
-        {cells.map((day, index) =>
-          day === null ? (
-            <span aria-hidden="true" key={`empty-${index}`} />
-          ) : (
-            <button
-              type="button"
-              key={dateFor(day)}
-              aria-label={new Intl.DateTimeFormat("id-ID", { dateStyle: "full" }).format(
-                new Date(year, monthIndex, day),
-              )}
-              aria-pressed={chosen.has(dateFor(day))}
-              onClick={() => toggleDate(dateFor(day))}
-              className={`mx-auto flex size-9 items-center justify-center rounded-full text-sm ${
-                chosen.has(dateFor(day))
-                  ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white"
-                  : "text-gray-600 hover:bg-rose-100"
-              }`}
-            >
-              {day}
-            </button>
-          ),
-        )}
-      </div>
-      <p className="border-t border-rose-100 pt-2 text-xs text-zinc-950/60">
-        {dates.length ? formatSessionDates(dates) : "Pilih satu atau beberapa tanggal"}
-      </p>
-    </div>
-  );
-}
 
 const emptyCourse = (): DetailCourse => ({
   courseId: "",
@@ -881,8 +802,8 @@ export default function RequestFormPage({
 
       {/* Create / Edit Modal */}
       {editor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[92vh] w-full max-w-[920px] overflow-y-auto rounded-3xl border border-rose-50 bg-white p-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 font-sans">
+          <div className="max-h-[92vh] w-full max-w-[920px] overflow-y-auto rounded-3xl border border-rose-50 bg-white p-5 font-sans">
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-2xl font-medium text-gray-600">
                 {editingId ? `Edit ${formName}` : `Create ${formName}`}
@@ -1037,26 +958,24 @@ export default function RequestFormPage({
                           Choose one Course for this {formName}{" "}
                           <span className="text-[#de1641] font-semibold">*</span>
                         </legend>
-                        {quotePreview.lines.map((line) => (
-                          <label
-                            className="flex items-start gap-2 text-sm text-gray-600 cursor-pointer"
-                            key={line.course_id}
-                          >
-                            <input
-                              className="mt-1 accent-rose-600"
-                              type="radio"
+                        <div className="flex flex-col gap-2">
+                          {quotePreview.lines.map((line) => (
+                            <RadioButton
+                              key={line.course_id}
                               name="quotation-course"
                               checked={lines.some((selectedLine) => selectedLine.courseId === line.course_id)}
                               onChange={() => toggleQuotationCourse(line.course_id)}
+                              label={
+                                <span>
+                                  <span className="font-medium text-gray-700">{line.course_name}</span>
+                                  <span className="block text-xs text-zinc-950/60">
+                                    {line.amount_student} students
+                                  </span>
+                                </span>
+                              }
                             />
-                            <span>
-                              {line.course_name}
-                              <span className="block text-xs text-zinc-950/60">
-                                {line.amount_student} students
-                              </span>
-                            </span>
-                          </label>
-                        ))}
+                          ))}
+                        </div>
                       </fieldset>
                     )}
                   </section>
@@ -1119,52 +1038,30 @@ export default function RequestFormPage({
                           {/* For Registration Form: Public vs Online Public */}
                           {mode === "REGISTRATION" && (
                             <div className="flex flex-col gap-1.5">
-                              <span className="text-sm text-gray-600">Class Type *</span>
+                              <span className="text-sm font-medium text-gray-600 font-sans">Class Type *</span>
                               <div className="flex items-center gap-6">
-                                <button
-                                  type="button"
-                                  onClick={() =>
+                                <RadioButton
+                                  name={`class-type-${index}`}
+                                  checked={line.deliveryType === "PUBLIC"}
+                                  onChange={() =>
                                     updateLine(index, {
                                       deliveryType: "PUBLIC",
                                       locationType: "INTERNAL",
                                     })
                                   }
-                                  className="flex items-center gap-2 text-sm text-zinc-950/60 cursor-pointer"
-                                >
-                                  <div
-                                    className={`size-3 rounded-full border border-rose-600 flex items-center justify-center ${
-                                      line.deliveryType === "PUBLIC" ? "bg-rose-600" : "bg-white"
-                                    }`}
-                                  >
-                                    {line.deliveryType === "PUBLIC" && (
-                                      <div className="size-1 rounded-full bg-white" />
-                                    )}
-                                  </div>
-                                  <span>Public</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
+                                  label="Public"
+                                />
+                                <RadioButton
+                                  name={`class-type-${index}`}
+                                  checked={line.deliveryType === "ONLINE_PUBLIC"}
+                                  onChange={() =>
                                     updateLine(index, {
                                       deliveryType: "ONLINE_PUBLIC",
                                       locationType: "ONLINE",
                                     })
                                   }
-                                  className="flex items-center gap-2 text-sm text-zinc-950/60 cursor-pointer"
-                                >
-                                  <div
-                                    className={`size-3 rounded-full border border-rose-600 flex items-center justify-center ${
-                                      line.deliveryType === "ONLINE_PUBLIC"
-                                        ? "bg-rose-600"
-                                        : "bg-white"
-                                    }`}
-                                  >
-                                    {line.deliveryType === "ONLINE_PUBLIC" && (
-                                      <div className="size-1 rounded-full bg-white" />
-                                    )}
-                                  </div>
-                                  <span>Online Public</span>
-                                </button>
+                                  label="Online Public"
+                                />
                               </div>
                             </div>
                           )}
@@ -1244,37 +1141,29 @@ export default function RequestFormPage({
     {mode === "REGISTRATION" &&
       !line.deliveryType.startsWith("ONLINE") &&
       line.deliveryType !== "INHOUSE" && (
-        <fieldset className="space-y-2 text-sm">
-          <legend className="text-gray-600">Training Location *</legend>
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-gray-600 font-sans">Training Location *</span>
           <div className="flex gap-5">
-            <label className="inline-flex items-center gap-2">
-              <input
-                type="radio"
-                className="accent-rose-600"
-                name={`location-${index}`}
-                checked={line.locationType === "INTERNAL"}
-                onChange={() =>
-                  updateLine(index, {
-                    locationType: "INTERNAL",
-                    locationName: "",
-                    locationAddress: "",
-                  })
-                }
-              />
-              Internal Training Room
-            </label>
-            <label className="inline-flex items-center gap-2">
-              <input
-                type="radio"
-                className="accent-rose-600"
-                name={`location-${index}`}
-                checked={line.locationType === "CLIENT"}
-                onChange={() => updateLine(index, { locationType: "CLIENT" })}
-              />
-              Client Location
-            </label>
+            <RadioButton
+              name={`location-${index}`}
+              checked={line.locationType === "INTERNAL"}
+              onChange={() =>
+                updateLine(index, {
+                  locationType: "INTERNAL",
+                  locationName: "",
+                  locationAddress: "",
+                })
+              }
+              label="Internal Training Room"
+            />
+            <RadioButton
+              name={`location-${index}`}
+              checked={line.locationType === "CLIENT"}
+              onChange={() => updateLine(index, { locationType: "CLIENT" })}
+              label="Client Location"
+            />
           </div>
-        </fieldset>
+        </div>
       )}
 
     {mode === "REQUEST" && line.deliveryType === "INHOUSE" && (
@@ -1310,20 +1199,23 @@ export default function RequestFormPage({
     )}
 
     {line.locationType === "ONLINE" && (
-      <p className="text-sm text-zinc-950/60">
+      <p className="text-sm text-zinc-950/60 font-sans">
         Online training does not require a physical location.
       </p>
     )}
 
-    <div className="space-y-1">
-      <span className="text-sm text-gray-600">Requested Date *</span>
-      <MultiDateCalendar
-        dates={line.sessions.map((session) => session.date)}
-        onChange={(dates) =>
-          updateLine(index, { sessions: dates.map((date) => ({ date })) })
-        }
-      />
-    </div>
+    <DatePicker
+      label="Requested Date"
+      required
+      placeholder="Pick a Date / Time"
+      mode="multiple"
+      value={line.sessions.map((session) => session.date)}
+      onChange={(dates) =>
+        updateLine(index, {
+          sessions: (Array.isArray(dates) ? dates : dates ? [dates] : []).map((date) => ({ date })),
+        })
+      }
+    />
 
     <Dropdown
       label="Language"
@@ -1338,107 +1230,115 @@ export default function RequestFormPage({
 
     {mode === "REQUEST" && (
       <div className="space-y-3">
-        <fieldset className="space-y-1 text-sm">
-          <legend className="text-gray-600">Class Category *</legend>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-gray-600 font-sans">Class Category *</span>
           <div className="flex flex-wrap gap-4">
             {(["STANDARD", "CUSTOMIZED", "CEO"] as const).map((value) => (
-              <label key={value} className="inline-flex items-center gap-2">
-                <input
-                  type="radio"
-                  className="accent-rose-600"
-                  name={`service-${index}`}
-                  checked={line.serviceType === value}
-                  onChange={() => updateLine(index, { serviceType: value })}
-                />
-                {value === "CUSTOMIZED" ? "Customized" : value}
-              </label>
+              <RadioButton
+                key={value}
+                name={`service-${index}`}
+                checked={line.serviceType === value}
+                onChange={() => updateLine(index, { serviceType: value })}
+                label={value === "CUSTOMIZED" ? "Customized" : value === "STANDARD" ? "Standard" : value}
+              />
             ))}
           </div>
-        </fieldset>
+        </div>
 
-        <fieldset className="space-y-1 text-sm">
-          <legend className="text-gray-600">Class Format *</legend>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-gray-600 font-sans">Class Format *</span>
           <div className="flex flex-wrap gap-4">
             {[
               ["ONLINE_PRIVATE", "Online"],
               ["PRIVATE", "Offline"],
               ["INHOUSE", "Hybrid"],
             ].map(([value, label]) => (
-              <label key={value} className="inline-flex items-center gap-2">
-                <input
-                  type="radio"
-                  className="accent-rose-600"
-                  name={`format-${index}`}
-                  checked={line.deliveryType === value}
-                  onChange={() => updateCourseDeliveryType(index, value)}
-                />
-                {label}
-              </label>
+              <RadioButton
+                key={value}
+                name={`format-${index}`}
+                checked={line.deliveryType === value}
+                onChange={() => updateCourseDeliveryType(index, value)}
+                label={label}
+              />
             ))}
           </div>
-        </fieldset>
+        </div>
       </div>
     )}
 
-    <fieldset className="space-y-1 text-sm">
-      <legend className="text-gray-600">Room Rental</legend>
-      <div className="flex gap-6">
-        {[
-          ["YES", "Yes"],
-          ["NO", "No"],
-        ].map(([value, label]) => (
-          <label key={value} className="inline-flex items-center gap-2">
-            <input
-              type="radio"
-              className="accent-rose-600"
+    {mode === "REQUEST" && (
+      <div className="space-y-3">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-gray-600 font-sans">Room Rental</span>
+          <div className="flex gap-6">
+            <RadioButton
               name={`rental-${index}`}
-              checked={line.roomRental === (value === "YES")}
+              checked={line.roomRental === true}
               onChange={() =>
                 updateLine(index, {
-                  roomRental: value === "YES",
+                  roomRental: true,
+                  roomPc: "WITH",
+                  roomServices: line.roomServices ?? [],
+                })
+              }
+              label="Yes"
+            />
+            <RadioButton
+              name={`rental-${index}`}
+              checked={line.roomRental === false}
+              onChange={() =>
+                updateLine(index, {
+                  roomRental: false,
                   roomPc: null,
                   roomServices: [],
                 })
               }
+              label="No"
             />
-            {label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-
-    {line.roomRental === true && (
-      <div className="space-y-2 rounded-xl bg-neutral-50 p-3">
-        <p className="text-sm font-medium">Room Rental Services</p>
-        <div className="flex flex-wrap gap-3 text-sm">
-          {(["WITH", "WITHOUT"] as const).map((value) => (
-            <label key={value} className="inline-flex items-center gap-2">
-              <input
-                type="radio"
-                name={`pc-${index}`}
-                checked={line.roomPc === value}
-                onChange={() => updateLine(index, { roomPc: value })}
-              />
-              {value === "WITH" ? "With PC" : "Without PC"}
-            </label>
-          ))}
-          {["INTERNET", "LAN", "SNACKS", "LUNCH"].map((service) => (
-            <label key={service} className="inline-flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={line.roomServices.includes(service)}
-                onChange={(event) =>
-                  updateLine(index, {
-                    roomServices: event.target.checked
-                      ? [...line.roomServices, service]
-                      : line.roomServices.filter((item) => item !== service),
-                  })
-                }
-              />
-              {service}
-            </label>
-          ))}
+          </div>
         </div>
+
+        {line.roomRental === true && (
+          <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+            <div className="flex items-center gap-1.5 text-sm font-medium text-rose-600 font-sans">
+              <LordIcon src="home" size={18} colors="primary:#de1641,secondary:#de1641" />
+              <span>Room Rental Services</span>
+            </div>
+            <div className="flex flex-wrap gap-4">
+              <RadioButton
+                name={`pc-${index}`}
+                checked={line.roomPc === "WITH"}
+                onChange={() => updateLine(index, { roomPc: "WITH" })}
+                label="With PC"
+              />
+              <RadioButton
+                name={`pc-${index}`}
+                checked={line.roomPc === "WITHOUT"}
+                onChange={() => updateLine(index, { roomPc: "WITHOUT" })}
+                label="Without PC"
+              />
+            </div>
+            <div className="flex flex-wrap gap-3 pt-1 text-sm">
+              {["INTERNET", "LAN", "SNACKS", "LUNCH"].map((service) => (
+                <label key={service} className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    className="size-3.5 rounded border-rose-600 accent-rose-600 cursor-pointer"
+                    checked={line.roomServices.includes(service)}
+                    onChange={(event) =>
+                      updateLine(index, {
+                        roomServices: event.target.checked
+                          ? [...line.roomServices, service]
+                          : line.roomServices.filter((item) => item !== service),
+                      })
+                    }
+                  />
+                  <span className="text-zinc-950/60 text-sm font-sans capitalize">{service.toLowerCase()}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     )}
   </article>
@@ -1446,7 +1346,7 @@ export default function RequestFormPage({
                 {/* Special Instructions / Notes */}
                 <div className="bg-white flex flex-col justify-start items-start gap-3 pt-2">
                   <div className="self-stretch inline-flex justify-between items-center">
-                    <span className="text-rose-600 text-base font-medium font-['DM_Sans']">
+                    <span className="text-rose-600 text-base font-medium font-sans">
                       Special Instructions / Notes
                     </span>
                     <AddButton size="sm" onClick={() => setNotes((current) => [...current, ""])}>
@@ -1457,7 +1357,7 @@ export default function RequestFormPage({
                   {notes.map((note, index) => (
                     <div className="self-stretch inline-flex justify-start items-end gap-3" key={index}>
                       <div className="flex-1 inline-flex flex-col justify-start items-start gap-[3px]">
-                        <span className="text-gray-600 text-sm font-normal font-['DM_Sans']">
+                        <span className="text-gray-600 text-sm font-normal font-sans">
                           Notes #{index + 1}
                         </span>
                         <input

@@ -158,12 +158,12 @@ export function QuotationDetailsDialog({
                 <div className="flex items-center gap-2">
                   <LordIcon
                     src="hand-dollar"
-                    size={20}
+                    size={18}
                     colors="primary:#de1641,secondary:#de1641"
                     className="shrink-0"
                   />
-                  <div className="text-base font-medium text-gray-600">
-                    Amount: <span className="text-rose-600">{money(amount)}</span>
+                  <div className="text-sm font-normal text-zinc-950/60">
+                    Amount: <span className="font-medium text-rose-600">{money(amount)}</span>
                   </div>
                 </div>
               </div>
@@ -220,8 +220,22 @@ export function QuotationDetailsDialog({
 
             <section className="flex flex-col gap-3">
               <h3 className="text-base font-normal text-zinc-950/60">Template Email</h3>
-              <div className="flex flex-col gap-2 rounded-3xl border border-blue-500 bg-blue-500/20 px-3 py-2.5">
-                <div className="flex items-center gap-1.5 text-sm font-medium text-blue-700">
+              <div className="relative flex flex-col gap-2 rounded-2xl bg-blue-500/10 p-3.5 overflow-hidden">
+                <svg
+                  className="pointer-events-none absolute inset-0 size-full p-px"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <rect
+                    width="100%"
+                    height="100%"
+                    rx="16"
+                    fill="none"
+                    stroke="#60a5fa"
+                    strokeWidth="1.5"
+                    strokeDasharray="10 6"
+                  />
+                </svg>
+                <div className="relative flex items-center gap-1.5 text-sm font-medium text-blue-700">
                   <LordIcon
                     src="info"
                     size={18}
@@ -230,16 +244,22 @@ export function QuotationDetailsDialog({
                   />
                   Quotation Email Template
                 </div>
-                <p className="text-sm text-slate-900/60">
+                <p className="relative text-sm font-normal text-slate-900/60">
                   The email template is the one that will be sent to the client for a quotation.
                 </p>
                 <button
                   type="button"
                   disabled={!latestDocument}
-                  className="flex items-center gap-1 self-start text-sm font-medium text-blue-600 hover:text-blue-800 underline disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  className="group relative flex items-center gap-1.5 self-start text-sm font-normal text-blue-600 hover:text-blue-800 hover:underline disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                   onClick={() => latestDocument && onOpenDocument(quotation.item.id, latestDocument.version)}
                 >
-                  View Email Template ↗
+                  <span className="text-sm font-normal">View Email Template</span>
+                  <LordIcon
+                    src="arrow-right"
+                    size={14}
+                    colors="primary:#2563eb,secondary:#3b82f6"
+                    className="shrink-0 transition-transform group-hover:translate-x-0.5"
+                  />
                 </button>
               </div>
             </section>

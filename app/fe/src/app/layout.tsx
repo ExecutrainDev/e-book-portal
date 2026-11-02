@@ -24,7 +24,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={dmSans.variable}>
+      <body className={`${dmSans.variable} font-sans`}>
         <KeycloakAuthProvider>
           <ToastProvider>
             <ActiveRoleRouteGuard>{children}</ActiveRoleRouteGuard>

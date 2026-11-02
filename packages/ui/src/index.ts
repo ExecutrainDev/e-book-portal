@@ -15,6 +15,8 @@ export * from "./notifications-modal";
 export * from "./pagination";
 export * from "./portal-shell";
 export * from "./radio-group";
+export * from "./radio-button";
+export * from "./date-picker";
 export * from "./textarea";
 export * from "./toast";
 export * from "./lord-icon";
