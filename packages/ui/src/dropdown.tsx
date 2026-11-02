@@ -42,6 +42,9 @@ export interface DropdownProps<T = string> {
   /** Dynamic left icon for trigger (LordIcon shorthand name e.g. "filter", "briefcase", or ReactNode) */
   leftIcon?: ReactNode | LordIconName | (string & {});
 
+  /** Optional trailing icon displayed before the dropdown chevron. */
+  rightIcon?: ReactNode | LordIconName | (string & {});
+
   /** LordIcon name for the chevron. Default: "chevron-down" */
   chevronIcon?: LordIconName | (string & {});
 
@@ -165,6 +168,7 @@ export function Dropdown<T = string>({
   placeholder = "Select option",
   label,
   leftIcon,
+  rightIcon,
   chevronIcon = "chevron-down",
   disabled = false,
   ariaLabel,
@@ -462,6 +466,8 @@ export function Dropdown<T = string>({
 
         {/* Clear and Chevron Controls */}
         <span className="flex shrink-0 items-center gap-1.5">
+          {rightIcon && renderTriggerIcon(rightIcon)}
+
           {clearable && selectedOption && !disabled && (
             <span
               role="button"
