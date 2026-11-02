@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { X } from "lucide-react";
 import { IconButton } from "@mis/ui/icon-button";
+import { formatDateTime } from "@/lib/date-format";
 
 export type AuditDetail = {
   created_at: string;
@@ -58,7 +59,7 @@ export function AuditDetailDialog({ entry, onClose }: { entry: AuditDetail; onCl
         </header>
 
         <dl className="mt-5 grid gap-3 rounded-2xl bg-neutral-50 p-4 text-sm sm:grid-cols-2">
-          <div><dt className="text-zinc-500">Waktu</dt><dd className="mt-0.5 font-medium text-zinc-800">{new Date(entry.created_at).toLocaleString("id-ID")}</dd></div>
+          <div><dt className="text-zinc-500">Waktu</dt><dd className="mt-0.5 font-medium text-zinc-800">{formatDateTime(entry.created_at)}</dd></div>
           <div><dt className="text-zinc-500">Pelaku</dt><dd className="mt-0.5 font-medium text-zinc-800">{entry.actor_name ?? entry.actor_subject ?? entry.process_name ?? "—"}</dd></div>
           <div><dt className="text-zinc-500">Role</dt><dd className="mt-0.5 font-medium text-zinc-800">{entry.active_role ?? (entry.actor_type === "SYSTEM" ? "SYSTEM" : "—")}</dd></div>
           <div><dt className="text-zinc-500">IP address</dt><dd className="mt-0.5 font-medium text-zinc-800">{entry.ip_address ?? "—"}</dd></div>

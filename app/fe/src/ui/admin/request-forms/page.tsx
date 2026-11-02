@@ -12,6 +12,7 @@ import { Pagination } from "@mis/ui/pagination";
 import { useApi } from "@/hooks/use-api";
 import { useToast } from "@mis/ui/toast";
 import { normalizeCalendarDates } from "@/lib/normalize-calendar-dates";
+import { formatDate } from "@/lib/date-format";
 
 type Item = {
   id: string;
@@ -59,25 +60,7 @@ const statusVariant = (value: Item["status"]) => value === "WAITING" ? "warning"
 function formatDates(values: string[]) {
   const sorted = normalizeCalendarDates(values);
   if (!sorted.length) return "-";
-  const grouped = new Map<string, number[]>();
-  for (const value of sorted) {
-    const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-    const key = `${year}-${String(month).padStart(2, "0")}`;
-    grouped.set(key, [...(grouped.get(key) ?? []), day]);
-  }
-  const years = new Set([...grouped.keys()].map((key) => key.slice(0, 4)));
-  return `${[...grouped.entries()].map(([key, days]) => {
-    const [year, month] = key.split("-").map(Number);
-    const ranges: string[] = [];
-    for (let index = 0; index < days.length;) {
-      let end = index;
-      while (end + 1 < days.length && days[end + 1] === days[end] + 1) end += 1;
-      ranges.push(end > index ? `${days[index]}–${days[end]}` : String(days[index]));
-      index = end + 1;
-    }
-    const monthName = new Intl.DateTimeFormat("id-ID", { month: "short" }).format(new Date(year, month - 1, 1));
-    return `${ranges.join(", ")} ${monthName}${years.size > 1 ? ` ${year}` : ""}`;
-  }).join(", ")}${years.size === 1 ? ` ${[...years][0]}` : ""}`;
+  return sorted.map(formatDate).join(", ");
 }
 const datesFromItem = (item: Item) => item.requested_dates ? item.requested_dates.split(",") : [];
 const dateRange = (course: Record<string, unknown>) => formatDates(((course.sessions as Array<Record<string, string>> | undefined) ?? []).map((session) => String(session.date).slice(0, 10)));

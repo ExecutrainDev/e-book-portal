@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef } from "react";
 import { AlertCircle, CalendarDays, CheckCircle2, Search } from "lucide-react";
 import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
-import { Input } from "@mis/ui/input";
+import { DateInput } from "@/components/date-input";
+import { formatDate } from "@/lib/date-format";
 
 export type CheckRoomAvailabilityStatus = "idle" | "booked" | "available" | "loading";
 export type RoomOption = { id: string; name: string; capacity: number };
@@ -41,13 +41,10 @@ export function CheckRoomAvailabilityPanel({
   onDateChange, onRoomChange, onStartTimeChange, onDurationChange, onSelectionChange,
   onCheckAvailability, onBookRoom, conflict, error,
 }: CheckRoomAvailabilityPanelProps) {
-  const dateInputRef = useRef<HTMLInputElement>(null);
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId);
   const endTime = finishTime(startTime, durationMinutes);
   const canCheck = Boolean(selectedDate && selectedRoom && startTime && endTime && durationMinutes >= 15 && durationMinutes <= 720);
-  const selectedDateLabel = selectedDate
-    ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-    : "";
+  const selectedDateLabel = formatDate(selectedDate);
   const roomOptions = rooms.map((room) => ({ value: room.id, label: `${room.name} - ${room.capacity} Capacity` }));
 
   return (
@@ -74,12 +71,7 @@ export function CheckRoomAvailabilityPanel({
         </div>}
 
         <div className="flex w-full flex-col gap-4">
-          <Input ref={dateInputRef} label="Pick a Date" type="date" value={selectedDate} onChange={(event) => { onSelectionChange(); onDateChange(event.target.value); }} rightIcon={<CalendarDays size={18} />} onRightIconClick={() => {
-            const input = dateInputRef.current as (HTMLInputElement & { showPicker?: () => void }) | null;
-            if (!input) return;
-            if (input.showPicker) input.showPicker();
-            else { input.focus(); input.click(); }
-          }} rightIconActionLabel="Open date picker" hideNativeDateIcon className="border-rose-600" />
+          <DateInput label="Pick a Date" value={selectedDate} onChange={(event) => { onSelectionChange(); onDateChange(event.target.value); }} className="border-rose-600" />
           <Dropdown label="Pick Room Name" value={selectedRoomId} onChange={(value) => { onSelectionChange(); onRoomChange(value); }} placeholder="Select a room" options={roomOptions} className="border-rose-600" />
           <div className="grid grid-cols-2 gap-3">
             <Input label="Start Time" type="time" value={startTime} onChange={(event) => { onSelectionChange(); onStartTimeChange(event.target.value); }} className="border-rose-600" />

@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, Search } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Search } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
 import { DataTable } from "@mis/ui/data-table";
 import { Dropdown } from "@mis/ui/dropdown";
 import { Input } from "@mis/ui/input";
+import { DateInput } from "@/components/date-input";
 import { Pagination } from "@mis/ui/pagination";
 import { useApi } from "@/hooks/use-api";
 import { useToast } from "@mis/ui/toast";
+import { formatDate } from "@/lib/date-format";
 import { BookRoomModal, type RoomBookingReason } from "./dialog/book-room-modal";
 import { CheckRoomAvailabilityPanel, type CheckRoomAvailabilityStatus, type RoomBookingConflict, type RoomOption } from "./check-room-availability-panel";
 
@@ -56,18 +58,6 @@ export default function BookingRoomPage() {
   const [detailBooking, setDetailBooking] = useState("");
   const [bookingBusy, setBookingBusy] = useState(false);
   const [bookingError, setBookingError] = useState("");
-  const bookingDateInputRef = useRef<HTMLInputElement>(null);
-  const openBookingDatePicker = () => {
-    const input = bookingDateInputRef.current as (HTMLInputElement & { showPicker?: () => void }) | null;
-    if (!input) return;
-    try {
-      if (typeof input.showPicker === "function") input.showPicker();
-      else input.focus();
-    } catch {
-      input.focus();
-    }
-  };
-
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -124,7 +114,7 @@ export default function BookingRoomPage() {
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId);
   const columns = [
     { key: "room", header: "Room Name", render: (item: RoomBooking) => <><span className="block font-medium">{item.room.name}</span><span className="text-xs text-zinc-500">{item.room.room_code}</span></> },
-    { key: "date", header: "Date", render: (item: RoomBooking) => new Date(`${item.booking_date}T00:00:00`).toLocaleDateString("en-GB") },
+    { key: "date", header: "Date", render: (item: RoomBooking) => formatDate(item.booking_date) },
     { key: "time", header: "Time", render: (item: RoomBooking) => `${item.start_time.slice(0, 5)}-${item.end_time.slice(0, 5)}` },
     { key: "reason", header: "Reason", render: (item: RoomBooking) => reasonLabel(item.reason, item.reason_detail) },
     { key: "detail", header: "Detail", className: "max-w-xs truncate", render: (item: RoomBooking) => item.detail_booking },
@@ -141,7 +131,7 @@ export default function BookingRoomPage() {
         <h2 className="mb-4 text-xl font-medium text-rose-600">Booked Room</h2>
         <div className="mb-6 grid w-full grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(10rem,1fr)_minmax(10rem,1fr)]">
           <Input label="Search Room Name" value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} placeholder="Example: Bright" leftIcon={<Search size={18}/>} containerClassName="w-full min-w-0" className="w-full min-w-0 border-rose-600" />
-          <Input ref={bookingDateInputRef} label="Date" type="date" value={bookingDate} onChange={(event) => { setPage(1); setBookingDate(event.target.value); }} onClick={openBookingDatePicker} rightIcon={<CalendarDays size={16}/>} onRightIconClick={openBookingDatePicker} rightIconActionLabel="Open date picker" hideNativeDateIcon containerClassName="w-full min-w-0" className="w-full min-w-0 border-rose-600" />
+          <DateInput label="Date" value={bookingDate} onChange={(event) => { setPage(1); setBookingDate(event.target.value); }} containerClassName="w-full min-w-0" className="w-full min-w-0 border-rose-600" />
           <Dropdown label="Reason" value={reasonFilter} onChange={(value) => { setPage(1); setReasonFilter(value); }} options={[{ value: "ALL", label: "All Reason" }, ...REASONS]} containerClassName="w-full min-w-0" className="w-full min-w-0 border-rose-600" />
         </div>
         {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
