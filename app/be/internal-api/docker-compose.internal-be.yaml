@@ -1,0 +1,100 @@
+services:
+  internal-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${INTERNAL_DB_NAME:?Set INTERNAL_DB_NAME}
+      POSTGRES_USER: ${INTERNAL_DB_USER:?Set INTERNAL_DB_USER}
+      POSTGRES_PASSWORD: ${INTERNAL_DB_PASSWORD:?Set INTERNAL_DB_PASSWORD}
+    volumes:
+      - internal-db-data:/var/lib/postgresql
+    networks:
+      - internal-data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+ 
+  migrate-internal:
+    image: ${INTERNAL_API_IMAGE:-mis-internal-api:prod}
+    build: &internal-api-build
+      context: .
+      dockerfile: app/be/internal-api/Dockerfile
+    profiles: ["migration"]
+    environment: &internal-api-environment
+      NODE_ENV: production
+      PORT: 4002
+      DB_HOST: internal-db
+      DB_PORT: 5432
+      DB_NAME: ${INTERNAL_DB_NAME:?Set INTERNAL_DB_NAME}
+      DB_USER: ${INTERNAL_DB_USER:?Set INTERNAL_DB_USER}
+      DB_PASSWORD: ${INTERNAL_DB_PASSWORD:?Set INTERNAL_DB_PASSWORD}
+      GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
+      SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
+      STUDENT_API_URL: ${STUDENT_API_PRIVATE_URL:?Set Student API private URL on Server A}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_REALM: mis-student-portal
+      KEYCLOAK_PROVISIONER_CLIENT_ID: ${KEYCLOAK_PROVISIONER_CLIENT_ID:-mis-account-provisioner}
+      KEYCLOAK_PROVISIONER_CLIENT_SECRET: ${KEYCLOAK_PROVISIONER_CLIENT_SECRET:-}
+      KEYCLOAK_PIC_ACTIVATION_CLIENT_ID: student-portal-frontend
+      KEYCLOAK_PIC_ACTIVATION_REDIRECT_URI: ${PUBLIC_SCHEME:-https}://${STUDENT_APP_DOMAIN:?Set STUDENT_APP_DOMAIN}/dashboard
+      KEYCLOAK_TRAINER_ACTIVATION_CLIENT_ID: mis-student-portal-frontend
+      KEYCLOAK_TRAINER_ACTIVATION_REDIRECT_URI: ${PUBLIC_SCHEME:-https}://${APP_DOMAIN:?Set APP_DOMAIN}/dashboard
+      KEYCLOAK_AUDIT_ENABLED: ${KEYCLOAK_AUDIT_ENABLED:-false}
+      KEYCLOAK_AUDIT_CLIENT_ID: ${KEYCLOAK_AUDIT_CLIENT_ID:-mis-audit-reader}
+      KEYCLOAK_AUDIT_CLIENT_SECRET: ${KEYCLOAK_AUDIT_CLIENT_SECRET:-}
+      KEYCLOAK_AUDIT_POLL_INTERVAL_MS: ${KEYCLOAK_AUDIT_POLL_INTERVAL_MS:-60000}
+      DEVELOPER_SUPPORT_EMAIL: ${DEVELOPER_SUPPORT_EMAIL:-}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-ExecuTrain}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+    command: ["npm", "run", "migrate"]
+    depends_on:
+      internal-db:
+        condition: service_healthy
+    networks:
+      - internal-data
+    restart: "no"
+ 
+  internal-api:
+    image: ${INTERNAL_API_IMAGE:-mis-internal-api:prod}
+    build: *internal-api-build
+    environment: *internal-api-environment
+    expose:
+      - "4002"
+    ports:
+      - "${INTERNAL_API_BIND_IP:?Set Server B private interface IP}:${INTERNAL_API_PORT:-4002}:4002"
+    depends_on:
+      internal-db:
+        condition: service_healthy
+    networks:
+      - internal-data
+      - gateway-internal
+      - gateway-keycloak
+    restart: unless-stopped
+ 
+volumes:
+  # external = Compose TIDAK akan membuat volume kosong baru secara diam-diam.
+  internal-db-data:
+    external: true
+    name: ${INTERNAL_DB_VOLUME:-mis-internal-db-data}
+ 
+# Semua network dibagi lintas stack, dibuat manual sekali (lihat header)
+networks:
+  internal-data:
+    external: true
+    name: mis-internal-data
+  gateway-internal:
+    external: true
+    name: mis-gateway-internal
+  gateway-keycloak:
+    external: true
+    name: mis-gateway-keycloak
