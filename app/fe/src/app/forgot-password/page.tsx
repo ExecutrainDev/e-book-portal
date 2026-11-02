@@ -79,11 +79,10 @@ export default function ForgotPasswordPage() {
               <p className="text-sm text-gray-700 font-sans">
                 If an account exists for <span className="font-semibold text-gray-900">{email}</span>, you will receive password reset instructions shortly.
               </p>
-              <Link
-                href="/login"
-                className="mt-2 flex min-h-10 w-full items-center justify-center rounded-full bg-transparent px-4 font-sans text-[15px] font-medium text-[#DE1641] transition-all duration-200 hover:bg-[#DE16411A] hover:text-[#DE1641]"
-              >
-                Back to Login
+              <Link href="/login" className="mt-2 w-full">
+                <Button variant="navigation" fullWidth>
+                  Back to Login
+                </Button>
               </Link>
             </div>
           ) : (
@@ -108,11 +107,10 @@ export default function ForgotPasswordPage() {
                 Request Reset Link
               </Button>
 
-              <Link
-                href="/login"
-                className="flex min-h-10 w-full items-center justify-center rounded-full bg-transparent px-4 font-sans text-[15px] font-medium text-[#DE1641] transition-all duration-200 hover:bg-[#DE16411A] hover:text-[#DE1641]"
-              >
-                Back to Login
+              <Link href="/login" className="w-full">
+                <Button variant="navigation" fullWidth>
+                  Back to Login
+                </Button>
               </Link>
             </form>
           )}

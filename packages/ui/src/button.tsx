@@ -66,9 +66,9 @@ export function Button({
 
       return [
         "bg-transparent",
-        "text-rose-600",
-        "hover:bg-[#DE16411A]",
-        "hover:text-[#DE1641]",
+        "text-gray-600",
+        "hover:bg-rose-100",
+        "hover:text-rose-700",
       ].join(" ");
     }
 
@@ -150,7 +150,7 @@ export function Button({
     >
       {leftIcon && (
         <span
-          className={`inline-flex shrink-0 items-center justify-center leading-none text-current transition-colors duration-150 ${iconHoverClass} ${size === "sm" ? "size-4" : "size-5"}`}
+          className={`flex shrink-0 items-center justify-center leading-none text-current transition-colors duration-150 ${iconHoverClass} ${size === "sm" ? "size-4" : "size-5"}`}
         >
           {typeof leftIcon === "string" ? (
             <LordIcon
@@ -167,11 +167,11 @@ export function Button({
         </span>
       )}
 
-      {children && <span className="inline-flex items-center justify-center leading-none">{children}</span>}
+      {children && <span className="font-sans leading-none">{children}</span>}
 
       {rightIcon && (
         <span
-          className={`inline-flex shrink-0 items-center justify-center leading-none text-current transition-colors duration-150 ${iconHoverClass} ${size === "sm" ? "size-4" : "size-5"}`}
+          className={`flex shrink-0 items-center justify-center leading-none text-current transition-colors duration-150 ${iconHoverClass} ${size === "sm" ? "size-4" : "size-5"}`}
         >
           {typeof rightIcon === "string" ? (
             <LordIcon

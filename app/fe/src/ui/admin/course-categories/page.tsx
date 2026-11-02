@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Search, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
-import { Button, AddButton } from "@mis/ui/button";
+import { AddButton } from "@mis/ui/button";
 import { DeleteConfirmationModal } from "@mis/ui/delete-confirmation-modal";
+import { EmptyState } from "@mis/ui/empty-state";
 import { IconButton } from "@mis/ui/icon-button";
+import { Input } from "@mis/ui/input";
 import { Pagination } from "@mis/ui/pagination";
 import { useApi } from "@/hooks/use-api";
 import { useToast } from "@mis/ui/toast";
@@ -77,50 +78,113 @@ export default function CourseCategoryPage() {
     <AppShell title="Master Data | Course Category">
       <div className="flex flex-col gap-6">
         <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
-          <div><h1 className="text-3xl font-medium text-gray-600">Course Category</h1><p className="mt-1 text-sm text-zinc-600">Manage category for courses here, one category can have multiple courses.</p></div>
+          <div>
+            <h1 className="text-3xl font-medium text-gray-600">Course Category</h1>
+            <p className="mt-1 text-sm text-zinc-600">Manage category for courses here, one category can have multiple courses.</p>
+          </div>
           <AddButton onClick={() => setEditor({ name: "" })}>Add Category</AddButton>
         </section>
 
         <section className="rounded-3xl border border-rose-50 bg-white p-5">
-          <div className="mb-6">
-            <label htmlFor="course-category-search" className="flex w-full flex-col gap-[3px] text-sm text-gray-600 md:w-60">
-              Search Category
-              <span className="flex h-9 items-center gap-2 rounded-full border border-rose-600 bg-neutral-50 px-3">
-                <Search size={20} className="shrink-0 text-slate-900/40" />
-                <input id="course-category-search" value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} placeholder="Search code or category name" className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-900/40" />
-              </span>
-            </label>
+          <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <Input
+              id="course-category-search"
+              label="Search Category"
+              leftIcon="search"
+              value={draftSearch}
+              onChange={(event) => setDraftSearch(event.target.value)}
+              placeholder="Search code or category name"
+              containerClassName="w-full md:w-60"
+            />
           </div>
 
           {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-          <div className="overflow-x-auto rounded-xl border border-rose-50">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-neutral-100 text-xs font-medium uppercase text-gray-600"><tr><th className="px-3 py-3">Code</th><th className="px-3 py-3">Category Name</th><th className="px-3 py-3">Amount Courses</th><th className="px-3 py-3">Action</th></tr></thead>
-              <tbody>
-                {!loading && result.items.length === 0 && <tr><td colSpan={4} className="px-3 py-10 text-center text-zinc-500">No Course Categories found.</td></tr>}
-                {result.items.map((category) => {
-                  const inUse = Number(category.amount_courses) > 0;
-                  return <tr key={category.id} className="border-t border-rose-50 text-zinc-700">
-                    <td className="px-3 py-3 font-medium">{category.category_code}</td><td className="px-3 py-3">{category.name}</td><td className="px-3 py-3">{Number(category.amount_courses)}</td>
-                  <td className="px-3 py-2"><div className="flex items-center gap-1"><IconButton label={`Edit ${category.name}`} icon={<Pencil size={17} />} size="sm" onClick={() => setEditor(category)} /><IconButton label={`Delete ${category.name}`} icon={<Trash2 size={17} />} variant="danger" size="sm" onClick={() => {
-                    if (inUse) {
-                      setError("Cannot delete this Course Category because it has associated Courses.");
-                      return;
-                    }
-                    setError(null);
-                    setDeleting(category);
-                  }} /></div></td>
-                  </tr>;
-                })}
-                {loading && <tr><td colSpan={4} className="px-3 py-10 text-center text-zinc-500">Loading Course Categories…</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          <div className="mt-4 w-full"><Pagination page={page} totalPages={Math.max(1, Math.ceil(result.total / result.pageSize))} pageSize={result.items.length} totalItems={result.total} onPageChange={setPage} /></div>
+
+          {!loading && result.items.length === 0 ? (
+            <EmptyState
+              description="No Course Categories Found"
+              onAdd={() => setEditor({ name: "" })}
+              addLabel="Add Category"
+            />
+          ) : (
+            <>
+              <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
+                <table className="table-fixed w-full min-w-[760px] text-left text-sm">
+                  <thead className="bg-neutral-100 text-sm font-normal text-zinc-950/60 border-b border-[#E9E9E9]">
+                    <tr>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Code</th>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Category Name</th>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Amount Courses</th>
+                      <th className="w-44 whitespace-nowrap px-6 py-3 font-normal text-zinc-950/60 uppercase">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.items.map((category) => {
+                      const inUse = Number(category.amount_courses) > 0;
+                      return (
+                        <tr key={category.id} className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50">
+                          <td className="px-3 py-3">{category.category_code}</td>
+                          <td className="px-3 py-3">{category.name}</td>
+                          <td className="px-3 py-3">{Number(category.amount_courses)}</td>
+                          <td className="w-44 whitespace-nowrap px-6 py-2">
+                            <div className="flex items-center gap-1">
+                              <IconButton
+                                label={`Edit ${category.name}`}
+                                icon="pencil-line"
+                                size="sm"
+                                onClick={() => setEditor(category)}
+                              />
+                              <IconButton
+                                label={`Delete ${category.name}`}
+                                icon="trash"
+                                variant="danger"
+                                size="sm"
+                                onClick={() => {
+                                  if (inUse) {
+                                    setError("Cannot delete this Course Category because it has associated Courses.");
+                                    return;
+                                  }
+                                  setError(null);
+                                  setDeleting(category);
+                                }}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {loading && (
+                      <tr>
+                        <td colSpan={4} className="px-3 py-10 text-center text-zinc-500">
+                          Loading Course Categories…
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mt-4 w-full">
+                <Pagination
+                  page={page}
+                  totalPages={Math.max(1, Math.ceil(result.total / result.pageSize))}
+                  pageSize={result.items.length}
+                  totalItems={result.total}
+                  onPageChange={setPage}
+                />
+              </div>
+            </>
+          )}
         </section>
       </div>
       {editor && <CourseCategoryDialog value={editor} busy={busy} onClose={() => setEditor(null)} onSubmit={save} />}
-      <DeleteConfirmationModal open={Boolean(deleting)} itemName={deleting?.name ?? ""} description={`Course Category “${deleting?.name ?? ""}” will be permanently deleted.`} onClose={() => setDeleting(null)} onConfirm={() => void remove()} loading={busy} />
+      <DeleteConfirmationModal
+        open={Boolean(deleting)}
+        itemName={deleting?.name ?? ""}
+        description={`Course Category “${deleting?.name ?? ""}” will be permanently deleted.`}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => void remove()}
+        loading={busy}
+      />
     </AppShell>
   );
 }

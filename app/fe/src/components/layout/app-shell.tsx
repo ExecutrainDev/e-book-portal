@@ -13,10 +13,12 @@ import { NotificationsControl } from "./notifications-control";
 type AppShellProps = { children: ReactNode; title?: string };
 
 /**
- * LordIcon mapping for Sales sidebar items.
- * User requested placeholder icons for every button/link on the Sales sidebar.
+ * LordIcon mapping for sidebar items.
  */
 const departmentLordIcons: Record<string, LordIconName> = {
+  // Common / Dashboard
+  dashboard: "bar-chart",
+
   // Sales specific keys
   quotation: "pen-nib",
   "request-form": "receipt",
@@ -26,15 +28,19 @@ const departmentLordIcons: Record<string, LordIconName> = {
   "person-in-charge": "avatar-circle",
 
   // Admin specific keys
-  "booking-room": "calendar-dots",
-  "training-calendar": "calendar-check",
+  student: "student-cap",
+  course: "book",
+  "course-category": "figures",
+  trainer: "avatar",
+  "training-room": "pushpin",
+  "booking-room": "calendar-circle",
+  "list-training": "bookmark",
+  "training-calendar": "calendar-dots",
   "generate-certificate": "badge-check",
   "manage-notifications": "bell",
-  "account-credentials": "shield-check",
-  "personal-account-links": "building",
-  "list-training": "book",
-  "training-room": "building",
-  "course-category": "puzzle-piece",
+  "account-credentials": "avatar-circle",
+  "audit-trail": "clock",
+  "personal-account-links": "avatars-group",
   "access-logs": "clock",
 
   // Finance specific keys
@@ -51,20 +57,20 @@ const departmentLordIcons: Record<string, LordIconName> = {
 };
 
 const navigationIconLordMap: Record<NavigationIcon, LordIconName> = {
-  dashboard: "bar-chart-vertical",
+  dashboard: "bar-chart",
   file: "file-text",
   clipboard: "check-list",
   business: "briefcase",
   account: "building",
-  people: "users",
+  people: "avatars-group",
   student: "student-cap",
   course: "book",
-  category: "puzzle-piece",
-  room: "building",
+  category: "figures",
+  room: "pushpin",
   calendar: "calendar-dots",
   certificate: "badge-check",
   notification: "bell",
-  credentials: "shield-check",
+  credentials: "avatar-circle",
   audit: "clock",
   complete: "check-circle",
   monitor: "desktop-alt",

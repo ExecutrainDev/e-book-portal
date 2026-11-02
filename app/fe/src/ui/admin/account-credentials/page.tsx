@@ -1,0 +1,361 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AppShell } from "@/components/layout/app-shell";
+import { Badge } from "@mis/ui/badge";
+import { Button } from "@mis/ui/button";
+import { Dropdown } from "@mis/ui/dropdown";
+import { EmptyState } from "@mis/ui/empty-state";
+import { IconButton } from "@mis/ui/icon-button";
+import { Input } from "@mis/ui/input";
+import { LordIcon } from "@mis/ui/lord-icon";
+import { Pagination } from "@mis/ui/pagination";
+import { useToast } from "@mis/ui/toast";
+import { useAdminApi } from "@/hooks/use-admin-api";
+import { useAuth } from "@/providers/keycloak-provider";
+
+export type KeycloakAccountItem = {
+  userId: string;
+  username: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  enabled: boolean;
+  roles: string[];
+  source?: string;
+};
+
+function renderRoleBadge(roles: string[]) {
+  const primaryRole = roles[0]?.toLowerCase() ?? "";
+  switch (primaryRole) {
+    case "trainer":
+      return (
+        <span className="inline-flex items-center justify-center rounded-full bg-blue-500/20 px-3 py-1 text-xs font-medium text-blue-500 outline outline-1 outline-offset-[-1px] outline-blue-500">
+          Trainer
+        </span>
+      );
+    case "admin":
+      return (
+        <span className="inline-flex items-center justify-center rounded-full bg-amber-300/20 px-3 py-1 text-xs font-medium text-amber-500 outline outline-1 outline-offset-[-1px] outline-amber-300">
+          Admin
+        </span>
+      );
+    case "sales":
+      return (
+        <span className="inline-flex items-center justify-center rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-medium text-emerald-600 outline outline-1 outline-offset-[-1px] outline-emerald-500">
+          Sales
+        </span>
+      );
+    case "finance":
+      return (
+        <span className="inline-flex items-center justify-center rounded-full bg-violet-500/20 px-3 py-1 text-xs font-medium text-violet-600 outline outline-1 outline-offset-[-1px] outline-violet-500">
+          Finance
+        </span>
+      );
+    case "student":
+      return (
+        <span className="inline-flex items-center justify-center rounded-full bg-gray-200 px-3 py-1 text-xs font-medium text-zinc-950/60 outline outline-1 outline-offset-[-1px] outline-zinc-950/60">
+          Student
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex items-center justify-center rounded-full bg-gray-200 px-3 py-1 text-xs font-medium text-zinc-950/60 outline outline-1 outline-offset-[-1px] outline-zinc-950/60">
+          {roles[0] ? roles[0][0]?.toUpperCase() + roles[0].slice(1) : "—"}
+        </span>
+      );
+  }
+}
+
+export default function AccountCredentialsPage() {
+  const { showToast } = useToast();
+  const adminRequest = useAdminApi();
+  const { hasAccessLogAdminRole } = useAuth();
+
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [accounts, setAccounts] = useState<KeycloakAccountItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const pageSize = 8;
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    if (!hasAccessLogAdminRole) {
+      setLoading(false);
+      setAccounts([]);
+      setTotal(0);
+      return;
+    }
+
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (roleFilter) params.set("role", roleFilter.toLowerCase());
+      if (statusFilter === "ACTIVE") params.set("status", "enabled");
+      else if (statusFilter === "INACTIVE") params.set("status", "disabled");
+      else params.set("status", "all");
+
+      const res = await adminRequest(`/api/v1/admin/accounts?${params}`);
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(body.message ?? `Failed to load accounts (${res.status})`);
+      }
+      const data = (await res.json()) as {
+        accounts: KeycloakAccountItem[];
+        page: number;
+        pageSize: number;
+        total: number;
+        totalPages: number;
+      };
+
+      setAccounts(data.accounts || []);
+      setTotal(data.total || 0);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load employee accounts");
+      setAccounts([]);
+      setTotal(0);
+    } finally {
+      setLoading(false);
+    }
+  }, [adminRequest, hasAccessLogAdminRole, page, roleFilter, statusFilter]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const filteredAccounts = useMemo(() => {
+    if (!search.trim()) return accounts;
+    const query = search.trim().toLowerCase();
+    return accounts.filter((item) => {
+      const fullName = [item.firstName, item.lastName].filter(Boolean).join(" ").toLowerCase();
+      const matchesName = fullName.includes(query) || item.username.toLowerCase().includes(query);
+      const matchesEmail = item.email ? item.email.toLowerCase().includes(query) : false;
+      return matchesName || matchesEmail;
+    });
+  }, [accounts, search]);
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  const handleSearchChange = (val: string) => {
+    setSearch(val);
+  };
+
+  const handleRoleChange = (val: string) => {
+    setRoleFilter(val);
+    setPage(1);
+  };
+
+  const handleStatusChange = (val: string) => {
+    setStatusFilter(val);
+    setPage(1);
+  };
+
+  return (
+    <AppShell title="Document & System | Account & Credentials">
+      <div className="flex flex-col gap-6">
+        {/* Top Header Card */}
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
+          <div className="max-w-2xl">
+            <h1 className="text-3xl font-medium text-gray-600">Account & Credentials</h1>
+            <p className="mt-1 text-sm text-zinc-950/60">
+              Manage Executrain employee account and credentials within this page
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            leftIcon="plus"
+            onClick={() => showToast("Add Account modal will be configured.")}
+          >
+            Add Account
+          </Button>
+        </section>
+
+        {/* Content Card with Filters and Table */}
+        <section className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5">
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <Input
+              label="Search Username"
+              placeholder="Example: Data & Analytics"
+              leftIcon="search"
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              containerClassName="w-full md:w-60"
+              className="border-rose-600"
+            />
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <Dropdown
+                label="System Role"
+                value={roleFilter}
+                onChange={handleRoleChange}
+                placeholder="All Role"
+                options={[
+                  { label: "All Role", value: "" },
+                  { label: "Admin", value: "admin" },
+                  { label: "Trainer", value: "trainer" },
+                  { label: "Sales", value: "sales" },
+                  { label: "Finance", value: "finance" },
+                  { label: "Student", value: "student" },
+                ]}
+                containerClassName="w-full sm:w-44"
+                className="border-rose-600"
+              />
+              <Dropdown
+                label="Status"
+                value={statusFilter}
+                onChange={handleStatusChange}
+                placeholder="All Status"
+                options={[
+                  { label: "All Status", value: "" },
+                  { label: "Active", value: "ACTIVE" },
+                  { label: "Inactive", value: "INACTIVE" },
+                ]}
+                containerClassName="w-full sm:w-44"
+                className="border-rose-600"
+              />
+            </div>
+          </div>
+
+          {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+          {!loading && filteredAccounts.length === 0 ? (
+            <EmptyState
+              description={
+                !hasAccessLogAdminRole
+                  ? "Keycloak administration privilege (mis-user-provisioner) is required to view employee accounts."
+                  : "No Accounts Found"
+              }
+              onAdd={() => showToast("Add Account modal will be configured.")}
+              addLabel="Add Account"
+            />
+          ) : (
+            <>
+              <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
+                <table className="w-full min-w-[960px] text-left text-sm">
+                  <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
+                    <tr>
+                      <th scope="col" className="w-36 px-3 py-3 font-normal uppercase text-zinc-950/40">
+                        Role
+                      </th>
+                      <th scope="col" className="w-56 px-3 py-3 font-normal uppercase text-zinc-950/40">
+                        USERNAME
+                      </th>
+                      <th scope="col" className="w-64 px-3 py-3 font-normal uppercase text-zinc-950/40">
+                        EMAIL
+                      </th>
+                      <th scope="col" className="w-48 px-3 py-3 font-normal uppercase text-zinc-950/40">
+                        Last Login
+                      </th>
+                      <th scope="col" className="w-36 px-3 py-3 font-normal uppercase text-zinc-950/40">
+                        STATUS
+                      </th>
+                      <th scope="col" className="w-64 px-3 py-3 font-normal uppercase text-zinc-950/40">
+                        ACTION
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredAccounts.map((account) => {
+                      const displayName = [account.firstName, account.lastName]
+                        .filter(Boolean)
+                        .join(" ") || account.username;
+                      return (
+                        <tr
+                          key={account.userId}
+                          className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50"
+                        >
+                          <td className="px-3 py-2.5">
+                            {renderRoleBadge(account.roles)}
+                          </td>
+                          <td className="px-3 py-2.5 text-sm font-medium text-zinc-950/60">
+                            {displayName}
+                          </td>
+                          <td className="px-3 py-2.5 text-sm font-medium text-zinc-950/60">
+                            {account.email || "—"}
+                          </td>
+                          <td className="px-3 py-2.5 text-sm font-medium text-zinc-950/60">
+                            —
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <Badge variant={account.enabled ? "success" : "danger"} showDot>
+                              {account.enabled ? "Active" : "Inactive"}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  showToast(
+                                    account.email
+                                      ? `Password reset link sent to ${account.email}`
+                                      : "Account does not have an email configured"
+                                  )
+                                }
+                                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rose-100 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-gray-600 outline outline-1 outline-offset-[-1px] outline-rose-50 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                              >
+                                <LordIcon
+                                  src="mail-key"
+                                  size={16}
+                                  colors="primary:#4b5563,secondary:#de1641"
+                                  className="shrink-0"
+                                />
+                                <span>Reset Password</span>
+                              </button>
+                              <IconButton
+                                size="sm"
+                                icon="pencil-line"
+                                label="Edit account"
+                                onClick={() =>
+                                  showToast(`Edit ${displayName} modal will be configured.`)
+                                }
+                              />
+                              <IconButton
+                                size="sm"
+                                variant="danger"
+                                icon="trash"
+                                label="Delete account"
+                                onClick={() =>
+                                  showToast(`Delete ${displayName} modal will be configured.`)
+                                }
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {loading && (
+                      <tr>
+                        <td colSpan={6} className="px-3 py-10 text-center text-zinc-500">
+                          Loading accounts…
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="pt-2">
+                <Pagination
+                  page={page}
+                  totalPages={totalPages}
+                  pageSize={filteredAccounts.length}
+                  totalItems={total}
+                  onPageChange={setPage}
+                />
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </AppShell>
+  );
+}

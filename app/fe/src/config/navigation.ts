@@ -147,6 +147,7 @@ export const FEATURE_ACCESS_MATRIX: readonly FeatureAccessEntry[] = [
 
   // Admin QPD
   { key: "student", label: "Student", icon: "student", roles: [ROLES.ADMIN], route: "/admin/students", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } } },
+  { key: "personal-account-links", label: "Personal Student", icon: "people", roles: [ROLES.ADMIN], route: "/admin/personal-account-links", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } } },
   { key: "course", label: "Course", icon: "course", roles: [ROLES.ADMIN], route: "/admin/courses", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } } },
   { key: "course-category", label: "Course Category", icon: "category", roles: [ROLES.ADMIN], route: "/admin/course-categories", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } } },
   { key: "trainer", label: "Trainer", icon: "people", roles: [ROLES.ADMIN], route: "/admin/trainers", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } } },
@@ -155,8 +156,22 @@ export const FEATURE_ACCESS_MATRIX: readonly FeatureAccessEntry[] = [
   { key: "list-training", label: "List Training", icon: "course", roles: [ROLES.ADMIN], route: "/admin/trainings", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Training" } } },
   feature("training-calendar", "Training Calendar", "calendar", [ROLES.ADMIN], { [ROLES.ADMIN]: { kind: "section", title: "Training" } }, "/admin/training-calendar"),
   comingSoon("generate-certificate", "Generate Certificate", "certificate", [ROLES.ADMIN], "Document & System"),
-  comingSoon("manage-notifications", "Manage Notifications", "notification", [ROLES.ADMIN], "Document & System"),
-  comingSoon("account-credentials", "Account & Credentials", "credentials", [ROLES.ADMIN], "Document & System"),
+  {
+    key: "manage-notifications",
+    label: "Manage Notifications",
+    icon: "notification",
+    roles: [ROLES.ADMIN],
+    route: "/admin/manage-notifications",
+    placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Document & System" } },
+  },
+  {
+    key: "account-credentials",
+    label: "Account & Credentials",
+    icon: "credentials",
+    roles: [ROLES.ADMIN],
+    route: "/admin/account-credentials",
+    placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Document & System" } },
+  },
   {
     key: "audit-trail",
     label: "Audit Trail",
@@ -164,14 +179,6 @@ export const FEATURE_ACCESS_MATRIX: readonly FeatureAccessEntry[] = [
     roles: [ROLES.ADMIN],
     route: "/admin/audit-trail",
     placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Document & System" } },
-  },
-  {
-    key: "personal-account-links",
-    label: "Personal Account Students",
-    icon: "account",
-    roles: [ROLES.ADMIN],
-    route: "/admin/personal-account-links",
-    placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } },
   },
   {
     key: "request-forms",

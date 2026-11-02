@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BookOpen, Building2, CalendarDays, ExternalLink, FileText, Search, Users } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useApi } from "@/hooks/use-api";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
-import { DropdownSelect } from "@mis/ui/dropdown-select";
+import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
@@ -102,7 +101,9 @@ function dateInJakarta(value: string) {
 function timeInJakarta(value: string) {
   return new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
 }
-function displayDate(key: string) { return formatDate(key); }
+function displayDate(key: string) {
+  return formatDate(key);
+}
 function monthGrid(month: Date) {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const start = new Date(first.getFullYear(), first.getMonth(), 1 - first.getDay());
@@ -117,6 +118,7 @@ function categoryColor(category: string) {
   const hash = [...category].reduce((value, character) => value + character.charCodeAt(0), 0);
   return CATEGORY_COLORS[hash % CATEGORY_COLORS.length];
 }
+
 export default function TrainingCalendarPage() {
   const api = useApi();
   const router = useRouter();
@@ -132,6 +134,7 @@ export default function TrainingCalendarPage() {
   const [error, setError] = useState("");
   const [activePopover, setActivePopover] = useState("");
   const [selectedTrainingId, setSelectedTrainingId] = useState("");
+  const [isDetailClosing, setIsDetailClosing] = useState(false);
   const [trainingDetail, setTrainingDetail] = useState<TrainingDetail | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [detailTab, setDetailTab] = useState<"FORM" | "PARTICIPANT">("FORM");
@@ -158,24 +161,31 @@ export default function TrainingCalendarPage() {
     }
   }, [api, rangeStart, rangeEnd]);
 
-  useEffect(() => { void loadCalendar(); }, [loadCalendar]);
+  useEffect(() => {
+    void loadCalendar();
+  }, [loadCalendar]);
 
   useEffect(() => {
     let active = true;
     void Promise.all([
       api<{ items: RoomOption[] }>("/api/v1/internal/rooms?page=1&pageSize=100&status=ALL"),
       api<{ items: TrainerOption[] }>("/api/v1/internal/trainers?page=1&pageSize=100&status=ALL"),
-    ]).then(([roomResult, trainerResult]) => {
-      if (!active) return;
-      setRooms(roomResult.items);
-      setTrainers(trainerResult.items.map((trainer) => ({ ...trainer, name: trainer.name || "Trainer" })));
-    }).catch(() => {
-      // Calendar events still show if a filter list cannot be loaded.
-    });
-    return () => { active = false; };
+    ])
+      .then(([roomResult, trainerResult]) => {
+        if (!active) return;
+        setRooms(roomResult.items);
+        setTrainers(trainerResult.items.map((trainer) => ({ ...trainer, name: trainer.name || "Trainer" })));
+      })
+      .catch(() => {
+        // Calendar events still show if a filter list cannot be loaded.
+      });
+    return () => {
+      active = false;
+    };
   }, [api]);
 
   async function openTrainingDetails(trainingId: string) {
+    setIsDetailClosing(false);
     setSelectedTrainingId(trainingId);
     setTrainingDetail(null);
     setParticipants([]);
@@ -197,27 +207,40 @@ export default function TrainingCalendarPage() {
     }
   }
 
+  const handleCloseDetail = () => {
+    setIsDetailClosing(true);
+    setTimeout(() => {
+      setSelectedTrainingId("");
+      setIsDetailClosing(false);
+    }, 250);
+  };
+
   const filteredClasses = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase();
-    return calendar.items.filter((item) =>
-      (!normalizedSearch || `${item.title} ${item.courseName}`.toLocaleLowerCase().includes(normalizedSearch)) &&
-      (roomId === "ALL" || item.room?.id === roomId) &&
-      (trainerId === "ALL" || item.trainers.some((trainer) => trainer.id === trainerId)) &&
-      (trainingType === "ALL" || item.trainingType === trainingType),
+    return calendar.items.filter(
+      (item) =>
+        (!normalizedSearch || `${item.title} ${item.courseName}`.toLocaleLowerCase().includes(normalizedSearch)) &&
+        (roomId === "ALL" || item.room?.id === roomId) &&
+        (trainerId === "ALL" || item.trainers.some((trainer) => trainer.id === trainerId)) &&
+        (trainingType === "ALL" || item.trainingType === trainingType)
     );
   }, [calendar.items, search, roomId, trainerId, trainingType]);
+
   const filteredTrainerBookings = useMemo(() => {
     if (search.trim() || roomId !== "ALL" || trainingType !== "ALL") return [];
     return calendar.trainerBookings.filter((booking) => trainerId === "ALL" || booking.trainerId === trainerId);
   }, [calendar.trainerBookings, search, roomId, trainerId, trainingType]);
+
   const filteredTrainerUnavailableDates = useMemo(() => {
     if (roomId !== "ALL" || trainingType !== "ALL") return [];
     const normalizedSearch = search.trim().toLocaleLowerCase();
-    return calendar.unavailableDates.filter((item) =>
-      (trainerId === "ALL" || item.trainerId === trainerId) &&
-      (!normalizedSearch || `${item.trainerName} ${item.reason}`.toLocaleLowerCase().includes(normalizedSearch)),
+    return calendar.unavailableDates.filter(
+      (item) =>
+        (trainerId === "ALL" || item.trainerId === trainerId) &&
+        (!normalizedSearch || `${item.trainerName} ${item.reason}`.toLocaleLowerCase().includes(normalizedSearch))
     );
   }, [calendar.unavailableDates, roomId, search, trainerId, trainingType]);
+
   const classesByDate = useMemo(() => {
     const grouped = new Map<string, CalendarClass[]>();
     for (const item of filteredClasses) {
@@ -226,14 +249,17 @@ export default function TrainingCalendarPage() {
     }
     return grouped;
   }, [filteredClasses]);
+
   const trainerBookingsByDate = useMemo(() => {
     const grouped = new Map<string, TrainerBooking[]>();
     for (const item of filteredTrainerBookings) grouped.set(item.date, [...(grouped.get(item.date) ?? []), item]);
     return grouped;
   }, [filteredTrainerBookings]);
+
   const trainerUnavailableDatesByDate = useMemo(() => {
     const grouped = new Map<string, TrainerUnavailableDate[]>();
-    for (const item of filteredTrainerUnavailableDates) grouped.set(item.date, [...(grouped.get(item.date) ?? []), item]);
+    for (const item of filteredTrainerUnavailableDates)
+      grouped.set(item.date, [...(grouped.get(item.date) ?? []), item]);
     return grouped;
   }, [filteredTrainerUnavailableDates]);
 
@@ -251,25 +277,47 @@ export default function TrainingCalendarPage() {
         <button
           type="button"
           aria-expanded={activePopover === popoverKey}
-          onClick={() => setActivePopover((current) => current === popoverKey ? "" : popoverKey)}
+          onClick={() => setActivePopover((current) => (current === popoverKey ? "" : popoverKey))}
           className={`w-full truncate rounded-full border bg-white px-2.5 py-1 text-left text-xs ${color}`}
           title={item.title}
-        >{item.title}</button>
-        <div className={`invisible absolute left-0 top-full z-30 mt-1 w-64 translate-y-1 opacity-0 transition-all group-hover/event:visible group-hover/event:translate-y-0 group-hover/event:opacity-100 group-focus-within/event:visible group-focus-within/event:translate-y-0 group-focus-within/event:opacity-100 ${activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""}`}>
+        >
+          {item.title}
+        </button>
+        <div
+          className={`invisible absolute left-0 top-full z-30 mt-1 w-64 translate-y-1 opacity-0 transition-all group-hover/event:visible group-hover/event:translate-y-0 group-hover/event:opacity-100 group-focus-within/event:visible group-focus-within/event:translate-y-0 group-focus-within/event:opacity-100 ${
+            activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""
+          }`}
+        >
           <div className="flex flex-col items-end gap-3 rounded-xl border border-rose-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
             <div className="flex w-full flex-col items-start gap-1">
               <p className="w-full text-sm font-medium text-gray-600">{item.title}</p>
-              <span className={`rounded-full border bg-orange-400/10 px-3 py-1 text-xs font-medium ${color}`}>{item.categoryName}</span>
+              <span className={`rounded-full border bg-orange-400/10 px-3 py-1 text-xs font-medium ${color}`}>
+                {item.categoryName}
+              </span>
             </div>
             <div className="flex w-full items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-white"><BookOpen size={19}/></span>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-white">
+                <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
+              </span>
               <div className="min-w-0 flex-1">
                 <Badge variant="neutral">Type: {TYPE_LABELS[item.trainingType] ?? item.trainingType}</Badge>
-                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-rose-600"><Users size={14}/>{studentCount} Students</p>
-                <p className="truncate text-[11px] text-zinc-500">{timeInJakarta(item.startsAt)}–{timeInJakarta(item.endsAt)}</p>
+                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-rose-600">
+                  <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
+                  {studentCount} Students
+                </p>
+                <p className="truncate text-[11px] text-zinc-500">
+                  {timeInJakarta(item.startsAt)}–{timeInJakarta(item.endsAt)}
+                </p>
               </div>
             </div>
-            <Button size="sm" className="w-full" rightIcon={<ExternalLink size={15}/>} onClick={() => void openTrainingDetails(item.trainingId)}>Training Details</Button>
+            <Button
+              size="sm"
+              className="w-full"
+              rightIcon="arrow-right"
+              onClick={() => void openTrainingDetails(item.trainingId)}
+            >
+              Training Details
+            </Button>
           </div>
         </div>
       </div>
@@ -283,18 +331,44 @@ export default function TrainingCalendarPage() {
         <button
           type="button"
           aria-expanded={activePopover === popoverKey}
-          onClick={() => setActivePopover((current) => current === popoverKey ? "" : popoverKey)}
+          onClick={() => setActivePopover((current) => (current === popoverKey ? "" : popoverKey))}
           className="flex w-full items-center gap-1 truncate rounded-full border border-rose-600 bg-white px-2.5 py-1 text-left text-xs text-rose-600"
           title={`Trainer booked: ${item.trainerName}`}
-        ><CalendarDays size={13} className="shrink-0"/><span className="truncate">Trainer Booked: {item.trainerName}</span></button>
-        <div className={`invisible absolute left-0 top-full z-30 mt-1 w-64 translate-y-1 opacity-0 transition-all group-hover/event:visible group-hover/event:translate-y-0 group-hover/event:opacity-100 group-focus-within/event:visible group-focus-within/event:translate-y-0 group-focus-within/event:opacity-100 ${activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""}`}>
+        >
+          <LordIcon src="calendar-dots" size={14} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+          <span className="truncate">Trainer Booked: {item.trainerName}</span>
+        </button>
+        <div
+          className={`invisible absolute left-0 top-full z-30 mt-1 w-64 translate-y-1 opacity-0 transition-all group-hover/event:visible group-hover/event:translate-y-0 group-hover/event:opacity-100 group-focus-within/event:visible group-focus-within/event:translate-y-0 group-focus-within/event:opacity-100 ${
+            activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""
+          }`}
+        >
           <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
             <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-sm font-medium text-white">{initials(item.trainerName)}</span>
-              <span className="min-w-0"><span className="block truncate text-base font-medium text-gray-600">{item.trainerName}</span><span className="block truncate text-sm text-zinc-950/60">{item.specialization}</span></span>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-sm font-medium text-white">
+                {initials(item.trainerName)}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-base font-medium text-gray-600">{item.trainerName}</span>
+                <span className="block truncate text-sm text-zinc-950/60">{item.specialization}</span>
+              </span>
             </div>
-            <div><p className="mb-1 flex items-center gap-2 text-sm text-zinc-950/60"><LordIcon src="calendar-dots" size={17}/>Reason</p><p className="text-sm font-medium text-gray-600">{item.reason}</p></div>
-            <div><p className="mb-1 flex items-center gap-2 text-sm text-zinc-950/60"><FileText size={16}/>Detail Booked</p><p className="rounded-[20px] border border-blue-500 bg-blue-500/10 px-3 py-2.5 text-xs text-zinc-950/60">{item.detailBooking}</p></div>
+            <div>
+              <p className="mb-1 flex items-center gap-2 text-sm text-zinc-950/60">
+                <LordIcon src="calendar-dots" size={17} />
+                Reason
+              </p>
+              <p className="text-sm font-medium text-gray-600">{item.reason}</p>
+            </div>
+            <div>
+              <p className="mb-1 flex items-center gap-2 text-sm text-zinc-950/60">
+                <LordIcon src="file-text" size={16} colors="primary:#4b5563,secondary:#9ca3af" />
+                Detail Booked
+              </p>
+              <p className="rounded-[20px] border border-blue-500 bg-blue-500/10 px-3 py-2.5 text-xs text-zinc-950/60">
+                {item.detailBooking}
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -303,13 +377,53 @@ export default function TrainingCalendarPage() {
 
   function renderTrainerUnavailableDate(item: TrainerUnavailableDate) {
     const popoverKey = `unavailable:${item.id}`;
-    return <div key={item.id} className="group/event relative w-full">
-      <button type="button" aria-expanded={activePopover === popoverKey} onClick={() => setActivePopover((current) => current === popoverKey ? "" : popoverKey)} className="flex w-full items-center gap-1 truncate rounded-full border border-red-500 bg-red-500/10 px-2.5 py-1 text-left text-xs text-red-600" title={`Trainer unavailable: ${item.trainerName}`}><AlertTriangle size={13} className="shrink-0"/><span className="truncate">Unavailable: {item.trainerName}</span></button>
-      <div className={`invisible absolute left-0 top-full z-30 mt-1 w-64 translate-y-1 opacity-0 transition-all group-hover/event:visible group-hover/event:translate-y-0 group-hover/event:opacity-100 group-focus-within/event:visible group-focus-within/event:translate-y-0 group-focus-within/event:opacity-100 ${activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""}`}>
-        <div className="flex flex-col gap-2 rounded-xl border border-rose-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]"><p className="flex items-center gap-1 text-xs text-red-500"><AlertTriangle size={16}/>Trainer marked unavailable</p><p className="text-sm font-medium text-gray-600">{item.trainerName}</p><p className="rounded-[20px] border border-red-500 bg-red-500/10 px-3 py-2.5 text-xs text-zinc-950/60">{item.reason}</p><p className="text-[11px] text-zinc-500">Admin cannot assign this Trainer on this date.</p></div>
+    return (
+      <div key={item.id} className="group/event relative w-full">
+        <button
+          type="button"
+          aria-expanded={activePopover === popoverKey}
+          onClick={() => setActivePopover((current) => (current === popoverKey ? "" : popoverKey))}
+          className="flex w-full items-center gap-1 truncate rounded-full border border-red-500 bg-red-500/10 px-2.5 py-1 text-left text-xs text-red-600"
+          title={`Trainer unavailable: ${item.trainerName}`}
+        >
+          <LordIcon src="alert" size={14} colors="primary:#dc2626,secondary:#dc2626" className="shrink-0" />
+          <span className="truncate">Unavailable: {item.trainerName}</span>
+        </button>
+        <div
+          className={`invisible absolute left-0 top-full z-30 mt-1 w-64 translate-y-1 opacity-0 transition-all group-hover/event:visible group-hover/event:translate-y-0 group-hover/event:opacity-100 group-focus-within/event:visible group-focus-within/event:translate-y-0 group-focus-within/event:opacity-100 ${
+            activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""
+          }`}
+        >
+          <div className="flex flex-col gap-2 rounded-xl border border-rose-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
+            <p className="flex items-center gap-1 text-xs text-red-500">
+              <LordIcon src="alert" size={16} colors="primary:#dc2626,secondary:#dc2626" />
+              Trainer marked unavailable
+            </p>
+            <p className="text-sm font-medium text-gray-600">{item.trainerName}</p>
+            <p className="rounded-[20px] border border-red-500 bg-red-500/10 px-3 py-2.5 text-xs text-zinc-950/60">
+              {item.reason}
+            </p>
+            <p className="text-[11px] text-zinc-500">Admin cannot assign this Trainer on this date.</p>
+          </div>
+        </div>
       </div>
-    </div>;
+    );
   }
+
+  const roomOptions = [
+    { value: "ALL", label: "All Rooms" },
+    ...rooms.map((item) => ({ value: item.id, label: item.name })),
+  ];
+
+  const trainerOptions = [
+    { value: "ALL", label: "All Trainers" },
+    ...trainers.map((item) => ({ value: item.id, label: item.name })),
+  ];
+
+  const typeOptions = [
+    { value: "ALL", label: "All Types" },
+    ...TRAINING_TYPES.map(([value, label]) => ({ value, label })),
+  ];
 
   return (
     <AppShell title="Training | Training Calendar">
@@ -320,18 +434,49 @@ export default function TrainingCalendarPage() {
             <p className="mt-1 text-sm text-zinc-950/60">All approved training will be shown here.</p>
           </div>
           <div className="grid w-full gap-3 sm:grid-cols-2 xl:w-auto xl:grid-cols-[15rem_11rem_11rem_11rem]">
-            <Input label="Search Course" placeholder="Example: Data Analytics" leftIcon={<Search size={17}/>} value={search} onChange={(event) => setSearch(event.target.value)} />
-            <DropdownSelect label="Training Room" value={roomId} onChange={(event) => setRoomId(event.target.value)} className="w-full" placeholder="All Rooms"><option value="ALL">All Rooms</option>{rooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</DropdownSelect>
-            <DropdownSelect label="Trainer" value={trainerId} onChange={(event) => setTrainerId(event.target.value)} className="w-full" placeholder="All Trainers"><option value="ALL">All Trainers</option>{trainers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</DropdownSelect>
-            <DropdownSelect label="Class Type" value={trainingType} onChange={(event) => setTrainingType(event.target.value)} className="w-full" placeholder="All Types"><option value="ALL">All Types</option>{TRAINING_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</DropdownSelect>
+            <Input
+              label="Search Course"
+              placeholder="Example: Data Analytics"
+              leftIcon="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <Dropdown
+              label="Training Room"
+              value={roomId}
+              onChange={(val) => setRoomId(val)}
+              options={roomOptions}
+              className="w-full"
+            />
+            <Dropdown
+              label="Trainer"
+              value={trainerId}
+              onChange={(val) => setTrainerId(val)}
+              options={trainerOptions}
+              className="w-full"
+            />
+            <Dropdown
+              label="Class Type"
+              value={trainingType}
+              onChange={(val) => setTrainingType(val)}
+              options={typeOptions}
+              className="w-full"
+            />
           </div>
         </header>
 
         <div className="flex flex-col justify-between gap-3 border-b border-rose-50 pb-4 sm:flex-row sm:items-center">
-          <h2 className="flex items-center gap-2 text-base font-medium text-rose-600"><CalendarDays size={19}/>{monthLabel}</h2>
+          <h2 className="flex items-center gap-2 text-base font-medium text-rose-600">
+            <LordIcon src="calendar-dots" size={20} colors="primary:#de1641,secondary:#de1641" />
+            {monthLabel}
+          </h2>
           <div className="flex items-center gap-3">
-            <Button variant="ghost" leftIcon="chevron-left" onClick={() => changeMonth(-1)}>Previous Month</Button>
-            <Button rightIcon="chevron-right" onClick={() => changeMonth(1)}>Next Month</Button>
+            <Button variant="ghost" leftIcon="chevron-left" onClick={() => changeMonth(-1)}>
+              Previous Month
+            </Button>
+            <Button rightIcon="chevron-right" onClick={() => changeMonth(1)}>
+              Next Month
+            </Button>
           </div>
         </div>
 
@@ -339,9 +484,17 @@ export default function TrainingCalendarPage() {
         <div className="overflow-x-auto">
           <div className="min-w-[920px]">
             <div className="grid grid-cols-7 gap-3 pb-3">
-              {WEEKDAYS.map((day) => <div key={day} className="px-3 text-xs text-zinc-950/60">{day}</div>)}
+              {WEEKDAYS.map((day) => (
+                <div key={day} className="px-3 text-xs text-zinc-950/60 font-medium">
+                  {day}
+                </div>
+              ))}
             </div>
-            {loading ? <div role="status" className="py-12 text-center text-sm text-zinc-500">Loading Training Calendar...</div> : (
+            {loading ? (
+              <div role="status" className="py-12 text-center text-sm text-zinc-500">
+                Loading Training Calendar...
+              </div>
+            ) : (
               <div className="grid grid-cols-7 gap-3">
                 {days.map((day) => {
                   const key = dateKey(day);
@@ -351,8 +504,18 @@ export default function TrainingCalendarPage() {
                   const bookings = trainerBookingsByDate.get(key) ?? [];
                   const unavailableDates = trainerUnavailableDatesByDate.get(key) ?? [];
                   return (
-                    <div key={key} className={`relative min-h-32 rounded-[20px] border p-2.5 shadow-[0px_2px_4px_0px_rgba(0,0,0,0.05)] ${isToday ? "border-rose-600 bg-gradient-to-b from-neutral-50 to-red-100" : "border-zinc-950/20 bg-neutral-50"} ${currentMonth ? "" : "opacity-40"}`}>
-                      <div className="mb-2 flex h-4 items-center justify-between text-sm font-medium text-neutral-800"><span>{day.getDate()}</span>{isToday && <span className="text-xs">Today</span>}</div>
+                    <div
+                      key={key}
+                      className={`relative min-h-32 rounded-[20px] border p-2.5 shadow-[0px_2px_4px_0px_rgba(0,0,0,0.05)] ${
+                        isToday
+                          ? "border-rose-600 bg-gradient-to-b from-neutral-50 to-red-100"
+                          : "border-zinc-950/20 bg-neutral-50"
+                      } ${currentMonth ? "" : "opacity-40"}`}
+                    >
+                      <div className="mb-2 flex h-4 items-center justify-between text-sm font-medium text-neutral-800">
+                        <span>{day.getDate()}</span>
+                        {isToday && <span className="text-xs text-rose-600 font-semibold">Today</span>}
+                      </div>
                       <div className="flex flex-col gap-1">
                         {classes.map(renderClassEvent)}
                         {bookings.map(renderTrainerBooking)}
@@ -367,29 +530,236 @@ export default function TrainingCalendarPage() {
         </div>
       </section>
 
-      {selectedTrainingId && <>
-        <button type="button" aria-label="Close Training details" className="fixed inset-0 z-40 cursor-default bg-black/25" onClick={() => setSelectedTrainingId("")} />
-        <aside aria-label="Training details" className="fixed inset-y-0 right-0 z-50 flex w-full max-w-96 flex-col justify-between overflow-hidden border-l border-gray-200 bg-white p-6 shadow-2xl">
-          <div className="flex min-h-0 flex-col gap-6">
-            <div className="flex items-start gap-3"><IconButton icon="close" label="Close Training details" onClick={() => setSelectedTrainingId("")}/><div><h2 className="text-2xl font-medium text-gray-600">Manage Training</h2>{trainingDetail && <p className="mt-1 text-xs text-zinc-500">{trainingDetail.training.name}</p>}</div></div>
-            <div className="flex rounded-full border border-rose-600 bg-neutral-50 p-1" role="tablist" aria-label="Training detail sections">
-              <Button role="tab" aria-selected={detailTab === "FORM"} variant={detailTab === "FORM" ? "primary" : "ghost"} size="sm" className="flex-1" leftIcon={<FileText size={14}/>} onClick={() => setDetailTab("FORM")}>Form Details</Button>
-              <Button role="tab" aria-selected={detailTab === "PARTICIPANT"} variant={detailTab === "PARTICIPANT" ? "primary" : "ghost"} size="sm" className="flex-1" leftIcon={<Users size={14}/>} onClick={() => setDetailTab("PARTICIPANT")}>Participant</Button>
+      {selectedTrainingId && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className={`fixed inset-0 z-[90] flex justify-end bg-zinc-950/30 backdrop-blur-[1px] ${
+            isDetailClosing ? "animate-fade-out" : "animate-fade-in"
+          }`}
+          onClick={handleCloseDetail}
+        >
+          <aside
+            aria-label="Training details"
+            className={`relative z-10 flex h-full w-full max-w-[26rem] flex-col justify-between overflow-hidden border-l border-gray-200 bg-white p-6 shadow-xl ${
+              isDetailClosing ? "animate-slide-out-right" : "animate-slide-in-right"
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex min-h-0 flex-col gap-6">
+              <div className="flex items-start gap-3">
+                <IconButton
+                  icon="close"
+                  label="Close Training details"
+                  onClick={handleCloseDetail}
+                />
+                <div>
+                  <h2 className="text-2xl font-medium text-gray-600">Manage Training</h2>
+                  {trainingDetail && <p className="mt-1 text-xs text-zinc-500">{trainingDetail.training.name}</p>}
+                </div>
+              </div>
+              <div
+                className="flex rounded-full border border-rose-600 bg-neutral-50 p-1"
+                role="tablist"
+                aria-label="Training detail sections"
+              >
+                <Button
+                  role="tab"
+                  aria-selected={detailTab === "FORM"}
+                  variant={detailTab === "FORM" ? "primary" : "ghost"}
+                  size="sm"
+                  className="flex-1"
+                  leftIcon="file-text"
+                  onClick={() => setDetailTab("FORM")}
+                >
+                  Form Details
+                </Button>
+                <Button
+                  role="tab"
+                  aria-selected={detailTab === "PARTICIPANT"}
+                  variant={detailTab === "PARTICIPANT" ? "primary" : "ghost"}
+                  size="sm"
+                  className="flex-1"
+                  leftIcon="users"
+                  onClick={() => setDetailTab("PARTICIPANT")}
+                >
+                  Participant
+                </Button>
+              </div>
+              {detailLoading && (
+                <p role="status" className="py-8 text-center text-sm text-zinc-500">
+                  Loading Training details...
+                </p>
+              )}
+              {detailError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{detailError}</p>}
+              {trainingDetail && !detailLoading && (
+                <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
+                  <section className="space-y-3">
+                    <h3 className="font-medium text-rose-600">Course Detail</h3>
+                    <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-white">
+                          <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-gray-600">
+                            {trainingDetail.training.course_name}
+                          </p>
+                          <p className="flex items-center gap-1 text-xs font-medium text-rose-600">
+                            <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
+                            {trainingDetail.training.expected_students ?? participants.length} Students
+                          </p>
+                        </div>
+                        <Badge variant="neutral">
+                          Type: {TYPE_LABELS[trainingDetail.training.training_type] ?? trainingDetail.training.training_type}
+                        </Badge>
+                      </div>
+                      <div className="border-t border-zinc-950/20" />
+                      <p className="font-medium text-gray-600">
+                        Base Fee:{" "}
+                        <span className="text-rose-600">
+                          {trainingDetail.training.base_fee == null
+                            ? "-"
+                            : `Rp ${Number(trainingDetail.training.base_fee).toLocaleString("id-ID")}`}
+                        </span>
+                      </p>
+                    </div>
+                  </section>
+                  {detailTab === "FORM" ? (
+                    <>
+                      <section className="space-y-3">
+                        <h3 className="font-medium text-rose-600">Training Account</h3>
+                        <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                          <div className="flex items-center gap-3">
+                            <LordIcon src="building" size={20} colors="primary:#de1641,secondary:#de1641" />
+                            <div>
+                              <p className="font-medium text-gray-600">{trainingDetail.training.account_name}</p>
+                              <p className="text-sm text-zinc-950/60">{trainingDetail.training.industry_name ?? "-"}</p>
+                            </div>
+                          </div>
+                          <div className="mt-3 space-y-1 border-t border-rose-100 pt-3 text-sm text-zinc-600">
+                            <p>
+                              PIC: <span className="font-medium text-gray-700">{trainingDetail.training.pic_name ?? "-"}</span>
+                            </p>
+                            <p className="break-all">
+                              PIC Email:{" "}
+                              <span className="font-medium text-gray-700">{trainingDetail.training.pic_email ?? "-"}</span>
+                            </p>
+                            <p>
+                              Trainer:{" "}
+                              <span className="font-medium text-gray-700">
+                                {trainingDetail.training.trainer_name ?? "-"}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      </section>
+                      <section className="space-y-3">
+                        <h3 className="font-medium text-rose-600">Room</h3>
+                        <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                          <div className="flex items-center gap-3">
+                            <LordIcon src="building" size={20} colors="primary:#de1641,secondary:#de1641" />
+                            <div>
+                              <p className="font-medium text-gray-600">
+                                {trainingDetail.training.room_name ?? "External / Online"}
+                              </p>
+                              <p className="text-sm text-zinc-950/60">
+                                {trainingDetail.training.room_capacity
+                                  ? `${trainingDetail.training.room_capacity} Capacity`
+                                  : trainingDetail.training.training_type.includes("ONLINE")
+                                    ? "Online training"
+                                    : "Client location"}
+                              </p>
+                            </div>
+                          </div>
+                          <p className="mt-3 border-t border-rose-100 pt-3 text-xs text-blue-600">
+                            {trainingDetail.training.training_dates
+                              ?.split(",")
+                              .map((date) => displayDate(date.trim()))
+                              .join(", ") ?? "-"}
+                          </p>
+                        </div>
+                      </section>
+                      <section className="space-y-3">
+                        <div className="flex items-center gap-2">
+                          <LordIcon src="file-text" size={18} colors="primary:#4b5563,secondary:#9ca3af" />
+                          <h3 className="font-medium text-gray-600">Request Form</h3>
+                        </div>
+                        <div className="space-y-2">
+                          {trainingDetail.form.attachments.length ? (
+                            trainingDetail.form.attachments.map((asset) => (
+                              <a
+                                key={asset.id}
+                                href={asset.download_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 transition-colors hover:bg-rose-50/50"
+                              >
+                                <span className="min-w-0">
+                                  <span className="block truncate text-sm font-medium text-gray-600">
+                                    {asset.file_name}
+                                  </span>
+                                  <span className="text-xs font-medium text-rose-600">
+                                    {(asset.file_size / 1024 / 1024).toFixed(1)} MB
+                                  </span>
+                                </span>
+                                <LordIcon src="arrow-right" size={16} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              </a>
+                            ))
+                          ) : (
+                            <p className="text-sm text-zinc-500">No Request Form attachment</p>
+                          )}
+                          <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                            <p className="font-medium text-gray-600">
+                              Request Form: {trainingDetail.form.item.request_form_number}
+                            </p>
+                          </div>
+                        </div>
+                      </section>
+                    </>
+                  ) : (
+                    <section className="space-y-3">
+                      <h3 className="font-medium text-rose-600">All Participant ({participants.length})</h3>
+                      <div className="space-y-3">
+                        {participants.length ? (
+                          participants.map((participant) => (
+                            <div key={participant.id} className="flex items-center gap-3 border-b border-rose-50 pb-3">
+                              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-sm font-medium text-white">
+                                {initials(participant.name)}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium text-gray-600">{participant.name}</p>
+                                <p className="truncate text-sm text-zinc-950/60">
+                                  {participant.email ?? "Email unavailable"}
+                                </p>
+                                <p className="truncate text-xs text-zinc-500">{participant.account_name ?? ""}</p>
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="rounded-xl bg-neutral-50 p-4 text-center text-sm text-zinc-500">
+                            No participants added yet.
+                          </p>
+                        )}
+                      </div>
+                    </section>
+                  )}
+                </div>
+              )}
             </div>
-            {detailLoading && <p role="status" className="py-8 text-center text-sm text-zinc-500">Loading Training details...</p>}
-            {detailError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{detailError}</p>}
-            {trainingDetail && !detailLoading && <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
-              <section className="space-y-3"><h3 className="font-medium text-rose-600">Course Detail</h3><div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3"><div className="flex items-center gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-white"><BookOpen size={19}/></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-gray-600">{trainingDetail.training.course_name}</p><p className="flex items-center gap-1 text-xs font-medium text-rose-600"><Users size={14}/>{trainingDetail.training.expected_students ?? participants.length} Students</p></div><Badge variant="neutral">Type: {TYPE_LABELS[trainingDetail.training.training_type] ?? trainingDetail.training.training_type}</Badge></div><div className="border-t border-zinc-950/20"/><p className="font-medium text-gray-600">Base Fee: <span className="text-rose-600">{trainingDetail.training.base_fee == null ? "-" : `Rp ${Number(trainingDetail.training.base_fee).toLocaleString("id-ID")}`}</span></p></div></section>
-              {detailTab === "FORM" ? <>
-                <section className="space-y-3"><h3 className="font-medium text-rose-600">Training Account</h3><div className="rounded-xl border border-rose-50 bg-neutral-50 p-3"><div className="flex items-center gap-3"><Building2 size={19} className="text-rose-600"/><div><p className="font-medium text-gray-600">{trainingDetail.training.account_name}</p><p className="text-sm text-zinc-950/60">{trainingDetail.training.industry_name ?? "-"}</p></div></div><div className="mt-3 space-y-1 border-t border-rose-100 pt-3 text-sm text-zinc-600"><p>PIC: <span className="font-medium text-gray-700">{trainingDetail.training.pic_name ?? "-"}</span></p><p className="break-all">PIC Email: <span className="font-medium text-gray-700">{trainingDetail.training.pic_email ?? "-"}</span></p><p>Trainer: <span className="font-medium text-gray-700">{trainingDetail.training.trainer_name ?? "-"}</span></p></div></div></section>
-                <section className="space-y-3"><h3 className="font-medium text-rose-600">Room</h3><div className="rounded-xl border border-rose-50 bg-neutral-50 p-3"><div className="flex items-center gap-3"><Building2 size={19} className="text-rose-600"/><div><p className="font-medium text-gray-600">{trainingDetail.training.room_name ?? "External / Online"}</p><p className="text-sm text-zinc-950/60">{trainingDetail.training.room_capacity ? `${trainingDetail.training.room_capacity} Capacity` : trainingDetail.training.training_type.includes("ONLINE") ? "Online training" : "Client location"}</p></div></div><p className="mt-3 border-t border-rose-100 pt-3 text-xs text-blue-600">{trainingDetail.training.training_dates?.split(",").map((date) => displayDate(date.trim())).join(", ") ?? "-"}</p></div></section>
-                <section className="space-y-3"><div className="flex items-center gap-2"><FileText size={18} className="text-zinc-600"/><h3 className="font-medium text-gray-600">Request Form</h3></div><div className="space-y-2">{trainingDetail.form.attachments.length ? trainingDetail.form.attachments.map((asset) => <a key={asset.id} href={asset.download_url} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3"><span className="min-w-0"><span className="block truncate text-sm font-medium text-gray-600">{asset.file_name}</span><span className="text-xs font-medium text-rose-600">{(asset.file_size / 1024 / 1024).toFixed(1)} MB</span></span><ExternalLink size={17} className="shrink-0 text-rose-600"/></a>) : <p className="text-sm text-zinc-500">No Request Form attachment</p>}<div className="rounded-xl border border-rose-50 bg-neutral-50 p-3"><p className="font-medium text-gray-600">Request Form: {trainingDetail.form.item.request_form_number}</p></div></div></section>
-              </> : <section className="space-y-3"><h3 className="font-medium text-rose-600">All Participant ({participants.length})</h3><div className="space-y-3">{participants.length ? participants.map((participant) => <div key={participant.id} className="flex items-center gap-3 border-b border-rose-50 pb-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-sm font-medium text-white">{initials(participant.name)}</span><div className="min-w-0"><p className="truncate text-sm font-medium text-gray-600">{participant.name}</p><p className="truncate text-sm text-zinc-950/60">{participant.email ?? "Email unavailable"}</p><p className="truncate text-xs text-zinc-500">{participant.account_name ?? ""}</p></div></div>) : <p className="rounded-xl bg-neutral-50 p-4 text-center text-sm text-zinc-500">No participants added yet.</p>}</div></section>}
-            </div>}
-          </div>
-          <div className="pt-4"><Button className="w-full" rightIcon={<ExternalLink size={16}/>} disabled={!trainingDetail} onClick={() => router.push(`/admin/trainings?trainingId=${encodeURIComponent(selectedTrainingId)}`)}>Go Manage Training</Button></div>
-        </aside>
-      </>}
+            <div className="pt-4">
+              <Button
+                className="w-full"
+                rightIcon="arrow-right"
+                disabled={!trainingDetail}
+                onClick={() => router.push(`/admin/trainings?trainingId=${encodeURIComponent(selectedTrainingId)}`)}
+              >
+                Go Manage Training
+              </Button>
+            </div>
+          </aside>
+        </div>
+      )}
     </AppShell>
   );
 }

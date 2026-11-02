@@ -51,36 +51,89 @@ declare module "react" {
   }
 }
 
+const alignSheet = typeof CSSStyleSheet !== "undefined" ? new CSSStyleSheet() : null;
+if (alignSheet) {
+  try {
+    alignSheet.replaceSync(`
+      :host {
+        position: relative !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        line-height: 0 !important;
+        vertical-align: middle !important;
+      }
+      div {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      svg {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        transform: unset !important;
+      }
+    `);
+  } catch {}
+}
+
+export function applyLordIconShadowStyles(root: ShadowRoot) {
+  if (alignSheet && "adoptedStyleSheets" in root && Array.isArray(root.adoptedStyleSheets)) {
+    if (!root.adoptedStyleSheets.includes(alignSheet)) {
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, alignSheet];
+    }
+  }
+  if (!root.querySelector("style[data-align-fix]")) {
+    const style = document.createElement("style");
+    style.dataset.alignFix = "";
+    style.textContent = `
+      :host {
+        position: relative !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        line-height: 0 !important;
+        vertical-align: middle !important;
+      }
+      div {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      svg {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        transform: unset !important;
+      }
+    `;
+    root.appendChild(style);
+  }
+}
+
 class AlignedLordIconElement extends LordIconElement {
   override connectedCallback() {
     super.connectedCallback();
-    if (this.shadowRoot && !this.shadowRoot.querySelector("style[data-align-fix]")) {
-      const style = document.createElement("style");
-      style.dataset.alignFix = "";
-      style.textContent = `
-        :host {
-          display: inline-flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          line-height: 0 !important;
-          vertical-align: middle !important;
-        }
-        div {
-          width: 100% !important;
-          height: 100% !important;
-          display: flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          position: relative !important;
-        }
-        svg {
-          top: 0 !important;
-          left: 0 !important;
-          width: 100% !important;
-          height: 100% !important;
-        }
-      `;
-      this.shadowRoot.appendChild(style);
+    if (this.shadowRoot) {
+      applyLordIconShadowStyles(this.shadowRoot);
+      this.addEventListener("ready", () => {
+        if (this.shadowRoot) applyLordIconShadowStyles(this.shadowRoot);
+      });
     }
   }
 }
@@ -131,6 +184,7 @@ export const LORD_ICON_REGISTRY = {
   "calendar": "/lord-icons/system/system-outline-364-calendar-dots.json",
   "calendar-dots": "/lord-icons/system/system-outline-364-calendar-dots.json",
   "calendar-check": "/lord-icons/system/system-outline-4286-calendar-check.json",
+  "calendar-circle": "/lord-icons/system/system-outline-973-calendar-circle-plus.json",
   "calendar-circle-plus": "/lord-icons/system/system-outline-973-calendar-circle-plus.json",
   "certificate": "/lord-icons/system/system-outline-4256-badge-check.json",
   "badge-check": "/lord-icons/system/system-outline-4256-badge-check.json",
@@ -345,11 +399,62 @@ export const LordIcon = React.forwardRef<HTMLElement, LordIconProps>(function Lo
   },
   ref
 ) {
+  const innerRef = React.useRef<HTMLElement | null>(null);
+
+  React.useImperativeHandle(ref, () => innerRef.current as HTMLElement);
+
   useEffect(() => {
     registerLordIconElement();
   }, []);
 
   const resolvedSrc = resolveLordIconSrc(src);
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+
+    const alignDom = () => {
+      const root = el.shadowRoot;
+      if (!root) return;
+
+      applyLordIconShadowStyles(root);
+
+      const div = root.querySelector("div");
+      if (div) {
+        div.style.position = "absolute";
+        div.style.top = "0";
+        div.style.left = "0";
+        div.style.width = "100%";
+        div.style.height = "100%";
+        div.style.display = "flex";
+        div.style.alignItems = "center";
+        div.style.justifyContent = "center";
+      }
+
+      const svg = root.querySelector("svg");
+      if (svg) {
+        svg.style.position = "absolute";
+        svg.style.top = "0";
+        svg.style.left = "0";
+        svg.style.width = "100%";
+        svg.style.height = "100%";
+      }
+    };
+
+    alignDom();
+    el.addEventListener("ready", alignDom);
+
+    let observer: MutationObserver | null = null;
+    if (el.shadowRoot) {
+      observer = new MutationObserver(alignDom);
+      observer.observe(el.shadowRoot, { childList: true, subtree: true });
+    }
+
+    return () => {
+      el.removeEventListener("ready", alignDom);
+      observer?.disconnect();
+    };
+  }, [resolvedSrc]);
 
   // Compute colors parameter
   let computedColors = colors;
@@ -379,6 +484,7 @@ export const LordIcon = React.forwardRef<HTMLElement, LordIconProps>(function Lo
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
+    position: "relative",
     lineHeight: 0,
     verticalAlign: "middle",
     flexShrink: 0,
@@ -387,7 +493,7 @@ export const LordIcon = React.forwardRef<HTMLElement, LordIconProps>(function Lo
 
   return (
     <lord-icon
-      ref={ref as unknown as React.Ref<HTMLElement>}
+      ref={innerRef}
       src={resolvedSrc}
       trigger={trigger}
       colors={computedColors}
