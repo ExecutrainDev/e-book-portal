@@ -37,7 +37,7 @@ services:
   api-gateway:
     image: ${GATEWAY_IMAGE:-mis-api-gateway:prod}
     build:
-      context: .
+      context: ../
       dockerfile: gateway/Dockerfile
     environment:
       NODE_ENV: production
