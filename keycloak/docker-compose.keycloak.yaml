@@ -36,7 +36,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD:?Set Keycloak bootstrap admin password}
     command: ["start", "--import-realm"]
     volumes:
-      - ./keycloak/realm:/opt/keycloak/data/import:ro
+      - ./realm:/opt/keycloak/data/import:ro
     depends_on:
       keycloak-db:
         condition: service_healthy
