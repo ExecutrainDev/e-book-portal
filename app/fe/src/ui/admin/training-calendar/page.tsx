@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Building2, CalendarDays, ExternalLink, FileText, Search, Users } from "lucide-react";
+import { AlertTriangle, BookOpen, Building2, CalendarDays, ExternalLink, FileText, Search, Users } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useApi } from "@/hooks/use-api";
 import { Badge } from "@mis/ui/badge";
@@ -44,7 +44,8 @@ type TrainerBooking = {
   reason: string;
   detailBooking: string;
 };
-type CalendarResponse = { items: CalendarClass[]; trainerBookings: TrainerBooking[] };
+type TrainerUnavailableDate = { id: string; date: string; trainerId: string; trainerName: string; reason: string };
+type CalendarResponse = { items: CalendarClass[]; trainerBookings: TrainerBooking[]; unavailableDates: TrainerUnavailableDate[] };
 type RoomOption = { id: string; name: string; capacity: number };
 type TrainerOption = { id: string; name: string; specialization: string };
 type Participant = { id: string; name: string; email: string | null; account_name: string | null };
@@ -120,7 +121,7 @@ export default function TrainingCalendarPage() {
   const api = useApi();
   const router = useRouter();
   const [month, setMonth] = useState(() => new Date());
-  const [calendar, setCalendar] = useState<CalendarResponse>({ items: [], trainerBookings: [] });
+  const [calendar, setCalendar] = useState<CalendarResponse>({ items: [], trainerBookings: [], unavailableDates: [] });
   const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [trainers, setTrainers] = useState<TrainerOption[]>([]);
   const [search, setSearch] = useState("");
@@ -151,7 +152,7 @@ export default function TrainingCalendarPage() {
       setCalendar(await api<CalendarResponse>(`/api/v1/internal/request-form-review/trainings/calendar?${query}`));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load the Training Calendar.");
-      setCalendar({ items: [], trainerBookings: [] });
+      setCalendar({ items: [], trainerBookings: [], unavailableDates: [] });
     } finally {
       setLoading(false);
     }
@@ -209,6 +210,14 @@ export default function TrainingCalendarPage() {
     if (search.trim() || roomId !== "ALL" || trainingType !== "ALL") return [];
     return calendar.trainerBookings.filter((booking) => trainerId === "ALL" || booking.trainerId === trainerId);
   }, [calendar.trainerBookings, search, roomId, trainerId, trainingType]);
+  const filteredTrainerUnavailableDates = useMemo(() => {
+    if (roomId !== "ALL" || trainingType !== "ALL") return [];
+    const normalizedSearch = search.trim().toLocaleLowerCase();
+    return calendar.unavailableDates.filter((item) =>
+      (trainerId === "ALL" || item.trainerId === trainerId) &&
+      (!normalizedSearch || `${item.trainerName} ${item.reason}`.toLocaleLowerCase().includes(normalizedSearch)),
+    );
+  }, [calendar.unavailableDates, roomId, search, trainerId, trainingType]);
   const classesByDate = useMemo(() => {
     const grouped = new Map<string, CalendarClass[]>();
     for (const item of filteredClasses) {
@@ -222,6 +231,11 @@ export default function TrainingCalendarPage() {
     for (const item of filteredTrainerBookings) grouped.set(item.date, [...(grouped.get(item.date) ?? []), item]);
     return grouped;
   }, [filteredTrainerBookings]);
+  const trainerUnavailableDatesByDate = useMemo(() => {
+    const grouped = new Map<string, TrainerUnavailableDate[]>();
+    for (const item of filteredTrainerUnavailableDates) grouped.set(item.date, [...(grouped.get(item.date) ?? []), item]);
+    return grouped;
+  }, [filteredTrainerUnavailableDates]);
 
   function changeMonth(offset: number) {
     setActivePopover("");
@@ -287,6 +301,16 @@ export default function TrainingCalendarPage() {
     );
   }
 
+  function renderTrainerUnavailableDate(item: TrainerUnavailableDate) {
+    const popoverKey = `unavailable:${item.id}`;
+    return <div key={item.id} className="group/event relative w-full">
+      <button type="button" aria-expanded={activePopover === popoverKey} onClick={() => setActivePopover((current) => current === popoverKey ? "" : popoverKey)} className="flex w-full items-center gap-1 truncate rounded-full border border-red-500 bg-red-500/10 px-2.5 py-1 text-left text-xs text-red-600" title={`Trainer unavailable: ${item.trainerName}`}><AlertTriangle size={13} className="shrink-0"/><span className="truncate">Unavailable: {item.trainerName}</span></button>
+      <div className={`invisible absolute left-0 top-full z-30 mt-1 w-64 translate-y-1 opacity-0 transition-all group-hover/event:visible group-hover/event:translate-y-0 group-hover/event:opacity-100 group-focus-within/event:visible group-focus-within/event:translate-y-0 group-focus-within/event:opacity-100 ${activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""}`}>
+        <div className="flex flex-col gap-2 rounded-xl border border-rose-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]"><p className="flex items-center gap-1 text-xs text-red-500"><AlertTriangle size={16}/>Trainer marked unavailable</p><p className="text-sm font-medium text-gray-600">{item.trainerName}</p><p className="rounded-[20px] border border-red-500 bg-red-500/10 px-3 py-2.5 text-xs text-zinc-950/60">{item.reason}</p><p className="text-[11px] text-zinc-500">Admin cannot assign this Trainer on this date.</p></div>
+      </div>
+    </div>;
+  }
+
   return (
     <AppShell title="Training | Training Calendar">
       <section className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5">
@@ -325,12 +349,14 @@ export default function TrainingCalendarPage() {
                   const isToday = key === today;
                   const classes = classesByDate.get(key) ?? [];
                   const bookings = trainerBookingsByDate.get(key) ?? [];
+                  const unavailableDates = trainerUnavailableDatesByDate.get(key) ?? [];
                   return (
                     <div key={key} className={`relative min-h-32 rounded-[20px] border p-2.5 shadow-[0px_2px_4px_0px_rgba(0,0,0,0.05)] ${isToday ? "border-rose-600 bg-gradient-to-b from-neutral-50 to-red-100" : "border-zinc-950/20 bg-neutral-50"} ${currentMonth ? "" : "opacity-40"}`}>
                       <div className="mb-2 flex h-4 items-center justify-between text-sm font-medium text-neutral-800"><span>{day.getDate()}</span>{isToday && <span className="text-xs">Today</span>}</div>
                       <div className="flex flex-col gap-1">
                         {classes.map(renderClassEvent)}
                         {bookings.map(renderTrainerBooking)}
+                        {unavailableDates.map(renderTrainerUnavailableDate)}
                       </div>
                     </div>
                   );

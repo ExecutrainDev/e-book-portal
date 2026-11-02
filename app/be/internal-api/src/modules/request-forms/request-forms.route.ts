@@ -5,7 +5,7 @@ import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES, type ActiveRoleAuthContext } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
-import { Account, Attendance, BookingRoom, Certificate, Course, CourseCategory, Evaluation, Industry, InvoiceDetail, Participant, Quotation, QuotationOrder, RequestForm, RequestFormAttachment, RequestFormCourse, RequestFormNumberSequence, RequestFormSession, Room, RoomReservation, SalesAccountAssignment, SessionTrainerAssignment, StudentMasterProfile, Training, TrainingSession, TrainingTrainerAssignment, TrainerBooking, TrainerProfile } from "../../database/models";
+import { Account, Attendance, BookingRoom, Certificate, Course, CourseCategory, Evaluation, Industry, InvoiceDetail, Participant, Quotation, QuotationOrder, RequestForm, RequestFormAttachment, RequestFormCourse, RequestFormNumberSequence, RequestFormSession, Room, RoomReservation, SalesAccountAssignment, SessionTrainerAssignment, StudentMasterProfile, Training, TrainingSession, TrainingTrainerAssignment, TrainerBooking, TrainerProfile, TrainerUnavailableDate } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
@@ -223,6 +223,12 @@ async function trainerScheduleConflicts(trainerId: string, dates: string[], star
     bookings: standaloneBookings.map((booking) => ({ date: String(booking.booking_date).slice(0, 10), reason: booking.reason === "OTHERS" ? booking.detail_booking : booking.reason, detail: booking.detail_booking })),
   };
 }
+
+async function trainerUnavailableConflicts(trainerId: string, dates: string[], transaction?: Transaction) {
+  if (!dates.length) return [];
+  return TrainerUnavailableDate.findAll({ where: { trainer_profile_id: trainerId, unavailable_date: { [Op.in]: dates } }, order: [["unavailable_date", "ASC"]], ...(transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {}) });
+}
+const displayDate = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
 async function roomScheduleConflicts(roomId: string, dates: string[], startTime: string, endTime: string, transaction?: Transaction) {
   const sessions = await sessionsOnDates(dates, transaction);
@@ -534,7 +540,7 @@ requestFormReviewRouter.get("/trainings/calendar", authorizeCapability("REQUEST_
     throw new AppError(400, "Choose a valid calendar date range no longer than 42 days.");
   }
 
-  const [sessionRows, trainerBookings] = await Promise.all([
+  const [sessionRows, trainerBookings, unavailableDates] = await Promise.all([
     TrainingSession.findAll({
       where: { starts_at: { [Op.gte]: start, [Op.lt]: end } },
       order: [["starts_at", "ASC"], ["session_number", "ASC"]],
@@ -553,11 +559,12 @@ requestFormReviewRouter.get("/trainings/calendar", authorizeCapability("REQUEST_
       ],
     }),
     TrainerBooking.findAll({ where: { booking_date: { [Op.between]: [startDate, endDate] }, status: "BOOKED" }, order: [["booking_date", "ASC"]], raw: true }),
+    TrainerUnavailableDate.findAll({ where: { unavailable_date: { [Op.between]: [startDate, endDate] } }, order: [["unavailable_date", "ASC"]], raw: true }),
   ]);
 
   const sessionIds = sessionRows.map((session) => session.id);
   const trainingIds = [...new Set(sessionRows.map((session) => session.training_id))];
-  const trainerIds = [...new Set(trainerBookings.map((booking) => booking.trainer_profile_id))];
+  const trainerIds = [...new Set([...trainerBookings.map((booking) => booking.trainer_profile_id), ...unavailableDates.map((item) => item.trainer_profile_id)])];
   const [trainingAssignments, sessionAssignments, participantCounts, bookedTrainerProfiles] = await Promise.all([
     trainingIds.length ? TrainingTrainerAssignment.findAll({ where: { training_id: { [Op.in]: trainingIds }, ended_at: null }, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["id", "name", "email", "specialization"], required: true }] }) : Promise.resolve([]),
     sessionIds.length ? SessionTrainerAssignment.findAll({ where: { session_id: { [Op.in]: sessionIds }, ended_at: null }, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["id", "name", "email", "specialization"], required: true }] }) : Promise.resolve([]),
@@ -613,7 +620,11 @@ requestFormReviewRouter.get("/trainings/calendar", authorizeCapability("REQUEST_
       detailBooking: booking.detail_booking,
     };
   });
-  return res.json({ items, trainerBookings: standaloneTrainerBookings });
+  const standaloneUnavailableDates = unavailableDates.map((item) => {
+    const profile = profileById.get(item.trainer_profile_id);
+    return { id: item.id, date: String(item.unavailable_date).slice(0, 10), trainerId: item.trainer_profile_id, trainerName: profile?.name ?? profile?.email ?? "Trainer", reason: item.reason };
+  });
+  return res.json({ items, trainerBookings: standaloneTrainerBookings, unavailableDates: standaloneUnavailableDates });
 }));
 
 requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
@@ -791,8 +802,16 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
   if (form.courses.length !== 1) throw new AppError(409, "Approval requires exactly one Course in the Request Form");
   const dates = (form.courses[0].sessions as Array<{ date: string }>).map((session) => String(session.date).slice(0, 10));
   const trainerProfiles = await TrainerProfile.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "name", "email", "status", "rating"], order: [["name", "ASC"]], raw: true });
-  const bookings = trainerProfiles.length ? await TrainerBooking.findAll({ where: { trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) }, booking_date: { [Op.in]: dates }, status: "BOOKED" }, attributes: ["id", "trainer_profile_id", "booking_date", "reason", "detail_booking"], order: [["booking_date", "ASC"]], raw: true }) : [];
-  const trainers = trainerProfiles.map((trainer) => ({ ...trainer, name: trainer.name ?? trainer.email, booking_conflicts: bookings.filter((booking) => booking.trainer_profile_id === trainer.id).map((booking) => ({ id: booking.id, date: String(booking.booking_date).slice(0, 10), reason: booking.reason, detail_booking: booking.detail_booking })) }));
+  const [bookings, unavailableDates] = trainerProfiles.length ? await Promise.all([
+    TrainerBooking.findAll({ where: { trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) }, booking_date: { [Op.in]: dates }, status: "BOOKED" }, attributes: ["id", "trainer_profile_id", "booking_date", "reason", "detail_booking"], order: [["booking_date", "ASC"]], raw: true }),
+    TrainerUnavailableDate.findAll({ where: { trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) }, unavailable_date: { [Op.in]: dates } }, attributes: ["id", "trainer_profile_id", "unavailable_date", "reason"], order: [["unavailable_date", "ASC"]], raw: true }),
+  ]) : [[], []];
+  const trainers = trainerProfiles.map((trainer) => ({
+    ...trainer,
+    name: trainer.name ?? trainer.email,
+    booking_conflicts: bookings.filter((booking) => booking.trainer_profile_id === trainer.id).map((booking) => ({ id: booking.id, date: String(booking.booking_date).slice(0, 10), reason: booking.reason, detail_booking: booking.detail_booking })),
+    unavailable_conflicts: unavailableDates.filter((item) => item.trainer_profile_id === trainer.id).map((item) => ({ id: item.id, date: String(item.unavailable_date).slice(0, 10), reason: item.reason })),
+  }));
   const needsRoom = form.courses[0].location_type === "INTERNAL";
   const rooms = needsRoom ? await Room.findAll({ where: { status: "ACTIVE", capacity: { [Op.gte]: Number(form.courses[0].amount_student) } }, attributes: ["id", "room_code", "name", "capacity", "facilities"], order: [["name", "ASC"]], raw: true }) : [];
   return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates });
@@ -820,6 +839,8 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     if (!availableRoom) throw new AppError(409, "The selected Room is inactive or too small for the expected participant count.");
   }
   for (const date of dates) {
+    const unavailable = await trainerUnavailableConflicts(trainerId, [date]);
+    if (unavailable.length) throw new AppError(409, `The selected Trainer is marked unavailable on ${displayDate(date)}: ${unavailable[0].reason}`);
     const trainerConflicts = await trainerScheduleConflicts(trainerId, [date], startTime, endTime);
     if (trainerConflicts.classes.length || trainerConflicts.bookings.length) throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
     if (roomId) {
@@ -835,6 +856,8 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     const lockedRoom = roomId ? await Room.findByPk(roomId, { transaction, lock: transaction.LOCK.UPDATE }) : null;
     if (roomId && (!lockedRoom || lockedRoom.status !== "ACTIVE" || Number(lockedRoom.capacity) < Number(course.amount_student))) throw new AppError(409, "The selected Room is no longer active or has insufficient capacity.");
     for (const date of dates) {
+      const unavailable = await trainerUnavailableConflicts(trainerId, [date], transaction);
+      if (unavailable.length) throw new AppError(409, `The selected Trainer is marked unavailable on ${displayDate(date)}: ${unavailable[0].reason}`);
       const trainerConflicts = await trainerScheduleConflicts(trainerId, [date], startTime, endTime, transaction);
       if (trainerConflicts.classes.length || trainerConflicts.bookings.length) throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
       if (roomId) {
