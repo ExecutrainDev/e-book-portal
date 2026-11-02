@@ -12,7 +12,6 @@ export type DropdownSelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 
   label?: ReactNode;
   placeholder?: string;
   leftIcon?: DropdownProps["leftIcon"];
-  rightIcon?: DropdownProps["leftIcon"];
   onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
 };
 
@@ -30,7 +29,6 @@ export function DropdownSelect({
   name,
   placeholder = "Select option",
   leftIcon,
-  rightIcon,
   ...attributes
 }: DropdownSelectProps) {
   const options: DropdownOption<string>[] = Children.toArray(children).flatMap((child) => {
@@ -57,7 +55,6 @@ export function DropdownSelect({
       disabled={disabled}
       name={name}
       leftIcon={leftIcon}
-      rightIcon={rightIcon}
       containerClassName={containerClassName}
       className={sizingClasses}
     />
