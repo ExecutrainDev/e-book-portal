@@ -68,7 +68,7 @@ services:
     # (layer cache Docker membuat build kedua cepat).
     image: ${INTERNAL_API_IMAGE:-mis-internal-api:prod}
     build:
-      context: .
+      context: ../
       dockerfile: app/be/internal-api/Dockerfile
     environment:
       <<: *internal-api-environment

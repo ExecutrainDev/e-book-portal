@@ -19,7 +19,7 @@ services:
   migrate-internal:
     image: ${INTERNAL_API_IMAGE:-mis-internal-api:prod}
     build: &internal-api-build
-      context: .
+      context: ../../..
       dockerfile: app/be/internal-api/Dockerfile
     profiles: ["migration"]
     environment: &internal-api-environment

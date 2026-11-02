@@ -2,7 +2,7 @@ services:
   frontend:
     image: ${INTERNAL_FRONTEND_IMAGE:-mis-internal-frontend:prod}
     build:
-      context: .
+      context: ../..
       dockerfile: app/fe/Dockerfile
       args:
         NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_SCHEME:-https}://${API_DOMAIN:?Set API_DOMAIN}

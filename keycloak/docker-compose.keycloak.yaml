@@ -19,7 +19,7 @@ services:
   keycloak:
     image: ${KEYCLOAK_IMAGE:-mis-keycloak-st01:26.7.3}
     build:
-      context: .
+      context: ../
       dockerfile: keycloak/Dockerfile
     environment:
       KC_DB: postgres
