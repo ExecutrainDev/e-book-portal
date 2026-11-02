@@ -5,7 +5,7 @@ import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES, type ActiveRoleAuthContext } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
-import { Account, Attendance, BookingRoom, Certificate, Course, Evaluation, Industry, InvoiceDetail, Participant, Quotation, QuotationOrder, RequestForm, RequestFormAttachment, RequestFormCourse, RequestFormNumberSequence, RequestFormSession, Room, RoomReservation, SalesAccountAssignment, SessionTrainerAssignment, StudentMasterProfile, Training, TrainingSession, TrainingTrainerAssignment, TrainerBooking, TrainerProfile } from "../../database/models";
+import { Account, Attendance, BookingRoom, Certificate, Course, CourseCategory, Evaluation, Industry, InvoiceDetail, Participant, Quotation, QuotationOrder, RequestForm, RequestFormAttachment, RequestFormCourse, RequestFormNumberSequence, RequestFormSession, Room, RoomReservation, SalesAccountAssignment, SessionTrainerAssignment, StudentMasterProfile, Training, TrainingSession, TrainingTrainerAssignment, TrainerBooking, TrainerProfile } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
@@ -525,6 +525,97 @@ requestFormsRouter.delete("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACT
 }));
 
 requestFormReviewRouter.use(authorizeActiveRole(ROLES.ADMIN));
+requestFormReviewRouter.get("/trainings/calendar", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+  const startDate = req.query.startDate;
+  const endDate = req.query.endDate;
+  const start = validDate(startDate) ? new Date(`${startDate}T00:00:00+07:00`) : null;
+  const end = validDate(endDate) ? new Date(new Date(`${endDate}T00:00:00+07:00`).getTime() + 86_400_000) : null;
+  if (!start || !end || end <= start || end.getTime() - start.getTime() > 42 * 86_400_000) {
+    throw new AppError(400, "Choose a valid calendar date range no longer than 42 days.");
+  }
+
+  const [sessionRows, trainerBookings] = await Promise.all([
+    TrainingSession.findAll({
+      where: { starts_at: { [Op.gte]: start, [Op.lt]: end } },
+      order: [["starts_at", "ASC"], ["session_number", "ASC"]],
+      include: [{
+        model: Training,
+        as: "training",
+        attributes: ["id", "name", "training_type", "expected_students", "status", "request_form_id", "course_id"],
+        where: { status: { [Op.in]: ["SCHEDULED", "ONGOING", "COMPLETED"] } },
+        required: true,
+        include: [
+          { model: Course, as: "course", attributes: ["id", "name"], required: true, include: [{ model: CourseCategory, as: "category", attributes: ["id", "name"], required: true }] },
+          { model: RequestForm, as: "requestForm", attributes: ["request_form_number", "training_title"], required: true },
+        ],
+      },
+        { model: BookingRoom, as: "roomBookings", attributes: ["room_id", "start_time", "end_time"], required: false, include: [{ model: Room, as: "room", attributes: ["id", "name", "capacity"], required: false }] },
+      ],
+    }),
+    TrainerBooking.findAll({ where: { booking_date: { [Op.between]: [startDate, endDate] }, status: "BOOKED" }, order: [["booking_date", "ASC"]], raw: true }),
+  ]);
+
+  const sessionIds = sessionRows.map((session) => session.id);
+  const trainingIds = [...new Set(sessionRows.map((session) => session.training_id))];
+  const trainerIds = [...new Set(trainerBookings.map((booking) => booking.trainer_profile_id))];
+  const [trainingAssignments, sessionAssignments, participantCounts, bookedTrainerProfiles] = await Promise.all([
+    trainingIds.length ? TrainingTrainerAssignment.findAll({ where: { training_id: { [Op.in]: trainingIds }, ended_at: null }, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["id", "name", "email", "specialization"], required: true }] }) : Promise.resolve([]),
+    sessionIds.length ? SessionTrainerAssignment.findAll({ where: { session_id: { [Op.in]: sessionIds }, ended_at: null }, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["id", "name", "email", "specialization"], required: true }] }) : Promise.resolve([]),
+    trainingIds.length ? Participant.findAll({ attributes: ["training_id", [sequelize.fn("COUNT", sequelize.col("id")), "count"]], where: { training_id: { [Op.in]: trainingIds } }, group: ["training_id"], raw: true }) as unknown as Promise<Array<{ training_id: string; count: string | number }>> : Promise.resolve([]),
+    trainerIds.length ? TrainerProfile.findAll({ where: { id: { [Op.in]: trainerIds } }, attributes: ["id", "name", "email", "specialization"] }) : Promise.resolve([]),
+  ]);
+
+  const trainerFor = (row: TrainingSession) => {
+    const direct = trainingAssignments.filter((assignment) => assignment.training_id === row.training_id).map((assignment) => assignment.get("trainerProfile") as TrainerProfile);
+    const assignedToSession = sessionAssignments.filter((assignment) => assignment.session_id === row.id).map((assignment) => assignment.get("trainerProfile") as TrainerProfile);
+    return [...new Map([...direct, ...assignedToSession].map((profile) => [profile.id, { id: profile.id, name: profile.name ?? profile.email ?? "Trainer", specialization: profile.specialization }])).values()];
+  };
+  const countByTraining = new Map(participantCounts.map((entry) => [entry.training_id, Number(entry.count)]));
+  const items = sessionRows.map((session) => {
+    const training = session.get("training") as Training;
+    const course = training.get("course") as Course;
+    const category = course.get("category") as CourseCategory;
+    const requestForm = training.get("requestForm") as RequestForm;
+    const roomBooking = (session.get("roomBookings") as BookingRoom[]).find(Boolean);
+    const room = roomBooking?.get("room") as Room | undefined;
+    return {
+      sessionId: session.id,
+      sessionNumber: session.session_number,
+      startsAt: session.starts_at,
+      endsAt: session.ends_at,
+      classLocation: session.class_location,
+      trainingId: training.id,
+      title: training.name,
+      trainingType: training.training_type,
+      status: training.status,
+      expectedStudents: training.expected_students,
+      participantCount: countByTraining.get(training.id) ?? 0,
+      requestFormNumber: requestForm.request_form_number,
+      courseName: course.name,
+      categoryId: category.id,
+      categoryName: category.name,
+      room: room ? { id: room.id, name: room.name, capacity: room.capacity } : null,
+      roomStartTime: roomBooking?.start_time ?? null,
+      roomEndTime: roomBooking?.end_time ?? null,
+      trainers: trainerFor(session),
+    };
+  });
+  const profileById = new Map(bookedTrainerProfiles.map((profile) => [profile.id, profile]));
+  const standaloneTrainerBookings = trainerBookings.map((booking) => {
+    const profile = profileById.get(booking.trainer_profile_id);
+    return {
+      id: booking.id,
+      date: String(booking.booking_date).slice(0, 10),
+      trainerId: booking.trainer_profile_id,
+      trainerName: profile?.name ?? profile?.email ?? "Trainer",
+      specialization: profile?.specialization ?? "",
+      reason: booking.reason === "OTHERS" ? booking.reason_detail ?? "Others" : String(booking.reason).toLowerCase().replace(/^./, (letter) => letter.toUpperCase()),
+      detailBooking: booking.detail_booking,
+    };
+  });
+  return res.json({ items, trainerBookings: standaloneTrainerBookings });
+}));
+
 requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
   const training = await Training.findByPk(req.params.id, { include: [
     { model: RequestForm, as: "requestForm", required: true },

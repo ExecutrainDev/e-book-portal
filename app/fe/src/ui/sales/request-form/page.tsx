@@ -17,6 +17,7 @@ import { Pagination } from "@mis/ui/pagination";
 import { RadioButton } from "@mis/ui/radio-button";
 import { useToast } from "@mis/ui/toast";
 import { useApi } from "@/hooks/use-api";
+import { formatDate } from "@/lib/date-format";
 import { WithdrawConfirmation } from "./dialog/withdraw-confirmation";
 
 type Account = { id: string; name: string };
@@ -117,28 +118,7 @@ const deliveryTypeLabel = (type: string) =>
 function formatSessionDates(dates: string[]) {
   const sorted = [...new Set(dates.filter(Boolean))].sort();
   if (!sorted.length) return "-";
-  const groups = new Map<string, number[]>();
-  for (const value of sorted) {
-    const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-    const key = `${year}-${String(month).padStart(2, "0")}`;
-    groups.set(key, [...(groups.get(key) ?? []), day]);
-  }
-  const years = new Set([...groups.keys()].map((key) => key.slice(0, 4)));
-  const formatted = [...groups.entries()].map(([key, days]) => {
-    const [year, month] = key.split("-").map(Number);
-    const chunks: string[] = [];
-    for (let index = 0; index < days.length; ) {
-      let end = index;
-      while (end + 1 < days.length && days[end + 1] === days[end] + 1) end += 1;
-      chunks.push(end > index ? `${days[index]}–${days[end]}` : String(days[index]));
-      index = end + 1;
-    }
-    const monthName = new Intl.DateTimeFormat("id-ID", { month: "long" }).format(
-      new Date(year, month - 1, 1),
-    );
-    return `${chunks.join(", ")} ${monthName}${years.size > 1 ? ` ${year}` : ""}`;
-  });
-  return `${formatted.join(", ")}${years.size === 1 ? ` ${[...years][0]}` : ""}`;
+  return sorted.map(formatDate).join(", ");
 }
 
 function QuotationPreviewCard({

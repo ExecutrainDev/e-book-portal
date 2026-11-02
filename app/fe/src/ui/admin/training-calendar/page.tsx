@@ -1,0 +1,369 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { BookOpen, Building2, CalendarDays, ExternalLink, FileText, Search, Users } from "lucide-react";
+import { AppShell } from "@/components/layout/app-shell";
+import { useApi } from "@/hooks/use-api";
+import { Badge } from "@mis/ui/badge";
+import { Button } from "@mis/ui/button";
+import { DropdownSelect } from "@mis/ui/dropdown-select";
+import { IconButton } from "@mis/ui/icon-button";
+import { Input } from "@mis/ui/input";
+import { LordIcon } from "@mis/ui/lord-icon";
+import { formatDate } from "@/lib/date-format";
+
+type CalendarTrainer = { id: string; name: string; specialization: string };
+type CalendarClass = {
+  sessionId: string;
+  sessionNumber: number;
+  startsAt: string;
+  endsAt: string;
+  classLocation: string | null;
+  trainingId: string;
+  title: string;
+  trainingType: "PUBLIC" | "PRIVATE" | "INHOUSE" | "ONLINE_PUBLIC" | "ONLINE_PRIVATE";
+  status: string;
+  expectedStudents: number | null;
+  participantCount: number;
+  requestFormNumber: string;
+  courseName: string;
+  categoryId: string;
+  categoryName: string;
+  room: { id: string; name: string; capacity: number } | null;
+  roomStartTime: string | null;
+  roomEndTime: string | null;
+  trainers: CalendarTrainer[];
+};
+type TrainerBooking = {
+  id: string;
+  date: string;
+  trainerId: string;
+  trainerName: string;
+  specialization: string;
+  reason: string;
+  detailBooking: string;
+};
+type CalendarResponse = { items: CalendarClass[]; trainerBookings: TrainerBooking[] };
+type RoomOption = { id: string; name: string; capacity: number };
+type TrainerOption = { id: string; name: string; specialization: string };
+type Participant = { id: string; name: string; email: string | null; account_name: string | null };
+type TrainingDetail = {
+  training: {
+    id: string;
+    name: string;
+    course_name: string;
+    training_type: string;
+    expected_students: number | null;
+    account_name: string;
+    industry_name: string | null;
+    pic_name: string | null;
+    pic_email: string | null;
+    trainer_name: string | null;
+    room_name: string | null;
+    room_capacity: number | null;
+    training_dates: string | null;
+    base_fee: number | string | null;
+    request_form_id: string;
+  };
+  form: {
+    item: { request_form_number: string };
+    courses: Array<Record<string, unknown>>;
+    attachments: Array<{ id: string; file_name: string; file_size: number; download_url: string }>;
+  };
+  sessions: Array<{ id: string; session_number: number; starts_at: string; ends_at: string }>;
+};
+
+const DAY_MS = 86_400_000;
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const TRAINING_TYPES = [
+  ["PUBLIC", "Public"],
+  ["PRIVATE", "Private"],
+  ["INHOUSE", "Inhouse"],
+  ["ONLINE_PUBLIC", "Online Public"],
+  ["ONLINE_PRIVATE", "Online Private"],
+] as const;
+const TYPE_LABELS = Object.fromEntries(TRAINING_TYPES) as Record<string, string>;
+const CATEGORY_COLORS = [
+  "border-orange-400 text-orange-500",
+  "border-blue-500 text-blue-600",
+  "border-rose-600 text-rose-600",
+  "border-green-500 text-green-600",
+  "border-violet-500 text-violet-600",
+];
+
+function dateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function dateInJakarta(value: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+}
+function timeInJakarta(value: string) {
+  return new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
+}
+function displayDate(key: string) { return formatDate(key); }
+function monthGrid(month: Date) {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const start = new Date(first.getFullYear(), first.getMonth(), 1 - first.getDay());
+  const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  const count = Math.ceil((last.getTime() - start.getTime() + DAY_MS) / (7 * DAY_MS)) * 7;
+  return Array.from({ length: count }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index));
+}
+function initials(value: string) {
+  return value.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "TR";
+}
+function categoryColor(category: string) {
+  const hash = [...category].reduce((value, character) => value + character.charCodeAt(0), 0);
+  return CATEGORY_COLORS[hash % CATEGORY_COLORS.length];
+}
+export default function TrainingCalendarPage() {
+  const api = useApi();
+  const router = useRouter();
+  const [month, setMonth] = useState(() => new Date());
+  const [calendar, setCalendar] = useState<CalendarResponse>({ items: [], trainerBookings: [] });
+  const [rooms, setRooms] = useState<RoomOption[]>([]);
+  const [trainers, setTrainers] = useState<TrainerOption[]>([]);
+  const [search, setSearch] = useState("");
+  const [roomId, setRoomId] = useState("ALL");
+  const [trainerId, setTrainerId] = useState("ALL");
+  const [trainingType, setTrainingType] = useState("ALL");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [activePopover, setActivePopover] = useState("");
+  const [selectedTrainingId, setSelectedTrainingId] = useState("");
+  const [trainingDetail, setTrainingDetail] = useState<TrainingDetail | null>(null);
+  const [participants, setParticipants] = useState<Participant[]>([]);
+  const [detailTab, setDetailTab] = useState<"FORM" | "PARTICIPANT">("FORM");
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
+
+  const days = useMemo(() => monthGrid(month), [month]);
+  const rangeStart = dateKey(days[0]);
+  const rangeEnd = dateKey(days[days.length - 1]);
+  const monthLabel = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(month);
+  const today = dateKey(new Date());
+
+  const loadCalendar = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const query = new URLSearchParams({ startDate: rangeStart, endDate: rangeEnd });
+      setCalendar(await api<CalendarResponse>(`/api/v1/internal/request-form-review/trainings/calendar?${query}`));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load the Training Calendar.");
+      setCalendar({ items: [], trainerBookings: [] });
+    } finally {
+      setLoading(false);
+    }
+  }, [api, rangeStart, rangeEnd]);
+
+  useEffect(() => { void loadCalendar(); }, [loadCalendar]);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      api<{ items: RoomOption[] }>("/api/v1/internal/rooms?page=1&pageSize=100&status=ALL"),
+      api<{ items: TrainerOption[] }>("/api/v1/internal/trainers?page=1&pageSize=100&status=ALL"),
+    ]).then(([roomResult, trainerResult]) => {
+      if (!active) return;
+      setRooms(roomResult.items);
+      setTrainers(trainerResult.items.map((trainer) => ({ ...trainer, name: trainer.name || "Trainer" })));
+    }).catch(() => {
+      // Calendar events still show if a filter list cannot be loaded.
+    });
+    return () => { active = false; };
+  }, [api]);
+
+  async function openTrainingDetails(trainingId: string) {
+    setSelectedTrainingId(trainingId);
+    setTrainingDetail(null);
+    setParticipants([]);
+    setDetailTab("FORM");
+    setDetailError("");
+    setDetailLoading(true);
+    setActivePopover("");
+    try {
+      const [detail, participantResult] = await Promise.all([
+        api<TrainingDetail>(`/api/v1/internal/request-form-review/trainings/${trainingId}/detail`),
+        api<{ items: Participant[] }>(`/api/v1/internal/request-form-review/trainings/${trainingId}/participants`),
+      ]);
+      setTrainingDetail(detail);
+      setParticipants(participantResult.items);
+    } catch (cause) {
+      setDetailError(cause instanceof Error ? cause.message : "Could not load Training details.");
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  const filteredClasses = useMemo(() => {
+    const normalizedSearch = search.trim().toLocaleLowerCase();
+    return calendar.items.filter((item) =>
+      (!normalizedSearch || `${item.title} ${item.courseName}`.toLocaleLowerCase().includes(normalizedSearch)) &&
+      (roomId === "ALL" || item.room?.id === roomId) &&
+      (trainerId === "ALL" || item.trainers.some((trainer) => trainer.id === trainerId)) &&
+      (trainingType === "ALL" || item.trainingType === trainingType),
+    );
+  }, [calendar.items, search, roomId, trainerId, trainingType]);
+  const filteredTrainerBookings = useMemo(() => {
+    if (search.trim() || roomId !== "ALL" || trainingType !== "ALL") return [];
+    return calendar.trainerBookings.filter((booking) => trainerId === "ALL" || booking.trainerId === trainerId);
+  }, [calendar.trainerBookings, search, roomId, trainerId, trainingType]);
+  const classesByDate = useMemo(() => {
+    const grouped = new Map<string, CalendarClass[]>();
+    for (const item of filteredClasses) {
+      const key = dateInJakarta(item.startsAt);
+      grouped.set(key, [...(grouped.get(key) ?? []), item]);
+    }
+    return grouped;
+  }, [filteredClasses]);
+  const trainerBookingsByDate = useMemo(() => {
+    const grouped = new Map<string, TrainerBooking[]>();
+    for (const item of filteredTrainerBookings) grouped.set(item.date, [...(grouped.get(item.date) ?? []), item]);
+    return grouped;
+  }, [filteredTrainerBookings]);
+
+  function changeMonth(offset: number) {
+    setActivePopover("");
+    setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
+  }
+
+  function renderClassEvent(item: CalendarClass) {
+    const popoverKey = `class:${item.sessionId}`;
+    const color = categoryColor(item.categoryName);
+    const studentCount = item.expectedStudents ?? item.participantCount;
+    return (
+      <div key={item.sessionId} className="group/event relative w-full">
+        <button
+          type="button"
+          aria-expanded={activePopover === popoverKey}
+          onClick={() => setActivePopover((current) => current === popoverKey ? "" : popoverKey)}
+          className={`w-full truncate rounded-full border bg-white px-2.5 py-1 text-left text-xs ${color}`}
+          title={item.title}
+        >{item.title}</button>
+        <div className={`invisible absolute left-0 top-full z-30 mt-1 w-64 translate-y-1 opacity-0 transition-all group-hover/event:visible group-hover/event:translate-y-0 group-hover/event:opacity-100 group-focus-within/event:visible group-focus-within/event:translate-y-0 group-focus-within/event:opacity-100 ${activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""}`}>
+          <div className="flex flex-col items-end gap-3 rounded-xl border border-rose-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
+            <div className="flex w-full flex-col items-start gap-1">
+              <p className="w-full text-sm font-medium text-gray-600">{item.title}</p>
+              <span className={`rounded-full border bg-orange-400/10 px-3 py-1 text-xs font-medium ${color}`}>{item.categoryName}</span>
+            </div>
+            <div className="flex w-full items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-white"><BookOpen size={19}/></span>
+              <div className="min-w-0 flex-1">
+                <Badge variant="neutral">Type: {TYPE_LABELS[item.trainingType] ?? item.trainingType}</Badge>
+                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-rose-600"><Users size={14}/>{studentCount} Students</p>
+                <p className="truncate text-[11px] text-zinc-500">{timeInJakarta(item.startsAt)}–{timeInJakarta(item.endsAt)}</p>
+              </div>
+            </div>
+            <Button size="sm" className="w-full" rightIcon={<ExternalLink size={15}/>} onClick={() => void openTrainingDetails(item.trainingId)}>Training Details</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderTrainerBooking(item: TrainerBooking) {
+    const popoverKey = `trainer:${item.id}`;
+    return (
+      <div key={item.id} className="group/event relative w-full">
+        <button
+          type="button"
+          aria-expanded={activePopover === popoverKey}
+          onClick={() => setActivePopover((current) => current === popoverKey ? "" : popoverKey)}
+          className="flex w-full items-center gap-1 truncate rounded-full border border-rose-600 bg-white px-2.5 py-1 text-left text-xs text-rose-600"
+          title={`Trainer booked: ${item.trainerName}`}
+        ><CalendarDays size={13} className="shrink-0"/><span className="truncate">Trainer Booked: {item.trainerName}</span></button>
+        <div className={`invisible absolute left-0 top-full z-30 mt-1 w-64 translate-y-1 opacity-0 transition-all group-hover/event:visible group-hover/event:translate-y-0 group-hover/event:opacity-100 group-focus-within/event:visible group-focus-within/event:translate-y-0 group-focus-within/event:opacity-100 ${activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""}`}>
+          <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
+            <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-sm font-medium text-white">{initials(item.trainerName)}</span>
+              <span className="min-w-0"><span className="block truncate text-base font-medium text-gray-600">{item.trainerName}</span><span className="block truncate text-sm text-zinc-950/60">{item.specialization}</span></span>
+            </div>
+            <div><p className="mb-1 flex items-center gap-2 text-sm text-zinc-950/60"><LordIcon src="calendar-dots" size={17}/>Reason</p><p className="text-sm font-medium text-gray-600">{item.reason}</p></div>
+            <div><p className="mb-1 flex items-center gap-2 text-sm text-zinc-950/60"><FileText size={16}/>Detail Booked</p><p className="rounded-[20px] border border-blue-500 bg-blue-500/10 px-3 py-2.5 text-xs text-zinc-950/60">{item.detailBooking}</p></div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <AppShell title="Training | Training Calendar">
+      <section className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5">
+        <header className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-3xl font-medium text-gray-600">Training Calendar</h1>
+            <p className="mt-1 text-sm text-zinc-950/60">All approved training will be shown here.</p>
+          </div>
+          <div className="grid w-full gap-3 sm:grid-cols-2 xl:w-auto xl:grid-cols-[15rem_11rem_11rem_11rem]">
+            <Input label="Search Course" placeholder="Example: Data Analytics" leftIcon={<Search size={17}/>} value={search} onChange={(event) => setSearch(event.target.value)} />
+            <DropdownSelect label="Training Room" value={roomId} onChange={(event) => setRoomId(event.target.value)} className="w-full" placeholder="All Rooms"><option value="ALL">All Rooms</option>{rooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</DropdownSelect>
+            <DropdownSelect label="Trainer" value={trainerId} onChange={(event) => setTrainerId(event.target.value)} className="w-full" placeholder="All Trainers"><option value="ALL">All Trainers</option>{trainers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</DropdownSelect>
+            <DropdownSelect label="Class Type" value={trainingType} onChange={(event) => setTrainingType(event.target.value)} className="w-full" placeholder="All Types"><option value="ALL">All Types</option>{TRAINING_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</DropdownSelect>
+          </div>
+        </header>
+
+        <div className="flex flex-col justify-between gap-3 border-b border-rose-50 pb-4 sm:flex-row sm:items-center">
+          <h2 className="flex items-center gap-2 text-base font-medium text-rose-600"><CalendarDays size={19}/>{monthLabel}</h2>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" leftIcon="chevron-left" onClick={() => changeMonth(-1)}>Previous Month</Button>
+            <Button rightIcon="chevron-right" onClick={() => changeMonth(1)}>Next Month</Button>
+          </div>
+        </div>
+
+        {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+        <div className="overflow-x-auto">
+          <div className="min-w-[920px]">
+            <div className="grid grid-cols-7 gap-3 pb-3">
+              {WEEKDAYS.map((day) => <div key={day} className="px-3 text-xs text-zinc-950/60">{day}</div>)}
+            </div>
+            {loading ? <div role="status" className="py-12 text-center text-sm text-zinc-500">Loading Training Calendar...</div> : (
+              <div className="grid grid-cols-7 gap-3">
+                {days.map((day) => {
+                  const key = dateKey(day);
+                  const currentMonth = day.getMonth() === month.getMonth();
+                  const isToday = key === today;
+                  const classes = classesByDate.get(key) ?? [];
+                  const bookings = trainerBookingsByDate.get(key) ?? [];
+                  return (
+                    <div key={key} className={`relative min-h-32 rounded-[20px] border p-2.5 shadow-[0px_2px_4px_0px_rgba(0,0,0,0.05)] ${isToday ? "border-rose-600 bg-gradient-to-b from-neutral-50 to-red-100" : "border-zinc-950/20 bg-neutral-50"} ${currentMonth ? "" : "opacity-40"}`}>
+                      <div className="mb-2 flex h-4 items-center justify-between text-sm font-medium text-neutral-800"><span>{day.getDate()}</span>{isToday && <span className="text-xs">Today</span>}</div>
+                      <div className="flex flex-col gap-1">
+                        {classes.map(renderClassEvent)}
+                        {bookings.map(renderTrainerBooking)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {selectedTrainingId && <>
+        <button type="button" aria-label="Close Training details" className="fixed inset-0 z-40 cursor-default bg-black/25" onClick={() => setSelectedTrainingId("")} />
+        <aside aria-label="Training details" className="fixed inset-y-0 right-0 z-50 flex w-full max-w-96 flex-col justify-between overflow-hidden border-l border-gray-200 bg-white p-6 shadow-2xl">
+          <div className="flex min-h-0 flex-col gap-6">
+            <div className="flex items-start gap-3"><IconButton icon="close" label="Close Training details" onClick={() => setSelectedTrainingId("")}/><div><h2 className="text-2xl font-medium text-gray-600">Manage Training</h2>{trainingDetail && <p className="mt-1 text-xs text-zinc-500">{trainingDetail.training.name}</p>}</div></div>
+            <div className="flex rounded-full border border-rose-600 bg-neutral-50 p-1" role="tablist" aria-label="Training detail sections">
+              <Button role="tab" aria-selected={detailTab === "FORM"} variant={detailTab === "FORM" ? "primary" : "ghost"} size="sm" className="flex-1" leftIcon={<FileText size={14}/>} onClick={() => setDetailTab("FORM")}>Form Details</Button>
+              <Button role="tab" aria-selected={detailTab === "PARTICIPANT"} variant={detailTab === "PARTICIPANT" ? "primary" : "ghost"} size="sm" className="flex-1" leftIcon={<Users size={14}/>} onClick={() => setDetailTab("PARTICIPANT")}>Participant</Button>
+            </div>
+            {detailLoading && <p role="status" className="py-8 text-center text-sm text-zinc-500">Loading Training details...</p>}
+            {detailError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{detailError}</p>}
+            {trainingDetail && !detailLoading && <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
+              <section className="space-y-3"><h3 className="font-medium text-rose-600">Course Detail</h3><div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3"><div className="flex items-center gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-white"><BookOpen size={19}/></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-gray-600">{trainingDetail.training.course_name}</p><p className="flex items-center gap-1 text-xs font-medium text-rose-600"><Users size={14}/>{trainingDetail.training.expected_students ?? participants.length} Students</p></div><Badge variant="neutral">Type: {TYPE_LABELS[trainingDetail.training.training_type] ?? trainingDetail.training.training_type}</Badge></div><div className="border-t border-zinc-950/20"/><p className="font-medium text-gray-600">Base Fee: <span className="text-rose-600">{trainingDetail.training.base_fee == null ? "-" : `Rp ${Number(trainingDetail.training.base_fee).toLocaleString("id-ID")}`}</span></p></div></section>
+              {detailTab === "FORM" ? <>
+                <section className="space-y-3"><h3 className="font-medium text-rose-600">Training Account</h3><div className="rounded-xl border border-rose-50 bg-neutral-50 p-3"><div className="flex items-center gap-3"><Building2 size={19} className="text-rose-600"/><div><p className="font-medium text-gray-600">{trainingDetail.training.account_name}</p><p className="text-sm text-zinc-950/60">{trainingDetail.training.industry_name ?? "-"}</p></div></div><div className="mt-3 space-y-1 border-t border-rose-100 pt-3 text-sm text-zinc-600"><p>PIC: <span className="font-medium text-gray-700">{trainingDetail.training.pic_name ?? "-"}</span></p><p className="break-all">PIC Email: <span className="font-medium text-gray-700">{trainingDetail.training.pic_email ?? "-"}</span></p><p>Trainer: <span className="font-medium text-gray-700">{trainingDetail.training.trainer_name ?? "-"}</span></p></div></div></section>
+                <section className="space-y-3"><h3 className="font-medium text-rose-600">Room</h3><div className="rounded-xl border border-rose-50 bg-neutral-50 p-3"><div className="flex items-center gap-3"><Building2 size={19} className="text-rose-600"/><div><p className="font-medium text-gray-600">{trainingDetail.training.room_name ?? "External / Online"}</p><p className="text-sm text-zinc-950/60">{trainingDetail.training.room_capacity ? `${trainingDetail.training.room_capacity} Capacity` : trainingDetail.training.training_type.includes("ONLINE") ? "Online training" : "Client location"}</p></div></div><p className="mt-3 border-t border-rose-100 pt-3 text-xs text-blue-600">{trainingDetail.training.training_dates?.split(",").map((date) => displayDate(date.trim())).join(", ") ?? "-"}</p></div></section>
+                <section className="space-y-3"><div className="flex items-center gap-2"><FileText size={18} className="text-zinc-600"/><h3 className="font-medium text-gray-600">Request Form</h3></div><div className="space-y-2">{trainingDetail.form.attachments.length ? trainingDetail.form.attachments.map((asset) => <a key={asset.id} href={asset.download_url} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3"><span className="min-w-0"><span className="block truncate text-sm font-medium text-gray-600">{asset.file_name}</span><span className="text-xs font-medium text-rose-600">{(asset.file_size / 1024 / 1024).toFixed(1)} MB</span></span><ExternalLink size={17} className="shrink-0 text-rose-600"/></a>) : <p className="text-sm text-zinc-500">No Request Form attachment</p>}<div className="rounded-xl border border-rose-50 bg-neutral-50 p-3"><p className="font-medium text-gray-600">Request Form: {trainingDetail.form.item.request_form_number}</p></div></div></section>
+              </> : <section className="space-y-3"><h3 className="font-medium text-rose-600">All Participant ({participants.length})</h3><div className="space-y-3">{participants.length ? participants.map((participant) => <div key={participant.id} className="flex items-center gap-3 border-b border-rose-50 pb-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-sm font-medium text-white">{initials(participant.name)}</span><div className="min-w-0"><p className="truncate text-sm font-medium text-gray-600">{participant.name}</p><p className="truncate text-sm text-zinc-950/60">{participant.email ?? "Email unavailable"}</p><p className="truncate text-xs text-zinc-500">{participant.account_name ?? ""}</p></div></div>) : <p className="rounded-xl bg-neutral-50 p-4 text-center text-sm text-zinc-500">No participants added yet.</p>}</div></section>}
+            </div>}
+          </div>
+          <div className="pt-4"><Button className="w-full" rightIcon={<ExternalLink size={16}/>} disabled={!trainingDetail} onClick={() => router.push(`/admin/trainings?trainingId=${encodeURIComponent(selectedTrainingId)}`)}>Go Manage Training</Button></div>
+        </aside>
+      </>}
+    </AppShell>
+  );
+}

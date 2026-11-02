@@ -5,7 +5,7 @@ import { CalendarDays, Star, X } from "lucide-react";
 import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
-import { Input } from "@mis/ui/input";
+import { DateInput } from "@/components/date-input";
 import { Modal } from "@mis/ui/modal";
 import { Textarea } from "@mis/ui/textarea";
 
@@ -84,7 +84,7 @@ export function TrainerBookingDialog({ api, onClose, onBooked }: { api: ApiReque
       </div>
       <Dropdown label="Reason *" required value={reason} onChange={(value) => { setReason(value); if (value !== "OTHERS") setReasonDetail(""); }} placeholder="Pick a Reason" options={[{ value: "MEETING", label: "Meeting" }, { value: "EVENTS", label: "Events" }, { value: "WORKSHOP", label: "Workshop" }, { value: "OTHERS", label: "Others" }]} className="border-rose-600" />
       {reason === "OTHERS" && <Textarea label="Specify Reason *" required value={reasonDetail} onChange={(event) => setReasonDetail(event.target.value)} maxLength={2000} placeholder="Enter the reason for this booking" />}
-      <div><Input label="Date *" required type="date" value={date} onChange={(event) => setDate(event.target.value)} rightIcon={<CalendarDays size={16}/>} hideNativeDateIcon className="border-rose-600 text-rose-600"/><span className="mt-1 block text-xs text-zinc-500">Trainer is reserved for the full day.</span></div>
+      <div><DateInput label="Date *" required value={date} onChange={(event) => setDate(event.target.value)} className="border-rose-600 text-rose-600"/><span className="mt-1 block text-xs text-zinc-500">Trainer is reserved for the full day.</span></div>
       <Textarea label="Detail Booking *" required value={detailBooking} onChange={(event) => setDetailBooking(event.target.value)} maxLength={4000} placeholder="Add booking details" />
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <footer className="flex gap-3"><Button variant="ghost" fullWidth disabled={busy} onClick={onClose}>Cancel</Button><Button fullWidth disabled={busy || loadingOptions || !selectedTrainer || !date || !reason || (reason === "OTHERS" && !reasonDetail.trim()) || !detailBooking.trim()} leftIcon={<CalendarDays size={18}/>} onClick={() => void submit()}>{busy ? "Booking…" : "Book"}</Button></footer>
