@@ -45,7 +45,6 @@ type TrainerBooking = {
 };
 type CalendarResponse = { items: CalendarClass[]; trainerBookings: TrainerBooking[] };
 type RoomOption = { id: string; name: string; capacity: number };
-type CategoryOption = { id: string; name: string };
 type TrainerOption = { id: string; name: string; specialization: string };
 type Participant = { id: string; name: string; email: string | null; account_name: string | null };
 type TrainingDetail = {
@@ -126,11 +125,9 @@ export default function TrainingCalendarPage() {
   const router = useRouter();
   const [month, setMonth] = useState(() => new Date());
   const [calendar, setCalendar] = useState<CalendarResponse>({ items: [], trainerBookings: [] });
-  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [trainers, setTrainers] = useState<TrainerOption[]>([]);
   const [search, setSearch] = useState("");
-  const [categoryId, setCategoryId] = useState("ALL");
   const [roomId, setRoomId] = useState("ALL");
   const [trainerId, setTrainerId] = useState("ALL");
   const [trainingType, setTrainingType] = useState("ALL");
@@ -169,12 +166,10 @@ export default function TrainingCalendarPage() {
   useEffect(() => {
     let active = true;
     void Promise.all([
-      api<{ items: CategoryOption[] }>("/api/v1/internal/course-categories?page=1&pageSize=100"),
       api<{ items: RoomOption[] }>("/api/v1/internal/rooms?page=1&pageSize=100&status=ALL"),
       api<{ items: TrainerOption[] }>("/api/v1/internal/trainers?page=1&pageSize=100&status=ALL"),
-    ]).then(([categoryResult, roomResult, trainerResult]) => {
+    ]).then(([roomResult, trainerResult]) => {
       if (!active) return;
-      setCategories(categoryResult.items);
       setRooms(roomResult.items);
       setTrainers(trainerResult.items.map((trainer) => ({ ...trainer, name: trainer.name || "Trainer" })));
     }).catch(() => {
@@ -209,16 +204,15 @@ export default function TrainingCalendarPage() {
     const normalizedSearch = search.trim().toLocaleLowerCase();
     return calendar.items.filter((item) =>
       (!normalizedSearch || `${item.title} ${item.courseName}`.toLocaleLowerCase().includes(normalizedSearch)) &&
-      (categoryId === "ALL" || item.categoryId === categoryId) &&
       (roomId === "ALL" || item.room?.id === roomId) &&
       (trainerId === "ALL" || item.trainers.some((trainer) => trainer.id === trainerId)) &&
       (trainingType === "ALL" || item.trainingType === trainingType),
     );
-  }, [calendar.items, search, categoryId, roomId, trainerId, trainingType]);
+  }, [calendar.items, search, roomId, trainerId, trainingType]);
   const filteredTrainerBookings = useMemo(() => {
-    if (search.trim() || categoryId !== "ALL" || roomId !== "ALL" || trainingType !== "ALL") return [];
+    if (search.trim() || roomId !== "ALL" || trainingType !== "ALL") return [];
     return calendar.trainerBookings.filter((booking) => trainerId === "ALL" || booking.trainerId === trainerId);
-  }, [calendar.trainerBookings, search, categoryId, roomId, trainerId, trainingType]);
+  }, [calendar.trainerBookings, search, roomId, trainerId, trainingType]);
   const classesByDate = useMemo(() => {
     const grouped = new Map<string, CalendarClass[]>();
     for (const item of filteredClasses) {
@@ -305,9 +299,8 @@ export default function TrainingCalendarPage() {
             <h1 className="text-3xl font-medium text-gray-600">Training Calendar</h1>
             <p className="mt-1 text-sm text-zinc-950/60">All approved training will be shown here.</p>
           </div>
-          <div className="grid w-full gap-3 sm:grid-cols-2 xl:w-auto xl:grid-cols-[15rem_11rem_11rem_11rem_11rem]">
+          <div className="grid w-full gap-3 sm:grid-cols-2 xl:w-auto xl:grid-cols-[15rem_11rem_11rem_11rem]">
             <Input label="Search Course" placeholder="Example: Data Analytics" leftIcon={<Search size={17}/>} value={search} onChange={(event) => setSearch(event.target.value)} />
-            <DropdownSelect label="Course Category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className="w-full" placeholder="All Category"><option value="ALL">All Category</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</DropdownSelect>
             <DropdownSelect label="Training Room" value={roomId} onChange={(event) => setRoomId(event.target.value)} className="w-full" placeholder="All Rooms"><option value="ALL">All Rooms</option>{rooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</DropdownSelect>
             <DropdownSelect label="Trainer" value={trainerId} onChange={(event) => setTrainerId(event.target.value)} className="w-full" placeholder="All Trainers"><option value="ALL">All Trainers</option>{trainers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</DropdownSelect>
             <DropdownSelect label="Class Type" value={trainingType} onChange={(event) => setTrainingType(event.target.value)} className="w-full" placeholder="All Types"><option value="ALL">All Types</option>{TRAINING_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</DropdownSelect>
