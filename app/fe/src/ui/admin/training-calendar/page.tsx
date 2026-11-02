@@ -11,6 +11,7 @@ import { DropdownSelect } from "@mis/ui/dropdown-select";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
+import { formatDate } from "@/lib/date-format";
 
 type CalendarTrainer = { id: string; name: string; specialization: string };
 type CalendarClass = {
@@ -94,18 +95,13 @@ const CATEGORY_COLORS = [
 function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
-function dateAtNoon(key: string) {
-  return new Date(`${key}T12:00:00+07:00`);
-}
 function dateInJakarta(value: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
 }
 function timeInJakarta(value: string) {
   return new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
 }
-function displayDate(key: string, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) {
-  return new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "Asia/Jakarta" }).format(dateAtNoon(key));
-}
+function displayDate(key: string) { return formatDate(key); }
 function monthGrid(month: Date) {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const start = new Date(first.getFullYear(), first.getMonth(), 1 - first.getDay());

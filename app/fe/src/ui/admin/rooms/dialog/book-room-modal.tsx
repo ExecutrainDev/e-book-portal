@@ -6,6 +6,7 @@ import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { Modal } from "@mis/ui/modal";
 import { Textarea } from "@mis/ui/textarea";
+import { formatDate } from "@/lib/date-format";
 import { durationLabel, type RoomOption } from "../check-room-availability-panel";
 
 export type RoomBookingReason = "MEETING" | "EVENTS" | "WORKSHOP" | "OTHERS";
@@ -31,7 +32,7 @@ export function BookRoomModal({
 }) {
   const endTotal = Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3, 5)) + durationMinutes;
   const endTime = `${String(Math.floor(endTotal / 60) % 24).padStart(2, "0")}:${String(endTotal % 60).padStart(2, "0")}`;
-  const dateLabel = new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
+  const dateLabel = formatDate(date);
   const ready = Boolean(reason && detailBooking.trim() && (reason !== "OTHERS" || reasonDetail.trim()));
   return <Modal open onClose={() => { if (!busy) onClose(); }}>
     <div className="flex flex-col gap-6">

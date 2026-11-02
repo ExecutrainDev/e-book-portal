@@ -6,6 +6,7 @@ import { Download, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@mis/ui/button";
 import { useAdminApi } from "@/hooks/use-admin-api";
+import { formatDateTime } from "@/lib/date-format";
 
 type AccessLog = {
   id: string;
@@ -146,7 +147,7 @@ export default function AccessLogsPage() {
             {!loading && result.items.length === 0 && <tr><td className="px-4 py-8 text-center text-zinc-500" colSpan={7}>Tidak ada log untuk filter ini.</td></tr>}
             {result.items.map((row) => (
               <tr key={row.id} className="border-t border-rose-50 text-zinc-700">
-                <td className="whitespace-nowrap px-4 py-3">{new Date(row.occurred_at).toLocaleString("id-ID")}</td>
+                <td className="whitespace-nowrap px-4 py-3">{formatDateTime(row.occurred_at)}</td>
                 <td className="max-w-48 truncate px-4 py-3" title={row.actor_subject ?? "-"}>{row.actor_subject ?? "-"}<span className="block text-xs text-zinc-400">{row.actor_type}{row.active_role ? ` · ${row.active_role}` : ""}</span></td>
                 <td className="px-4 py-3 font-medium">{row.event_type}</td>
                 <td className="max-w-48 truncate px-4 py-3">{row.object_type ?? "-"}{row.object_id ? ` · ${row.object_id}` : ""}</td>
