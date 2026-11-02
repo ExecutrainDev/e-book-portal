@@ -39,7 +39,7 @@ type Detail = {
   attachments: Array<{ id: string; file_name: string; file_size: number; download_url: string }>;
 };
 type ApprovalOptions = {
-  trainers: Array<{ id: string; name: string; email: string | null; status: string; rating: number; booking_conflicts: Array<{ id: string; date: string; reason: string; detail_booking: string }> }>;
+  trainers: Array<{ id: string; name: string; email: string | null; status: string; rating: number; booking_conflicts: Array<{ id: string; date: string; reason: string; detail_booking: string }>; unavailable_conflicts: Array<{ id: string; date: string; reason: string }> }>;
   rooms: Array<{ id: string; room_code: string; name: string; capacity: number; facilities: string | null }>;
   roomRequired: boolean;
   sessions: string[];
@@ -284,6 +284,7 @@ export default function RequestFormReviewPage() {
   const course = detail?.courses[0];
   const filteredTrainers = (approvalOptions?.trainers ?? []).filter((trainer) => trainer.name.toLowerCase().includes(trainerSearch.trim().toLowerCase()));
   const selectedTrainerBookingConflicts = approvalOptions?.trainers.find((trainer) => trainer.id === trainerId)?.booking_conflicts ?? [];
+  const selectedTrainerUnavailableConflicts = approvalOptions?.trainers.find((trainer) => trainer.id === trainerId)?.unavailable_conflicts ?? [];
   const detailRow = (label: string, value: string, icon: ReactNode) => <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-start gap-3 text-sm"><div className="flex items-start gap-2 text-zinc-950/60"><span className="mt-0.5 shrink-0">{icon}</span><span>{label}</span></div><span className="break-words font-medium text-gray-600">{value}</span></div>;
   const choice = (label: string, selected: boolean) => <span key={label} className="inline-flex items-center gap-2 text-sm text-zinc-950/60"><span className={`relative size-3 shrink-0 rounded-full border ${selected ? "border-rose-600" : "border-zinc-400"}`}>{selected && <span className="absolute inset-[3px] rounded-full bg-rose-600" />}</span>{label}</span>;
 
@@ -440,7 +441,8 @@ export default function RequestFormReviewPage() {
             </div>}
           </span>
         </div>
-        {selectedTrainerBookingConflicts.length > 0 && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">This Trainer already has a booking on {selectedTrainerBookingConflicts.map((booking) => booking.date).join(", ")}. Choose another Trainer; this conflict blocks approval.</p>}
+        {selectedTrainerBookingConflicts.length > 0 && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">This Trainer already has a booking on {selectedTrainerBookingConflicts.map((booking) => formatDate(booking.date)).join(", ")}. Choose another Trainer; this conflict blocks approval.</p>}
+        {selectedTrainerUnavailableConflicts.length > 0 && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">This Trainer marked unavailable on {selectedTrainerUnavailableConflicts.map((item) => `${formatDate(item.date)} (${item.reason})`).join(", ")}. Choose another Trainer; this conflict blocks approval.</p>}
         {approvalOptions.roomRequired ? <label className="block text-sm text-gray-600">Pick a Room (For {String(course.amount_student)} Students) *
           <span className="relative mt-1 block"><DropdownSelect className={`${searchField} appearance-none pr-9`} value={roomId} onChange={(event) => setRoomId(event.target.value)}><option value="">Pick a Room</option>{approvalOptions.rooms.map((room) => <option key={room.id} value={room.id}>{room.room_code} · {room.name} · Capacity {room.capacity}</option>)}</DropdownSelect></span>
           {approvalOptions.rooms.length === 0 && <span className="mt-1 block text-xs text-red-600">No active room fits this class. Room conflicts are checked for the selected session times when you approve.</span>}
@@ -448,7 +450,7 @@ export default function RequestFormReviewPage() {
         <label className="block text-sm text-gray-600">Base Fee *<input inputMode="decimal" className={`${searchField} mt-1`} value={baseFee ? Number(baseFee).toLocaleString("id-ID") : ""} onChange={(event) => setBaseFee(event.target.value.replace(/[^0-9]/g, ""))} placeholder="Rp 20.000.000" /></label>
         <div className="rounded-3xl border border-blue-400 bg-blue-500/10 p-3 text-sm text-slate-700"><p className="font-medium text-blue-600">Room Availability</p><p className="mt-1">Rooms are checked against Training sessions and standalone bookings for the selected session times. All conflicts block approval.</p></div>
         {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{dialogError}</p>}
-        <div className="flex justify-end gap-3"><Button variant="ghost" disabled={busy} onClick={() => setApprovalOpen(false)}>Cancel</Button><Button disabled={busy || !trainerId || selectedTrainerBookingConflicts.length > 0 || !baseFee || !startTime || !endTime || endTime <= startTime || (approvalOptions.roomRequired && (!roomId || !approvalOptions.rooms.some((room) => room.id === roomId)))} onClick={() => void approve()}>{busy ? "Approving…" : "Approve Request"}</Button></div>
+        <div className="flex justify-end gap-3"><Button variant="ghost" disabled={busy} onClick={() => setApprovalOpen(false)}>Cancel</Button><Button disabled={busy || !trainerId || selectedTrainerBookingConflicts.length > 0 || selectedTrainerUnavailableConflicts.length > 0 || !baseFee || !startTime || !endTime || endTime <= startTime || (approvalOptions.roomRequired && (!roomId || !approvalOptions.rooms.some((room) => room.id === roomId)))} onClick={() => void approve()}>{busy ? "Approving…" : "Approve Request"}</Button></div>
       </div>
     </div>}
 
