@@ -169,7 +169,7 @@ export default function RequestFormReviewPage() {
     }
   }, [api, page, trainingSearch, trainingStatus, trainingSessionDate]);
 
-  async function openTraining(id: string) {
+  const openTraining = useCallback(async (id: string) => {
     setError("");
     setTrainingDetailTab("FORM");
     try {
@@ -180,7 +180,12 @@ export default function RequestFormReviewPage() {
       setTrainingDetail(nextDetail);
       setParticipants(participantResult.items);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load Training details"); }
-  }
+  }, [api]);
+
+  useEffect(() => {
+    const trainingId = new URLSearchParams(window.location.search).get("trainingId");
+    if (trainingId) void openTraining(trainingId);
+  }, [openTraining]);
 
   async function beginManageParticipants() {
     if (!trainingDetail) return;
