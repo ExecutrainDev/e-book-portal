@@ -153,7 +153,7 @@ export const FEATURE_ACCESS_MATRIX: readonly FeatureAccessEntry[] = [
   { key: "training-room", label: "Training Room", icon: "room", roles: [ROLES.ADMIN], route: "/admin/training-rooms", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } } },
   feature("booking-room", "Booking Room", "calendar", [ROLES.ADMIN], { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } }, "/admin/booking-room"),
   { key: "list-training", label: "List Training", icon: "course", roles: [ROLES.ADMIN], route: "/admin/trainings", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Training" } } },
-  comingSoon("training-calendar", "Training Calendar", "calendar", [ROLES.ADMIN], "Training"),
+  feature("training-calendar", "Training Calendar", "calendar", [ROLES.ADMIN], { [ROLES.ADMIN]: { kind: "section", title: "Training" } }, "/admin/training-calendar"),
   comingSoon("generate-certificate", "Generate Certificate", "certificate", [ROLES.ADMIN], "Document & System"),
   comingSoon("manage-notifications", "Manage Notifications", "notification", [ROLES.ADMIN], "Document & System"),
   comingSoon("account-credentials", "Account & Credentials", "credentials", [ROLES.ADMIN], "Document & System"),
