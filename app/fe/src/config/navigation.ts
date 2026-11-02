@@ -193,7 +193,9 @@ export const FEATURE_ACCESS_MATRIX: readonly FeatureAccessEntry[] = [
   comingSoon("my-class-list", "My Class List", "course", [ROLES.TRAINER], "My Class"),
   comingSoon("finished-class", "Finished Class", "complete", [ROLES.TRAINER], "My Class"),
   comingSoon("monitor-class", "Monitor Class", "monitor", [ROLES.TRAINER], "My Class"),
-  comingSoon("trainer-calendar", "Trainer Calendar", "calendar", [ROLES.TRAINER], "My Class"),
+  feature("trainer-calendar", "Trainer Calendar", "calendar", [ROLES.TRAINER], {
+    [ROLES.TRAINER]: { kind: "section", title: "My Class" },
+  }, "/trainer/calendar"),
 
 ];
 

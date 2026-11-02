@@ -4,13 +4,14 @@ import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
-import { Course, Evaluation, SessionTrainerAssignment, TrainerBooking, TrainerCertification, TrainerProfile, Training, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
+import { Course, Evaluation, Participant, RequestForm, SessionTrainerAssignment, TrainerBooking, TrainerCertification, TrainerProfile, TrainerUnavailableDate, Training, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
 import { asyncHandler } from "../../utils/async-handler";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
+import { findSessionsInTrainerScope, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
 import Joi from "joi";
 
 export const trainersRouter = Router();
@@ -25,10 +26,37 @@ const nameParts = (name: string) => {
   const parts = name.trim().split(/\s+/);
   return { firstName: parts[0] ?? "", lastName: parts.slice(1).join(" ") };
 };
-const isDate = (value: unknown): value is string =>
-  typeof value === "string" &&
-  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`));
+const isDate = (value: unknown): value is string => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+const jakartaDate = (value: Date | string) => {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(value));
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
+const jakartaToday = () => jakartaDate(new Date());
+const displayDate = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+
+async function currentTrainerProfile(subject: string) {
+  const profile = await TrainerProfile.findOne({ where: { keycloak_subject: subject } });
+  if (!profile) throw new AppError(404, "Trainer profile not found.");
+  if (profile.status !== "ACTIVE") throw new AppError(403, "An active Trainer profile is required.");
+  return profile;
+}
+
+async function assignedSessionsOnDate(trainerProfileId: string, date: string) {
+  const sessions = await findSessionsInTrainerScope(trainerProfileId);
+  const sessionIds = sessions.filter((session) => jakartaDate(session.starts_at) === date).map((session) => session.id);
+  if (!sessionIds.length) return [];
+  return TrainingSession.findAll({
+    where: { id: { [Op.in]: sessionIds } },
+    attributes: ["id"],
+    include: [{ model: Training, as: "training", attributes: ["id"], where: { status: { [Op.in]: ["SCHEDULED", "ONGOING"] } }, required: true }],
+  });
+}
+
 type CertificationInput = { name: string; expiresAt: string };
 
 function validateInput(body: Record<string, unknown>, isEdit = false) {
@@ -168,11 +196,12 @@ trainersRouter.get(
     res.set("Cache-Control", "no-store");
     const date = req.query.date;
     if (typeof date !== "string" || !isDate(date)) return res.status(400).json({ message: "Choose a valid booking date." });
-    const [busyInTraining, busyInBooking] = await Promise.all([
+    const [busyInTraining, busyInBooking, unavailableProfiles] = await Promise.all([
       scheduledTrainerIds([date]),
       TrainerBooking.findAll({ where: { booking_date: date, status: "BOOKED" }, attributes: ["trainer_profile_id"] }),
+      TrainerUnavailableDate.findAll({ where: { unavailable_date: date }, attributes: ["trainer_profile_id"] }),
     ]);
-    const unavailable = new Set([...busyInTraining, ...busyInBooking.map((booking) => booking.trainer_profile_id)]);
+    const unavailable = new Set([...busyInTraining, ...busyInBooking.map((booking) => booking.trainer_profile_id), ...unavailableProfiles.map((item) => item.trainer_profile_id)]);
     const profiles = await TrainerProfile.findAll({ where: { status: "ACTIVE", id: { [Op.notIn]: [...unavailable] } }, attributes: ["id", "name", "specialization", "email", "status", "rating"], order: [["name", "ASC"]], raw: true });
     return res.json({ items: profiles.map((trainer) => ({ ...trainer, name: trainer.name ?? trainer.email, availability: "AVAILABLE" })) });
   })
@@ -196,10 +225,12 @@ trainersRouter.post(
     await sequelize.transaction(async (transaction) => {
       const trainer = await TrainerProfile.findByPk(value.trainerId, { transaction, lock: transaction.LOCK.UPDATE });
       if (!trainer || trainer.status !== "ACTIVE") throw new AppError(409, "Choose an active Trainer.");
-      const [busyInTraining, existingBooking] = await Promise.all([
+      const [busyInTraining, existingBooking, unavailableDate] = await Promise.all([
         scheduledTrainerIds([value.date], transaction),
         TrainerBooking.findOne({ where: { trainer_profile_id: value.trainerId, booking_date: value.date, status: "BOOKED" }, transaction, lock: transaction.LOCK.UPDATE }),
+        TrainerUnavailableDate.findOne({ where: { trainer_profile_id: value.trainerId, unavailable_date: value.date }, transaction, lock: transaction.LOCK.UPDATE }),
       ]);
+      if (unavailableDate) throw new AppError(409, `This Trainer is marked unavailable on ${displayDate(value.date)}: ${unavailableDate.reason}`);
       if (busyInTraining.has(value.trainerId) || existingBooking) throw new AppError(409, "This Trainer is already booked or assigned to a Training on that date.");
       const reasonDetail = value.reason === "OTHERS" ? value.reasonDetail.trim() : null;
       await TrainerBooking.create({ id: bookingId, trainer_profile_id: value.trainerId, booking_date: value.date, reason: value.reason, reason_detail: reasonDetail, detail_booking: value.detailBooking.trim(), status: "BOOKED", created_by_subject: req.auth!.userId, replaced_by_training_id: null }, { transaction });
@@ -208,6 +239,113 @@ trainersRouter.post(
     return res.status(201).json({ item: { id: bookingId, trainerId: value.trainerId, date: value.date, status: "BOOKED" } });
   })
 );
+
+trainersRouter.get("/me/calendar", authorizeActiveRole(ROLES.TRAINER), asyncHandler(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const startDate = req.query.startDate;
+  const endDate = req.query.endDate;
+  if (typeof startDate !== "string" || typeof endDate !== "string" || !isDate(startDate) || !isDate(endDate) || endDate < startDate || (new Date(`${endDate}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) / 86_400_000 > 41) {
+    throw new AppError(400, "Choose a valid Trainer Calendar range of up to 42 days.");
+  }
+  const profile = await currentTrainerProfile(req.auth!.userId);
+  const scopedSessions = await findSessionsInTrainerScope(profile.id);
+  const sessionIds = scopedSessions.filter((session) => {
+    const date = jakartaDate(session.starts_at);
+    return date >= startDate && date <= endDate;
+  }).map((session) => session.id);
+  const [sessionRows, unavailableDates] = await Promise.all([
+    sessionIds.length ? TrainingSession.findAll({
+      where: { id: { [Op.in]: sessionIds } },
+      order: [["starts_at", "ASC"], ["session_number", "ASC"]],
+      include: [{ model: Training, as: "training", required: true, where: { status: { [Op.in]: ["SCHEDULED", "ONGOING", "COMPLETED"] } }, include: [
+        { model: Course, as: "course", attributes: ["name"], required: true },
+        { model: RequestForm, as: "requestForm", attributes: ["request_form_number"], required: true },
+      ] }],
+    }) : Promise.resolve([]),
+    TrainerUnavailableDate.findAll({ where: { trainer_profile_id: profile.id, unavailable_date: { [Op.between]: [startDate, endDate] } }, order: [["unavailable_date", "ASC"]], raw: true }),
+  ]);
+  const trainingIds = [...new Set(sessionRows.map((session) => session.training_id))];
+  const participantRows = trainingIds.length ? await Participant.findAll({ attributes: ["training_id", [sequelize.fn("COUNT", sequelize.col("id")), "count"]], where: { training_id: { [Op.in]: trainingIds } }, group: ["training_id"], raw: true }) as unknown as Array<{ training_id: string; count: string | number }> : [];
+  const participantCountByTraining = new Map(participantRows.map((row) => [row.training_id, Number(row.count)]));
+  const items = sessionRows.map((session) => {
+    const training = session.get("training") as Training;
+    const course = training.get("course") as Course;
+    const requestForm = training.get("requestForm") as RequestForm;
+    return {
+      sessionId: session.id,
+      trainingId: training.id,
+      title: training.name,
+      courseName: course.name,
+      sessionNumber: session.session_number,
+      startsAt: session.starts_at,
+      endsAt: session.ends_at,
+      trainingType: training.training_type,
+      status: training.status,
+      expectedStudents: training.expected_students,
+      participantCount: participantCountByTraining.get(training.id) ?? 0,
+      requestFormNumber: requestForm.request_form_number,
+    };
+  });
+  return res.json({ items, unavailableDates: unavailableDates.map((item) => ({ id: item.id, date: String(item.unavailable_date).slice(0, 10), reason: item.reason })) });
+}));
+
+trainersRouter.post("/me/unavailable-dates", authorizeActiveRole(ROLES.TRAINER), asyncHandler(async (req, res) => {
+  const schema = Joi.object({ date: Joi.string().custom((value, helpers) => isDate(value) ? value : helpers.error("date.format")).required(), reason: Joi.string().trim().min(1).max(2000).required() }).unknown(false);
+  const { error, value } = schema.validate(req.body, { abortEarly: false, convert: false });
+  if (error) throw new AppError(400, "Choose a valid date and enter a reason (maximum 2,000 characters).");
+  if (value.date < jakartaToday()) throw new AppError(400, "Only today or a future date can be marked unavailable.");
+  const profile = await currentTrainerProfile(req.auth!.userId);
+  const id = randomUUID();
+  await sequelize.transaction(async (transaction) => {
+    const lockedProfile = await TrainerProfile.findByPk(profile.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!lockedProfile || lockedProfile.status !== "ACTIVE") throw new AppError(403, "An active Trainer profile is required.");
+    const conflicts = await assignedSessionsOnDate(profile.id, value.date);
+    if (conflicts.length) throw new AppError(409, `You already have an assigned training session on ${displayDate(value.date)}; this date cannot be marked unavailable.`);
+    const existing = await TrainerUnavailableDate.findOne({ where: { trainer_profile_id: profile.id, unavailable_date: value.date }, transaction, lock: transaction.LOCK.UPDATE });
+    if (existing) throw new AppError(409, "This date is already marked unavailable.");
+    await TrainerUnavailableDate.create({ id, trainer_profile_id: profile.id, unavailable_date: value.date, reason: value.reason.trim(), marked_by_subject: req.auth!.userId }, { transaction });
+    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINER_UNAVAILABLE_DATE", objectId: id, after: { trainer_profile_id: profile.id, unavailable_date: value.date, reason: value.reason.trim() }, processName: "trainer-unavailable-date-create" }, transaction);
+  });
+  return res.status(201).json({ item: { id, date: value.date, reason: value.reason.trim() } });
+}));
+
+trainersRouter.delete("/me/unavailable-dates/:id", authorizeActiveRole(ROLES.TRAINER), asyncHandler(async (req, res) => {
+  const profile = await currentTrainerProfile(req.auth!.userId);
+  await sequelize.transaction(async (transaction) => {
+    const item = await TrainerUnavailableDate.findOne({ where: { id: req.params.id, trainer_profile_id: profile.id }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!item) throw new AppError(404, "Unavailable date not found.");
+    const before = { unavailable_date: item.unavailable_date, reason: item.reason };
+    await item.destroy({ transaction });
+    await appendRequestAuditTrail(req, { action: "DELETE", objectType: "TRAINER_UNAVAILABLE_DATE", objectId: item.id, before, processName: "trainer-unavailable-date-remove" }, transaction);
+  });
+  return res.status(204).end();
+}));
+
+trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER), asyncHandler(async (req, res) => {
+  const profile = await currentTrainerProfile(req.auth!.userId);
+  const scopedTrainings = await findTrainingsInTrainerScope(profile.id);
+  if (!scopedTrainings.some((training) => training.id === req.params.id)) throw new AppError(404, "Assigned Training not found.");
+  const training = await Training.findByPk(req.params.id, { include: [
+    { model: Course, as: "course", attributes: ["name"], required: true },
+    { model: TrainingSession, as: "sessions", required: false, order: [["session_number", "ASC"]], include: [{ association: "roomBookings", required: false, include: [{ association: "room", required: false }] }] },
+  ] });
+  if (!training) throw new AppError(404, "Assigned Training not found.");
+  const course = training.get("course") as Course;
+  const sessions = (training.get("sessions") as TrainingSession[]).sort((a, b) => a.session_number - b.session_number).map((session) => ({
+    id: session.id,
+    sessionNumber: session.session_number,
+    startsAt: session.starts_at,
+    endsAt: session.ends_at,
+    agenda: session.agenda,
+    classLocation: session.class_location,
+    zoomUrl: session.zoom_url,
+    roomBookings: (session.get("roomBookings") as Array<{ start_time: string; end_time: string; get: (key: string) => unknown }>).map((booking) => {
+      const room = booking.get("room") as { name: string; capacity: number } | null;
+      return { roomName: room?.name ?? null, roomCapacity: room?.capacity ?? null, startTime: booking.start_time, endTime: booking.end_time };
+    }),
+  }));
+  return res.json({ training: { id: training.id, name: training.name, courseName: course.name, trainingType: training.training_type, status: training.status, expectedStudents: training.expected_students }, sessions });
+}));
 
 trainersRouter.get(
   "/",
