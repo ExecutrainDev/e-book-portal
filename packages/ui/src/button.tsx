@@ -22,7 +22,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  default: "px-3 py-2.5 text-base",
+  default: "min-h-11 px-4 py-2.5 text-base",
 
   sm: "h-8 gap-2 px-3 py-2 text-xs",
   icon: "size-8 px-0 py-0 text-base",
@@ -167,7 +167,7 @@ export function Button({
         </span>
       )}
 
-      {children && <span className="leading-none">{children}</span>}
+      {children && <span className="inline-flex items-center justify-center leading-none">{children}</span>}
 
       {rightIcon && (
         <span

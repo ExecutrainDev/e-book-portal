@@ -5,21 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${msg("emailForgotTitle")}</title>
     <link rel="stylesheet" href="${url.resourcesPath}/css/login.css">
+    <script src="${url.resourcesPath}/js/lordicon.js" defer></script>
+    <script src="https://cdn.lordicon.com/lordicon.js" defer></script>
 </head>
 <body class="mis-login-page">
     <main class="login-shell forgot-password-shell">
         <section class="promo-panel forgot-promo-panel" aria-label="Password recovery">
             <div class="promo-card">
-                <svg class="forgot-promo-icon" viewBox="0 0 112 112" fill="none" aria-hidden="true">
-                    <rect x="14" y="14" width="84" height="62" rx="8" fill="#E5E7EB"/>
-                    <path d="M14 24h84" stroke="#3F3F46" stroke-width="8"/>
-                    <circle cx="26" cy="19" r="2" fill="#F97316"/><circle cx="34" cy="19" r="2" fill="#E11D48"/><circle cx="42" cy="19" r="2" fill="#0D9488"/>
-                    <path d="M48 47v-4a8 8 0 0 1 16 0v4" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-                    <rect x="44" y="47" width="24" height="21" rx="4" fill="#E11D48" stroke="#fff" stroke-width="2"/>
-                    <path d="M56 55v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-                    <path d="M32 86h48l7 10H25l7-10Z" fill="#38BDF8" stroke="#fff" stroke-width="2"/>
-                    <path d="M45 91h22" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
-                </svg>
+                <div class="promo-icon" aria-hidden="true">
+                    <lord-icon
+                        src="${url.resourcesPath}/icons/mail-key.json"
+                        trigger="loop"
+                        colors="primary:#de1641"
+                        style="width: 112px; height: 112px;"
+                    ></lord-icon>
+                </div>
                 <div class="promo-copy">
                     <h1>Forgot your password?</h1>
                     <p>Don't worry, it happens. Enter your email address and we'll send you a link to securely reset your password and get you back on track.</p>
@@ -48,14 +48,12 @@
                         </#if>
                     </div>
                     <div class="form-divider" aria-hidden="true"></div>
-                    <button id="kc-reset-submit" class="reset-submit" type="submit">
-                        <span>Request Reset Link</span>
-                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4"/></svg>
-                    </button>
+                    <button id="kc-reset-submit" class="reset-submit" type="submit"><span>Request Reset Link</span><lord-icon class="btn-icon" src="${url.resourcesPath}/icons/arrow-right.json" trigger="hover" target="button" colors="primary:#ffffff,secondary:#ffffff"></lord-icon></button>
                     <a class="back-to-login" href="${url.loginUrl}">Back to Login</a>
                 </form>
             </div>
         </section>
     </main>
+    <script src="${url.resourcesPath}/js/login.js?v=5" defer></script>
 </body>
 </html>

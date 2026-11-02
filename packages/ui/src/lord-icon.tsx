@@ -225,6 +225,11 @@ export const LORD_ICON_REGISTRY = {
   "flat-toolbox": "/lord-icons/flat/wired-flat-2499-toolbox-hover-pinch.json",
   "construction": "/lord-icons/flat/wired-flat-2499-toolbox-hover-pinch.json",
   "bookshelf": "/lord-icons/flat/wired-flat-1622-bookshelf-hover-pinch.json",
+  "book-open": "/lord-icons/flat/wired-flat-3140-book-open-hover-pinch.json",
+  "flat-book": "/lord-icons/flat/wired-flat-3140-book-open-hover-pinch.json",
+  "mail-key": "/lord-icons/flat/wired-flat-3634-mail-key-hover-pinch.json",
+  "medal-ribbon": "/lord-icons/flat/wired-flat-1349-medal-ribbon-check-hover-pinch.json",
+  "handshake": "/lord-icons/flat/wired-flat-456-handshake-hover-pinch.json",
 } as const;
 
 export type LordIconName = keyof typeof LORD_ICON_REGISTRY;

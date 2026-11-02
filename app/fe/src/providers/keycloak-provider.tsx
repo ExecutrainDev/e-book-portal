@@ -38,6 +38,7 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
   const hasTrainerRole = availableRoles.includes(ROLES.TRAINER);
   const pathname = usePathname();
   const router = useRouter();
+  const isPublicAuthRoute = pathname === "/login" || pathname === "/forgot-password";
 
   const refreshAvailableRoles = useCallback(() => {
     const nextRoles = getAvailableBusinessRoles(keycloak.realmAccess?.roles ?? []);
@@ -70,6 +71,10 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   useEffect(() => {
+    if (isPublicAuthRoute) {
+      return;
+    }
+
     let active = true;
     const initTimeout = window.setTimeout(() => {
       if (!active) return;
@@ -131,93 +136,49 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
       keycloak.onAuthRefreshSuccess = undefined;
       keycloak.onTokenExpired = undefined;
     };
-  }, [refreshAvailableRoles]);
+}, [isPublicAuthRoute, refreshAvailableRoles]);
 
-  const setActiveRole = useCallback((role: MisPortalRole) => {
-    const selectedRole = getSelectableActiveRole(availableRoles, role);
-    if (!selectedRole) {
-      throw new Error("Active role must be a business role assigned to this user");
+const setActiveRole = useCallback((role: MisPortalRole) => {
+  const selectedRole = getSelectableActiveRole(availableRoles, role);
+  if (!selectedRole) {
+    throw new Error("Active role must be a business role assigned to this user");
+  }
+
+  activeRoleRef.current = selectedRole;
+  setActiveRoleState(selectedRole);
+  window.localStorage.setItem(ACTIVE_ROLE_STORAGE_KEY, selectedRole);
+}, [availableRoles]);
+
+useEffect(() => {
+  if (!authenticated || !rolesReady) return;
+
+  if (availableRoles.length === 0 && !hasAccessLogAdminRole && pathname !== "/no-access") {
+    router.replace("/no-access");
+  } else if (availableRoles.length > 0 && pathname === "/no-access") {
+    router.replace("/dashboard");
+  }
+}, [authenticated, availableRoles, hasAccessLogAdminRole, pathname, rolesReady, router]);
+
+useEffect(() => {
+  if (!authenticated || !rolesReady || !hasTrainerRole || !keycloak.token) return;
+  const subject = keycloak.tokenParsed?.sub;
+  if (!subject) return;
+  let cancelled = false;
+  const syncTrainerLogin = async () => {
+    try {
+      await keycloak.updateToken(30);
+      const refreshedRoles = getAvailableBusinessRoles(keycloak.realmAccess?.roles ?? []);
+      if (!keycloak.token || cancelled || !refreshedRoles.includes(ROLES.TRAINER)) return;
+      await apiRequest("/api/v1/internal/trainers/portal-login", keycloak.token, ROLES.TRAINER, { method: "POST" });
+    } catch (error) {
+      console.error("Could not record successful Trainer portal login", error);
     }
+  };
+  void syncTrainerLogin();
+  return () => { cancelled = true; };
+}, [authenticated, hasTrainerRole, rolesReady]);
 
-    activeRoleRef.current = selectedRole;
-    setActiveRoleState(selectedRole);
-    window.localStorage.setItem(ACTIVE_ROLE_STORAGE_KEY, selectedRole);
-  }, [availableRoles]);
-
-  useEffect(() => {
-    if (!authenticated || !rolesReady) return;
-
-    if (availableRoles.length === 0 && !hasAccessLogAdminRole && pathname !== "/no-access") {
-      router.replace("/no-access");
-    } else if (availableRoles.length > 0 && pathname === "/no-access") {
-      router.replace("/dashboard");
-    }
-  }, [authenticated, availableRoles, hasAccessLogAdminRole, pathname, rolesReady, router]);
-
-  useEffect(() => {
-    if (!authenticated || !rolesReady || !hasTrainerRole || !keycloak.token) return;
-    const subject = keycloak.tokenParsed?.sub;
-    if (!subject) return;
-    let cancelled = false;
-    const syncTrainerLogin = async () => {
-      try {
-        await keycloak.updateToken(30);
-        const refreshedRoles = getAvailableBusinessRoles(keycloak.realmAccess?.roles ?? []);
-        if (!keycloak.token || cancelled || !refreshedRoles.includes(ROLES.TRAINER)) return;
-        await apiRequest("/api/v1/internal/trainers/portal-login", keycloak.token, ROLES.TRAINER, { method: "POST" });
-      } catch (error) {
-        console.error("Could not record successful Trainer portal login", error);
-      }
-    };
-    void syncTrainerLogin();
-    return () => { cancelled = true; };
-  }, [authenticated, hasTrainerRole, rolesReady]);
-
-  if (authError) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6">
-        <section role="alert" className="w-full max-w-xl rounded-lg bg-white p-8 shadow-sm">
-          <h1 className="text-xl font-semibold text-gray-900">Login belum selesai</h1>
-          <p className="mt-3 text-sm text-gray-600">
-            Aplikasi tidak dapat menyelesaikan inisialisasi autentikasi. Silakan coba lagi.
-          </p>
-          {process.env.NODE_ENV === "development" && (
-            <pre className="mt-4 overflow-auto whitespace-pre-wrap rounded bg-gray-100 p-3 text-xs text-gray-800">
-              {authError}
-            </pre>
-          )}
-          <button
-            type="button"
-            className="mt-6 rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700"
-            onClick={() => window.location.reload()}
-          >
-            Coba lagi
-          </button>
-        </section>
-      </main>
-    );
-  }
-
-  if (!authenticated) {
-    return (
-      <main className="flex min-h-screen items-center justify-center">
-        <div className="flex items-center gap-3">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-800" />
-
-          <p className="text-sm text-gray-600">Loading...</p>
-        </div>
-      </main>
-    );
-  }
-
-  if (!rolesReady || (availableRoles.length === 0 && !hasAccessLogAdminRole && pathname !== "/no-access")) {
-    return (
-      <main className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-gray-600">Loading access context...</p>
-      </main>
-    );
-  }
-
+if (isPublicAuthRoute) {
   return (
     <AuthContext.Provider
       value={{
@@ -232,6 +193,67 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
+}
+
+if (authError) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6">
+      <section role="alert" className="w-full max-w-xl rounded-lg bg-white p-8 shadow-sm">
+        <h1 className="text-xl font-semibold text-gray-900">Login belum selesai</h1>
+        <p className="mt-3 text-sm text-gray-600">
+          Aplikasi tidak dapat menyelesaikan inisialisasi autentikasi. Silakan coba lagi.
+        </p>
+        {process.env.NODE_ENV === "development" && (
+          <pre className="mt-4 overflow-auto whitespace-pre-wrap rounded bg-gray-100 p-3 text-xs text-gray-800">
+            {authError}
+          </pre>
+        )}
+        <button
+          type="button"
+          className="mt-6 rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700"
+          onClick={() => window.location.reload()}
+        >
+          Coba lagi
+        </button>
+      </section>
+    </main>
+  );
+}
+
+if (!authenticated) {
+  return (
+    <main className="flex min-h-screen items-center justify-center">
+      <div className="flex items-center gap-3">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-800" />
+
+        <p className="text-sm text-gray-600">Loading...</p>
+      </div>
+    </main>
+  );
+}
+
+if (!rolesReady || (availableRoles.length === 0 && !hasAccessLogAdminRole && pathname !== "/no-access")) {
+  return (
+    <main className="flex min-h-screen items-center justify-center">
+      <p className="text-sm text-gray-600">Loading access context...</p>
+    </main>
+  );
+}
+
+return (
+  <AuthContext.Provider
+    value={{
+      keycloak,
+      availableRoles,
+      activeRole,
+      setActiveRole,
+      hasAccessLogAdminRole,
+      roles: availableRoles,
+    }}
+  >
+    {children}
+  </AuthContext.Provider>
+);
 }
 
 export function useAuth() {
