@@ -62,10 +62,16 @@ accountsRouter.get("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("A
     { model: Industry, as: "industry", attributes: ["industry_code", "name"], required: false },
   ], distinct: true, order: [["name", "ASC"], ["account_code", "ASC"]], limit: pageSize, offset: (page - 1) * pageSize });
   const ids = rows.map((row) => row.id);
-  const [students, picResponse, trainings] = await Promise.all([
+  const [students, picResponse, trainings, activeTrainings] = await Promise.all([
     ids.length ? StudentMasterProfile.findAll({ where: { account_id: { [Op.in]: ids }, portal_enabled: true }, attributes: ["account_id"], raw: true }) : Promise.resolve([] as Array<{ account_id: string }>),
     ids.length ? studentPicClient.list(req.auth!, { accountIds: ids }) : Promise.resolve({ items: [] as PicRecord[] }),
     ids.length ? Training.findAll({ where: { account_id: { [Op.in]: ids } }, attributes: ["account_id"], raw: true }) : Promise.resolve([] as Array<{ account_id: string }>),
+    ids.length ? Training.findAll({
+      where: { account_id: { [Op.in]: ids }, status: { [Op.in]: ["SCHEDULED", "ONGOING"] } },
+      attributes: ["id", "account_id", "name", "status"],
+      include: [{ model: RequestForm, as: "requestForm", attributes: ["request_form_number"], required: true }],
+      order: [["name", "ASC"]],
+    }) : Promise.resolve([] as Training[]),
   ]);
   const picAssignments = picResponse.items.flatMap((pic) => pic.assignments.filter((assignment) => !assignment.ended_at).map((assignment) => ({ account_id: assignment.account_id, name: pic.name })));
   const personalSubjects = rows.map((row) => row.personal_student_subject).filter((subject): subject is string => Boolean(subject));
@@ -78,7 +84,11 @@ accountsRouter.get("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("A
     const industry = model.get("industry") as Industry | null;
     const assignment = model.get("salesAssignments") as SalesAccountAssignment[];
     const accountPics = picAssignments.filter((pic) => pic.account_id === model.id);
-    return { ...item, industry_code: industry?.industry_code ?? null, industry_name: industry?.name ?? null, sales_subject: assignment[0]?.sales_subject, student_count: students.filter((student) => student.account_id === model.id).length + personalExtra, pic_count: accountPics.length, training_count: trainings.filter((training) => training.account_id === model.id).length, pics: accountPics.map((pic) => pic.name).filter(Boolean) };
+    const accountActiveTrainings = activeTrainings.filter((training) => training.account_id === model.id).map((training) => {
+      const requestForm = training.get("requestForm") as RequestForm;
+      return { id: training.id, name: training.name, status: training.status, request_form_number: requestForm.request_form_number };
+    });
+    return { ...item, industry_code: industry?.industry_code ?? null, industry_name: industry?.name ?? null, sales_subject: assignment[0]?.sales_subject, student_count: students.filter((student) => student.account_id === model.id).length + personalExtra, pic_count: accountPics.length, training_count: trainings.filter((training) => training.account_id === model.id).length, active_trainings: accountActiveTrainings, pics: accountPics.map((pic) => pic.name).filter(Boolean) };
   });
   return res.json({ items, page, pageSize, total: count });
 }));
@@ -178,6 +188,23 @@ accountsRouter.put("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability
     const salesUsers = await getSalesUsers();
     if (!salesUsers.some((user) => user.userId === targetSubject)) { await transaction.rollback(); return res.status(400).json({ message: "The selected owner is not an active Sales user" }); }
     const oldOwner = currentAssignment.sales_subject;
+    if (oldOwner !== targetSubject) {
+      const activeTrainings = await Training.findAll({
+        where: { account_id: account.id, status: { [Op.in]: ["SCHEDULED", "ONGOING"] } },
+        attributes: ["name", "status"],
+        include: [{ model: RequestForm, as: "requestForm", attributes: ["request_form_number"], required: true }],
+        order: [["name", "ASC"]],
+        transaction,
+      });
+      if (activeTrainings.length) {
+        const trainingList = activeTrainings.map((training) => {
+          const requestForm = training.get("requestForm") as RequestForm;
+          return `${training.name} (${requestForm.request_form_number})`;
+        }).join(", ");
+        await transaction.rollback();
+        return res.status(409).json({ message: `Sales owner cannot be changed while this Account has scheduled or ongoing Training: ${trainingList}.` });
+      }
+    }
     const before = { name: account.name, industry_id: account.industry_id, account_type: account.account_type, status: account.status, sales_subject: oldOwner };
     const changed = { name: name.trim(), industry_id: industry.id, account_type: nextType, status, sales_subject: targetSubject };
     if (oldOwner !== targetSubject) {
