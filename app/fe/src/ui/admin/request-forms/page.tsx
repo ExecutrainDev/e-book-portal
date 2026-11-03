@@ -175,7 +175,6 @@ export default function RequestFormReviewPage() {
   const [trainerSearch, setTrainerSearch] = useState("");
   const [trainerDropdownOpen, setTrainerDropdownOpen] = useState(false);
   const [roomId, setRoomId] = useState("");
-  const [baseFee, setBaseFee] = useState("");
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [note, setNote] = useState("");
@@ -371,7 +370,6 @@ export default function RequestFormReviewPage() {
       setTrainerSearch("");
       setTrainerDropdownOpen(false);
       setRoomId("");
-      setBaseFee("");
       setStartTime("");
       setEndTime("");
       setApprovalOpen(true);
@@ -387,7 +385,6 @@ export default function RequestFormReviewPage() {
       !detail ||
       !approvalOptions ||
       !trainerId ||
-      !baseFee ||
       !startTime ||
       !endTime ||
       endTime <= startTime ||
@@ -402,7 +399,6 @@ export default function RequestFormReviewPage() {
         body: JSON.stringify({
           trainerId,
           roomId: approvalOptions.roomRequired ? roomId : null,
-          baseFee: Number(baseFee),
           startTime,
           endTime,
         }),
@@ -1545,13 +1541,6 @@ export default function RequestFormReviewPage() {
                 Room selection is not required for this location. The requested client address will be used.
               </p>
             )}
-            <Input
-              label="Base Fee *"
-              inputMode="decimal"
-              value={baseFee ? Number(baseFee).toLocaleString("id-ID") : ""}
-              onChange={(event) => setBaseFee(event.target.value.replace(/[^0-9]/g, ""))}
-              placeholder="Rp 20.000.000"
-            />
             <div className="rounded-3xl border border-blue-400 bg-blue-500/10 p-3 text-sm text-slate-700">
               <p className="font-medium text-blue-600">Room Availability</p>
               <p className="mt-1">
@@ -1570,7 +1559,6 @@ export default function RequestFormReviewPage() {
                   !trainerId ||
                   selectedTrainerBookingConflicts.length > 0 ||
                   selectedTrainerUnavailableConflicts.length > 0 ||
-                  !baseFee ||
                   !startTime ||
                   !endTime ||
                   endTime <= startTime ||

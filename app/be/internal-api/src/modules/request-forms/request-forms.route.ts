@@ -69,7 +69,7 @@ function parseInput(body: unknown): FormInput {
       locationType: Joi.string().valid("INTERNAL", "CLIENT", "ONLINE").required(),
       locationName: Joi.string().allow("").max(150).required(),
       locationAddress: Joi.string().allow("").max(500).required(),
-      specialInstruction: Joi.string().max(4000).optional(),
+      specialInstruction: Joi.string().allow("").max(4000).optional(),
       sessions: Joi.array().max(100).items(Joi.object({ date: Joi.string().pattern(/^(?:\d{4}-\d{2}-\d{2})?$/).required() }).unknown(false)).required(),
     }).unknown(false)).required(),
   }).unknown(false), body);
@@ -818,11 +818,13 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
 requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
   const trainerId = req.body?.trainerId;
   const roomId = req.body?.roomId ?? null;
-  const baseFee = Number(req.body?.baseFee);
+  const baseFee = req.body?.baseFee === undefined || req.body?.baseFee === null || req.body?.baseFee === ""
+    ? null
+    : Number(req.body.baseFee);
   const startTime = req.body?.startTime;
   const endTime = req.body?.endTime;
   const validTime = (value: unknown): value is string => typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
-  if (!isUuid(trainerId) || !Number.isFinite(baseFee) || baseFee < 0 || (roomId !== null && !isUuid(roomId)) || !validTime(startTime) || !validTime(endTime) || endTime <= startTime) throw new AppError(400, "Choose a Trainer, valid session times, enter a valid Base Fee, and choose a Room when required");
+  if (!isUuid(trainerId) || (baseFee !== null && (!Number.isFinite(baseFee) || baseFee < 0)) || (roomId !== null && !isUuid(roomId)) || !validTime(startTime) || !validTime(endTime) || endTime <= startTime) throw new AppError(400, "Choose a Trainer and valid session times, and choose a Room when required");
   const form = await readForm(req.params.id, req.auth!);
   if (form.item.status !== "WAITING") throw new AppError(404, "Waiting Request Form not found");
   if (form.courses.length !== 1) throw new AppError(409, "Approval requires exactly one Course in the Request Form");

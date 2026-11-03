@@ -488,7 +488,9 @@ export default function RequestFormPage({
             locationType,
             locationName: locationType === "CLIENT" ? line.locationName || "" : "",
             locationAddress: locationType === "CLIENT" ? line.locationAddress || "Client Location" : "",
-            specialInstruction: notes.filter((note) => note.trim()).join("\n"),
+            ...(notes.some((note) => note.trim())
+              ? { specialInstruction: notes.filter((note) => note.trim()).join("\n") }
+              : {}),
           };
         }),
       };
@@ -1299,7 +1301,7 @@ export default function RequestFormPage({
                 <div className="bg-white flex flex-col justify-start items-start gap-3 pt-2">
                   <div className="self-stretch inline-flex justify-between items-center">
                     <span className="text-rose-600 text-base font-medium font-sans">
-                      Special Instructions / Notes
+                      Special Instructions / Notes (Optional)
                     </span>
                     <AddButton size="sm" onClick={() => setNotes((current) => [...current, ""])}>
                       Add Notes
