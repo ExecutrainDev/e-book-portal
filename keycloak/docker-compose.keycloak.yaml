@@ -1,0 +1,60 @@
+services:
+  keycloak-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${KEYCLOAK_DB_NAME:?Set KEYCLOAK_DB_NAME}
+      POSTGRES_USER: ${KEYCLOAK_DB_USER:?Set KEYCLOAK_DB_USER}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql
+    networks:
+      - keycloak-data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+ 
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-mis-keycloak-st01:26.7.3}
+    build:
+      context: ../
+      dockerfile: keycloak/Dockerfile
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: keycloak-db
+      KC_DB_URL_DATABASE: ${KEYCLOAK_DB_NAME:?Set KEYCLOAK_DB_NAME}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER:?Set KEYCLOAK_DB_USER}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}
+      KC_HOSTNAME_ADMIN: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME:?Set Keycloak bootstrap admin username}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD:?Set Keycloak bootstrap admin password}
+    command: ["start", "--import-realm"]
+    volumes:
+      - ./realm:/opt/keycloak/data/import:ro
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    networks:
+      - keycloak-data
+      - gateway-keycloak
+    restart: unless-stopped
+ 
+volumes:
+  # external = Compose TIDAK akan membuat volume kosong baru secara diam-diam.
+  # Kalau volume belum ada, deploy gagal (ini disengaja, supaya data tidak "hilang").
+  keycloak-db-data:
+    external: true
+    name: ${KEYCLOAK_DB_VOLUME:-mis-keycloak-db-data}
+ 
+networks:
+  keycloak-data:
+  # Dibagi dengan stack internal-be dan gateway
+  gateway-keycloak:
+    external: true
+    name: mis-gateway-keycloak

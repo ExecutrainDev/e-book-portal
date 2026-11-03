@@ -1,0 +1,26 @@
+services:
+  frontend:
+    image: ${INTERNAL_FRONTEND_IMAGE:-mis-internal-frontend:prod}
+    build:
+      context: ../..
+      dockerfile: app/fe/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_SCHEME:-https}://${API_DOMAIN:?Set API_DOMAIN}
+        NEXT_PUBLIC_KEYCLOAK_URL: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}
+        NEXT_PUBLIC_KEYCLOAK_REALM: mis-student-portal
+        NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: mis-student-portal-frontend
+    environment:
+      NODE_ENV: production
+    expose:
+      - "3000"
+    ports:
+      - "127.0.0.1:${INTERNAL_FRONTEND_LOCAL_PORT:-3100}:3000"
+    networks:
+      - dokploy-network
+    restart: unless-stopped
+ 
+networks:
+  dokploy-network:
+    external: true
+    name: ${DOKPLOY_NETWORK_NAME:-dokploy-network}
+ 

@@ -112,15 +112,16 @@ test("role sidebars use the menus read from the supplied designs", () => {
   ]);
   assert.deepEqual(menuLabels(ROLES.ADMIN), [
     "Student",
+    "Personal Student",
     "Course",
     "Course Category",
     "Trainer",
     "Training Room",
     "Booking Room",
-    "Personal Account Students",
+
     "List Training",
     "Training Calendar",
-    "Generate Certificate",
+    "Certification",
     "Manage Notifications",
     "Account & Credentials",
     "Audit Trail",
