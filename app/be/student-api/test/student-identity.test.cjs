@@ -9,7 +9,7 @@ process.env.DB_USER ??= "test";
 process.env.DB_PASSWORD ??= "test";
 process.env.GATEWAY_SHARED_SECRET ??= "gateway-test-secret";
 process.env.SERVICE_SHARED_SECRET ??= "service-test-secret";
-process.env.INTERNAL_API_URL ??= "http://internal-api:4002";
+process.env.API_GATEWAY_URL ??= "http://api-gateway:4000";
 
 const { StudentProfile } = require("../dist/database/models/student-profile.model.js");
 const { sequelize } = require("../dist/database/sequelize.js");

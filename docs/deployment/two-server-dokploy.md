@@ -27,11 +27,13 @@ docker compose -p student-portal -f docker-compose.server-a.yml up -d --build
 docker compose -p mis-internal -f docker-compose.server-b.yml up -d --build
 ```
 
-The local frontend ports are `3101` (Student Portal) and `3100` (MIS). The local Gateway port is `4100`. The example local private API host ports are `4401` (Student API) and `4402` (Internal API). If the two Compose projects are ever renamed, Docker Compose will use new project-scoped database volumes, so keep these names stable while retaining local data.
+The local frontend ports are `3101` (Student Portal) and `3100` (MIS). The local Gateway port is `4100`; its private listener uses the configured B interface and port `4101`. Student API uses the configured A interface and port `4001`. Internal API has no host-published port and is reachable only by Gateway on B's Docker network. If the two Compose projects are ever renamed, Docker Compose will use new project-scoped database volumes, so keep these names stable while retaining local data.
 
 ## Private connection between A and B
 
-The Student API on A and Internal API on B bind to their respective private host interface IPs. Set those IPs and the opposite server's private URL in the stack environment. Restrict inbound ports 4001 on A and 4002 on B at the provider firewall to the other server's private IP only. Do not publish either database port. The APIs still authenticate service requests with the shared secrets configured on both servers.
+Backend traffic crosses servers through the API Gateway on B. Student API on A sends audit events and alerts to `API_GATEWAY_PRIVATE_URL`; Internal API on B sends PIC service requests to its local Gateway address. Gateway validates the relevant shared secret and proxies each request to the corresponding API over B's private Docker network or A-B private link. Neither API calls the other directly.
+
+Bind Student API port 4001 to A's private interface and allow inbound traffic only from B's private IP. Bind Gateway port 4101 to B's private interface and allow inbound traffic only from A's private IP. Internal API port 4002 remains reachable only on B's Docker networks and is not published on the host. Do not publish either database port. Service requests use `SERVICE_SHARED_SECRET`; central alert reports use `GATEWAY_SHARED_SECRET`.
 
 This repository does not assume a provider-specific private network. The example addresses in `.env.server-a.example` and `.env.server-b.example` are placeholders; replace them with the private addresses or VPN addresses assigned to A and B. Do not use public addresses for these service URLs.
 

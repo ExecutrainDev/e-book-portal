@@ -1,7 +1,7 @@
 import { Op } from "sequelize";
 import type { AuditTrailEventEnvelope } from "@mis/shared-types";
 import { AuditOutbox } from "../../database/models/audit-outbox.model";
-import { requestInternalApi } from "../../integrations/internal-api/internal-api.client";
+import { requestGatewayService } from "../../integrations/api-gateway/gateway-service.client";
 import { backgroundFailure } from "../../monitoring";
 
 const DELIVERY_INTERVAL_MS = 10_000;
@@ -18,7 +18,7 @@ export async function deliverPendingAuditEvents(now = new Date()) {
   for (const row of pending) {
     const payload = row.payload as unknown as AuditTrailEventEnvelope;
     try {
-      await requestInternalApi<void>("/api/v1/internal-service/audit-trail/events", payload.actor, {
+      await requestGatewayService<void>("/api/v1/internal-service/audit-trail/events", payload.actor, {
         method: "POST",
         body: payload.event,
       });

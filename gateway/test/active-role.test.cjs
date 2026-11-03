@@ -38,6 +38,7 @@ test.before(async () => {
   process.env.KEYCLOAK_JWKS_INTERNAL_URL = `${issuer}/protocol/openid-connect/certs`;
   process.env.KEYCLOAK_AUDIENCE = audience;
   process.env.GATEWAY_SHARED_SECRET = "gateway-test-secret";
+  process.env.SERVICE_SHARED_SECRET = "service-test-secret";
 
   ({ authenticate } = require("../dist/middlewares/authenticate.middleware.js"));
 });

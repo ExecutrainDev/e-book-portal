@@ -19,6 +19,8 @@ import { realmProxy, resourcesProxy, adminProxy } from "./proxy/keycloak.proxy";
 import { externalProxy } from "./proxy/external.proxy";
 import { internalProxy } from "./proxy/internal.proxy";
 import { accountAdminProxy, accessLogsAdminProxy } from "./proxy/admin.proxy";
+import { authenticateGatewaySecret, authenticateGatewayService } from "./middlewares/authenticate-service.middleware";
+import { internalServiceProxy, monitoringAlertProxy, studentPicServiceProxy } from "./proxy/service.proxy";
 
 import { routes } from "./routes";
 import { env } from "./config/env";
@@ -81,6 +83,11 @@ app.use(routes);
 
 app.use(API_PREFIX, apiRateLimit);
 app.use(createHttp5xxMonitor({ service: "api-gateway", logger, report: createCentralAlertReporter("api-gateway", env.internalApiUrl, env.gatewaySharedSecret) }));
+
+// Machine-to-machine routes from trusted backend services; they do not use a browser access token.
+app.use("/api/v1/internal-service", authenticateGatewayService, internalServiceProxy);
+app.use("/api/v1/student-service/pics", authenticateGatewayService, studentPicServiceProxy);
+app.use("/api/v1/monitoring/alerts", authenticateGatewaySecret, monitoringAlertProxy);
 
 // Separate administrative identity route; it intentionally does not select or union a business activeRole.
 app.use(`${API_PREFIX}/admin/accounts`, authenticateUserProvisioner, accountAdminProxy);
