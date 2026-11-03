@@ -10,6 +10,7 @@ process.env.KEYCLOAK_ISSUER ??= "http://auth.localhost:4000/realms/mis-student-p
 process.env.KEYCLOAK_JWKS_INTERNAL_URL ??= "http://keycloak:8080/realms/mis-student-portal/protocol/openid-connect/certs";
 process.env.KEYCLOAK_AUDIENCE ??= "mis-student-portal-frontend";
 process.env.GATEWAY_SHARED_SECRET ??= "gateway-test-secret";
+process.env.SERVICE_SHARED_SECRET ??= "service-test-secret";
 
 const { getUserProvisionerRole, overwriteTrustedAdminHeaders } = require("../dist/middlewares/authenticate-user-provisioner.middleware.js");
 

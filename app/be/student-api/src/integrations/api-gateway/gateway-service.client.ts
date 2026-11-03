@@ -5,21 +5,21 @@ import { env } from "../../config/env";
 const REQUEST_TIMEOUT_MS = 5_000;
 const SERVICE_ROUTE_PREFIX = "/api/v1/internal-service";
 
-export class InternalApiUnavailableError extends Error {
-  constructor(message = "Internal API is unavailable") {
+export class GatewayServiceUnavailableError extends Error {
+  constructor(message = "API Gateway service is unavailable") {
     super(message);
-    this.name = "InternalApiUnavailableError";
+    this.name = "GatewayServiceUnavailableError";
   }
 }
 
-export class InternalApiResponseError extends Error {
+export class GatewayServiceResponseError extends Error {
   constructor(readonly status: number) {
-    super(`Internal API returned HTTP ${status}`);
-    this.name = "InternalApiResponseError";
+    super(`API Gateway service returned HTTP ${status}`);
+    this.name = "GatewayServiceResponseError";
   }
 }
 
-export interface InternalApiRequestOptions {
+export interface GatewayServiceRequestOptions {
   method?: string;
   body?: unknown;
   timeoutMs?: number;
@@ -28,22 +28,22 @@ export interface InternalApiRequestOptions {
 
 function resolveTarget(path: string): URL {
   if (!path.startsWith("/") || path.startsWith("//")) {
-    throw new TypeError("Internal API path must be an absolute service path");
+    throw new TypeError("Gateway service path must be an absolute service path");
   }
-  const target = new URL(path, env.internalApiUrl);
+  const target = new URL(path, env.apiGatewayUrl);
   const isServiceRoute = target.pathname === SERVICE_ROUTE_PREFIX ||
     target.pathname.startsWith(`${SERVICE_ROUTE_PREFIX}/`);
-  if (target.origin !== new URL(env.internalApiUrl).origin || !isServiceRoute) {
-    throw new TypeError("Internal API client only permits service-only routes");
+  if (target.origin !== new URL(env.apiGatewayUrl).origin || !isServiceRoute) {
+    throw new TypeError("Gateway service client only permits internal service routes");
   }
   return target;
 }
 
-/** Calls Internal API using only the already-validated actor context; incoming browser headers are never copied. */
-export async function requestInternalApi<T>(
+/** Calls the Gateway service boundary using validated actor context; browser headers are never copied. */
+export async function requestGatewayService<T>(
   path: string,
   actor: ActiveRoleAuthContext,
-  options: InternalApiRequestOptions = {},
+  options: GatewayServiceRequestOptions = {},
 ): Promise<T> {
   const target = resolveTarget(path);
   const controller = new AbortController();
@@ -70,13 +70,13 @@ export async function requestInternalApi<T>(
       body,
       signal: controller.signal,
     });
-    if (!response.ok) throw new InternalApiResponseError(response.status);
+    if (!response.ok) throw new GatewayServiceResponseError(response.status);
     if (response.status === 204) return undefined as T;
     return await response.json() as T;
   } catch (error) {
-    if (error instanceof InternalApiResponseError) throw error;
-    if (controller.signal.aborted) throw new InternalApiUnavailableError("Internal API request timed out");
-    throw new InternalApiUnavailableError();
+    if (error instanceof GatewayServiceResponseError) throw error;
+    if (controller.signal.aborted) throw new GatewayServiceUnavailableError("API Gateway service request timed out");
+    throw new GatewayServiceUnavailableError();
   } finally {
     clearTimeout(timeout);
   }

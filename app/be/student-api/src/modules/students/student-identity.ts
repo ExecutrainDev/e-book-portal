@@ -4,7 +4,7 @@ import { UniqueConstraintError } from "sequelize";
 import { StudentProfile } from "../../database/models/student-profile.model";
 import { sequelize } from "../../database/sequelize";
 import { enqueueAuditEvent } from "../audit-trail/audit-outbox.service";
-import { requestInternalApi } from "../../integrations/internal-api/internal-api.client";
+import { requestGatewayService } from "../../integrations/api-gateway/gateway-service.client";
 
 const loginSyncSubjects = new Set<string>();
 
@@ -12,7 +12,7 @@ async function syncStudentPortalLogin(auth: ActiveRoleAuthContext, studentId: st
   if (loginSyncSubjects.has(auth.userId)) return;
   loginSyncSubjects.add(auth.userId);
   try {
-    await requestInternalApi<void>("/api/v1/internal-service/students/login", auth, { method: "POST", body: { studentId } });
+    await requestGatewayService<void>("/api/v1/internal-service/students/login", auth, { method: "POST", body: { studentId } });
   } catch {
     loginSyncSubjects.delete(auth.userId);
     // Login tracking is best-effort; an Internal API outage must not block Student access.

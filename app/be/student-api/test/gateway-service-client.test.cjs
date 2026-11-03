@@ -7,14 +7,14 @@ process.env.DB_NAME ??= "student-test";
 process.env.DB_USER ??= "test";
 process.env.DB_PASSWORD ??= "test";
 process.env.GATEWAY_SHARED_SECRET ??= "gateway-test-secret";
-process.env.INTERNAL_API_URL = "http://internal-api:4002";
+process.env.API_GATEWAY_URL = "http://api-gateway:4000";
 process.env.SERVICE_SHARED_SECRET = "service-test-secret";
 
 const {
-  requestInternalApi,
-  InternalApiResponseError,
-  InternalApiUnavailableError,
-} = require("../dist/integrations/internal-api/internal-api.client.js");
+  requestGatewayService,
+  GatewayServiceResponseError,
+  GatewayServiceUnavailableError,
+} = require("../dist/integrations/api-gateway/gateway-service.client.js");
 
 const actor = {
   userId: "kc-trainer-1",
@@ -23,10 +23,10 @@ const actor = {
   activeRole: "trainer",
 };
 
-test("Internal API client constructs trusted headers from auth context, not incoming spoofed headers", async () => {
+test("Gateway service client constructs trusted headers from auth context, not incoming spoofed headers", async () => {
   let requestedUrl;
   let requestInit;
-  const result = await requestInternalApi("/api/v1/internal-service/next", actor, {
+  const result = await requestGatewayService("/api/v1/internal-service/next", actor, {
     fetchImpl: async (url, init) => {
       requestedUrl = url;
       requestInit = init;
@@ -39,7 +39,7 @@ test("Internal API client constructs trusted headers from auth context, not inco
     }),
   });
 
-  assert.equal(requestedUrl.href, "http://internal-api:4002/api/v1/internal-service/next");
+  assert.equal(requestedUrl.href, "http://api-gateway:4000/api/v1/internal-service/next");
   assert.equal(requestInit.headers.get("x-service-secret"), "service-test-secret");
   assert.equal(requestInit.headers.get("x-actor-user-id"), "kc-trainer-1");
   assert.equal(requestInit.headers.get("x-actor-roles"), "trainer,management");
@@ -49,43 +49,43 @@ test("Internal API client constructs trusted headers from auth context, not inco
   assert.equal(result.ok, true);
 });
 
-test("Internal API client rejects non-service paths", async () => {
-  await assert.rejects(requestInternalApi("//attacker.example", actor), TypeError);
-  await assert.rejects(requestInternalApi("/api/v1/internal/me", actor), TypeError);
+test("Gateway service client rejects non-service paths", async () => {
+  await assert.rejects(requestGatewayService("//attacker.example", actor), TypeError);
+  await assert.rejects(requestGatewayService("/api/v1/internal/me", actor), TypeError);
 });
 
-test("Internal API timeout becomes a clear unavailable error", async () => {
+test("Gateway service timeout becomes a clear unavailable error", async () => {
   await assert.rejects(
-    requestInternalApi("/api/v1/internal-service/slow", actor, {
+    requestGatewayService("/api/v1/internal-service/slow", actor, {
       timeoutMs: 10,
       fetchImpl: (_url, init) => new Promise((_resolve, reject) => {
         init.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
       }),
     }),
-    (error) => error instanceof InternalApiUnavailableError && /timed out/.test(error.message),
+    (error) => error instanceof GatewayServiceUnavailableError && /timed out/.test(error.message),
   );
 });
 
-test("Internal API network failure becomes a clear unavailable error", async () => {
+test("Gateway network failure becomes a clear unavailable error", async () => {
   await assert.rejects(
-    requestInternalApi("/api/v1/internal-service/unavailable", actor, {
+    requestGatewayService("/api/v1/internal-service/unavailable", actor, {
       fetchImpl: async () => { throw new TypeError("network down"); },
     }),
-    InternalApiUnavailableError,
+    GatewayServiceUnavailableError,
   );
 });
 
-test("Internal API domain errors retain status without leaking response details", async () => {
+test("Gateway service errors retain status without leaking response details", async () => {
   await assert.rejects(
-    requestInternalApi("/api/v1/internal-service/denied", actor, {
+    requestGatewayService("/api/v1/internal-service/denied", actor, {
       fetchImpl: async () => new Response(JSON.stringify({ message: "private internal detail" }), { status: 403 }),
     }),
-    (error) => error instanceof InternalApiResponseError && error.status === 403 && !error.message.includes("private internal detail"),
+    (error) => error instanceof GatewayServiceResponseError && error.status === 403 && !error.message.includes("private internal detail"),
   );
 });
 
 test("Internal API errors map to safe upstream responses", () => {
-  const { internalApiError } = require("../dist/middlewares/internal-api-error.middleware.js");
+  const { gatewayServiceError } = require("../dist/middlewares/gateway-service-error.middleware.js");
   const invoke = (error) => {
     const res = {
       statusCode: 200,
@@ -94,15 +94,15 @@ test("Internal API errors map to safe upstream responses", () => {
       json(body) { this.body = body; return this; },
     };
     let forwarded;
-    internalApiError(error, {}, res, (nextError) => { forwarded = nextError; });
+    gatewayServiceError(error, {}, res, (nextError) => { forwarded = nextError; });
     return { res, forwarded };
   };
 
-  const unavailable = invoke(new InternalApiUnavailableError("Internal API request timed out"));
+  const unavailable = invoke(new GatewayServiceUnavailableError("API Gateway service request timed out"));
   assert.equal(unavailable.res.statusCode, 503);
-  assert.deepEqual(unavailable.res.body, { message: "Internal API request timed out" });
+  assert.deepEqual(unavailable.res.body, { message: "API Gateway service request timed out" });
 
-  const domainError = invoke(new InternalApiResponseError(403));
+  const domainError = invoke(new GatewayServiceResponseError(403));
   assert.equal(domainError.res.statusCode, 403);
   assert.deepEqual(domainError.res.body, { message: "Internal service request failed" });
 

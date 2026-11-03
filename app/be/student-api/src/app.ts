@@ -7,7 +7,7 @@ import { apiErrorFormatter, createHttp5xxMonitor, createLogger } from "@mis/logg
 import { routes } from "./routes";
 import { notFound } from "./middlewares/not-found.middleware";
 import { errorHandler } from "./middlewares/error-handler.middleware";
-import { internalApiError } from "./middlewares/internal-api-error.middleware";
+import { gatewayServiceError } from "./middlewares/gateway-service-error.middleware";
 import "./database/models";
 
 export const app = express();
@@ -25,5 +25,5 @@ app.use(apiErrorFormatter);
 app.use(express.json());
 app.use(routes);
 app.use(notFound);
-app.use(internalApiError);
+app.use(gatewayServiceError);
 app.use(errorHandler);

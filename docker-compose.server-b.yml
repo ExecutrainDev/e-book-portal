@@ -78,7 +78,7 @@ services:
       DB_PASSWORD: ${INTERNAL_DB_PASSWORD:?Set INTERNAL_DB_PASSWORD}
       GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
       SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
-      STUDENT_API_URL: ${STUDENT_API_PRIVATE_URL:?Set Student API private URL on Server A}
+      API_GATEWAY_URL: http://api-gateway:4000
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       KEYCLOAK_REALM: mis-student-portal
       KEYCLOAK_PROVISIONER_CLIENT_ID: ${KEYCLOAK_PROVISIONER_CLIENT_ID:-mis-account-provisioner}
@@ -116,8 +116,6 @@ services:
     environment: *internal-api-environment
     expose:
       - "4002"
-    ports:
-      - "${INTERNAL_API_BIND_IP:?Set Server B private interface IP}:${INTERNAL_API_PORT:-4002}:4002"
     depends_on:
       internal-db:
         condition: service_healthy
@@ -168,12 +166,14 @@ services:
       KEYCLOAK_JWKS_INTERNAL_URL: http://keycloak:8080/realms/mis-student-portal/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCES: ${KEYCLOAK_AUDIENCES:-mis-student-portal-frontend,student-portal-frontend}
       GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
+      SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
       RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
     expose:
       - "4000"
     ports:
       - "127.0.0.1:${GATEWAY_LOCAL_PORT:-4100}:4000"
+      - "${GATEWAY_BIND_IP:?Set Server B private interface IP}:${GATEWAY_PRIVATE_PORT:-4101}:4000"
     depends_on:
       internal-api:
         condition: service_started

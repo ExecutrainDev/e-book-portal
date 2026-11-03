@@ -2,7 +2,8 @@ import type { ActiveRoleAuthContext } from "@mis/shared-types";
 import { AppError } from "../../errors/app-error";
 import { env } from "../../config/env";
 
-const PREFIX = "/api/v1/internal-service/pics";
+const STUDENT_SERVICE_PREFIX = "/api/v1/internal-service/pics";
+const GATEWAY_SERVICE_PREFIX = "/api/v1/student-service/pics";
 
 export type PicAssignmentRecord = {
   id: string;
@@ -34,10 +35,12 @@ export class StudentApiError extends AppError {
 }
 
 async function requestStudentApi<T>(path: string, actor: ActiveRoleAuthContext, options: { method?: string; body?: unknown } = {}): Promise<T> {
-  if (!path.startsWith(`${PREFIX}`) || path.startsWith("//")) throw new TypeError("Student API path is outside the PIC service boundary");
-  const base = new URL(env.studentApiUrl);
-  const target = new URL(path, base);
-  if (target.origin !== base.origin) throw new TypeError("Student API target must use its configured origin");
+  const isPicServicePath = path === STUDENT_SERVICE_PREFIX || path.startsWith(`${STUDENT_SERVICE_PREFIX}/`) || path.startsWith(`${STUDENT_SERVICE_PREFIX}?`);
+  if (!isPicServicePath || path.startsWith("//")) throw new TypeError("Student API path is outside the PIC service boundary");
+  const base = new URL(env.apiGatewayUrl);
+  const gatewayPath = `${GATEWAY_SERVICE_PREFIX}${path.slice(STUDENT_SERVICE_PREFIX.length)}`;
+  const target = new URL(gatewayPath, base);
+  if (target.origin !== base.origin) throw new TypeError("Student API service target must use the configured Gateway origin");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5_000);
   try {
@@ -79,23 +82,23 @@ export const studentPicClient = {
     if (filters.status && filters.status !== "ALL") query.set("status", filters.status);
     if (filters.search) query.set("search", filters.search);
     const suffix = query.size ? `?${query}` : "";
-    return requestStudentApi<{ items: PicRecord[] }>(`${PREFIX}/${suffix}`, actor);
+    return requestStudentApi<{ items: PicRecord[] }>(`${STUDENT_SERVICE_PREFIX}/${suffix}`, actor);
   },
   async get(actor: ActiveRoleAuthContext, id: string) {
-    const response = await requestStudentApi<{ items: PicRecord[] }>(`${PREFIX}?id=${encodeURIComponent(id)}`, actor);
+    const response = await requestStudentApi<{ items: PicRecord[] }>(`${STUDENT_SERVICE_PREFIX}?id=${encodeURIComponent(id)}`, actor);
     return response.items[0] ?? null;
   },
   async create(actor: ActiveRoleAuthContext, body: { id: string; keycloakSubject: string; name: string; email: string; position: string; status: PicRecord["status"]; activationExpiresAt: string | null; accountId: string; assignedBySubject: string }) {
-    return requestStudentApi<{ item: PicRecord }>(PREFIX, actor, { method: "POST", body });
+    return requestStudentApi<{ item: PicRecord }>(STUDENT_SERVICE_PREFIX, actor, { method: "POST", body });
   },
   async update(actor: ActiveRoleAuthContext, id: string, body: { name?: string; status?: PicRecord["status"]; activationExpiresAt?: string | null }) {
-    return requestStudentApi<{ item: PicRecord }>(`${PREFIX}/${encodeURIComponent(id)}`, actor, { method: "PATCH", body });
+    return requestStudentApi<{ item: PicRecord }>(`${STUDENT_SERVICE_PREFIX}/${encodeURIComponent(id)}`, actor, { method: "PATCH", body });
   },
   async delete(actor: ActiveRoleAuthContext, id: string) {
-    return requestStudentApi<void>(`${PREFIX}/${encodeURIComponent(id)}`, actor, { method: "DELETE" });
+    return requestStudentApi<void>(`${STUDENT_SERVICE_PREFIX}/${encodeURIComponent(id)}`, actor, { method: "DELETE" });
   },
   async endAccountAssignments(actor: ActiveRoleAuthContext, accountId: string) {
-    return requestStudentApi<{ ended: number }>(`${PREFIX}/accounts/${encodeURIComponent(accountId)}/assignments`, actor, { method: "DELETE" });
+    return requestStudentApi<{ ended: number }>(`${STUDENT_SERVICE_PREFIX}/accounts/${encodeURIComponent(accountId)}/assignments`, actor, { method: "DELETE" });
   },
 };
 

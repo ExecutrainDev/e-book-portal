@@ -32,7 +32,7 @@ services:
       DB_PASSWORD: ${STUDENT_DB_PASSWORD:?Set STUDENT_DB_PASSWORD}
       GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
       SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
-      INTERNAL_API_URL: ${INTERNAL_API_PRIVATE_URL:?Set Internal API private URL on Server B}
+      API_GATEWAY_URL: ${API_GATEWAY_PRIVATE_URL:?Set private API Gateway URL on Server B}
     command: ["npm", "run", "migrate"]
     depends_on:
       student-db:

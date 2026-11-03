@@ -150,6 +150,7 @@ services:
 
       DB_HOST: student-db
       DB_PORT: 5432
+      API_GATEWAY_URL: http://api-gateway:4000
 
     expose:
       - "4001"
@@ -194,7 +195,7 @@ services:
       DB_USER: ${INTERNAL_DB_USER:-mis_internal}
       DB_PASSWORD: ${INTERNAL_DB_PASSWORD}
       DEVELOPER_SUPPORT_EMAIL: ${DEVELOPER_SUPPORT_EMAIL:-}
-      STUDENT_API_URL: ${STUDENT_API_URL:-http://student-api:4001}
+      API_GATEWAY_URL: http://api-gateway:4000
       KEYCLOAK_TRAINER_ACTIVATION_CLIENT_ID: ${KEYCLOAK_TRAINER_ACTIVATION_CLIENT_ID:-mis-student-portal-frontend}
       KEYCLOAK_TRAINER_ACTIVATION_REDIRECT_URI: ${KEYCLOAK_TRAINER_ACTIVATION_REDIRECT_URI:-http://localhost:3100/dashboard}
 
@@ -234,7 +235,7 @@ services:
       MONITOR_GATEWAY_HEALTH_URL: http://api-gateway:4000/health
       MONITOR_INTERNAL_HEALTH_URL: http://internal-api:4002/health
       MONITOR_STUDENT_HEALTH_URL: http://student-api:4001/health
-      STUDENT_API_URL: ${STUDENT_API_URL:-http://student-api:4001}
+      API_GATEWAY_URL: http://api-gateway:4000
       MONITOR_KEYCLOAK_HEALTH_URL: http://keycloak:8080/realms/mis-student-portal
       MONITOR_INTERVAL_MS: 30000
       MONITOR_FAILURE_THRESHOLD: 2
@@ -292,6 +293,7 @@ services:
 
       # Gateway -> backend protection
       GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET}
+      SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET}
 
       # Rate limiting
       RATE_LIMIT_WINDOW_MS: 60000
