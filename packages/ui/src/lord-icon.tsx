@@ -181,6 +181,7 @@ export const LORD_ICON_REGISTRY = {
   "book": "/lord-icons/system/system-outline-4092-book.json",
   "category": "/lord-icons/system/system-outline-3150-puzzle-piece.json",
   "puzzle-piece": "/lord-icons/system/system-outline-3150-puzzle-piece.json",
+  "puzzle": "/lord-icons/system/system-outline-3150-puzzle-piece.json",
   "calendar": "/lord-icons/system/system-outline-364-calendar-dots.json",
   "calendar-dots": "/lord-icons/system/system-outline-364-calendar-dots.json",
   "calendar-check": "/lord-icons/system/system-outline-4286-calendar-check.json",
