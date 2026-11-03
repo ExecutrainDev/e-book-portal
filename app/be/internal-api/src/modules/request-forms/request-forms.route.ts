@@ -486,7 +486,6 @@ requestFormsRouter.get("/:id/attachments/:attachmentId", authorizeCapability("RE
 requestFormsRouter.post("/:id/submit", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
   const detail = await readForm(req.params.id, req.auth!, req.auth!.userId); const item = detail.item as RequestFormRow;
   if (item.status !== "DRAFT" && item.status !== "REVISION") throw new AppError(409, "Only a Draft or returned Revision Request Form can be submitted");
-  if (!detail.attachments.length) throw new AppError(400, "Upload at least one RF Attachment before submitting to Admin (QPD)");
   if (!detail.courses.length || detail.courses.some((course) => !(course.sessions as unknown[]).length)) throw new AppError(400, "Add at least one scheduled session for every Course before submitting");
   const before = item.status; const now = new Date();
   await sequelize.transaction(async (transaction) => {

@@ -11,6 +11,7 @@ import { Dropdown } from "@mis/ui/dropdown";
 import { EmptyState } from "@mis/ui/empty-state";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
+import { DropBox } from "@mis/ui/drop-box";
 import { NumberInput } from "@mis/ui/number-input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Pagination } from "@mis/ui/pagination";
@@ -1058,33 +1059,23 @@ export default function RequestFormPage({
                   <LordIcon src="file-text" size={20} colors="primary:#09090b,secondary:#09090b" />
                   <span>{formName}</span>
                 </div>
-{/* Attachment Dropzone */}
+{/* Attachments are optional. Use the shared drop box so file-picker and drag/drop share one handler. */}
 <div className="flex flex-col gap-1 text-sm">
-  <span className="text-gray-600">
-    {mode === "REGISTRATION" ? "Registration Attachment" : "RF Attachment"}{" "}
-    <span className="font-semibold text-rose-600">*</span>
-  </span>
-
-  <label className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-rose-600 bg-neutral-50 p-6 text-center">
-    <span className="flex size-10 items-center justify-center rounded-full bg-gradient-to-r from-red-400 to-rose-600 text-white">
-      <LordIcon src="upload" size={20} colors="primary:#ffffff,secondary:#ffffff" />
-    </span>
-    <span className="text-sm text-gray-600">
-      Drag / Drop files here or{" "}
-      <span className="text-rose-600">Choose files from Computer</span>
-    </span>
-    <input
-      className="sr-only"
-      type="file"
-      multiple
-      accept=".pdf,.doc,.docx"
-      onChange={(event) => {
-        if (event.target.files) addFiles(Array.from(event.target.files));
-      }}
-    />
-  </label>
-
-  <span className="text-sm text-zinc-950/60">(Word, PDF), Max size 10MB</span>
+  <DropBox
+    label={mode === "REGISTRATION" ? "Registration Attachment (Optional)" : "RF Attachment (Optional)"}
+    description="Optional. Word or PDF, maximum 10 MB each."
+    multiple
+    accept=".pdf,.doc,.docx"
+    onFilesChange={addFiles}
+    showFilePreview={false}
+    icon={<LordIcon src="upload" size={20} colors="primary:#de1641,secondary:#de1641" />}
+    dropzoneClassName="flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border p-6 text-center"
+    dropMessage={
+      <span className="text-sm text-gray-600">
+        Drag / Drop files here or <span className="text-rose-600">Choose files from Computer</span>
+      </span>
+    }
+  />
   {files.map((file, index) => (
     <span
       key={`${file.name}-${file.size}-${index}`}

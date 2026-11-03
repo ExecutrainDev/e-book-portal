@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState, type DragEvent } from "react";
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Info, Upload, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertCircle, CheckCircle2, Download, Info, Upload, X } from "lucide-react";
 import * as XLSX from "xlsx";
 import { Button } from "@mis/ui/button";
+import { DropBox } from "@mis/ui/drop-box";
 import { IconButton } from "@mis/ui/icon-button";
 import { Modal } from "@mis/ui/modal";
 import { Pagination } from "@mis/ui/pagination";
@@ -69,14 +70,12 @@ async function readStudentFile(file: File): Promise<ImportRow[]> {
 
 export function StudentBulkImportDialog({ api, onClose, onComplete }: { api: ApiRequest; onClose: () => void; onComplete: () => void }) {
   const { showToast } = useToast();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [fileName, setFileName] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false);
-  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const currentItems = result?.items ?? preview?.items ?? [];
@@ -88,14 +87,10 @@ export function StudentBulkImportDialog({ api, onClose, onComplete }: { api: Api
     setError(null); setPreview(null); setResult(null); setRows([]); setPage(1); setBusy(true);
     try {
       const parsedRows = await readStudentFile(file);
-      setRows(parsedRows); setFileName(file.name);
+      setRows(parsedRows); setSelectedFile(file);
     } catch (cause) {
-      setFileName(""); setError(cause instanceof Error ? cause.message : "Could not read this workbook.");
+      setSelectedFile(null); setError(cause instanceof Error ? cause.message : "Could not read this workbook.");
     } finally { setBusy(false); }
-  };
-
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault(); event.stopPropagation(); setDragging(false); void selectFile(event.dataTransfer.files[0]);
   };
 
   const loadPreview = async () => {
@@ -138,12 +133,22 @@ export function StudentBulkImportDialog({ api, onClose, onComplete }: { api: Api
 
     {!isPreview && !isResult && <section className="mb-6">
       <div className="mb-1 text-sm text-gray-600">Excel Student Batch (.xlsx)</div>
-      <div onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDragging(true); }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }} onDrop={handleDrop} className={`flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center ${dragging ? "border-rose-600 bg-rose-50" : "border-rose-600 bg-neutral-50"}`}>
-        <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-gradient-to-b from-red-400 to-rose-600 text-white"><Upload size={20}/></div>
-        <p className="text-sm text-gray-600">Drag and drop a file here, or <button type="button" className="text-rose-600" onClick={() => inputRef.current?.click()}>choose a file</button></p>
-        {fileName && <p className="mt-2 inline-flex items-center gap-2 text-sm font-medium text-gray-700"><FileSpreadsheet size={16} className="text-green-600"/>{fileName}</p>}
-        <input ref={inputRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(event) => void selectFile(event.target.files?.[0])}/>
-      </div>
+      <DropBox
+        label={null}
+        description=""
+        file={selectedFile}
+        onFileChange={(file) => void selectFile(file ?? undefined)}
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        showFilePreview={false}
+        icon={<Upload size={20} />}
+        dropzoneClassName="flex min-h-48 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-6 text-center"
+        dropMessage={
+          <span className="text-sm text-gray-600">
+            Drag and drop a file here, or <span className="text-rose-600">choose a file</span>
+            {selectedFile && <span className="mt-2 block font-medium text-gray-700">{selectedFile.name}</span>}
+          </span>
+        }
+      />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-600"><span>(Excel .xlsx), maximum file size 10 MB and {MAX_ROWS} Student rows.</span><button type="button" onClick={templateFile} className="inline-flex items-center gap-1 font-medium text-rose-600 hover:underline"><Download size={16}/>Download template</button></div>
     </section>}
 
