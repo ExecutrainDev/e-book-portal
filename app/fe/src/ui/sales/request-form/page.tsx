@@ -484,7 +484,7 @@ export default function RequestFormPage({
             serviceType: mode === "REGISTRATION" ? "STANDARD" : line.serviceType || "STANDARD",
             roomRental: mode === "REGISTRATION" ? false : line.roomRental,
             roomPc: mode === "REGISTRATION" || !line.roomRental ? null : line.roomPc,
-            roomServices: mode === "REGISTRATION" || !line.roomRental ? [] : line.roomServices,
+            roomServices: [],
             locationType,
             locationName: locationType === "CLIENT" ? line.locationName || "" : "",
             locationAddress: locationType === "CLIENT" ? line.locationAddress || "Client Location" : "",
@@ -1249,7 +1249,7 @@ export default function RequestFormPage({
                 updateLine(index, {
                   roomRental: true,
                   roomPc: "WITH",
-                  roomServices: line.roomServices ?? [],
+                  roomServices: [],
                 })
               }
               label="Yes"
@@ -1273,7 +1273,7 @@ export default function RequestFormPage({
           <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
             <div className="flex items-center gap-1.5 text-sm font-medium text-rose-600 font-sans">
               <LordIcon src="home" size={18} colors="primary:#de1641,secondary:#de1641" />
-              <span>Room Rental Services</span>
+              <span>Room Rental Options</span>
             </div>
             <div className="flex flex-wrap gap-4">
               <RadioButton
@@ -1288,25 +1288,6 @@ export default function RequestFormPage({
                 onChange={() => updateLine(index, { roomPc: "WITHOUT" })}
                 label="Without PC"
               />
-            </div>
-            <div className="flex flex-wrap gap-3 pt-1 text-sm">
-              {["INTERNET", "LAN", "SNACKS", "LUNCH"].map((service) => (
-                <label key={service} className="inline-flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    className="size-3.5 rounded border-rose-600 accent-rose-600 cursor-pointer"
-                    checked={line.roomServices.includes(service)}
-                    onChange={(event) =>
-                      updateLine(index, {
-                        roomServices: event.target.checked
-                          ? [...line.roomServices, service]
-                          : line.roomServices.filter((item) => item !== service),
-                      })
-                    }
-                  />
-                  <span className="text-zinc-950/60 text-sm font-sans capitalize">{service.toLowerCase()}</span>
-                </label>
-              ))}
             </div>
           </div>
         )}
