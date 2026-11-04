@@ -344,7 +344,7 @@ export function DatePicker({
               zIndex: 999999,
             }}
             className={[
-              "w-72 rounded-2xl border border-rose-100 bg-white p-3 shadow-2xl font-sans",
+              "w-72 rounded-3xl border border-rose-50 bg-white p-3.5 shadow-xl shadow-rose-950/5 backdrop-blur-sm font-sans",
               "flex flex-col gap-2.5 animate-in fade-in zoom-in-95 duration-150",
               popoverClassName,
             ]
@@ -356,12 +356,12 @@ export function DatePicker({
               <button
                 type="button"
                 aria-label="Previous month"
-                className="rounded-full p-1 text-rose-600 hover:bg-rose-50 transition-colors"
+                className="rounded-full p-1.5 text-zinc-600 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                 onClick={() => setViewDate(new Date(year, monthIndex - 1, 1))}
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="text-sm font-medium text-gray-700 font-sans">
+              <span className="text-sm font-medium text-slate-800 font-sans">
                 {new Intl.DateTimeFormat("id-ID", {
                   month: "long",
                   year: "numeric",
@@ -370,7 +370,7 @@ export function DatePicker({
               <button
                 type="button"
                 aria-label="Next month"
-                className="rounded-full p-1 text-rose-600 hover:bg-rose-50 transition-colors"
+                className="rounded-full p-1.5 text-zinc-600 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                 onClick={() => setViewDate(new Date(year, monthIndex + 1, 1))}
               >
                 <ChevronRight size={16} />
@@ -378,7 +378,7 @@ export function DatePicker({
             </div>
 
             {/* Day of Week Headers */}
-            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-zinc-950/60 font-sans">
+            <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-zinc-400 font-sans">
               {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((day) => (
                 <span className="py-0.5" key={day}>
                   {day}
@@ -406,8 +406,8 @@ export function DatePicker({
                       isSelected
                         ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 font-medium text-white shadow-sm"
                         : isToday
-                          ? "border border-rose-600 font-medium text-rose-600 hover:bg-rose-50"
-                          : "text-gray-700 hover:bg-rose-50"
+                          ? "border border-rose-500 font-medium text-rose-600 hover:bg-rose-50"
+                          : "text-slate-700 hover:bg-rose-50 hover:text-rose-600"
                     }`}
                   >
                     {day}
@@ -426,7 +426,7 @@ export function DatePicker({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-rose-700 transition-colors font-sans"
+                className="rounded-full bg-rose-600 px-3 py-1 text-xs font-medium text-white hover:bg-rose-700 transition-colors shadow-sm font-sans"
               >
                 Done
               </button>

@@ -114,10 +114,10 @@ async function validateAccountAndPic(accountId: string, picId: string, salesSubj
 }
 
 async function approvedQuotation(quotationId: string, salesSubject: string, actor: ActiveRoleAuthContext) {
-  const quote = await Quotation.findOne({ where: { id: quotationId, created_by_subject: salesSubject, status: "APPROVED", deleted_at: null }, include: [
+  const quote = await Quotation.findOne({ where: { id: quotationId, status: { [Op.in]: ["APPROVED", "WAITING"] }, deleted_at: null }, include: [
     { model: Account, as: "account", where: { status: "ACTIVE", account_type: "CORPORATE" }, required: true, include: [{ model: SalesAccountAssignment, as: "salesAssignments", where: { sales_subject: salesSubject, ended_at: null }, required: true }] },
   ] });
-  if (!quote) throw new AppError(400, "Only an active Approved Quotation assigned to you can be selected");
+  if (!quote) throw new AppError(400, "Only an active Quotation assigned to you can be selected");
   const pic = quote.pic_profile_id ? await studentPicClient.get(actor, quote.pic_profile_id).catch(() => null) : null;
   if (pic && pic.status === "INACTIVE") throw new AppError(400, "The PIC assigned to this Quotation is inactive");
   const lines = await QuotationOrder.findAll({ where: { quotation_id: quotationId }, include: [{ model: Course, as: "course", attributes: ["name", "duration_minutes"], required: true }] });
@@ -312,7 +312,7 @@ requestFormsRouter.get("/options", authorizeCapability("REQUEST_FORM", ACCESS_AC
   const [accounts, courses, allQuotations] = await Promise.all([
     Account.findAll({ where: { status: "ACTIVE", account_type: "CORPORATE" }, attributes: ["id", "account_code", "name"], include: [{ model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }], order: [["name", "ASC"]], raw: true }),
     Course.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "name", "duration_minutes"], order: [["name", "ASC"]], raw: true }),
-    Quotation.findAll({ where: { created_by_subject: req.auth!.userId, status: "APPROVED", deleted_at: null }, include: [
+    Quotation.findAll({ where: { status: { [Op.in]: ["APPROVED", "WAITING"] }, deleted_at: null }, include: [
       { model: Account, as: "account", where: { status: "ACTIVE", account_type: "CORPORATE" }, attributes: ["name"], required: true, include: [{ model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] },
     ], order: [["updated_at", "DESC"]] }),
   ]);
@@ -400,7 +400,7 @@ requestFormsRouter.post("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.
       const locationType = isOnline ? "ONLINE" : deliveryType === "INHOUSE" ? "CLIENT" : provided?.locationType ?? "INTERNAL";
       return { courseId: line.course_id, amountStudent: Number(line.amount_student), deliveryType, serviceType: provided?.serviceType ?? "STANDARD", language: provided?.language ?? "Indonesia", roomRental: provided?.roomRental ?? null, roomPc: provided?.roomPc ?? null, roomServices: provided?.roomServices ?? [], locationType, locationName: locationType === "CLIENT" ? provided?.locationName ?? "" : "", locationAddress: locationType === "CLIENT" ? provided?.locationAddress ?? "" : "", specialInstruction: provided?.specialInstruction ?? "", sessions: provided?.sessions ?? [] };
     });
-    if (input.courses.some((course) => !lines.some((line) => line.course_id === course.courseId))) throw new AppError(400, "Request Form Courses must come from the selected Approved Quotation");
+    if (input.courses.some((course) => !lines.some((line) => line.course_id === course.courseId))) throw new AppError(400, "Request Form Courses must come from the selected Quotation");
   } else {
     await validateAccountAndPic(accountId, picId, req.auth!.userId, req.auth!);
     const allowed = input.formType === "REGISTRATION" ? ["PUBLIC", "ONLINE_PUBLIC"] : ["PRIVATE", "INHOUSE", "ONLINE_PRIVATE"];
@@ -425,9 +425,9 @@ requestFormsRouter.put("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTION
   if (input.formType !== old.get("form_type")) throw new AppError(400, "Form type cannot be changed");
   let accountId = input.accountId; let picId = input.picId; let courseInputs = input.courses;
   if (old.quotation_id) {
-    if (input.quotationId !== old.quotation_id) throw new AppError(400, "The source Approved Quotation cannot be changed");
+    if (input.quotationId !== old.quotation_id) throw new AppError(400, "The source Quotation cannot be changed");
     const { quote, lines } = await approvedQuotation(old.quotation_id, req.auth!.userId, req.auth!);
-    if (input.courses.some((course) => !lines.some((row) => row.course_id === course.courseId))) throw new AppError(400, "Only Courses included in the source Approved Quotation can be selected");
+    if (input.courses.some((course) => !lines.some((row) => row.course_id === course.courseId))) throw new AppError(400, "Only Courses included in the source Quotation can be selected");
     if (!old.account_id || !old.pic_profile_id) throw new AppError(409, "The Request Form has no linked Account or PIC");
     accountId = old.account_id; picId = old.pic_profile_id;
     courseInputs = input.courses.map((course) => { const original = lines.find((row) => row.course_id === course.courseId)!; return { ...course, amountStudent: Number(original.amount_student), deliveryType: quote.class_type as DeliveryType }; });

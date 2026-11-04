@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect } from "react";
-import lottie from "lottie-web";
 import { defineElement, LordIconElement } from "@lordicon/element";
 
 // TypeScript declarations for the <lord-icon> custom element in React / JSX

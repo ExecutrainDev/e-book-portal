@@ -592,6 +592,7 @@ export function Dropdown<T = string>({
                       key={String(opt.value)}
                       role="option"
                       aria-selected={isSelected}
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => selectOption(opt)}
                       className={opt.disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer"}
                     >
@@ -607,6 +608,7 @@ export function Dropdown<T = string>({
                     role="option"
                     aria-selected={isSelected}
                     disabled={opt.disabled}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => selectOption(opt)}
                     onMouseEnter={() => setFocusedIndex(index)}
                     className={[

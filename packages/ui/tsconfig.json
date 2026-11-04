@@ -6,7 +6,9 @@
     "jsx": "react-jsx",
     "declaration": true,
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    "skipLibCheck": true,
+    "lib": ["dom", "dom.iterable", "esnext"]
   },
   "include": ["src/**/*.tsx", "src/**/*.ts"]
 }

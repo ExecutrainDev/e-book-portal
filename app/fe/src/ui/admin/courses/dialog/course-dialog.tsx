@@ -7,6 +7,7 @@ import { DropBox } from "@mis/ui/drop-box";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
+import { Modal } from "@mis/ui/modal";
 
 export type CourseSyllabus = { id: string; url: string; download_url?: string | null; version: string; created_at?: string };
 export type CoursePracticeFile = { id: string; name: string; url: string; download_url?: string | null; source_type: "URL" | "UPLOAD"; created_at?: string };
@@ -156,18 +157,18 @@ export function CourseDialog({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/40 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+    <Modal
+      open
+      onClose={() => {
+        if (!busy) onClose();
       }}
+      className="max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto"
     >
       <form
         role="dialog"
         aria-modal="true"
         aria-labelledby="course-dialog-title"
         onSubmit={(event) => void submit(event)}
-        className="max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-rose-50 bg-white p-5 shadow-xl"
       >
         <header className="mb-6 flex items-start justify-between">
           <h2 id="course-dialog-title" className="text-2xl font-medium text-gray-600">
@@ -206,6 +207,8 @@ export function CourseDialog({
         <Dropdown
           label="Category *"
           required
+          searchable
+          searchPlaceholder="Search Category..."
           value={categoryId}
           onChange={setCategoryId}
           placeholder="Pick a Category"
@@ -459,6 +462,6 @@ export function CourseDialog({
           </Button>
         </footer>
       </form>
-    </div>
+    </Modal>
   );
 }
