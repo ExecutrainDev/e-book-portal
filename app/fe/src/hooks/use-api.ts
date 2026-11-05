@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import { ApiRequestError } from "@mis/api-client";
 import { useAuth } from "@/providers/keycloak-provider";
 import { apiRequest } from "@/lib/api/client";
 
@@ -24,7 +25,17 @@ export function useApi() {
         throw new Error("No active business role is available");
       }
 
-      return apiRequest<T>(path, keycloak.token, activeRole, init);
+      try {
+        return await apiRequest<T>(path, keycloak.token, activeRole, init);
+      } catch (error) {
+        if (!(error instanceof ApiRequestError) || error.code !== "ACTIVE_ROLE_REVOKED") throw error;
+        try {
+          await keycloak.updateToken(-1);
+        } catch {
+          await keycloak.login();
+        }
+        throw new Error("Your role assignments changed. Access has been refreshed; try the action again.");
+      }
     },
     [keycloak, activeRole]
   );

@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { Op, QueryTypes, col, type Transaction } from "sequelize";
 import { Router } from "express";
@@ -6,7 +7,6 @@ import { sequelize } from "../../database/sequelize";
 import { Account, Industry, Invoice, InvoiceDetail, Participant, Quotation, QuotationOrder, RequestForm, SalesAccountAssignment, StudentMasterProfile, Training } from "../../database/models";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { keycloakAccountProvisioner } from "./keycloak-account-provisioner";
 import { accountTypeForIndustry, assertAccountDeletable, assertAccountTypeChangeAllowed } from "./account-policy";
@@ -37,12 +37,12 @@ async function getSalesUsers() {
   return keycloakAccountProvisioner.listRoleMembers(ROLES.SALES);
 }
 
-accountsRouter.get("/sales-users", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), asyncHandler(async (_req, res) => {
+accountsRouter.get("/sales-users", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, _req, res) => {
   const users = await getSalesUsers();
   return res.json({ items: users.map((user) => ({ subject: user.userId, name: displayName(user), email: user.email ?? null })) });
 }));
 
-accountsRouter.get("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+accountsRouter.get("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 1_000_000);
   const pageSize = pageNumber(req.query.pageSize, 8, 100);
   if (!page || !pageSize) return res.status(400).json({ message: "Invalid pagination" });
@@ -93,12 +93,12 @@ accountsRouter.get("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("A
   return res.json({ items, page, pageSize, total: count });
 }));
 
-accountsRouter.get("/industries", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), asyncHandler(async (_req, res) => {
+accountsRouter.get("/industries", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, _req, res) => {
   const items = await Industry.findAll({ attributes: ["id", "industry_code", "name", "status"], order: [["name", "ASC"]], raw: true });
   return res.json({ items });
 }));
 
-accountsRouter.get("/:id/students", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+accountsRouter.get("/:id/students", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
   const account = await Account.findOne({ where: { id: req.params.id }, include: [{ model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] });
   if (!account) return res.status(404).json({ message: "Account not found" });
   const [rows, personalRows, masterStudents] = await Promise.all([
@@ -126,7 +126,7 @@ accountsRouter.get("/:id/students", authorizeActiveRole(ROLES.SALES), authorizeC
   return res.json({ items: students, total: students.length });
 }));
 
-accountsRouter.get("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+accountsRouter.get("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
   const item = await Account.findOne({ where: { id: req.params.id }, include: [
     { model: SalesAccountAssignment, as: "salesAssignments", attributes: ["sales_subject"], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true },
     { model: Industry, as: "industry", attributes: ["industry_code", "name"], required: false },
@@ -137,7 +137,7 @@ accountsRouter.get("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability
   return res.json({ item: { ...item.toJSON(), industry_code: industry?.industry_code ?? null, industry_name: industry?.name ?? null, sales_subject: assignment.sales_subject }, pics: picRows.items.filter((pic) => pic.assignments.some((row) => !row.ended_at)).map((pic) => ({ subject: pic.keycloak_subject, name: pic.name, email: pic.email, status: pic.status })) });
 }));
 
-accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const { name, industryId } = req.body ?? {};
   if (typeof name !== "string" || !name.trim() || name.trim().length > 200 || typeof industryId !== "string") {
     return res.status(400).json({ message: "Account name and Industry are required" });
@@ -162,7 +162,7 @@ accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("
   }
 }));
 
-accountsRouter.put("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+accountsRouter.put("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
   const { name, industryId, status, salesSubject } = req.body ?? {};
   if (typeof name !== "string" || !name.trim() || name.trim().length > 200 || typeof industryId !== "string" || !validStatus(status) || (salesSubject !== undefined && typeof salesSubject !== "string")) {
     return res.status(400).json({ message: "Account name, active Industry, status, and Sales owner are required" });
@@ -228,7 +228,7 @@ accountsRouter.put("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability
   }
 }));
 
-accountsRouter.delete("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.DELETE), asyncHandler(async (req, res) => {
+accountsRouter.delete("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.DELETE), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.DELETE, roles: ["sales"] }, async (auth, req, res) => {
   const transaction = await sequelize.transaction();
   try {
     const account = await Account.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
@@ -274,7 +274,7 @@ accountsRouter.delete("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapabil
 }));
 
 // Admin QPD may link a Student Portal identity to a Personal Account. This does not create student_profile.
-accountsRouter.get("/admin/personal-links", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), asyncHandler(async (_req, res) => {
+accountsRouter.get("/admin/personal-links", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, _req, res) => {
   const [accounts, students, linked] = await Promise.all([
     Account.findAll({ where: { account_type: "PERSONAL" }, attributes: ["id", "account_code", "name", "status", "personal_student_subject"], order: [["name", "ASC"]], raw: true }),
     keycloakAccountProvisioner.listRoleMembers(ROLES.STUDENT),
@@ -287,7 +287,7 @@ accountsRouter.get("/admin/personal-links", authorizeActiveRole(ROLES.ADMIN), au
   });
 }));
 
-accountsRouter.put("/admin/personal-links/:accountId", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+accountsRouter.put("/admin/personal-links/:accountId", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const studentSubject = req.body?.studentSubject;
   if (typeof studentSubject !== "string" || !studentSubject.trim() || studentSubject.length > 255) return res.status(400).json({ message: "A Student Keycloak subject is required" });
   const students = await keycloakAccountProvisioner.listRoleMembers(ROLES.STUDENT);

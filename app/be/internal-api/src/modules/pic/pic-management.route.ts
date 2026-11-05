@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
 import { Router } from "express";
@@ -6,7 +7,6 @@ import { env } from "../../config/env";
 import { Account, Industry, Participant, SalesAccountAssignment, Training } from "../../database/models";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendAuditTrail, appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { logger } from "../monitoring/logger";
 import {
@@ -85,7 +85,7 @@ picManagementRouter.get(
   "/accounts",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.CREATE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
     const accounts = await Account.findAll({
       attributes: ["id", "account_code", "name", "status"],
       include: [
@@ -106,7 +106,7 @@ picManagementRouter.get(
   "/",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.VIEW),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
     const page = parsePage(req.query.page, 1, 1_000_000);
     const pageSize = parsePage(req.query.pageSize, 8, 100);
     if (!page || !pageSize) return res.status(400).json({ message: "Invalid pagination" });
@@ -152,7 +152,7 @@ picManagementRouter.post(
   "/",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.CREATE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
     const { name, email, accountId } = req.body ?? {};
     if (
       typeof name !== "string" ||
@@ -227,7 +227,7 @@ picManagementRouter.get(
   "/:id",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.VIEW),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
     const item = await loadPic(req.params.id, req.auth!);
     if (!item) return res.status(404).json({ message: "PIC not found" });
     let profile = await studentPicClient.get(req.auth!, req.params.id);
@@ -276,7 +276,7 @@ picManagementRouter.put(
   "/:id",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.EDIT),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
     const { name, status, accountId } = req.body ?? {};
     if (accountId !== undefined)
       return res.status(400).json({ message: "A PIC cannot be moved to another Account" });
@@ -357,7 +357,7 @@ picManagementRouter.post(
   "/:id/resend-activation",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.EDIT),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
     const item = await loadPic(req.params.id, req.auth!);
     if (!item) return res.status(404).json({ message: "PIC not found" });
     let profile = await studentPicClient.get(req.auth!, req.params.id);
@@ -400,7 +400,7 @@ picManagementRouter.delete(
   "/:id",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.DELETE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.DELETE, roles: ["sales"] }, async (auth, req, res) => {
     const item = await loadPic(req.params.id, req.auth!);
     if (!item) return res.status(404).json({ message: "PIC not found" });
     const profile = await studentPicClient.get(req.auth!, req.params.id);

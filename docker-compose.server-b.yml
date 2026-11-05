@@ -161,6 +161,9 @@ services:
       STUDENT_API_URL: ${STUDENT_API_PRIVATE_URL:?Set Student API private URL on Server A}
       INTERNAL_API_URL: http://internal-api:4002
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_REALM: mis-student-portal
+      KEYCLOAK_ROLE_READER_CLIENT_ID: ${KEYCLOAK_ROLE_READER_CLIENT_ID:-mis-role-reader}
+      KEYCLOAK_ROLE_READER_CLIENT_SECRET: ${KEYCLOAK_ROLE_READER_CLIENT_SECRET:?Set KEYCLOAK_ROLE_READER_CLIENT_SECRET}
       KEYCLOAK_PUBLIC_HOST: ${AUTH_DOMAIN:?Set AUTH_DOMAIN}
       KEYCLOAK_ISSUER: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}/realms/mis-student-portal
       KEYCLOAK_JWKS_INTERNAL_URL: http://keycloak:8080/realms/mis-student-portal/protocol/openid-connect/certs

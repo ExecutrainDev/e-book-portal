@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { Op } from "sequelize";
 import { Router } from "express";
 import { isBusinessRole, ROLES, isAuditTrailAction, type AuditTrailEvent } from "@mis/shared-types";
@@ -91,7 +92,7 @@ auditTrailIngestionRouter.post("/", asyncHandler(async (req, res) => {
 }));
 
 /** Admin QPD can review business changes made by all roles; no mutation routes are exposed. */
-auditTrailRouter.get("/", authorizeActiveRole(ROLES.ADMIN), asyncHandler(async (req, res) => {
+auditTrailRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizedBusinessHandler({ roles: ["admin"] }, async (auth, req, res) => {
   const page = positiveInteger(req.query.page, 1, 100_000);
   const pageSize = positiveInteger(req.query.pageSize, 8, 100);
   if (!page || !pageSize) return res.status(400).json({ message: "Invalid pagination" });

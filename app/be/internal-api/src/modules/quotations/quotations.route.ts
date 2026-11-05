@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
 import nodemailer from "nodemailer";
@@ -10,7 +11,6 @@ import { Account, Course, Quotation, QuotationDocument, QuotationOrder, SalesAcc
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { AppError } from "../../errors/app-error";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendAuditTrail, appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { generateQuotationPdf, type QuotationPdfInput, type QuotationType } from "./quotation-document";
@@ -120,21 +120,21 @@ async function deliver(quoteId: string, actor: ActiveRoleAuthContext) {
 }
 
 quotationsRouter.use(authorizeActiveRole(ROLES.SALES));
-quotationsRouter.get("/options", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+quotationsRouter.get("/options", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const [accounts, courses] = await Promise.all([
     Account.findAll({ where: { status: "ACTIVE", account_type: "CORPORATE" }, attributes: ["id", "account_code", "name"], include: [{ model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }], order: [["name", "ASC"]], raw: true }),
     Course.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "name", "duration_minutes"], order: [["name", "ASC"]], raw: true }),
   ]);
   return res.json({ accounts, courses });
 }));
-quotationsRouter.get("/accounts/:accountId/pics", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+quotationsRouter.get("/accounts/:accountId/pics", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const scope = await Account.findOne({ where: { id: req.params.accountId, status: "ACTIVE", account_type: "CORPORATE" }, include: [{ model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] });
   if (!scope) throw new AppError(404, "Account not found");
   const profiles = await studentPicClient.list(req.auth!, { accountId: req.params.accountId });
   const items = profiles.items.filter((pic) => pic.status !== "INACTIVE" && pic.assignments.some((assignment) => assignment.account_id === req.params.accountId && !assignment.ended_at)).map(({ id, name, email }) => ({ id, name, email }));
   return res.json({ items });
 }));
-quotationsRouter.get("/", authorizeCapability("QUOTATION", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+quotationsRouter.get("/", authorizeCapability("QUOTATION", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
   const page = parsePage(req.query.page, 1, 1_000_000); const pageSize = parsePage(req.query.pageSize, 8, 100);
   if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
   const filters: WhereOptions = { created_by_subject: req.auth!.userId, deleted_at: null };
@@ -158,7 +158,7 @@ quotationsRouter.get("/", authorizeCapability("QUOTATION", ACCESS_ACTIONS.VIEW),
   });
   return res.json({ items, page, pageSize, total: count });
 }));
-quotationsRouter.get("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+quotationsRouter.get("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
   const quote = await Quotation.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId, deleted_at: null }, include: [
     { model: Account, as: "account", required: true, include: [{ model: SalesAccountAssignment, as: "salesAssignments", where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] },
   ] });
@@ -172,7 +172,7 @@ quotationsRouter.get("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.VIE
   const lines = orders.map((order) => ({ id: order.id, course_id: order.course_id, course_name: (order.get("course") as Course).name, duration_minutes: (order.get("course") as Course).duration_minutes, amount_student: order.amount_student, price: order.price, location: order.location }));
   return res.json({ item: { ...quote.toJSON(), account_name: account.name, pic_name: pic?.name ?? null, pic_email: pic?.email ?? null }, lines, documents });
 }));
-quotationsRouter.get("/:id/documents/:version", authorizeCapability("QUOTATION", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+quotationsRouter.get("/:id/documents/:version", authorizeCapability("QUOTATION", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
   const quote = await Quotation.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId, deleted_at: null }, include: [{ model: Account, as: "account", include: [{ model: SalesAccountAssignment, as: "salesAssignments", where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] }] });
   const document = quote ? await QuotationDocument.findOne({ where: { quotation_id: quote.id, version: Number(req.params.version) }, attributes: ["cloudinary_public_id"] }) : null;
   if (!document) throw new AppError(404, "Quotation document not found");
@@ -180,7 +180,7 @@ quotationsRouter.get("/:id/documents/:version", authorizeCapability("QUOTATION",
   const url = cloudinary.utils.private_download_url(document.cloudinary_public_id, "pdf", { resource_type: "image", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 300 });
   return res.json({ url, expiresInSeconds: 300 });
 }));
-quotationsRouter.post("/", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+quotationsRouter.post("/", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const input = parseInput(req.body); await assertScope(input, req.auth!);
   const id = randomUUID(); const code = input.quotationCode;
   await sequelize.transaction(async (transaction) => {
@@ -193,7 +193,7 @@ quotationsRouter.post("/", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREAT
   try { const delivery = await deliver(id, req.auth!); return res.status(201).json({ item: { id, quotation_code: code, status: delivery.status, delivery_status: "SENT" }, message: "Quotation sent to PIC" }); }
   catch (error) { if (error instanceof AppError) return res.status(error.statusCode).json({ message: error.message, item: { id, quotation_code: code, status: "SEND_FAILED", delivery_status: "FAILED" } }); throw error; }
 }));
-quotationsRouter.put("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+quotationsRouter.put("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
   const input = parseInput(req.body); await assertScope(input, req.auth!);
   const old = await Quotation.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId, deleted_at: null }, include: [{ model: Account, as: "account", required: true, include: [{ model: SalesAccountAssignment, as: "salesAssignments", where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] }] });
   if (!old) throw new AppError(404, "Quotation not found");
@@ -212,10 +212,10 @@ quotationsRouter.put("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDI
   const delivery = await deliver(req.params.id, req.auth!);
   return res.json({ item: { id: req.params.id, quotation_code: input.quotationCode, status: delivery.status, delivery_status: "SENT" }, message: "Updated quotation sent to PIC" });
 }));
-quotationsRouter.post("/:id/resend", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+quotationsRouter.post("/:id/resend", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
   const result = await deliver(req.params.id, req.auth!); return res.json({ item: { id: req.params.id, ...result }, message: "Quotation resent" });
 }));
-quotationsRouter.patch("/:id/status", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+quotationsRouter.patch("/:id/status", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
   if (!(["APPROVED", "CANCELLED", "REVISION"] as const).includes(req.body?.status)) throw new AppError(400, "Status must be Approved, Cancelled, or Revision");
   const quote = await Quotation.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId, deleted_at: null }, include: [{ model: Account, as: "account", required: true, include: [{ model: SalesAccountAssignment, as: "salesAssignments", where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] }] });
   if (!quote) throw new AppError(404, "Quotation not found");
@@ -227,7 +227,7 @@ quotationsRouter.patch("/:id/status", authorizeCapability("QUOTATION", ACCESS_AC
   });
   return res.json({ item: { id: req.params.id, status: req.body.status } });
 }));
-quotationsRouter.delete("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.DELETE), asyncHandler(async (req, res) => {
+quotationsRouter.delete("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.DELETE), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.DELETE, roles: ["sales"] }, async (auth, req, res) => {
   const quote = await Quotation.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId, deleted_at: null }, include: [{ model: Account, as: "account", required: true, include: [{ model: SalesAccountAssignment, as: "salesAssignments", where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] }] });
   if (!quote) throw new AppError(404, "Quotation not found");
   const now = new Date(); await sequelize.transaction(async (transaction) => {

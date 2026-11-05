@@ -1,7 +1,7 @@
+import { authorizedAdminBusinessHandler } from "../../utils/authorized-business-handler";
 import { Op, type FindAndCountOptions, type WhereOptions } from "sequelize";
 import { Router } from "express";
 import { SecurityAccessLog, SecurityAccessLogArchive } from "../../database/models";
-import { asyncHandler } from "../../utils/async-handler";
 
 export const accessLogsRouter = Router();
 
@@ -34,7 +34,7 @@ function parseDate(value: unknown): Date | null | undefined {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-accessLogsRouter.get("/", asyncHandler(async (req, res) => {
+accessLogsRouter.get("/", authorizedAdminBusinessHandler(async (auth, req, res) => {
   const page = positiveInteger(req.query.page, 1, 1_000_000);
   const pageSize = positiveInteger(req.query.pageSize, 25, 100);
   if (page === null || pageSize === null) {

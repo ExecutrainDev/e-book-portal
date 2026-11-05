@@ -22,9 +22,18 @@ test.before(async () => {
   publicJwk.alg = "RS256";
   publicJwk.use = "sig";
 
-  keycloakServer = createServer((_req, res) => {
+  keycloakServer = createServer((req, res) => {
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ keys: [publicJwk] }));
+    if (req.url === "/realms/mis-test/protocol/openid-connect/certs") {
+      res.end(JSON.stringify({ keys: [publicJwk] }));
+    } else if (req.url === "/realms/mis-test/protocol/openid-connect/token") {
+      res.end(JSON.stringify({ access_token: "role-reader-test-token", expires_in: 300 }));
+    } else if (req.url?.startsWith("/admin/realms/mis-test/users/")) {
+      res.end(JSON.stringify([{ name: "management" }, { name: "sales" }]));
+    } else {
+      res.statusCode = 404;
+      res.end(JSON.stringify({ error: "not_found" }));
+    }
   });
   await new Promise((resolve) => keycloakServer.listen(0, "127.0.0.1", resolve));
   const { port } = keycloakServer.address();
@@ -37,6 +46,9 @@ test.before(async () => {
   process.env.KEYCLOAK_ISSUER = issuer;
   process.env.KEYCLOAK_JWKS_INTERNAL_URL = `${issuer}/protocol/openid-connect/certs`;
   process.env.KEYCLOAK_AUDIENCE = audience;
+  process.env.KEYCLOAK_REALM = "mis-test";
+  process.env.KEYCLOAK_ROLE_READER_CLIENT_ID = "mis-role-reader-test";
+  process.env.KEYCLOAK_ROLE_READER_CLIENT_SECRET = "role-reader-test-secret";
   process.env.GATEWAY_SHARED_SECRET = "gateway-test-secret";
   process.env.SERVICE_SHARED_SECRET = "service-test-secret";
 

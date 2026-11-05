@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
 import { Op, type Transaction } from "sequelize";
@@ -9,7 +10,6 @@ import { Course, CourseCategory, CoursePracticeFile, QuotationOrder, Syllabus, T
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import Joi from "joi";
 import { validateBody } from "../../utils/joi-validation";
@@ -179,7 +179,7 @@ function withLatestSyllabus<T extends Record<string, unknown>>(rows: T[], versio
   });
 }
 
-coursesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+coursesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = parsePage(req.query.page, 1, 100_000);
   const pageSize = parsePage(req.query.pageSize, 8, 100);
   if (!page || !pageSize) return res.status(400).json({ message: "Invalid pagination" });
@@ -218,14 +218,14 @@ coursesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("CO
   return res.json({ items, page, pageSize, total });
 }));
 
-coursesRouter.get("/:id/syllabuses", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+coursesRouter.get("/:id/syllabuses", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const course = await Course.findByPk(req.params.id);
   if (!course) return res.status(404).json({ message: "Course not found" });
   const rows = await Syllabus.findAll({ where: { course_id: course.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
   return res.json({ items: rows.map(row => ({ id: row.id, url: row.file_url, download_url: syllabusDownloadUrl(row.cloudinary_public_id), created_at: row.created_at, version: versionLabel(row.created_at) })) });
 }));
 
-coursesRouter.post("/:id/practice-files", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+coursesRouter.post("/:id/practice-files", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const course = await Course.findByPk(req.params.id);
   if (!course) return res.status(404).json({ message: "Course not found" });
   const input = parsePracticeFileInput(req.body);
@@ -238,7 +238,7 @@ coursesRouter.post("/:id/practice-files", authorizeActiveRole(ROLES.ADMIN), auth
   } catch (error) { await transaction.rollback(); throw error; }
 }));
 
-coursesRouter.delete("/:id/practice-files/:fileId", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+coursesRouter.delete("/:id/practice-files/:fileId", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const transaction = await sequelize.transaction();
   let asset: CoursePracticeFile | null = null;
   try {
@@ -255,7 +255,7 @@ coursesRouter.delete("/:id/practice-files/:fileId", authorizeActiveRole(ROLES.AD
   return res.status(204).end();
 }));
 
-coursesRouter.get("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+coursesRouter.get("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const course = await Course.findByPk(req.params.id, { include: [{ model: CourseCategory, as: "category", attributes: ["name"], required: true }] });
   if (!course) return res.status(404).json({ message: "Course not found" });
   const courseRow = course.get({ plain: true }) as Record<string, any> & { category: { name: string } };
@@ -266,7 +266,7 @@ coursesRouter.get("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability(
   return res.json({ item: { ...row, duration_days: Math.max(1, Math.ceil(Number(row.duration_minutes) / 480)), syllabuses, practice_files: await practiceFilesForCourse(req.params.id) } });
 }));
 
-coursesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+coursesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
   const input = parseInput(req.body);
   if (!await CourseCategory.findByPk(input.categoryId)) throw new AppError(400, "Select an existing Course Category");
   const duplicates = await Course.findOne({ where: { course_code: input.courseCode } });
@@ -281,7 +281,7 @@ coursesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("C
   } catch (error) { await transaction.rollback(); if ((error as { name?: string }).name === "SequelizeUniqueConstraintError") throw new AppError(409, "Course code is already in use"); throw error; }
 }));
 
-coursesRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+coursesRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const input = parseInput(req.body, true);
   if (!await CourseCategory.findByPk(input.categoryId)) throw new AppError(400, "Select an existing Course Category");
   const transaction = await sequelize.transaction();
@@ -309,7 +309,7 @@ coursesRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability(
   } catch (error) { await transaction.rollback(); if ((error as { name?: string }).name === "SequelizeUniqueConstraintError") throw new AppError(409, "Course code is already in use"); throw error; }
 }));
 
-coursesRouter.delete("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.DELETE), asyncHandler(async (req, res) => {
+coursesRouter.delete("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.DELETE), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.DELETE, roles: ["admin"] }, async (auth, req, res) => {
   const transaction = await sequelize.transaction();
   try {
     const course = await Course.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
