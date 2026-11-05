@@ -25,6 +25,7 @@ const itemShape = async (profile: PicProfile) => ({
   keycloak_subject: profile.keycloak_subject,
   name: profile.name,
   email: profile.email,
+  phone_number: profile.phone_number ?? null,
   status: profile.status,
   activation_expires_at: profile.activation_expires_at,
   position: profile.position,
@@ -63,13 +64,23 @@ picDomainRouter.post("/", asyncHandler(async (req, res) => {
   const schema = Joi.object({
     id: uuid.required(), keycloakSubject: Joi.string().max(255).required(), name: Joi.string().max(200).required(),
     email: Joi.string().email().max(254).required(), position: Joi.string().max(255).required(),
+    phoneNumber: Joi.string().max(50).allow(null, "").optional(),
     status: statusSchema.required(), activationExpiresAt: Joi.date().allow(null).required(),
     accountId: uuid.required(), assignedBySubject: Joi.string().max(255).allow(null).required(),
   }).unknown(false);
   const { error, value } = schema.validate(req.body);
   if (error) throw new AppError(400, "Invalid PIC profile details");
   const result = await sequelize.transaction(async (transaction) => {
-    const profile = await PicProfile.create({ id: value.id, keycloak_subject: value.keycloakSubject, name: value.name, email: value.email, position: value.position, status: value.status, activation_expires_at: value.activationExpiresAt }, { transaction });
+    const profile = await PicProfile.create({
+      id: value.id,
+      keycloak_subject: value.keycloakSubject,
+      name: value.name,
+      email: value.email,
+      phone_number: value.phoneNumber ? value.phoneNumber.trim() : null,
+      position: value.position,
+      status: value.status,
+      activation_expires_at: value.activationExpiresAt,
+    }, { transaction });
     await PicAccountAssignment.create({ id: randomUUID(), pic_profile_id: profile.id, account_id: value.accountId, assigned_by_subject: value.assignedBySubject, ended_by_subject: null, ended_at: null }, { transaction });
     return profile;
   });
@@ -79,12 +90,22 @@ picDomainRouter.post("/", asyncHandler(async (req, res) => {
 picDomainRouter.patch("/:id", asyncHandler(async (req, res) => {
   const { error: idError, value: id } = uuid.validate(req.params.id);
   if (idError) throw new AppError(400, "Invalid PIC ID");
-  const schema = Joi.object({ name: Joi.string().max(200).optional(), status: statusSchema.optional(), activationExpiresAt: Joi.date().allow(null).optional() }).min(1).unknown(false);
+  const schema = Joi.object({
+    name: Joi.string().max(200).optional(),
+    phoneNumber: Joi.string().max(50).allow(null, "").optional(),
+    status: statusSchema.optional(),
+    activationExpiresAt: Joi.date().allow(null).optional(),
+  }).min(1).unknown(false);
   const { error, value } = schema.validate(req.body);
   if (error) throw new AppError(400, "Invalid PIC profile update");
   const profile = await PicProfile.findByPk(id);
   if (!profile) throw new AppError(404, "PIC not found");
-  await profile.update({ ...(value.name !== undefined ? { name: value.name } : {}), ...(value.status !== undefined ? { status: value.status } : {}), ...(value.activationExpiresAt !== undefined ? { activation_expires_at: value.activationExpiresAt } : {}) });
+  await profile.update({
+    ...(value.name !== undefined ? { name: value.name } : {}),
+    ...(value.phoneNumber !== undefined ? { phone_number: value.phoneNumber ? value.phoneNumber.trim() : null } : {}),
+    ...(value.status !== undefined ? { status: value.status } : {}),
+    ...(value.activationExpiresAt !== undefined ? { activation_expires_at: value.activationExpiresAt } : {}),
+  });
   return res.json({ item: await itemShape(profile) });
 }));
 

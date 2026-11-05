@@ -81,6 +81,21 @@ export function PicDetailsDialog({
             </div>
           </section>
           <section className="space-y-3">
+            <h3 className="text-base font-normal text-zinc-950/60">Contact Information</h3>
+            <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+              <LordIcon
+                src="smartphone"
+                size={20}
+                colors="primary:#de1641,secondary:#de1641"
+                className="shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-normal text-zinc-950/40">Telp No.</p>
+                <p className="text-sm font-medium text-gray-600">{item.phone_number || "—"}</p>
+              </div>
+            </div>
+          </section>
+          <section className="space-y-3">
             <h3 className="text-base font-normal text-zinc-950/60">PIC’s Account</h3>
             <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
               <LordIcon

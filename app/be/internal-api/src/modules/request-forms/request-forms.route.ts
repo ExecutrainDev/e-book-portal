@@ -127,8 +127,11 @@ async function approvedQuotation(quotationId: string, salesSubject: string, acto
     quote: {
       ...quote.toJSON(),
       account_name: account?.name ?? "",
+      account_address: account?.address ?? "",
+      account_fax_number: account?.fax_number ?? "",
       pic_name: pic?.name ?? "",
       pic_email: pic?.email ?? "",
+      pic_phone_number: pic?.phone_number ?? "",
     },
     lines: lines.map((line) => ({
       course_id: line.course_id,
@@ -160,7 +163,7 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
   const account = form.get("account") as Account | null;
   const quotation = form.get("quotation") as Quotation | null;
   const accountIndustry = account?.get("industry") as Industry | null;
-  const item = { ...form.toJSON(), account_name: account?.name ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? null, pic_email: pic?.email ?? null, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
+  const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? null, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
   const courses = (form.get("courses") as RequestFormCourse[]).map((entry) => {
     const course = entry.get("course") as Course;
     const sessions = entry.get("sessions") as RequestFormSession[];
@@ -310,7 +313,7 @@ requestFormsRouter.get("/options", authorizeCapability("REQUEST_FORM", ACCESS_AC
   const formType = req.query.formType ?? "REQUEST";
   if (formType !== "REQUEST" && formType !== "REGISTRATION") throw new AppError(400, "Invalid form type");
   const [accounts, courses, allQuotations] = await Promise.all([
-    Account.findAll({ where: { status: "ACTIVE", account_type: "CORPORATE" }, attributes: ["id", "account_code", "name"], include: [{ model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }], order: [["name", "ASC"]], raw: true }),
+    Account.findAll({ where: { status: "ACTIVE", account_type: "CORPORATE" }, attributes: ["id", "account_code", "name", "address", "fax_number"], include: [{ model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }], order: [["name", "ASC"]], raw: true }),
     Course.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "name", "duration_minutes"], order: [["name", "ASC"]], raw: true }),
     Quotation.findAll({ where: { status: { [Op.in]: ["APPROVED", "WAITING"] }, deleted_at: null }, include: [
       { model: Account, as: "account", where: { status: "ACTIVE", account_type: "CORPORATE" }, attributes: ["name"], required: true, include: [{ model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] },
@@ -328,7 +331,7 @@ requestFormsRouter.get("/accounts/:accountId/pics", authorizeCapability("REQUEST
   if (!account) throw new AppError(404, "Account not found");
   const items = (await studentPicClient.list(req.auth!, { accountId: req.params.accountId })).items
     .filter((pic) => pic.status !== "INACTIVE" && pic.assignments.some((assignment) => !assignment.ended_at))
-    .map(({ id, name, email }) => ({ id, name, email }));
+    .map(({ id, name, email, phone_number }) => ({ id, name, email, phone_number }));
   return res.json({ items });
 }));
 

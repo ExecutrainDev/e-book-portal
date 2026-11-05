@@ -10,6 +10,8 @@ export class Account extends Model {
   declare name: string;
   declare account_type: AccountType;
   declare industry_id: string;
+  declare address: string | null;
+  declare fax_number: string | null;
   declare personal_student_subject: string | null;
   declare status: "ACTIVE" | "INACTIVE";
   declare created_at: Date;
@@ -27,6 +29,8 @@ Account.init(
       validate: { isIn: [["CORPORATE", "PERSONAL"]] },
     },
     industry_id: { type: DataTypes.UUID, allowNull: false },
+    address: { type: DataTypes.TEXT, allowNull: true },
+    fax_number: { type: DataTypes.STRING(50), allowNull: true },
     // Keycloak subject is a logical cross-service identity; intentionally no cross-DB FK.
     personal_student_subject: { type: DataTypes.STRING(255), allowNull: true },
     status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "ACTIVE", validate: { isIn: [["ACTIVE", "INACTIVE"]] } },

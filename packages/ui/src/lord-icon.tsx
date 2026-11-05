@@ -196,6 +196,7 @@ export const LORD_ICON_REGISTRY = {
   "complete": "/lord-icons/system/system-outline-24-check-circle.json",
   "check": "/lord-icons/system/system-outline-24-check-circle.json",
   "check-circle": "/lord-icons/system/system-outline-24-check-circle.json",
+  "checklist-circle": "/lord-icons/system/system-outline-24-check-circle.json",
   "monitor": "/lord-icons/system/system-outline-4125-desktop-alt.json",
   "desktop": "/lord-icons/system/system-outline-4125-desktop-alt.json",
   "desktop-alt": "/lord-icons/system/system-outline-4125-desktop-alt.json",
@@ -273,6 +274,9 @@ export const LORD_ICON_REGISTRY = {
   "image-mountain": "/lord-icons/system/system-outline-54-image-mountain.json",
   "eye": "/lord-icons/system/system-outline-69-eye.json",
   "pushpin": "/lord-icons/system/system-outline-754-pushpin.json",
+  "phone": "/lord-icons/system/system-outline-140-phone-hover-pinch.json",
+  "telephone": "/lord-icons/system/system-outline-140-phone-hover-pinch.json",
+  "smartphone": "/lord-icons/system/system-outline-23-smartphone-hover-pinch.json",
 
   // Flat Icons (Multi-color support: primary, secondary, tertiary, quaternary, quinary)
   "toolbox": "/lord-icons/flat/wired-flat-2499-toolbox-hover-pinch.json",
@@ -284,6 +288,7 @@ export const LORD_ICON_REGISTRY = {
   "mail-key": "/lord-icons/flat/wired-flat-3634-mail-key-hover-pinch.json",
   "medal-ribbon": "/lord-icons/flat/wired-flat-1349-medal-ribbon-check-hover-pinch.json",
   "handshake": "/lord-icons/flat/wired-flat-456-handshake-hover-pinch.json",
+  "file-calculator": "/lord-icons/flat/wired-flat-979-file-calculator-hover-pinch.json",
 } as const;
 
 export type LordIconName = keyof typeof LORD_ICON_REGISTRY;

@@ -291,15 +291,13 @@ export function CourseDialog({
               onFileChange={setFile}
               accept="application/pdf,.pdf"
               showFilePreview={false}
-              icon={<LordIcon src="upload" size={24} colors="primary:#de1641,secondary:#de1641" />}
-              dropzoneClassName="flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border p-5 text-center text-sm text-gray-600"
               dropMessage={
-                <span className="text-sm text-gray-600">
+                <span className="text-sm text-gray-600 font-sans">
                   {file ? (
                     file.name
                   ) : (
                     <>
-                      Drag / Drop files here or <span className="text-rose-600">Choose files from Computer</span>
+                      Drag / Drop files here or <span className="text-rose-600 font-medium">Choose files from Computer</span>
                     </>
                   )}
                 </span>
@@ -362,11 +360,9 @@ export function CourseDialog({
               multiple
               onFilesChange={addPracticeFiles}
               showFilePreview={false}
-              icon={<LordIcon src="upload" size={24} colors="primary:#de1641,secondary:#de1641" />}
-              dropzoneClassName="flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border p-5 text-center text-sm text-gray-600"
               dropMessage={
-                <span className="text-sm text-gray-600">
-                  Drag / Drop files here or <span className="text-rose-600">Choose files from Computer</span>
+                <span className="text-sm text-gray-600 font-sans">
+                  Drag / Drop files here or <span className="text-rose-600 font-medium">Choose files from Computer</span>
                 </span>
               }
             />

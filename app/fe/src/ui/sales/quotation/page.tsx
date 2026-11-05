@@ -1,5 +1,4 @@
 "use client";
-import { DropdownSelect } from "@mis/ui/dropdown-select";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
@@ -213,7 +212,6 @@ export default function QuotationPage() {
     setDialogError(null);
     const created = editor === null;
     const previousStatus = editor?.item.status;
-    const isPublic = isPublicType(form.classType);
     const isOnline = isOnlineType(form.classType);
     try {
       const payloadLines = form.lines.map((line) => ({
@@ -320,9 +318,6 @@ export default function QuotationPage() {
       ...current,
       lines: current.lines.map((line, i) => (i === index ? { ...line, ...patch } : line)),
     }));
-  const field =
-    "h-9 w-full rounded-full border border-zinc-950/60 bg-neutral-50 px-3 text-sm text-gray-700 outline-none transition-colors duration-150 hover:border-rose-600 focus:border-rose-600 focus:ring-2 focus:ring-rose-100";
-  const label = "flex flex-col gap-[3px] text-sm text-gray-600";
 
   return (
     <AppShell title="Main | Quotation">

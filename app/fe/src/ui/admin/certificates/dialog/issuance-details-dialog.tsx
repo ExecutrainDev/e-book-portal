@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
@@ -51,10 +51,10 @@ export function IssuanceDetailsDialog({
   const { showToast } = useToast();
   const [isClosing, setIsClosing] = useState(false);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setIsClosing(true);
     setTimeout(() => onClose(), 200);
-  };
+  }, [onClose]);
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -62,7 +62,7 @@ export function IssuanceDetailsDialog({
     };
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, []);
+  }, [handleClose]);
 
   const participants = SAMPLE_PARTICIPANTS[issuance.trainingCode] ?? DEFAULT_PARTICIPANTS;
 

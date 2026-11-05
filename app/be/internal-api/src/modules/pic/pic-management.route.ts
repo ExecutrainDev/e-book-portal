@@ -30,6 +30,7 @@ const publicProfile = (profile: PicRecord, account?: Record<string, unknown>) =>
   id: profile.id,
   name: profile.name,
   email: profile.email,
+  phone_number: profile.phone_number ?? null,
   status: profile.status,
   account_id: account?.id ?? null,
   account_name: account?.name ?? null,
@@ -63,6 +64,7 @@ async function loadPic(profileId: string, actor: NonNullable<Parameters<typeof s
     account_name: account.name,
     account_status: account.status,
     industry_name: account.industry_name,
+    phone_number: profile.phone_number ?? null,
   };
 }
 
@@ -148,7 +150,7 @@ picManagementRouter.post(
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.CREATE),
   asyncHandler(async (req, res) => {
-    const { name, email, accountId } = req.body ?? {};
+    const { name, email, accountId, phoneNumber, phone_number } = req.body ?? {};
     if (
       typeof name !== "string" ||
       !name.trim() ||
@@ -160,6 +162,7 @@ picManagementRouter.post(
     ) {
       return res.status(400).json({ message: "PIC name, a valid email, and Account are required" });
     }
+    const resolvedPhone = typeof phoneNumber === "string" ? phoneNumber.trim() : typeof phone_number === "string" ? phone_number.trim() : null;
     const normalizedEmail = email.trim().toLowerCase();
     const account = await isSalesAccount(accountId, req.auth!.userId, true);
     if (!account)
@@ -195,6 +198,7 @@ picManagementRouter.post(
       const expiresAt = new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000);
       const profile = await studentPicClient.create(req.auth!, {
         id: profileId, keycloakSubject: created.userId, name: name.trim(), email: normalizedEmail,
+        phoneNumber: resolvedPhone || null,
         status: "PENDING", activationExpiresAt: expiresAt.toISOString(), position: "PIC",
         accountId, assignedBySubject: req.auth!.userId,
       });
@@ -274,7 +278,7 @@ picManagementRouter.put(
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.EDIT),
   asyncHandler(async (req, res) => {
-    const { name, status, accountId } = req.body ?? {};
+    const { name, status, accountId, phoneNumber, phone_number } = req.body ?? {};
     if (accountId !== undefined)
       return res.status(400).json({ message: "A PIC cannot be moved to another Account" });
     if (
@@ -286,6 +290,7 @@ picManagementRouter.put(
       return res
         .status(400)
         .json({ message: "A valid PIC name and optional Active/Inactive status are required" });
+    const resolvedPhone = typeof phoneNumber === "string" ? phoneNumber.trim() : typeof phone_number === "string" ? phone_number.trim() : undefined;
     const item = await loadPic(req.params.id, req.auth!);
     if (!item) return res.status(404).json({ message: "PIC not found" });
     let profile = await studentPicClient.get(req.auth!, req.params.id);
@@ -331,11 +336,15 @@ picManagementRouter.put(
       }
       if (Object.keys(after).length === 0)
         return res.json({ item: { ...item, name: profile.name, status: profile.status } });
-      const updatedProfile = (await studentPicClient.update(req.auth!, profile.id, { name: name.trim(), status: nextStatus })).item;
+      const updatedProfile = (await studentPicClient.update(req.auth!, profile.id, {
+        name: name.trim(),
+        status: nextStatus,
+        ...(resolvedPhone !== undefined ? { phoneNumber: resolvedPhone || null } : {}),
+      })).item;
       await appendRequestAuditTrail(req, {
         action: "UPDATE", objectType: "PIC_PROFILE", objectId: profile.id, before, after, processName: "pic-update",
       });
-      return res.json({ item: { ...item, name: updatedProfile.name, status: updatedProfile.status } });
+      return res.json({ item: { ...item, name: updatedProfile.name, status: updatedProfile.status, phone_number: updatedProfile.phone_number ?? null } });
     } catch (error) {
       if (nextStatus !== beforeStatus && nextStatus !== "PENDING")
         await keycloakAccountProvisioner

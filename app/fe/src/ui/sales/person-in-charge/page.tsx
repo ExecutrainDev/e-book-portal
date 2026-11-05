@@ -1,11 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Eye, Mail, Pencil, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
-import { Button, AddButton } from "@mis/ui/button";
-import { DataTable, type DataTableColumn } from "@mis/ui/data-table";
+import { AddButton } from "@mis/ui/button";
 import { DeleteConfirmationModal } from "@mis/ui/delete-confirmation-modal";
 import { Dropdown } from "@mis/ui/dropdown";
 import { EmptyState } from "@mis/ui/empty-state";
@@ -56,6 +54,13 @@ export default function PersonInChargePage() {
   useEffect(() => { const timer = window.setTimeout(() => { setPage(1); setSearch(searchDraft.trim()); }, 250); return () => window.clearTimeout(timer); }, [searchDraft]);
   useEffect(() => { void api<{ items: PicAccountOption[] }>("/api/v1/internal/pics/accounts").then((response) => setAccounts(response.items)).catch((cause) => setError(cause instanceof Error ? cause.message : "Failed to load Account options")); }, [api]);
 
+  const openDetails = useCallback(async (pic: PicValue) => {
+    setSelected(pic); setStudents([]); setDetailsLoading(true);
+    try { const response = await api<{ item: PicValue; students: PicStudent[] }>(`/api/v1/internal/pics/${pic.id}`); setSelected(response.item); setStudents(response.students); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Failed to load PIC details"); }
+    finally { setDetailsLoading(false); }
+  }, [api]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -73,19 +78,12 @@ export default function PersonInChargePage() {
         void openDetails(match);
       }
     }).catch(() => {});
-  }, [api]);
+  }, [api, openDetails]);
 
-  const openDetails = async (pic: PicValue) => {
-    setSelected(pic); setStudents([]); setDetailsLoading(true);
-    try { const response = await api<{ item: PicValue; students: PicStudent[] }>(`/api/v1/internal/pics/${pic.id}`); setSelected(response.item); setStudents(response.students); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Failed to load PIC details"); }
-    finally { setDetailsLoading(false); }
-  };
-
-  const save = async (value: { name: string; email: string; accountId?: string; status?: "ACTIVE" | "INACTIVE" }) => {
+  const save = async (value: { name: string; email: string; phoneNumber?: string | null; accountId?: string; status?: "ACTIVE" | "INACTIVE" }) => {
     setBusy(true); setDialogError(null);
     try {
-      if (editor?.id) await api(`/api/v1/internal/pics/${editor.id}`, { method: "PUT", body: JSON.stringify({ name: value.name, status: value.status }) });
+      if (editor?.id) await api(`/api/v1/internal/pics/${editor.id}`, { method: "PUT", body: JSON.stringify({ name: value.name, status: value.status, phoneNumber: value.phoneNumber }) });
       else await api("/api/v1/internal/pics", { method: "POST", body: JSON.stringify(value) });
       showToast(editor?.id ? "PIC updated successfully." : "PIC added successfully.");
       setEditor(undefined); setSelected(null); await load();
