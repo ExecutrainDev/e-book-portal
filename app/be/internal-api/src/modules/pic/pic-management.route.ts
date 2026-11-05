@@ -237,7 +237,6 @@ picManagementRouter.get(
       profile = await studentPicClient.get(req.auth!, req.params.id);
       if (!profile) return res.status(404).json({ message: "PIC not found" });
     }
-    const identity = await keycloakAccountProvisioner.getIdentity(profile.keycloak_subject);
     const participantRows = await Participant.findAll({
       attributes: ["student_subject"],
       where: { student_subject: { [Op.ne]: null } },
@@ -269,7 +268,6 @@ picManagementRouter.get(
           };
         })
         .sort((left, right) => left.name.localeCompare(right.name)),
-      requiredActions: identity.requiredActions,
     });
   })
 );
