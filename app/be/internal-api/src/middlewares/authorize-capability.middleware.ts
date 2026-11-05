@@ -1,7 +1,7 @@
 import type { AccessAction, ResourceGroup } from "@mis/shared-types";
 import type { NextFunction, Request, Response } from "express";
 
-import { canRoleAccess } from "../modules/authorization/role-access-matrix.service";
+import { canRoleAccess } from "../modules/authorization/role-access-policy.service";
 
 /** Checks capability against the validated active role; never reads role from request data. */
 export function authorizeCapability(resourceGroup: ResourceGroup, action: AccessAction) {
@@ -15,7 +15,7 @@ export function authorizeCapability(resourceGroup: ResourceGroup, action: Access
       }
       return next();
     } catch (error) {
-      // A matrix/database failure must never turn into an allow decision.
+      // Unexpected policy errors must never turn into an allow decision.
       return next(error);
     }
   };

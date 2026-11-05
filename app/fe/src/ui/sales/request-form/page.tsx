@@ -108,13 +108,15 @@ const statusVariant = (status: Row["status"]) =>
         : ("neutral" as const);
 
 const deliveryTypeLabel = (type: string) =>
-  (({
-    PUBLIC: "Public",
-    PRIVATE: "Private",
-    INHOUSE: "In-house",
-    ONLINE_PRIVATE: "Online Private",
-    ONLINE_PUBLIC: "Online Public",
-  }) as Record<string, string>)[type] ?? type;
+  (
+    ({
+      PUBLIC: "Public",
+      PRIVATE: "Private",
+      INHOUSE: "In-house",
+      ONLINE_PRIVATE: "Online Private",
+      ONLINE_PUBLIC: "Online Public",
+    }) as Record<string, string>
+  )[type] ?? type;
 
 function formatSessionDates(dates: string[]) {
   const sorted = [...new Set(dates.filter(Boolean))].sort();
@@ -220,7 +222,6 @@ function QuotationPreviewCard({
   );
 }
 
-
 const emptyCourse = (): DetailCourse => ({
   courseId: "",
   amountStudent: 1,
@@ -290,7 +291,7 @@ export default function RequestFormPage({
     ...new Set(
       lines
         .map((line) => courses.find((course) => course.id === line.courseId)?.name)
-        .filter(Boolean),
+        .filter(Boolean)
     ),
   ].join(" + ");
 
@@ -310,7 +311,7 @@ export default function RequestFormPage({
       const [list, opts] = await Promise.all([
         api<{ items: Row[]; total: number }>(`/api/v1/internal/request-forms?${params}`),
         api<{ accounts: Account[]; courses: Course[]; quotations: Quote[] }>(
-          `/api/v1/internal/request-forms/options?formType=${mode}`,
+          `/api/v1/internal/request-forms/options?formType=${mode}`
         ),
       ]);
       setItems(list.items);
@@ -367,7 +368,7 @@ export default function RequestFormPage({
       setQuotationId(value.item.quotation_id ?? "");
       if (value.item.quotation_id) {
         const preview = await api<QuotePreview>(
-          `/api/v1/internal/request-forms/quotations/${value.item.quotation_id}/preview?formType=${mode}`,
+          `/api/v1/internal/request-forms/quotations/${value.item.quotation_id}/preview?formType=${mode}`
         );
         setQuotePreview(preview);
       } else {
@@ -378,7 +379,7 @@ export default function RequestFormPage({
       setNotes(
         String(value.courses[0]?.special_instruction ?? "")
           .split("\n")
-          .filter(Boolean),
+          .filter(Boolean)
       );
       setLines(
         value.courses.slice(0, 1).map((c) => ({
@@ -399,7 +400,7 @@ export default function RequestFormPage({
           sessions: (c.sessions as Array<Record<string, string>>).map((s) => ({
             date: String(s.date).slice(0, 10),
           })),
-        })),
+        }))
       );
       setFiles([]);
       setEditor(true);
@@ -410,9 +411,7 @@ export default function RequestFormPage({
   }
 
   function updateLine(index: number, change: Partial<DetailCourse>) {
-    setLines((current) =>
-      current.map((line, i) => (i === index ? { ...line, ...change } : line)),
-    );
+    setLines((current) => current.map((line, i) => (i === index ? { ...line, ...change } : line)));
   }
 
   function updateCourseDeliveryType(index: number, value: string) {
@@ -487,7 +486,8 @@ export default function RequestFormPage({
             roomServices: [],
             locationType,
             locationName: locationType === "CLIENT" ? line.locationName || "" : "",
-            locationAddress: locationType === "CLIENT" ? line.locationAddress || "Client Location" : "",
+            locationAddress:
+              locationType === "CLIENT" ? line.locationAddress || "Client Location" : "",
             ...(notes.some((note) => note.trim())
               ? { specialInstruction: notes.filter((note) => note.trim()).join("\n") }
               : {}),
@@ -517,7 +517,7 @@ export default function RequestFormPage({
           ? `${formName} submitted to Admin successfully.`
           : wasEditing
             ? `${formName} draft updated successfully.`
-            : `${formName} draft saved successfully.`,
+            : `${formName} draft saved successfully.`
       );
       setEditor(false);
       await load();
@@ -586,7 +586,7 @@ export default function RequestFormPage({
   function addFiles(selectedFiles: File[]) {
     const allowed = /\.(pdf|doc|docx)$/i;
     const invalid = selectedFiles.find(
-      (file) => !allowed.test(file.name) || file.size > 10 * 1024 * 1024,
+      (file) => !allowed.test(file.name) || file.size > 10 * 1024 * 1024
     );
     if (invalid) {
       setError(`${invalid.name}: only Word/PDF files up to 10 MB each are allowed.`);
@@ -596,7 +596,8 @@ export default function RequestFormPage({
     setFiles((current) => [
       ...current,
       ...selectedFiles.filter(
-        (file) => !current.some((existing) => existing.name === file.name && existing.size === file.size),
+        (file) =>
+          !current.some((existing) => existing.name === file.name && existing.size === file.size)
       ),
     ]);
   }
@@ -607,7 +608,7 @@ export default function RequestFormPage({
       ? q.class_type === "PUBLIC" || q.class_type === "ONLINE_PUBLIC"
       : q.class_type === "PRIVATE" ||
         q.class_type === "INHOUSE" ||
-        q.class_type === "ONLINE_PRIVATE",
+        q.class_type === "ONLINE_PRIVATE"
   );
 
   return (
@@ -697,15 +698,25 @@ export default function RequestFormPage({
                 <table className="table-fixed w-full min-w-[960px] text-left text-sm">
                   <thead className="bg-neutral-100 text-sm font-normal text-zinc-950/60 border-b border-[#E9E9E9]">
                     <tr>
-                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Request Form #</th>
-                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Quotation</th>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">
+                        Request Form #
+                      </th>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">
+                        Quotation
+                      </th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Account</th>
-                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Requested Course</th>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">
+                        Requested Course
+                      </th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Type</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Students</th>
-                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Requested Date</th>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">
+                        Requested Date
+                      </th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Status</th>
-                      <th className="w-44 whitespace-nowrap px-6 py-3 font-normal text-zinc-950/60 uppercase">Action</th>
+                      <th className="w-44 whitespace-nowrap px-6 py-3 font-normal text-zinc-950/60 uppercase">
+                        Action
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -859,7 +870,7 @@ export default function RequestFormPage({
                       if (q) {
                         try {
                           const preview = await api<QuotePreview>(
-                            `/api/v1/internal/request-forms/quotations/${q}/preview?formType=${mode}`,
+                            `/api/v1/internal/request-forms/quotations/${q}/preview?formType=${mode}`
                           );
                           setQuotePreview(preview);
                           setAccountId(preview.quote.account_id);
@@ -869,17 +880,18 @@ export default function RequestFormPage({
                               ...emptyCourse(),
                               courseId: line.course_id,
                               amountStudent: Number(line.amount_student) || 1,
-                              deliveryType: preview.quote.class_type as DetailCourse["deliveryType"],
+                              deliveryType: preview.quote
+                                .class_type as DetailCourse["deliveryType"],
                               locationType: preview.quote.class_type.startsWith("ONLINE")
                                 ? "ONLINE"
                                 : preview.quote.class_type === "INHOUSE"
                                   ? "CLIENT"
                                   : "INTERNAL",
-                            })),
+                            }))
                           );
                         } catch (err) {
                           setError(
-                            err instanceof Error ? err.message : "Could not load quotation preview",
+                            err instanceof Error ? err.message : "Could not load quotation preview"
                           );
                         }
                       } else {
@@ -946,11 +958,15 @@ export default function RequestFormPage({
                             <RadioButton
                               key={line.course_id}
                               name="quotation-course"
-                              checked={lines.some((selectedLine) => selectedLine.courseId === line.course_id)}
+                              checked={lines.some(
+                                (selectedLine) => selectedLine.courseId === line.course_id
+                              )}
                               onChange={() => toggleQuotationCourse(line.course_id)}
                               label={
                                 <span>
-                                  <span className="font-medium text-gray-700">{line.course_name}</span>
+                                  <span className="font-medium text-gray-700">
+                                    {line.course_name}
+                                  </span>
                                   <span className="block text-xs text-zinc-950/60">
                                     {line.amount_student} students
                                   </span>
@@ -999,7 +1015,7 @@ export default function RequestFormPage({
                           key={index}
                         >
                           <Dropdown
-                            label="Requested Course"
+                            label="Course Title"
                             required
                             searchable
                             placeholder="Pick a Course"
@@ -1021,7 +1037,9 @@ export default function RequestFormPage({
                           {/* For Registration Form: Public vs Online Public */}
                           {mode === "REGISTRATION" && (
                             <div className="flex flex-col gap-1.5">
-                              <span className="text-sm font-medium text-gray-600 font-sans">Class Type *</span>
+                              <span className="text-sm font-medium text-gray-600 font-sans">
+                                Class Type *
+                              </span>
                               <div className="flex items-center gap-6">
                                 <RadioButton
                                   name={`class-type-${index}`}
@@ -1061,242 +1079,280 @@ export default function RequestFormPage({
                   <LordIcon src="file-text" size={20} colors="primary:#09090b,secondary:#09090b" />
                   <span>{formName}</span>
                 </div>
-{/* Attachments are optional. Use the shared drop box so file-picker and drag/drop share one handler. */}
-<div className="flex flex-col gap-1 text-sm">
-  <DropBox
-    label={mode === "REGISTRATION" ? "Registration Attachment (Optional)" : "RF Attachment (Optional)"}
-    description="Optional. Word or PDF, maximum 10 MB each."
-    multiple
-    accept=".pdf,.doc,.docx"
-    onFilesChange={addFiles}
-    showFilePreview={false}
-    icon={<LordIcon src="upload" size={20} colors="primary:#de1641,secondary:#de1641" />}
-    dropzoneClassName="flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border p-6 text-center"
-    dropMessage={
-      <span className="text-sm text-gray-600">
-        Drag / Drop files here or <span className="text-rose-600">Choose files from Computer</span>
-      </span>
-    }
-  />
-  {files.map((file, index) => (
-    <span
-      key={`${file.name}-${file.size}-${index}`}
-      className="flex items-center justify-between gap-2 text-xs text-rose-600"
-    >
-      {file.name}
-      <IconButton
-        size="sm"
-        variant="danger"
-        icon="trash"
-        label={`Remove ${file.name}`}
-        onClick={(event) => {
-          event.preventDefault();
-          setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index));
-        }}
-      />
-    </span>
-  ))}
-</div>
+                {/* Attachments are optional. Use the shared drop box so file-picker and drag/drop share one handler. */}
+                <div className="flex flex-col gap-1 text-sm">
+                  <DropBox
+                    label={
+                      mode === "REGISTRATION"
+                        ? "Registration Attachment (Optional)"
+                        : "RF Attachment (Optional)"
+                    }
+                    description="Optional. Word or PDF, maximum 10 MB each."
+                    multiple
+                    accept=".pdf,.doc,.docx"
+                    onFilesChange={addFiles}
+                    showFilePreview={false}
+                    icon={
+                      <LordIcon src="upload" size={20} colors="primary:#de1641,secondary:#de1641" />
+                    }
+                    dropzoneClassName="flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border p-6 text-center"
+                    dropMessage={
+                      <span className="text-sm text-gray-600">
+                        Drag / Drop files here or{" "}
+                        <span className="text-rose-600">Choose files from Computer</span>
+                      </span>
+                    }
+                  />
+                  {files.map((file, index) => (
+                    <span
+                      key={`${file.name}-${file.size}-${index}`}
+                      className="flex items-center justify-between gap-2 text-xs text-rose-600"
+                    >
+                      {file.name}
+                      <IconButton
+                        size="sm"
+                        variant="danger"
+                        icon="trash"
+                        label={`Remove ${file.name}`}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          setFiles((current) =>
+                            current.filter((_, fileIndex) => fileIndex !== index)
+                          );
+                        }}
+                      />
+                    </span>
+                  ))}
+                </div>
 
-{/* Training Title — tampilkan sekali */}
-<div className="flex flex-col gap-[3px]">
-  <span className="text-sm text-gray-600">Training Title *</span>
-  <div className="flex h-9 items-center rounded-full border border-rose-600 bg-neutral-50 px-3">
-    <span className="truncate text-sm text-slate-900/60">
-      {trainingTitle || "Example: Power BI Fundamental"}
-    </span>
-  </div>
-</div>
+                {/* Training Title — tampilkan sekali */}
+                <div className="flex flex-col gap-[3px]">
+                  <span className="text-sm text-gray-600">Training Title *</span>
+                  <div className="flex h-9 items-center rounded-full border border-rose-600 bg-neutral-50 px-3">
+                    <span className="truncate text-sm text-slate-900/60">
+                      {trainingTitle || "Example: Power BI Fundamental"}
+                    </span>
+                  </div>
+                </div>
 
-{/* Isian yang berlaku untuk setiap course */}
-{lines.map((line, index) => (
-  <article key={index} className="space-y-3 rounded-2xl border border-rose-50 p-4">
-    {mode === "REGISTRATION" &&
-      !line.deliveryType.startsWith("ONLINE") &&
-      line.deliveryType !== "INHOUSE" && (
-        <div className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium text-gray-600 font-sans">Training Location *</span>
-          <div className="flex gap-5">
-            <RadioButton
-              name={`location-${index}`}
-              checked={line.locationType === "INTERNAL"}
-              onChange={() =>
-                updateLine(index, {
-                  locationType: "INTERNAL",
-                  locationName: "",
-                  locationAddress: "",
-                })
-              }
-              label="Internal Training Room"
-            />
-            <RadioButton
-              name={`location-${index}`}
-              checked={line.locationType === "CLIENT"}
-              onChange={() => updateLine(index, { locationType: "CLIENT" })}
-              label="Client Location"
-            />
-          </div>
-        </div>
-      )}
+                {/* Isian yang berlaku untuk setiap course */}
+                {lines.map((line, index) => (
+                  <article key={index} className="space-y-3 rounded-2xl border border-rose-50 p-4">
+                    {mode === "REGISTRATION" &&
+                      !line.deliveryType.startsWith("ONLINE") &&
+                      line.deliveryType !== "INHOUSE" && (
+                        <div className="flex flex-col gap-1.5 text-sm">
+                          <span className="font-medium text-gray-600 font-sans">
+                            Training Location *
+                          </span>
+                          <div className="flex gap-5">
+                            <RadioButton
+                              name={`location-${index}`}
+                              checked={line.locationType === "INTERNAL"}
+                              onChange={() =>
+                                updateLine(index, {
+                                  locationType: "INTERNAL",
+                                  locationName: "",
+                                  locationAddress: "",
+                                })
+                              }
+                              label="Internal Training Room"
+                            />
+                            <RadioButton
+                              name={`location-${index}`}
+                              checked={line.locationType === "CLIENT"}
+                              onChange={() => updateLine(index, { locationType: "CLIENT" })}
+                              label="Client Location"
+                            />
+                          </div>
+                        </div>
+                      )}
 
-    {mode === "REQUEST" && line.deliveryType === "INHOUSE" && (
-      <Input
-        label="Location Training"
-        required
-        maxLength={500}
-        value={[line.locationName, line.locationAddress].filter(Boolean).join(" · ")}
-        onChange={(event) =>
-          updateLine(index, { locationName: "", locationAddress: event.target.value })
-        }
-        placeholder="Training location name and address"
-      />
-    )}
+                    {mode === "REQUEST" && line.deliveryType === "INHOUSE" && (
+                      <Input
+                        label="Location Training"
+                        required
+                        maxLength={500}
+                        value={[line.locationName, line.locationAddress]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        onChange={(event) =>
+                          updateLine(index, {
+                            locationName: "",
+                            locationAddress: event.target.value,
+                          })
+                        }
+                        placeholder="Training location name and address"
+                      />
+                    )}
 
-    {mode === "REGISTRATION" && line.locationType === "CLIENT" && (
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Input
-          label="Location Name"
-          required
-          value={line.locationName}
-          onChange={(event) => updateLine(index, { locationName: event.target.value })}
-          placeholder="Client site / venue"
-        />
-        <Input
-          label="Location Address"
-          required
-          value={line.locationAddress}
-          onChange={(event) => updateLine(index, { locationAddress: event.target.value })}
-          placeholder="Full address"
-        />
-      </div>
-    )}
+                    {mode === "REGISTRATION" && line.locationType === "CLIENT" && (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <Input
+                          label="Location Name"
+                          required
+                          value={line.locationName}
+                          onChange={(event) =>
+                            updateLine(index, { locationName: event.target.value })
+                          }
+                          placeholder="Client site / venue"
+                        />
+                        <Input
+                          label="Location Address"
+                          required
+                          value={line.locationAddress}
+                          onChange={(event) =>
+                            updateLine(index, { locationAddress: event.target.value })
+                          }
+                          placeholder="Full address"
+                        />
+                      </div>
+                    )}
 
-    {line.locationType === "ONLINE" && (
-      <p className="text-sm text-zinc-950/60 font-sans">
-        Online training does not require a physical location.
-      </p>
-    )}
+                    {line.locationType === "ONLINE" && (
+                      <p className="text-sm text-zinc-950/60 font-sans">
+                        Online training does not require a physical location.
+                      </p>
+                    )}
 
-    <DatePicker
-      label="Requested Date"
-      required
-      placeholder="Pick a Date / Time"
-      mode="multiple"
-      value={line.sessions.map((session) => session.date)}
-      onChange={(dates) =>
-        updateLine(index, {
-          sessions: (Array.isArray(dates) ? dates : dates ? [dates] : []).map((date) => ({ date })),
-        })
-      }
-    />
+                    <DatePicker
+                      label="Requested Date"
+                      required
+                      placeholder="Pick a Date / Time"
+                      mode="multiple"
+                      value={line.sessions.map((session) => session.date)}
+                      onChange={(dates) =>
+                        updateLine(index, {
+                          sessions: (Array.isArray(dates) ? dates : dates ? [dates] : []).map(
+                            (date) => ({ date })
+                          ),
+                        })
+                      }
+                    />
 
-    <Dropdown
-      label="Language"
-      required
-      value={line.language}
-      onChange={(value) => updateLine(index, { language: value })}
-      options={[
-        { label: "Indonesia", value: "Indonesia" },
-        { label: "English", value: "English" },
-      ]}
-    />
+                    <Dropdown
+                      label="Language"
+                      required
+                      value={line.language}
+                      onChange={(value) => updateLine(index, { language: value })}
+                      options={[
+                        { label: "Indonesia", value: "Indonesia" },
+                        { label: "English", value: "English" },
+                      ]}
+                    />
 
-    {mode === "REQUEST" && (
-      <div className="space-y-3">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-gray-600 font-sans">Class Category *</span>
-          <div className="flex flex-wrap gap-4">
-            {(["STANDARD", "CUSTOMIZED", "CEO"] as const).map((value) => (
-              <RadioButton
-                key={value}
-                name={`service-${index}`}
-                checked={line.serviceType === value}
-                onChange={() => updateLine(index, { serviceType: value })}
-                label={value === "CUSTOMIZED" ? "Customized" : value === "STANDARD" ? "Standard" : value}
-              />
-            ))}
-          </div>
-        </div>
+                    {mode === "REQUEST" && (
+                      <div className="space-y-3">
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-sm font-medium text-gray-600 font-sans">
+                            Class Category *
+                          </span>
+                          <div className="flex flex-wrap gap-4">
+                            {(["STANDARD", "CUSTOMIZED", "CEO"] as const).map((value) => (
+                              <RadioButton
+                                key={value}
+                                name={`service-${index}`}
+                                checked={line.serviceType === value}
+                                onChange={() => updateLine(index, { serviceType: value })}
+                                label={
+                                  value === "CUSTOMIZED"
+                                    ? "Customized"
+                                    : value === "STANDARD"
+                                      ? "Standard"
+                                      : value
+                                }
+                              />
+                            ))}
+                          </div>
+                        </div>
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-gray-600 font-sans">Class Format *</span>
-          <div className="flex flex-wrap gap-4">
-            {[
-              ["ONLINE_PRIVATE", "Online"],
-              ["PRIVATE", "Offline"],
-              ["INHOUSE", "Hybrid"],
-            ].map(([value, label]) => (
-              <RadioButton
-                key={value}
-                name={`format-${index}`}
-                checked={line.deliveryType === value}
-                onChange={() => updateCourseDeliveryType(index, value)}
-                label={label}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-    )}
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-sm font-medium text-gray-600 font-sans">
+                            Class Format *
+                          </span>
+                          <div className="flex flex-wrap gap-4">
+                            {[
+                              ["ONLINE_PRIVATE", "Online"],
+                              ["PRIVATE", "Offline"],
+                              ["INHOUSE", "Hybrid"],
+                            ].map(([value, label]) => (
+                              <RadioButton
+                                key={value}
+                                name={`format-${index}`}
+                                checked={line.deliveryType === value}
+                                onChange={() => updateCourseDeliveryType(index, value)}
+                                label={label}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
-    {mode === "REQUEST" && (
-      <div className="space-y-3">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-gray-600 font-sans">Room Rental</span>
-          <div className="flex gap-6">
-            <RadioButton
-              name={`rental-${index}`}
-              checked={line.roomRental === true}
-              onChange={() =>
-                updateLine(index, {
-                  roomRental: true,
-                  roomPc: "WITH",
-                  roomServices: [],
-                })
-              }
-              label="Yes"
-            />
-            <RadioButton
-              name={`rental-${index}`}
-              checked={line.roomRental === false}
-              onChange={() =>
-                updateLine(index, {
-                  roomRental: false,
-                  roomPc: null,
-                  roomServices: [],
-                })
-              }
-              label="No"
-            />
-          </div>
-        </div>
+                    {mode === "REQUEST" && (
+                      <div className="space-y-3">
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-sm font-medium text-gray-600 font-sans">
+                            Room Rental
+                          </span>
+                          <div className="flex gap-6">
+                            <RadioButton
+                              name={`rental-${index}`}
+                              checked={line.roomRental === true}
+                              onChange={() =>
+                                updateLine(index, {
+                                  roomRental: true,
+                                  roomPc: "WITH",
+                                  roomServices: [],
+                                })
+                              }
+                              label="Yes"
+                            />
+                            <RadioButton
+                              name={`rental-${index}`}
+                              checked={line.roomRental === false}
+                              onChange={() =>
+                                updateLine(index, {
+                                  roomRental: false,
+                                  roomPc: null,
+                                  roomServices: [],
+                                })
+                              }
+                              label="No"
+                            />
+                          </div>
+                        </div>
 
-        {line.roomRental === true && (
-          <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-            <div className="flex items-center gap-1.5 text-sm font-medium text-rose-600 font-sans">
-              <LordIcon src="home" size={18} colors="primary:#de1641,secondary:#de1641" />
-              <span>Room Rental Options</span>
-            </div>
-            <div className="flex flex-wrap gap-4">
-              <RadioButton
-                name={`pc-${index}`}
-                checked={line.roomPc === "WITH"}
-                onChange={() => updateLine(index, { roomPc: "WITH" })}
-                label="With PC"
-              />
-              <RadioButton
-                name={`pc-${index}`}
-                checked={line.roomPc === "WITHOUT"}
-                onChange={() => updateLine(index, { roomPc: "WITHOUT" })}
-                label="Without PC"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-    )}
-  </article>
-))}
+                        {line.roomRental === true && (
+                          <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                            <div className="flex items-center gap-1.5 text-sm font-medium text-rose-600 font-sans">
+                              <LordIcon
+                                src="home"
+                                size={18}
+                                colors="primary:#de1641,secondary:#de1641"
+                              />
+                              <span>Room Rental Options</span>
+                            </div>
+                            <div className="flex flex-wrap gap-4">
+                              <RadioButton
+                                name={`pc-${index}`}
+                                checked={line.roomPc === "WITH"}
+                                onChange={() => updateLine(index, { roomPc: "WITH" })}
+                                label="With PC"
+                              />
+                              <RadioButton
+                                name={`pc-${index}`}
+                                checked={line.roomPc === "WITHOUT"}
+                                onChange={() => updateLine(index, { roomPc: "WITHOUT" })}
+                                label="Without PC"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                ))}
                 {/* Special Instructions / Notes */}
                 <div className="bg-white flex flex-col justify-start items-start gap-3 pt-2">
                   <div className="self-stretch inline-flex justify-between items-center">
@@ -1309,7 +1365,10 @@ export default function RequestFormPage({
                   </div>
                   <div className="self-stretch h-px bg-zinc-950/20" />
                   {notes.map((note, index) => (
-                    <div className="self-stretch inline-flex justify-start items-end gap-3" key={index}>
+                    <div
+                      className="self-stretch inline-flex justify-start items-end gap-3"
+                      key={index}
+                    >
                       <div className="flex-1 inline-flex flex-col justify-start items-start gap-[3px]">
                         <span className="text-gray-600 text-sm font-normal font-sans">
                           Notes #{index + 1}
@@ -1321,8 +1380,8 @@ export default function RequestFormPage({
                           onChange={(event) =>
                             setNotes((current) =>
                               current.map((value, noteIndex) =>
-                                noteIndex === index ? event.target.value : value,
-                              ),
+                                noteIndex === index ? event.target.value : value
+                              )
                             )
                           }
                         />
@@ -1334,7 +1393,7 @@ export default function RequestFormPage({
                         label={`Remove note ${index + 1}`}
                         onClick={() =>
                           setNotes((current) =>
-                            current.filter((_, noteIndex) => noteIndex !== index),
+                            current.filter((_, noteIndex) => noteIndex !== index)
                           )
                         }
                       />
@@ -1356,7 +1415,7 @@ export default function RequestFormPage({
                 onClick={() => void save(true)}
                 leftIcon={editingId ? "pencil-line" : "plus"}
               >
-                {busy ? "Submitting…" : "Submit to Admin (QPD)"}
+                {busy ? "Submitting…" : "Submit to Admin"}
               </Button>
             </div>
           </div>
@@ -1382,7 +1441,12 @@ export default function RequestFormPage({
             <div className="flex min-h-0 flex-col gap-6 overflow-y-auto pr-1">
               <div className="flex shrink-0 items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <IconButton label="Close details" size="sm" icon="cross" onClick={handleCloseDetails} />
+                  <IconButton
+                    label="Close details"
+                    size="sm"
+                    icon="cross"
+                    onClick={handleCloseDetails}
+                  />
                   <h2 className="text-2xl font-medium text-gray-600">{formName} Details</h2>
                 </div>
                 <Badge variant={statusVariant(selected.item.status)} showDot>
@@ -1392,7 +1456,9 @@ export default function RequestFormPage({
 
               <div className="rounded-xl bg-neutral-50 px-3 py-2 text-sm text-gray-600">
                 Request Form #:{" "}
-                <span className="font-medium text-gray-900">{selected.item.request_form_number}</span>
+                <span className="font-medium text-gray-900">
+                  {selected.item.request_form_number}
+                </span>
                 {selected.item.training_id && (
                   <>
                     <span className="mx-2 text-zinc-400">·</span> Training ID:{" "}
@@ -1430,23 +1496,27 @@ export default function RequestFormPage({
                               .join(", ") || "-"
                       }
                       amountStudent={
-                        selected.courses.reduce((sum, c) => sum + Number(c.amount_student ?? 0), 0) ||
-                        "-"
+                        selected.courses.reduce(
+                          (sum, c) => sum + Number(c.amount_student ?? 0),
+                          0
+                        ) || "-"
                       }
                       requestedDate={formatSessionDates(
                         selected.courses.flatMap(
                           (c) =>
                             (c.sessions as Array<Record<string, string>>)?.map((s) =>
-                              String(s.date).slice(0, 10),
-                            ) ?? [],
-                        ),
+                              String(s.date).slice(0, 10)
+                            ) ?? []
+                        )
                       )}
                     />
                   ) : (
                     <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-4 text-sm">
                       <div className="flex justify-between gap-3">
                         <span className="text-zinc-950/60">Account</span>
-                        <span className="font-medium text-gray-600">{selected.item.account_name}</span>
+                        <span className="font-medium text-gray-600">
+                          {selected.item.account_name}
+                        </span>
                       </div>
                       <div className="flex justify-between gap-3">
                         <span className="text-zinc-950/60">PIC</span>
@@ -1454,7 +1524,9 @@ export default function RequestFormPage({
                       </div>
                       <div className="flex justify-between gap-3">
                         <span className="text-zinc-950/60">PIC Email</span>
-                        <span className="font-medium text-gray-600">{selected.item.pic_email ?? "-"}</span>
+                        <span className="font-medium text-gray-600">
+                          {selected.item.pic_email ?? "-"}
+                        </span>
                       </div>
                       <div className="flex justify-between gap-3">
                         <span className="text-zinc-950/60">Course Type</span>
@@ -1469,7 +1541,7 @@ export default function RequestFormPage({
                         <span className="font-medium text-gray-600">
                           {selected.courses.reduce(
                             (sum, c) => sum + Number(c.amount_student ?? 0),
-                            0,
+                            0
                           )}
                         </span>
                       </div>
@@ -1529,7 +1601,9 @@ export default function RequestFormPage({
                       >
                         <div className="flex justify-between gap-3">
                           <div>
-                            <p className="font-medium text-gray-600">{String(course.course_name)}</p>
+                            <p className="font-medium text-gray-600">
+                              {String(course.course_name)}
+                            </p>
                             <p className="text-sm font-medium text-rose-600">
                               {String(course.language)} · {String(course.amount_student)} students
                             </p>
@@ -1537,8 +1611,8 @@ export default function RequestFormPage({
                           <span className="text-right text-xs font-medium text-zinc-950/60">
                             {formatSessionDates(
                               (course.sessions as Array<Record<string, string>>).map((session) =>
-                                String(session.date).slice(0, 10),
-                              ),
+                                String(session.date).slice(0, 10)
+                              )
                             )}
                           </span>
                         </div>
@@ -1549,12 +1623,16 @@ export default function RequestFormPage({
                         {course.location_type === "CLIENT" ? (
                           <p className="text-xs text-zinc-950/60">
                             Location:{" "}
-                            {[course.location_name, course.location_address].filter(Boolean).join(" · ") || "-"}
+                            {[course.location_name, course.location_address]
+                              .filter(Boolean)
+                              .join(" · ") || "-"}
                           </p>
                         ) : course.location_type === "ONLINE" ? (
                           <p className="text-xs text-zinc-950/60">Location: Online</p>
                         ) : (
-                          <p className="text-xs text-zinc-950/60">Location: Internal Training Room</p>
+                          <p className="text-xs text-zinc-950/60">
+                            Location: Internal Training Room
+                          </p>
                         )}
                         {Boolean(course.room_rental) && (
                           <p className="text-xs text-zinc-950/60">
@@ -1573,7 +1651,7 @@ export default function RequestFormPage({
                         ...new Set(
                           selected.courses
                             .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
-                            .filter(Boolean),
+                            .filter(Boolean)
                         ),
                       ].join("\n") || "-"}
                     </div>

@@ -1,6 +1,6 @@
+import { authorizedAdminBusinessHandler } from "../../utils/authorized-business-handler";
 import { Router } from "express";
 import { isBusinessRole } from "@mis/shared-types";
-import { asyncHandler } from "../../utils/async-handler";
 import { KeycloakProvisioningError, keycloakAccountProvisioner } from "./keycloak-account-provisioner";
 
 export const accountProvisioningRouter = Router();
@@ -12,7 +12,7 @@ function positiveInteger(value: unknown, fallback: number, maximum: number): num
   return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= maximum ? parsed : null;
 }
 
-accountProvisioningRouter.get("/", asyncHandler(async (req, res) => {
+accountProvisioningRouter.get("/", authorizedAdminBusinessHandler(async (auth, req, res) => {
   const roleValue = req.query.role;
   if (roleValue !== undefined && (typeof roleValue !== "string" || !isBusinessRole(roleValue))) {
     return res.status(400).json({ message: "Unknown business role filter" });
@@ -38,7 +38,7 @@ accountProvisioningRouter.get("/", asyncHandler(async (req, res) => {
   return res.json(result);
 }));
 
-accountProvisioningRouter.post("/", asyncHandler(async (req, res) => {
+accountProvisioningRouter.post("/", authorizedAdminBusinessHandler(async (auth, req, res) => {
   const body = req.body as Record<string, unknown> | null;
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return res.status(400).json({ message: "Invalid account payload" });

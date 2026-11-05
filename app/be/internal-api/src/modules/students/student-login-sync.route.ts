@@ -1,12 +1,12 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { col, fn } from "sequelize";
 import { Router } from "express";
 import { ROLES } from "@mis/shared-types";
 import { StudentMasterProfile } from "../../database/models";
-import { asyncHandler } from "../../utils/async-handler";
 
 export const studentLoginSyncRouter = Router();
 
-studentLoginSyncRouter.post("/login", asyncHandler(async (req, res) => {
+studentLoginSyncRouter.post("/login", authorizedBusinessHandler({ roles: ["student"] }, async (auth, req, res) => {
   if (req.auth?.activeRole !== ROLES.STUDENT || !req.auth.roles.includes(ROLES.STUDENT)) {
     return res.status(403).json({ message: "A validated Student login context is required" });
   }

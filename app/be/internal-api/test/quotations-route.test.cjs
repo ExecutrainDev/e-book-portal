@@ -11,7 +11,7 @@ process.env.DB_USER??='test';
 process.env.DB_PASSWORD??='test';
 
 const {sequelize}=require('../dist/database/sequelize');
-const {RoleAccessMatrix,AuditTrail}=require('../dist/database/models');
+const {AuditTrail}=require('../dist/database/models');
 const {quotationsRouter}=require('../dist/modules/quotations/quotations.route');
 const {keycloakAccountProvisioner}=require('../dist/modules/accounts/keycloak-account-provisioner');
 const {errorHandler}=require('../dist/middlewares/error-handler.middleware');
@@ -19,10 +19,9 @@ const {AppError}=require('../dist/errors/app-error');
 const input={quotationCode:' 171/S/IV/2026 ',accountId:'account-1',picId:'pic-1',classType:'PRIVATE',lines:[{courseId:'course-1',amountStudent:5,pricePerPax:1000123,location:'Atrium1'}]};
 
 async function scenario(run,{duplicate=false}={}) {
-  const originals={query:sequelize.query,transaction:sequelize.transaction,matrix:RoleAccessMatrix.findOne,audit:AuditTrail.create,identity:keycloakAccountProvisioner.getIdentity};
+  const originals={query:sequelize.query,transaction:sequelize.transaction,audit:AuditTrail.create,identity:keycloakAccountProvisioner.getIdentity};
   const calls=[],audits=[];
   let quote={id:'quote-1',quotation_code:'OLD-CODE',account_id:'account-1',pic_profile_id:'pic-1',created_by_subject:'sales-1',class_type:'PRIVATE',status:'WAITING',deleted_at:null};
-  RoleAccessMatrix.findOne=async ({attributes})=>({[attributes[0]]:true});
   AuditTrail.create=async record=>{audits.push(record);return record;};
   sequelize.transaction=async callback=>callback({});
   // No actual Keycloak, SMTP or Cloudinary operation is allowed in these tests.
@@ -50,7 +49,7 @@ async function scenario(run,{duplicate=false}={}) {
   try {await run({base:`http://127.0.0.1:${server.address().port}`,calls,audits});}
   finally {
     await new Promise(resolve=>server.close(resolve));
-    sequelize.query=originals.query;sequelize.transaction=originals.transaction;RoleAccessMatrix.findOne=originals.matrix;AuditTrail.create=originals.audit;keycloakAccountProvisioner.getIdentity=originals.identity;
+    sequelize.query=originals.query;sequelize.transaction=originals.transaction;AuditTrail.create=originals.audit;keycloakAccountProvisioner.getIdentity=originals.identity;
   }
 }
 const send=(base,path,method,body)=>fetch(`${base}${path}`,{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)});

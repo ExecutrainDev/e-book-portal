@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { Op, col, fn } from "sequelize";
 import { Router } from "express";
@@ -8,7 +9,6 @@ import { Course, Evaluation, Participant, RequestForm, SessionTrainerAssignment,
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { findSessionsInTrainerScope, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
@@ -176,7 +176,7 @@ trainersRouter.get(
   "/specializations",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("TRAINER", ACCESS_ACTIONS.VIEW),
-  asyncHandler(async (_req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, _req, res) => {
     const rows = await TrainerProfile.findAll({
       attributes: ["specialization"],
       where: { specialization: { [Op.ne]: "" } },
@@ -192,7 +192,7 @@ trainersRouter.get(
   "/booking-options",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("TRAINER", ACCESS_ACTIONS.VIEW),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
     res.set("Cache-Control", "no-store");
     const date = req.query.date;
     if (typeof date !== "string" || !isDate(date)) return res.status(400).json({ message: "Choose a valid booking date." });
@@ -211,7 +211,7 @@ trainersRouter.post(
   "/bookings",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("TRAINER", ACCESS_ACTIONS.EDIT),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
     const schema = Joi.object({
       trainerId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).required(),
       date: Joi.string().custom((value, helpers) => isDate(value) ? value : helpers.error("date.format")).required(),
@@ -240,7 +240,7 @@ trainersRouter.post(
   })
 );
 
-trainersRouter.get("/me/calendar", authorizeActiveRole(ROLES.TRAINER), asyncHandler(async (req, res) => {
+trainersRouter.get("/me/calendar", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
   res.set("Cache-Control", "no-store");
   const startDate = req.query.startDate;
   const endDate = req.query.endDate;
@@ -289,7 +289,7 @@ trainersRouter.get("/me/calendar", authorizeActiveRole(ROLES.TRAINER), asyncHand
   return res.json({ items, unavailableDates: unavailableDates.map((item) => ({ id: item.id, date: String(item.unavailable_date).slice(0, 10), reason: item.reason })) });
 }));
 
-trainersRouter.post("/me/unavailable-dates", authorizeActiveRole(ROLES.TRAINER), asyncHandler(async (req, res) => {
+trainersRouter.post("/me/unavailable-dates", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
   const schema = Joi.object({ date: Joi.string().custom((value, helpers) => isDate(value) ? value : helpers.error("date.format")).required(), reason: Joi.string().trim().min(1).max(2000).required() }).unknown(false);
   const { error, value } = schema.validate(req.body, { abortEarly: false, convert: false });
   if (error) throw new AppError(400, "Choose a valid date and enter a reason (maximum 2,000 characters).");
@@ -309,7 +309,7 @@ trainersRouter.post("/me/unavailable-dates", authorizeActiveRole(ROLES.TRAINER),
   return res.status(201).json({ item: { id, date: value.date, reason: value.reason.trim() } });
 }));
 
-trainersRouter.delete("/me/unavailable-dates/:id", authorizeActiveRole(ROLES.TRAINER), asyncHandler(async (req, res) => {
+trainersRouter.delete("/me/unavailable-dates/:id", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
   const profile = await currentTrainerProfile(req.auth!.userId);
   await sequelize.transaction(async (transaction) => {
     const item = await TrainerUnavailableDate.findOne({ where: { id: req.params.id, trainer_profile_id: profile.id }, transaction, lock: transaction.LOCK.UPDATE });
@@ -321,7 +321,7 @@ trainersRouter.delete("/me/unavailable-dates/:id", authorizeActiveRole(ROLES.TRA
   return res.status(204).end();
 }));
 
-trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER), asyncHandler(async (req, res) => {
+trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
   const profile = await currentTrainerProfile(req.auth!.userId);
   const scopedTrainings = await findTrainingsInTrainerScope(profile.id);
   if (!scopedTrainings.some((training) => training.id === req.params.id)) throw new AppError(404, "Assigned Training not found.");
@@ -351,7 +351,7 @@ trainersRouter.get(
   "/",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("TRAINER", ACCESS_ACTIONS.VIEW),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
     res.set("Cache-Control", "no-store");
     const page = pageNumber(req.query.page, 1, 1_000_000);
     const pageSize = pageNumber(req.query.pageSize, 8, 100);
@@ -433,7 +433,7 @@ trainersRouter.get(
 trainersRouter.post(
   "/portal-login",
   authorizeActiveRole(ROLES.TRAINER),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
     await TrainerProfile.update({
       first_login_at: fn("COALESCE", col("first_login_at"), fn("NOW")),
       status: "ACTIVE",
@@ -446,7 +446,7 @@ trainersRouter.post(
   "/",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("TRAINER", ACCESS_ACTIONS.CREATE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
     const body = req.body ?? {};
     if (!validateInput(body))
       return res
@@ -568,7 +568,7 @@ trainersRouter.get(
   "/:id",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("TRAINER", ACCESS_ACTIONS.VIEW),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
     const profile = await TrainerProfile.findByPk(req.params.id);
     if (!profile) return res.status(404).json({ message: "Trainer not found." });
     const [trainingRows, certificationMap, ratingMap] = await Promise.all([
@@ -638,7 +638,7 @@ trainersRouter.post(
   "/:id/resend-activation",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("TRAINER", ACCESS_ACTIONS.EDIT),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
     const profile = await TrainerProfile.findByPk(req.params.id);
     if (!profile) return res.status(404).json({ message: "Trainer not found." });
     if (profile.status !== "PENDING" || profile.first_login_at)
@@ -672,7 +672,7 @@ trainersRouter.put(
   "/:id",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("TRAINER", ACCESS_ACTIONS.EDIT),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
     const body = req.body ?? {};
     if (!validateInput(body, true))
       return res
@@ -808,7 +808,7 @@ trainersRouter.delete(
   "/:id",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("TRAINER", ACCESS_ACTIONS.DELETE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.DELETE, roles: ["admin"] }, async (auth, req, res) => {
     const profile = await TrainerProfile.findByPk(req.params.id);
     if (!profile) return res.status(404).json({ message: "Trainer not found." });
     if (await TrainerBooking.count({ where: { trainer_profile_id: profile.id } }))

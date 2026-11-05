@@ -7,6 +7,13 @@ export type ApiRequest = <T>(
   init?: RequestInit,
 ) => Promise<T>;
 
+export class ApiRequestError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+    this.name = "ApiRequestError";
+  }
+}
+
 /** Create a browser API client using an app-specific, public API base URL. */
 export function createApiClient(apiBaseUrl: string): ApiRequest {
   return async function apiRequest<T>(
@@ -41,16 +48,19 @@ export function createApiClient(apiBaseUrl: string): ApiRequest {
           : response.status === 404
             ? "The requested information could not be found."
             : "We couldn't complete your request. Please try again.";
+      let code: string | undefined;
       if (body) {
         try {
-          const payload = JSON.parse(body) as { error?: { message?: unknown }; message?: unknown };
+          const payload = JSON.parse(body) as { error?: { code?: unknown; message?: unknown }; code?: unknown; message?: unknown };
           const apiMessage = payload.error?.message ?? payload.message;
+          const apiCode = payload.error?.code ?? payload.code;
           if (typeof apiMessage === "string" && apiMessage.trim()) message = apiMessage;
+          if (typeof apiCode === "string") code = apiCode;
         } catch {
           // Keep the status-based message when the server returns non-JSON text.
         }
       }
-      throw new Error(message);
+      throw new ApiRequestError(message, response.status, code);
     }
 
     if (response.status === 204) return undefined as T;

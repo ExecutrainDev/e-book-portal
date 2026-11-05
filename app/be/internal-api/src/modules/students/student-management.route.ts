@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { Op, col, fn, where } from "sequelize";
 import { Router } from "express";
@@ -7,7 +8,6 @@ import { sequelize } from "../../database/sequelize";
 import { Account, Participant, StudentMasterProfile, Training } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 
@@ -257,7 +257,7 @@ studentManagementRouter.get(
   "/accounts",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("STUDENT", ACCESS_ACTIONS.CREATE),
-  asyncHandler(async (_req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "STUDENT", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, _req, res) => {
     const items = await Account.findAll({ attributes: ["id", "account_code", "name"], where: { status: "ACTIVE" }, order: [["name", "ASC"]], raw: true });
     return res.json({ items });
   })
@@ -266,7 +266,7 @@ studentManagementRouter.get(
 studentManagementRouter.post(
   "/portal-login",
   authorizeActiveRole(ROLES.STUDENT),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ roles: ["student"] }, async (auth, req, res) => {
     await StudentMasterProfile.update({
       first_login_at: fn("COALESCE", col("first_login_at"), fn("NOW")),
       last_login_at: fn("NOW"),
@@ -279,7 +279,7 @@ studentManagementRouter.post(
   "/bulk-preview",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("STUDENT", ACCESS_ACTIONS.CREATE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "STUDENT", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
     const rawRows = req.body?.rows;
     if (!Array.isArray(rawRows) || rawRows.length === 0 || rawRows.length > MAX_BULK_STUDENT_ROWS) {
       return res
@@ -300,7 +300,7 @@ studentManagementRouter.post(
   "/bulk-import",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("STUDENT", ACCESS_ACTIONS.CREATE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "STUDENT", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
     const rawRows = req.body?.rows;
     if (!Array.isArray(rawRows) || rawRows.length === 0 || rawRows.length > MAX_BULK_STUDENT_ROWS) {
       return res
@@ -347,7 +347,7 @@ studentManagementRouter.get(
   "/",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("STUDENT", ACCESS_ACTIONS.VIEW),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "STUDENT", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
     res.set("Cache-Control", "no-store");
     const page = parsePage(req.query.page, 1, 1_000_000);
     const pageSize = parsePage(req.query.pageSize, 8, 100);
@@ -417,7 +417,7 @@ studentManagementRouter.post(
   "/",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("STUDENT", ACCESS_ACTIONS.CREATE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "STUDENT", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
     const { name, email, accountId, companyRole } = req.body ?? {};
     if (
       typeof name !== "string" ||
@@ -454,7 +454,7 @@ studentManagementRouter.get(
   "/:id",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("STUDENT", ACCESS_ACTIONS.VIEW),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "STUDENT", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
     const row = await loadStudent(req.params.id);
     if (!row) return res.status(404).json({ message: "Student not found" });
     const profile = await StudentMasterProfile.findByPk(req.params.id);
@@ -479,7 +479,7 @@ studentManagementRouter.post(
   "/:id/resend-activation",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("STUDENT", ACCESS_ACTIONS.EDIT),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "STUDENT", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
     const profile = await StudentMasterProfile.findByPk(req.params.id);
     if (!profile) return res.status(404).json({ message: "Student not found" });
     if (!profile.portal_enabled || profile.first_login_at)
@@ -519,7 +519,7 @@ studentManagementRouter.put(
   "/:id",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("STUDENT", ACCESS_ACTIONS.EDIT),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "STUDENT", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
     const { name, accountId, companyRole, portalStatus } = req.body ?? {};
     if (
       typeof name !== "string" ||
@@ -634,7 +634,7 @@ studentManagementRouter.delete(
   "/:id",
   authorizeActiveRole(ROLES.ADMIN),
   authorizeCapability("STUDENT", ACCESS_ACTIONS.DELETE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "STUDENT", action: ACCESS_ACTIONS.DELETE, roles: ["admin"] }, async (auth, req, res) => {
     const profile = await StudentMasterProfile.findByPk(req.params.id);
     if (!profile) return res.status(404).json({ message: "Student not found" });
     const historyCount = await Participant.count({ where: { [Op.or]: [

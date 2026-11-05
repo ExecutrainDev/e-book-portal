@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { Op, QueryTypes } from "sequelize";
 import { Router } from "express";
@@ -7,7 +8,6 @@ import { BookingRoom, Participant, RequestForm, Room, RoomReservation, Training,
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import Joi from "joi";
 import { validateBody } from "../../utils/joi-validation";
@@ -85,14 +85,14 @@ async function nextRoomCode(transaction: Awaited<ReturnType<typeof sequelize.tra
   return codeFor(row.value);
 }
 
-roomsRouter.get("/eligible", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+roomsRouter.get("/eligible", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ROOM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const participantCount = pageNumber(req.query.participantCount, 1, 100_000);
   if (!participantCount) return res.status(400).json({ message: "participantCount must be a positive integer" });
   const rooms = await Room.findAll({ where: { status: "ACTIVE" }, order: [["capacity", "ASC"], ["name", "ASC"]] });
   return res.json({ items: rooms.filter((room) => Number(room.capacity) >= participantCount).map(roomJson) });
 }));
 
-roomsRouter.get("/availability", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+roomsRouter.get("/availability", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ROOM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const { date, startTime, endTime, roomId } = req.query;
   if (!validDate(date) || !validTime(startTime) || !validTime(endTime) || endTime <= startTime || typeof roomId !== "string") return res.status(400).json({ message: "Choose a valid date, room, and time range." });
   const room = await Room.findOne({ where: { id: roomId, status: "ACTIVE" } });
@@ -101,7 +101,7 @@ roomsRouter.get("/availability", authorizeActiveRole(ROLES.ADMIN), authorizeCapa
   return res.json({ available: conflicts.length === 0, room: roomJson(room), date, startTime, endTime, conflicts });
 }));
 
-roomsRouter.get("/bookings", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+roomsRouter.get("/bookings", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ROOM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 100_000);
   const pageSize = pageNumber(req.query.pageSize, 8, 100);
   const reason = req.query.reason;
@@ -116,7 +116,7 @@ roomsRouter.get("/bookings", authorizeActiveRole(ROLES.ADMIN), authorizeCapabili
   return res.json({ items: rows.map((booking) => ({ ...booking.toJSON(), room: (booking.get("room") as Room).toJSON() })), page, pageSize, total: count });
 }));
 
-roomsRouter.post("/bookings", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+roomsRouter.post("/bookings", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "ROOM", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
   const schema = Joi.object({
     roomId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).required(),
     date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required(),
@@ -151,7 +151,7 @@ roomsRouter.post("/bookings", authorizeActiveRole(ROLES.ADMIN), authorizeCapabil
   } catch (error) { await transaction.rollback(); throw error; }
 }));
 
-roomsRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+roomsRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ROOM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 100_000);
   const pageSize = pageNumber(req.query.pageSize, 8, 100);
   if (!page || !pageSize) return res.status(400).json({ message: "Invalid pagination" });
@@ -180,12 +180,12 @@ roomsRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM
   return res.json({ items: rows.map(roomJson), page, pageSize, total: count });
 }));
 
-roomsRouter.get("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+roomsRouter.get("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ROOM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const room = await Room.findByPk(req.params.id);
   return room ? res.json({ item: roomJson(room) }) : res.status(404).json({ message: "Training Room not found" });
 }));
 
-roomsRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+roomsRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "ROOM", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
   const body = req.body ?? {};
   if (!validRoom(body)) return res.status(400).json({ message: "Training Room details are invalid" });
   const transaction = await sequelize.transaction();
@@ -197,7 +197,7 @@ roomsRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROO
   } catch (error) { await transaction.rollback(); throw error; }
 }));
 
-roomsRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+roomsRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "ROOM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const body = req.body ?? {};
   if (!validRoom(body) || !body.status) return res.status(400).json({ message: "Training Room details are invalid" });
   const transaction = await sequelize.transaction();
@@ -232,7 +232,7 @@ roomsRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("R
   } catch (error) { await transaction.rollback(); throw error; }
 }));
 
-roomsRouter.delete("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.DELETE), asyncHandler(async (req, res) => {
+roomsRouter.delete("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.DELETE), authorizedBusinessHandler({ resourceGroup: "ROOM", action: ACCESS_ACTIONS.DELETE, roles: ["admin"] }, async (auth, req, res) => {
   const transaction = await sequelize.transaction();
   try {
     const room = await Room.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
