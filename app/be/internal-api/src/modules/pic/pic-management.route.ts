@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
 import { Router } from "express";
@@ -6,8 +7,8 @@ import { env } from "../../config/env";
 import { Account, Industry, Participant, SalesAccountAssignment, Training } from "../../database/models";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendAuditTrail, appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
+import { logger } from "../monitoring/logger";
 import {
   KeycloakProvisioningError,
   keycloakAccountProvisioner,
@@ -71,10 +72,14 @@ async function loadPic(profileId: string, actor: NonNullable<Parameters<typeof s
 async function activateCompletedProfiles(profiles: PicRecord[], actor: NonNullable<Parameters<typeof studentPicClient.update>[0]>) {
   for (const profile of profiles) {
     if (profile.status !== "PENDING") continue;
-    const identity = await keycloakAccountProvisioner.getIdentity(profile.keycloak_subject);
-    if (identity.requiredActions.includes("UPDATE_PASSWORD")) continue;
-    await studentPicClient.update(actor, profile.id, { status: "ACTIVE", activationExpiresAt: null });
-    await appendAuditTrail({ action: "UPDATE", objectType: "PIC_PROFILE", objectId: profile.id, before: { status: "PENDING" }, after: { status: "ACTIVE" }, processName: "pic-activation-completed" }, null);
+    try {
+      const identity = await keycloakAccountProvisioner.getIdentity(profile.keycloak_subject);
+      if (identity.requiredActions.includes("UPDATE_PASSWORD")) continue;
+      await studentPicClient.update(actor, profile.id, { status: "ACTIVE", activationExpiresAt: null });
+      await appendAuditTrail({ action: "UPDATE", objectType: "PIC_PROFILE", objectId: profile.id, before: { status: "PENDING" }, after: { status: "ACTIVE" }, processName: "pic-activation-completed" }, null);
+    } catch (error) {
+      logger.warn({ err: error, picProfileId: profile.id }, "Could not reconcile PIC activation status while listing PICs");
+    }
   }
 }
 
@@ -82,7 +87,7 @@ picManagementRouter.get(
   "/accounts",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.CREATE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
     const accounts = await Account.findAll({
       attributes: ["id", "account_code", "name", "status"],
       include: [
@@ -103,7 +108,7 @@ picManagementRouter.get(
   "/",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.VIEW),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
     const page = parsePage(req.query.page, 1, 1_000_000);
     const pageSize = parsePage(req.query.pageSize, 8, 100);
     if (!page || !pageSize) return res.status(400).json({ message: "Invalid pagination" });
@@ -116,10 +121,12 @@ picManagementRouter.get(
       return res.status(400).json({ message: "Invalid Account filter" });
     if (!["ALL", "PENDING", "ACTIVE", "INACTIVE"].includes(String(status)))
       return res.status(400).json({ message: "Invalid status filter" });
-    const accounts = await Account.findAll({ attributes: ["id", "name", "status", "industry_id"], include: [
-      { model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true },
-      { model: Industry, as: "industry", attributes: ["name"], required: false },
-    ] });
+    const accounts = await Account.findAll({
+      attributes: ["id", "name", "status", "industry_id"], include: [
+        { model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true },
+        { model: Industry, as: "industry", attributes: ["name"], required: false },
+      ]
+    });
     const ownedAccounts = accounts.map((model) => {
       const row = model.get({ plain: true }) as Record<string, unknown> & { industry?: { name: string } | null };
       return { id: String(row.id), name: String(row.name), status: String(row.status), industry_name: row.industry?.name ?? null };
@@ -226,7 +233,7 @@ picManagementRouter.get(
   "/:id",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.VIEW),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
     const item = await loadPic(req.params.id, req.auth!);
     if (!item) return res.status(404).json({ message: "PIC not found" });
     let profile = await studentPicClient.get(req.auth!, req.params.id);
@@ -236,7 +243,6 @@ picManagementRouter.get(
       profile = await studentPicClient.get(req.auth!, req.params.id);
       if (!profile) return res.status(404).json({ message: "PIC not found" });
     }
-    const identity = await keycloakAccountProvisioner.getIdentity(profile.keycloak_subject);
     const participantRows = await Participant.findAll({
       attributes: ["student_subject"],
       where: { student_subject: { [Op.ne]: null } },
@@ -268,7 +274,6 @@ picManagementRouter.get(
           };
         })
         .sort((left, right) => left.name.localeCompare(right.name)),
-      requiredActions: identity.requiredActions,
     });
   })
 );
@@ -363,7 +368,7 @@ picManagementRouter.post(
   "/:id/resend-activation",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.EDIT),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
     const item = await loadPic(req.params.id, req.auth!);
     if (!item) return res.status(404).json({ message: "PIC not found" });
     let profile = await studentPicClient.get(req.auth!, req.params.id);
@@ -406,7 +411,7 @@ picManagementRouter.delete(
   "/:id",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.DELETE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.DELETE, roles: ["sales"] }, async (auth, req, res) => {
     const item = await loadPic(req.params.id, req.auth!);
     if (!item) return res.status(404).json({ message: "PIC not found" });
     const profile = await studentPicClient.get(req.auth!, req.params.id);

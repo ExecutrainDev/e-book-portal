@@ -1,15 +1,15 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
 import { InAppNotification } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
-import { asyncHandler } from "../../utils/async-handler";
 
 export const inAppNotificationsRouter = Router();
 inAppNotificationsRouter.use(authorizeActiveRole(ROLES.ADMIN));
 
-inAppNotificationsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+inAppNotificationsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const recipient = req.auth!.userId;
   const [items, unreadCount] = await Promise.all([
     InAppNotification.findAll({
@@ -24,7 +24,7 @@ inAppNotificationsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACT
   return res.json({ items, unreadCount });
 }));
 
-inAppNotificationsRouter.patch("/:id/read", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+inAppNotificationsRouter.patch("/:id/read", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const id = req.params.id;
   const notification = await InAppNotification.findOne({ where: { id, recipient_subject: req.auth!.userId }, attributes: ["id", "read_at"] });
   if (!notification) throw new AppError(404, "Notification not found");

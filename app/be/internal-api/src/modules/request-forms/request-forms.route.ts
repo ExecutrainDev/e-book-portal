@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
 import { Op, type Transaction } from "sequelize";
@@ -9,7 +10,6 @@ import { Account, Attendance, BookingRoom, Certificate, Course, CourseCategory, 
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import Joi from "joi";
 import { validateBody } from "../../utils/joi-validation";
@@ -309,7 +309,7 @@ async function uploadAttachment(formId: string, input: AttachmentInput) {
 
 requestFormsRouter.use(authorizeActiveRole(ROLES.SALES));
 
-requestFormsRouter.get("/options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+requestFormsRouter.get("/options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const formType = req.query.formType ?? "REQUEST";
   if (formType !== "REQUEST" && formType !== "REGISTRATION") throw new AppError(400, "Invalid form type");
   const [accounts, courses, allQuotations] = await Promise.all([
@@ -326,7 +326,7 @@ requestFormsRouter.get("/options", authorizeCapability("REQUEST_FORM", ACCESS_AC
   return res.json({ accounts, courses, quotations: quotations.map((quotation) => ({ id: quotation.id, quotation_code: quotation.quotation_code, class_type: quotation.class_type, account_name: (quotation.get("account") as Account).name, pic_name: pics.find((pic) => pic.id === quotation.pic_profile_id)?.name ?? null })) });
 }));
 
-requestFormsRouter.get("/accounts/:accountId/pics", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+requestFormsRouter.get("/accounts/:accountId/pics", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const account = await Account.findOne({ where: { id: req.params.accountId, status: "ACTIVE" }, include: [{ model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] });
   if (!account) throw new AppError(404, "Account not found");
   const items = (await studentPicClient.list(req.auth!, { accountId: req.params.accountId })).items
@@ -335,7 +335,7 @@ requestFormsRouter.get("/accounts/:accountId/pics", authorizeCapability("REQUEST
   return res.json({ items });
 }));
 
-requestFormsRouter.get("/quotations/:quotationId/preview", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+requestFormsRouter.get("/quotations/:quotationId/preview", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const { quote, lines } = await approvedQuotation(req.params.quotationId, req.auth!.userId, req.auth!);
   const formType = req.query.formType ?? "REQUEST";
   const compatible = formType === "REGISTRATION"
@@ -347,7 +347,7 @@ requestFormsRouter.get("/quotations/:quotationId/preview", authorizeCapability("
   return res.json({ quote, lines });
 }));
 
-requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
   if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
   const status = req.query.status ?? "ALL"; const search = req.query.search; const deliveryType = req.query.deliveryType ?? "ALL"; const accountId = req.query.accountId ?? "ALL"; const formType = req.query.formType ?? "REQUEST";
@@ -387,9 +387,9 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
   return res.json({ items, page, pageSize, total: count });
 }));
 
-requestFormsRouter.get("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => res.json(await readForm(req.params.id, req.auth!, req.auth!.userId))));
+requestFormsRouter.get("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => res.json(await readForm(req.params.id, req.auth!, req.auth!.userId))));
 
-requestFormsRouter.post("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+requestFormsRouter.post("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const input = parseInput(req.body); let accountId = input.accountId; let picId = input.picId; let courseInputs = input.courses;
   if (input.quotationId) {
     const { quote, lines } = await approvedQuotation(input.quotationId, req.auth!.userId, req.auth!);
@@ -421,7 +421,7 @@ requestFormsRouter.post("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.
   return res.status(201).json(await readForm(id, req.auth!, req.auth!.userId));
 }));
 
-requestFormsRouter.put("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+requestFormsRouter.put("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
   const input = parseInput(req.body); const old = await RequestForm.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId } });
   if (!old) throw new AppError(404, "Request Form not found");
   if (old.status !== "DRAFT" && old.status !== "REVISION") throw new AppError(409, "Only a Draft or returned Revision Request Form can be edited");
@@ -457,7 +457,7 @@ requestFormsRouter.put("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTION
   return res.json(await readForm(old.id, req.auth!, req.auth!.userId));
 }));
 
-requestFormsRouter.post("/:id/attachments", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+requestFormsRouter.post("/:id/attachments", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
   const form = await RequestForm.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId } });
   if (!form) throw new AppError(404, "Request Form not found");
   if (form.status !== "DRAFT" && form.status !== "REVISION") throw new AppError(409, "Attachments can only be changed on Draft or Revision Request Forms");
@@ -466,7 +466,7 @@ requestFormsRouter.post("/:id/attachments", authorizeCapability("REQUEST_FORM", 
   return res.status(201).json({ item: await uploadAttachment(form.id, file) });
 }));
 
-requestFormsRouter.delete("/:id/attachments/:attachmentId", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+requestFormsRouter.delete("/:id/attachments/:attachmentId", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
   const form = await RequestForm.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId } });
   if (!form) throw new AppError(404, "Request Form not found");
   if (form.status !== "DRAFT" && form.status !== "REVISION") throw new AppError(409, "Attachments can only be changed on Draft or Revision Request Forms");
@@ -477,7 +477,7 @@ requestFormsRouter.delete("/:id/attachments/:attachmentId", authorizeCapability(
   return res.status(204).end();
 }));
 
-requestFormsRouter.get("/:id/attachments/:attachmentId", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+requestFormsRouter.get("/:id/attachments/:attachmentId", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
   const [form, attachment] = await Promise.all([
     RequestForm.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId }, attributes: ["id"] }),
     RequestFormAttachment.findOne({ where: { id: req.params.attachmentId, request_form_id: req.params.id }, attributes: ["cloudinary_public_id", "file_format"] }),
@@ -486,7 +486,7 @@ requestFormsRouter.get("/:id/attachments/:attachmentId", authorizeCapability("RE
   return res.json({ url: requestFormDownloadUrl(attachment.cloudinary_public_id, attachment.file_format), expiresInSeconds: 300 });
 }));
 
-requestFormsRouter.post("/:id/submit", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+requestFormsRouter.post("/:id/submit", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
   const detail = await readForm(req.params.id, req.auth!, req.auth!.userId); const item = detail.item as RequestFormRow;
   if (item.status !== "DRAFT" && item.status !== "REVISION") throw new AppError(409, "Only a Draft or returned Revision Request Form can be submitted");
   if (!detail.courses.length || detail.courses.some((course) => !(course.sessions as unknown[]).length)) throw new AppError(400, "Add at least one scheduled session for every Course before submitting");
@@ -498,7 +498,7 @@ requestFormsRouter.post("/:id/submit", authorizeCapability("REQUEST_FORM", ACCES
   return res.json({ item: { id: item.id, status: "WAITING" } });
 }));
 
-requestFormsRouter.post("/:id/withdraw", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+requestFormsRouter.post("/:id/withdraw", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
   const transaction = await sequelize.transaction();
   try {
     const form = await RequestForm.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId }, transaction, lock: transaction.LOCK.UPDATE });
@@ -515,7 +515,7 @@ requestFormsRouter.post("/:id/withdraw", authorizeCapability("REQUEST_FORM", ACC
   }
 }));
 
-requestFormsRouter.delete("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.DELETE), asyncHandler(async (req, res) => {
+requestFormsRouter.delete("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.DELETE), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.DELETE, roles: ["sales"] }, async (auth, req, res) => {
   const form = await RequestForm.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId } });
   if (!form) throw new AppError(404, "Request Form not found");
   if (form.status !== "DRAFT") throw new AppError(409, "Only a Draft Request Form can be deleted");
@@ -533,7 +533,7 @@ requestFormsRouter.delete("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACT
 }));
 
 requestFormReviewRouter.use(authorizeActiveRole(ROLES.ADMIN));
-requestFormReviewRouter.get("/trainings/calendar", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+requestFormReviewRouter.get("/trainings/calendar", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const startDate = req.query.startDate;
   const endDate = req.query.endDate;
   const start = validDate(startDate) ? new Date(`${startDate}T00:00:00+07:00`) : null;
@@ -629,7 +629,7 @@ requestFormReviewRouter.get("/trainings/calendar", authorizeCapability("REQUEST_
   return res.json({ items, trainerBookings: standaloneTrainerBookings, unavailableDates: standaloneUnavailableDates });
 }));
 
-requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const training = await Training.findByPk(req.params.id, { include: [
     { model: RequestForm, as: "requestForm", required: true },
     { model: Account, as: "account", required: true, include: [{ model: Industry, as: "industry", required: false }] },
@@ -648,7 +648,7 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
   const sessions = sessionRows.sort((a, b) => a.session_number - b.session_number).map(({ id, session_number, starts_at, ends_at, class_location }) => ({ id, session_number, starts_at, ends_at, class_location }));
   return res.json({ training: { ...training.toJSON(), training_dates: trainingDates(sessions.map((session) => session.starts_at)), course_name: course.name, account_name: account.name, industry_id: account.industry_id, industry_name: industry?.name ?? null, pic_name: form.item.pic_name, pic_email: form.item.pic_email, trainer_name: trainer?.name ?? null, room_id: booking?.id ?? null, room_name: booking?.name ?? null, room_capacity: booking?.capacity ?? null }, form, sessions });
 }));
-requestFormReviewRouter.get("/trainings/:id/participants", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+requestFormReviewRouter.get("/trainings/:id/participants", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const exists = await Training.findByPk(req.params.id, { attributes: ["id"] });
   if (!exists) throw new AppError(404, "Training not found");
   const participants = await Participant.findAll({ where: { training_id: req.params.id }, order: [["registered_at", "ASC"], ["full_name", "ASC"]] });
@@ -659,7 +659,7 @@ requestFormReviewRouter.get("/trainings/:id/participants", authorizeCapability("
   });
   return res.json({ items });
 }));
-requestFormReviewRouter.get("/trainings/:id/student-options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+requestFormReviewRouter.get("/trainings/:id/student-options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
   if (search.length > 150) throw new AppError(400, "Student search is too long");
   const where: Record<string, unknown> = { portal_enabled: true };
@@ -671,7 +671,7 @@ requestFormReviewRouter.get("/trainings/:id/student-options", authorizeCapabilit
   const items = profiles.map((profile) => ({ id: profile.id, name: profile.name, email: profile.email, company_role: profile.company_role, account_name: (profile.get("account") as Account).name }));
   return res.json({ items });
 }));
-requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const ids = req.body?.studentIds;
   if (!Array.isArray(ids) || ids.some((id: unknown) => typeof id !== "string" || !isUuid(id)) || new Set(ids).size !== ids.length) throw new AppError(400, "Select a valid, unique list of Students");
   const transaction = await sequelize.transaction();
@@ -733,7 +733,7 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
   const items = participants.map((participant) => { const profile = participantProfiles.find((candidate) => candidate.keycloak_subject === participant.student_subject); return { id: participant.id, student_id: profile?.id ?? participant.student_id, student_subject: participant.student_subject, name: participant.full_name, email: profile?.email ?? null, company_role: profile?.company_role ?? null, account_name: (profile?.get("account") as Account | undefined)?.name ?? null }; });
   return res.json({ items });
 }));
-requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
   if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
@@ -765,7 +765,7 @@ requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", AC
   });
   return res.json({ items, page, pageSize, total: count });
 }));
-requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
   if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
   const status = typeof req.query.status === "string" ? req.query.status : "WAITING";
@@ -797,8 +797,8 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
   });
   return res.json({ items, accounts, page, pageSize, total: count });
 }));
-requestFormReviewRouter.get("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => res.json(await readForm(req.params.id, req.auth!))));
-requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+requestFormReviewRouter.get("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => res.json(await readForm(req.params.id, req.auth!))));
+requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const form = await readForm(req.params.id, req.auth!);
   if (form.item.status !== "WAITING") throw new AppError(409, "Only a Waiting Request Form can be approved");
   if (form.courses.length !== 1) throw new AppError(409, "Approval requires exactly one Course in the Request Form");
@@ -818,7 +818,7 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
   const rooms = needsRoom ? await Room.findAll({ where: { status: "ACTIVE", capacity: { [Op.gte]: Number(form.courses[0].amount_student) } }, attributes: ["id", "room_code", "name", "capacity", "facilities"], order: [["name", "ASC"]], raw: true }) : [];
   return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates });
 }));
-requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const trainerId = req.body?.trainerId;
   const roomId = req.body?.roomId ?? null;
   const baseFee = req.body?.baseFee === undefined || req.body?.baseFee === null || req.body?.baseFee === ""
@@ -890,7 +890,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
   });
   return res.json({ item: { id: form.item.id, requestFormNumber: form.item.request_form_number, status: "APPROVED", trainingId } });
 }));
-requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   if (typeof req.body?.note !== "string" || !req.body.note.trim() || req.body.note.length > 4000) throw new AppError(400, "A revision note is required");
   const form = await RequestForm.findOne({ where: { id: req.params.id, status: "WAITING" } });
   if (!form) throw new AppError(404, "Waiting Request Form not found");

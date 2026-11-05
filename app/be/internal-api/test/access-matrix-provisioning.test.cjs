@@ -43,67 +43,17 @@ test("matrix migration schema is constrained to shared role/resource vocabularie
   assert.deepEqual(valuesIn(resourceCheck), RESOURCE_GROUPS.filter((resource) => resource !== "PIC"));
 });
 
-test("matrix seed provisions only the explicit least-privilege Sales Account VIEW grant and audits it", async () => {
-  const state = { matrix: [], audits: [], commits: 0 };
-  const qi = {
-    sequelize: {
-      transaction: async () => ({
-        commit: async () => { state.commits += 1; },
-        rollback: async () => { throw new Error("unexpected rollback"); },
-      }),
-      query: async (_statement, { replacements }) => [state.matrix.filter((row) =>
-        row.role === replacements.role && row.resource_group === replacements.resource_group)],
-    },
-    bulkInsert: async (table, rows) => state[table === "role_access_matrix" ? "matrix" : "audits"].push(...rows),
-    bulkDelete: async (table, where) => {
-      const target = table === "role_access_matrix" ? state.matrix : state.audits;
-      const index = target.findIndex((row) => row.id === where.id);
-      if (index >= 0) target.splice(index, 1);
-    },
-  };
-
+test("retired matrix seeder is a no-op for existing Sequelize seed history", async () => {
+  const forbiddenDatabaseCall = () => { throw new Error("retired role matrix seeder must not access the database"); };
+  const qi = { sequelize: { transaction: forbiddenDatabaseCall }, bulkInsert: forbiddenDatabaseCall, bulkDelete: forbiddenDatabaseCall };
   await seeder.up(qi);
-  await seeder.up(qi);
-  assert.equal(state.matrix.length, 1);
-  assert.deepEqual(
-    (({ role, resource_group, can_view, can_create, can_edit, can_delete }) =>
-      ({ role, resource_group, can_view, can_create, can_edit, can_delete }))(state.matrix[0]),
-    {
-      role: "sales",
-      resource_group: "ACCOUNT",
-      can_view: true,
-      can_create: false,
-      can_edit: false,
-      can_delete: false,
-    },
-  );
-  assert.equal(state.audits.length, 1);
-  assert.equal(state.audits[0].actor_subject, "SYSTEM:ST03_SEED");
-  assert.equal(state.audits[0].action, "CREATE");
-  assert.equal(state.audits[0].object_type, "ROLE_ACCESS_MATRIX");
-  assert.equal(JSON.parse(state.audits[0].data_after).can_delete, false);
+  await seeder.down(qi);
 });
 
-test("matrix seed rollback removes only its row and keeps an audit event", async () => {
-  const state = {
-    matrix: [{ id: "seed-row", role: "sales", resource_group: "ACCOUNT", can_view: true }],
-    audits: [],
-  };
-  const qi = {
-    sequelize: {
-      transaction: async () => ({ commit: async () => {}, rollback: async () => {} }),
-      query: async () => [state.matrix],
-    },
-    bulkDelete: async (_table, where) => {
-      state.matrix = state.matrix.filter((row) => row.id !== where.id);
-    },
-    bulkInsert: async (_table, rows) => state.audits.push(...rows),
-  };
-
-  await seeder.down(qi);
-  assert.equal(state.matrix.length, 0);
-  assert.equal(state.audits.length, 1);
-  assert.equal(state.audits[0].action, "DELETE");
-  assert.equal(JSON.parse(state.audits[0].data_before).resource_group, "ACCOUNT");
-  assert.equal(state.audits[0].data_after, null);
+test("retired industry access seeder does not recreate database permissions", async () => {
+  const industrySeeder = require("../seeders/202610060001-seed-industry-access.cjs");
+  const forbiddenDatabaseCall = () => { throw new Error("retired role matrix seeder must not access the database"); };
+  const qi = { sequelize: { transaction: forbiddenDatabaseCall }, bulkInsert: forbiddenDatabaseCall, bulkDelete: forbiddenDatabaseCall };
+  await industrySeeder.up(qi);
+  await industrySeeder.down(qi);
 });

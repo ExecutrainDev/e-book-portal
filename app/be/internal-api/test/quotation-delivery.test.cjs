@@ -27,7 +27,6 @@ for (const [initialStatus, mode] of [["SEND_FAILED", "resend"], ["WAITING", "res
     };
     const audits = [], documents = [];
     let emails = 0;
-    t.mock.method(models.RoleAccessMatrix, "findOne", async () => ({ can_edit: true }));
     t.mock.method(models.Quotation, "findOne", async () => quote);
     t.mock.method(models.Account, "findOne", async () => ({ name: "Test Account" }));
     t.mock.method(models.PicProfile, "findOne", async () => ({ name: "Test PIC", email: "pic@example.test" }));

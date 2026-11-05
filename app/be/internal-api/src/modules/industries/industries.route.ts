@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { Op, QueryTypes, col, fn } from "sequelize";
 import { Router } from "express";
@@ -5,7 +6,6 @@ import { ACCESS_ACTIONS } from "@mis/shared-types";
 import { sequelize } from "../../database/sequelize";
 import { Account, AccountIndustryHistory, Industry } from "../../database/models";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 
 export const industriesRouter = Router();
@@ -34,8 +34,8 @@ async function nextIndustryCode(transaction: Awaited<ReturnType<typeof sequelize
   return codeFor(row.value);
 }
 
-/** Internal roles can read; the stored active-role matrix controls the exact capability. */
-industriesRouter.get("/", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+/** Internal roles can read according to the code-owned role/action policy. */
+industriesRouter.get("/", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "INDUSTRY", action: ACCESS_ACTIONS.VIEW }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 100_000);
   const pageSize = pageNumber(req.query.pageSize, 8, 100);
   if (!page || !pageSize) return res.status(400).json({ message: "Invalid pagination" });
@@ -79,7 +79,7 @@ industriesRouter.get("/", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.VIEW), 
   return res.json({ items, page, pageSize, total });
 }));
 
-industriesRouter.post("/", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+industriesRouter.post("/", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "INDUSTRY", action: ACCESS_ACTIONS.CREATE }, async (auth, req, res) => {
   const { name, status = "ACTIVE" } = req.body ?? {};
   if (!validName(name) || !validStatus(status)) return res.status(400).json({ message: "Industry name or status is invalid" });
   const transaction = await sequelize.transaction();
@@ -99,7 +99,7 @@ industriesRouter.post("/", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.CREATE
   }
 }));
 
-industriesRouter.put("/:id", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+industriesRouter.put("/:id", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "INDUSTRY", action: ACCESS_ACTIONS.EDIT }, async (auth, req, res) => {
   const { name, status } = req.body ?? {};
   if (!validName(name) || !validStatus(status)) return res.status(400).json({ message: "Industry name or status is invalid" });
   const transaction = await sequelize.transaction();
@@ -130,7 +130,7 @@ industriesRouter.put("/:id", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.EDIT
   }
 }));
 
-industriesRouter.delete("/:id", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.DELETE), asyncHandler(async (req, res) => {
+industriesRouter.delete("/:id", authorizeCapability("INDUSTRY", ACCESS_ACTIONS.DELETE), authorizedBusinessHandler({ resourceGroup: "INDUSTRY", action: ACCESS_ACTIONS.DELETE }, async (auth, req, res) => {
   const transaction = await sequelize.transaction();
   try {
     const industry = await Industry.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });

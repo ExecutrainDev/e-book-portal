@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { Op, type WhereOptions } from "sequelize";
 import Joi from "joi";
@@ -5,7 +6,6 @@ import { Router } from "express";
 import { PicAccountAssignment, PicProfile } from "../../database/models";
 import { sequelize } from "../../database/sequelize";
 import { AppError } from "../../errors/app-error";
-import { asyncHandler } from "../../utils/async-handler";
 
 export const picDomainRouter = Router();
 const uuid = Joi.string().guid({ version: ["uuidv4", "uuidv5"] });
@@ -34,7 +34,7 @@ const itemShape = async (profile: PicProfile) => ({
   assignments: (await PicAccountAssignment.findAll({ where: { pic_profile_id: profile.id }, order: [["assigned_at", "ASC"]] })).map(assignmentShape),
 });
 
-picDomainRouter.get("/", asyncHandler(async (req, res) => {
+picDomainRouter.get("/", authorizedBusinessHandler(["sales"], async (auth, req, res) => {
   const schema = Joi.object({ id: uuid.optional(), profileIds: Joi.string().max(20000).allow("").optional(), accountId: uuid.optional(), accountIds: Joi.string().max(20000).allow("").optional(), status: statusSchema.optional(), search: Joi.string().max(150).allow("").optional() }).unknown(false);
   const { error, value } = schema.validate(req.query);
   if (error) throw new AppError(400, "Invalid PIC search filters");
@@ -60,7 +60,7 @@ picDomainRouter.get("/", asyncHandler(async (req, res) => {
   return res.json({ items });
 }));
 
-picDomainRouter.post("/", asyncHandler(async (req, res) => {
+picDomainRouter.post("/", authorizedBusinessHandler(["sales"], async (auth, req, res) => {
   const schema = Joi.object({
     id: uuid.required(), keycloakSubject: Joi.string().max(255).required(), name: Joi.string().max(200).required(),
     email: Joi.string().email().max(254).required(), position: Joi.string().max(255).required(),
@@ -87,7 +87,7 @@ picDomainRouter.post("/", asyncHandler(async (req, res) => {
   return res.status(201).json({ item: await itemShape(result) });
 }));
 
-picDomainRouter.patch("/:id", asyncHandler(async (req, res) => {
+picDomainRouter.patch("/:id", authorizedBusinessHandler(["sales"], async (auth, req, res) => {
   const { error: idError, value: id } = uuid.validate(req.params.id);
   if (idError) throw new AppError(400, "Invalid PIC ID");
   const schema = Joi.object({
@@ -109,14 +109,14 @@ picDomainRouter.patch("/:id", asyncHandler(async (req, res) => {
   return res.json({ item: await itemShape(profile) });
 }));
 
-picDomainRouter.delete("/accounts/:accountId/assignments", asyncHandler(async (req, res) => {
+picDomainRouter.delete("/accounts/:accountId/assignments", authorizedBusinessHandler(["sales"], async (auth, req, res) => {
   const { error, value } = uuid.validate(req.params.accountId);
   if (error) throw new AppError(400, "Invalid Account ID");
   const [ended] = await PicAccountAssignment.update({ ended_at: new Date(), ended_by_subject: req.auth!.userId }, { where: { account_id: value, ended_at: null } });
   return res.json({ ended });
 }));
 
-picDomainRouter.delete("/:id", asyncHandler(async (req, res) => {
+picDomainRouter.delete("/:id", authorizedBusinessHandler(["sales"], async (auth, req, res) => {
   const { error, value } = uuid.validate(req.params.id);
   if (error) throw new AppError(400, "Invalid PIC ID");
   const profile = await PicProfile.findByPk(value);

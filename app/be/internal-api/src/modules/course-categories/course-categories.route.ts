@@ -1,3 +1,4 @@
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { Op, QueryTypes, col, fn } from "sequelize";
 import { Router } from "express";
@@ -6,7 +7,6 @@ import { sequelize } from "../../database/sequelize";
 import { Course, CourseCategory } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
-import { asyncHandler } from "../../utils/async-handler";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 
 export const courseCategoriesRouter = Router();
@@ -31,7 +31,7 @@ async function nextCategoryCode(transaction: Awaited<ReturnType<typeof sequelize
   return codeFor(row.value);
 }
 
-courseCategoriesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE_CATEGORY", ACCESS_ACTIONS.VIEW), asyncHandler(async (req, res) => {
+courseCategoriesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE_CATEGORY", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE_CATEGORY", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 100_000);
   const pageSize = pageNumber(req.query.pageSize, 8, 100);
   if (!page || !pageSize) return res.status(400).json({ message: "Invalid pagination" });
@@ -60,7 +60,7 @@ courseCategoriesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapab
   return res.json({ items, page, pageSize, total });
 }));
 
-courseCategoriesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE_CATEGORY", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+courseCategoriesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE_CATEGORY", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "COURSE_CATEGORY", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
   const { name } = req.body ?? {};
   if (!validName(name)) return res.status(400).json({ message: "Course Category name is invalid" });
   const transaction = await sequelize.transaction();
@@ -75,7 +75,7 @@ courseCategoriesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapa
   }
 }));
 
-courseCategoriesRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE_CATEGORY", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+courseCategoriesRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE_CATEGORY", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE_CATEGORY", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const { name } = req.body ?? {};
   if (!validName(name)) return res.status(400).json({ message: "Course Category name is invalid" });
   const transaction = await sequelize.transaction();
@@ -95,7 +95,7 @@ courseCategoriesRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCa
   }
 }));
 
-courseCategoriesRouter.delete("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE_CATEGORY", ACCESS_ACTIONS.DELETE), asyncHandler(async (req, res) => {
+courseCategoriesRouter.delete("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE_CATEGORY", ACCESS_ACTIONS.DELETE), authorizedBusinessHandler({ resourceGroup: "COURSE_CATEGORY", action: ACCESS_ACTIONS.DELETE, roles: ["admin"] }, async (auth, req, res) => {
   const transaction = await sequelize.transaction();
   try {
     const category = await CourseCategory.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
