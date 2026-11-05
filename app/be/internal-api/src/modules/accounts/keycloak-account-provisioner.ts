@@ -116,7 +116,7 @@ export class KeycloakAccountProvisioner {
 
   private async getJson<T>(token: string, url: string, message: string): Promise<T> {
     const response = await this.fetchImpl(url, { headers: { authorization: `Bearer ${token}` } });
-    if (!response.ok) throw new KeycloakProvisioningError(message);
+    if (!response.ok) throw new KeycloakProvisioningError(message, 502, response.status);
     return response.json() as Promise<T>;
   }
 

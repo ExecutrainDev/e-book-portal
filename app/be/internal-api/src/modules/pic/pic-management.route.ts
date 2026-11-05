@@ -8,6 +8,7 @@ import { authorizeCapability } from "../../middlewares/authorize-capability.midd
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { asyncHandler } from "../../utils/async-handler";
 import { appendAuditTrail, appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
+import { logger } from "../monitoring/logger";
 import {
   KeycloakProvisioningError,
   keycloakAccountProvisioner,
@@ -69,10 +70,14 @@ async function loadPic(profileId: string, actor: NonNullable<Parameters<typeof s
 async function activateCompletedProfiles(profiles: PicRecord[], actor: NonNullable<Parameters<typeof studentPicClient.update>[0]>) {
   for (const profile of profiles) {
     if (profile.status !== "PENDING") continue;
-    const identity = await keycloakAccountProvisioner.getIdentity(profile.keycloak_subject);
-    if (identity.requiredActions.includes("UPDATE_PASSWORD")) continue;
-    await studentPicClient.update(actor, profile.id, { status: "ACTIVE", activationExpiresAt: null });
-    await appendAuditTrail({ action: "UPDATE", objectType: "PIC_PROFILE", objectId: profile.id, before: { status: "PENDING" }, after: { status: "ACTIVE" }, processName: "pic-activation-completed" }, null);
+    try {
+      const identity = await keycloakAccountProvisioner.getIdentity(profile.keycloak_subject);
+      if (identity.requiredActions.includes("UPDATE_PASSWORD")) continue;
+      await studentPicClient.update(actor, profile.id, { status: "ACTIVE", activationExpiresAt: null });
+      await appendAuditTrail({ action: "UPDATE", objectType: "PIC_PROFILE", objectId: profile.id, before: { status: "PENDING" }, after: { status: "ACTIVE" }, processName: "pic-activation-completed" }, null);
+    } catch (error) {
+      logger.warn({ err: error, picProfileId: profile.id }, "Could not reconcile PIC activation status while listing PICs");
+    }
   }
 }
 
