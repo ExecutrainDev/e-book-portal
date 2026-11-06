@@ -18,8 +18,10 @@ COPY packages/api-client/package.json ./packages/api-client/package.json
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
 # ---------- 2. build ----------
-FROM deps AS build
+FROM deps AS development
 COPY . .
+
+FROM development AS build
 
 # NEXT_PUBLIC_* ditanam ke bundle saat build, jadi wajib ada di sini
 ARG NEXT_PUBLIC_API_BASE_URL
