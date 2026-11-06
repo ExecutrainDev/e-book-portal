@@ -33,7 +33,8 @@
     "migrate": "npm run migrate:student && npm run migrate:internal",
     "seed:student": "docker compose exec student-api npm run seed --workspace @mis/student-api",
     "seed:internal": "docker compose exec internal-api npm run seed --workspace @mis/internal-api",
-    "seed": "npm run seed:internal && npm run seed:student",
+    "seed:keycloak": "node keycloak/scripts/seed-development-users.cjs",
+    "seed": "npm run seed:internal && npm run seed:student && npm run seed:keycloak",
     "build:shared": "turbo run build --filter=@mis/shared-types --filter=@mis/config --filter=@mis/logger --filter=@mis/ui --filter=@mis/auth --filter=@mis/api-client"
   },
   "devDependencies": {
