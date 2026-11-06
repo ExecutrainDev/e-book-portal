@@ -38,7 +38,17 @@ type Item = {
 };
 
 type Detail = {
-  item: Item & { review_note?: string | null; training_title?: string | null; industry_name?: string | null; pic_email?: string | null };
+  item: Item & {
+    review_note?: string | null;
+    training_title?: string | null;
+    industry_name?: string | null;
+    pic_email?: string | null;
+    account_address?: string | null;
+    account_fax_number?: string | null;
+    pic_phone_number?: string | null;
+    quotation_id?: string | null;
+    quotation_class_type?: string | null;
+  };
   courses: Array<Record<string, unknown>>;
   attachments: Array<{ id: string; file_name: string; file_size: number; download_url: string }>;
 };
@@ -132,6 +142,141 @@ const datesFromItem = (item: Item) => (item.requested_dates ? item.requested_dat
 
 const dateRange = (course: Record<string, unknown>) =>
   formatDates(((course.sessions as Array<Record<string, string>> | undefined) ?? []).map((session) => String(session.date).slice(0, 10)));
+
+function QuotationPreviewCard({
+  quotationCode,
+  accountName,
+  accountAddress,
+  accountFaxNumber,
+  picName,
+  picEmail,
+  picPhoneNumber,
+  courseName,
+  courseType,
+  amountStudent,
+  requestedDate,
+}: {
+  quotationCode: string;
+  accountName: string;
+  accountAddress?: string | null;
+  accountFaxNumber?: string | null;
+  picName: string;
+  picEmail: string;
+  picPhoneNumber?: string | null;
+  courseName: string;
+  courseType: string;
+  amountStudent: string | number;
+  requestedDate: string;
+}) {
+  return (
+    <div className="w-full rounded-2xl bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] border border-rose-50 flex flex-col justify-center items-start gap-4 overflow-hidden">
+      <div className="self-stretch inline-flex justify-between items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-full flex justify-center items-center gap-3 shrink-0">
+            <LordIcon src="receipt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
+          </div>
+          <div className="flex-1 inline-flex flex-col justify-center items-start min-w-0">
+            <div className="self-stretch truncate text-gray-700 text-base font-medium font-sans">
+              {quotationCode || "-"}
+            </div>
+            <div className="self-stretch truncate text-zinc-950/60 text-sm font-medium font-sans">
+              {accountName || "-"}
+            </div>
+          </div>
+        </div>
+        <Badge variant="success" showDot>
+          Approved
+        </Badge>
+      </div>
+      <div className="self-stretch h-px bg-zinc-950/10" />
+      <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
+        <div className="self-stretch flex justify-between items-start gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Company Address</span>
+          </div>
+          <div className="flex-1 text-gray-700 font-medium font-sans text-right break-words">
+            {accountAddress || "-"}
+          </div>
+        </div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="telephone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Fax Number</span>
+          </div>
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+            {accountFaxNumber || "-"}
+          </div>
+        </div>
+        <div className="self-stretch h-px bg-zinc-950/10" />
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">PIC</span>
+          </div>
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+            {picName || "-"}
+          </div>
+        </div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">PIC Email</span>
+          </div>
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+            {picEmail || "-"}
+          </div>
+        </div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">PIC Number</span>
+          </div>
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+            {picPhoneNumber || "-"}
+          </div>
+        </div>
+        <div className="self-stretch h-px bg-zinc-950/10" />
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Course</span>
+          </div>
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+            {courseName || "-"}
+          </div>
+        </div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Class Category</span>
+          </div>
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+            {courseType || "-"}
+          </div>
+        </div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Amount Student</span>
+          </div>
+          <div className="flex-1 text-gray-700 font-medium font-sans text-right">
+            {amountStudent || "-"}
+          </div>
+        </div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="calendar-dots" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Requested Date</span>
+          </div>
+          <div className="flex-1 text-gray-700 font-medium font-sans text-right">
+            {requestedDate || "-"}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function RequestFormReviewPage() {
   const api = useApi();
@@ -445,22 +590,11 @@ export default function RequestFormReviewPage() {
   const selectedTrainerUnavailableConflicts =
     approvalOptions?.trainers.find((trainer) => trainer.id === trainerId)?.unavailable_conflicts ?? [];
 
-  const detailRow = (label: string, value: string, iconNode: ReactNode) => (
-    <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-start gap-3 text-sm">
-      <div className="flex items-start gap-2 text-zinc-950/60">
-        <span className="mt-0.5 shrink-0">{iconNode}</span>
-        <span>{label}</span>
-      </div>
-      <span className="break-words font-medium text-gray-600">{value}</span>
-    </div>
-  );
-
   const choice = (label: string, selected: boolean) => (
     <span key={label} className="inline-flex items-center gap-2 text-sm text-zinc-950/60">
       <span
-        className={`relative size-3 shrink-0 rounded-full border ${
-          selected ? "border-rose-600" : "border-zinc-400"
-        }`}
+        className={`relative size-3 shrink-0 rounded-full border ${selected ? "border-rose-600" : "border-zinc-400"
+          }`}
       >
         {selected && <span className="absolute inset-[3px] rounded-full bg-rose-600" />}
       </span>
@@ -514,11 +648,10 @@ export default function RequestFormReviewPage() {
                 setError("");
                 setActiveTab("TRAININGS");
               }}
-              className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${
-                activeTab === "TRAININGS"
+              className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeTab === "TRAININGS"
                   ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
                   : "text-rose-600 hover:bg-rose-50"
-              }`}
+                }`}
             >
               All Training List
             </button>
@@ -531,11 +664,10 @@ export default function RequestFormReviewPage() {
                 setError("");
                 setActiveTab("REQUESTED");
               }}
-              className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${
-                activeTab === "REQUESTED"
+              className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeTab === "REQUESTED"
                   ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
                   : "text-rose-600 hover:bg-rose-50"
-              }`}
+                }`}
             >
               Requested Training
             </button>
@@ -802,18 +934,16 @@ export default function RequestFormReviewPage() {
 
       {trainingDetail && (
         <div
-          className={`fixed inset-0 z-40 flex justify-end bg-zinc-950/30 backdrop-blur-[1px] ${
-            isTrainingDetailClosing ? "animate-fade-out" : "animate-fade-in"
-          }`}
+          className={`fixed inset-0 z-40 flex justify-end bg-zinc-950/30 backdrop-blur-[1px] ${isTrainingDetailClosing ? "animate-fade-out" : "animate-fade-in"
+            }`}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) closeTrainingDetail();
           }}
         >
           <aside
             aria-label="Training details"
-            className={`relative z-50 flex h-full w-full max-w-[420px] flex-col justify-between overflow-hidden border-l border-gray-200 bg-white p-6 shadow-2xl ${
-              isTrainingDetailClosing ? "animate-slide-out-right" : "animate-slide-in-right"
-            }`}
+            className={`relative z-50 flex h-full w-full max-w-[420px] flex-col justify-between overflow-hidden border-l border-gray-200 bg-white p-6 shadow-2xl ${isTrainingDetailClosing ? "animate-slide-out-right" : "animate-slide-in-right"
+              }`}
           >
             <div className="flex min-h-0 flex-col gap-6">
               <div className="flex items-start gap-3">
@@ -837,11 +967,10 @@ export default function RequestFormReviewPage() {
                   role="tab"
                   aria-selected={trainingDetailTab === "FORM"}
                   onClick={() => setTrainingDetailTab("FORM")}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${
-                    trainingDetailTab === "FORM"
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "FORM"
                       ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
                       : "text-rose-600"
-                  }`}
+                    }`}
                 >
                   <LordIcon
                     src="file-text"
@@ -854,11 +983,10 @@ export default function RequestFormReviewPage() {
                   role="tab"
                   aria-selected={trainingDetailTab === "PARTICIPANT"}
                   onClick={() => setTrainingDetailTab("PARTICIPANT")}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${
-                    trainingDetailTab === "PARTICIPANT"
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "PARTICIPANT"
                       ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
                       : "text-rose-600"
-                  }`}
+                    }`}
                 >
                   <LordIcon
                     src="users"
@@ -1000,9 +1128,9 @@ export default function RequestFormReviewPage() {
                       <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
                         {trainingDetail.form.courses[0]?.room_rental
                           ? [
-                              trainingDetail.form.courses[0]?.room_pc === "WITH" ? "With PC" : "Without PC",
-                              ...(((trainingDetail.form.courses[0]?.room_services as string[] | undefined) ?? [])),
-                            ].join(" · ")
+                            trainingDetail.form.courses[0]?.room_pc === "WITH" ? "With PC" : "Without PC",
+                            ...(((trainingDetail.form.courses[0]?.room_services as string[] | undefined) ?? [])),
+                          ].join(" · ")
                           : "Not specified"}
                       </div>
                     </section>
@@ -1030,15 +1158,14 @@ export default function RequestFormReviewPage() {
                           <div key={person.id}>
                             <div className="flex items-center gap-3">
                               <span
-                                className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${
-                                  [
+                                className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${[
                                     "from-red-400 to-orange-600",
                                     "from-purple-400 to-fuchsia-600",
                                     "from-green-400 to-green-600",
                                     "from-indigo-400 to-indigo-700",
                                     "from-cyan-300 to-sky-500",
                                   ][index % 5]
-                                } text-sm font-medium text-white`}
+                                  } text-sm font-medium text-white`}
                               >
                                 {person.name
                                   .split(/\s+/)
@@ -1087,123 +1214,123 @@ export default function RequestFormReviewPage() {
           }}
           className="flex max-h-[92vh] w-full max-w-[902px] flex-col gap-6 overflow-hidden"
         >
-            <div className="flex items-start justify-between">
-              <h2 className="text-2xl font-medium text-gray-600">Manage Participant</h2>
-              <IconButton
-                label="Close"
-                icon="close"
-                size="sm"
-                onClick={() => !participantBusy && setParticipantModalOpen(false)}
+          <div className="flex items-start justify-between">
+            <h2 className="text-2xl font-medium text-gray-600">Manage Participant</h2>
+            <IconButton
+              label="Close"
+              icon="close"
+              size="sm"
+              onClick={() => !participantBusy && setParticipantModalOpen(false)}
+            />
+          </div>
+          <div className="flex items-end gap-3">
+            <div className="flex-1">
+              <Input
+                label="Participant From Student Master Data"
+                leftIcon="search"
+                autoComplete="off"
+                value={participantSearch}
+                onFocus={() => setParticipantDropdownOpen(true)}
+                onChange={(event) => {
+                  setParticipantSearch(event.target.value);
+                  setParticipantDropdownOpen(true);
+                }}
+                placeholder="Search & Pick a Student"
               />
-            </div>
-            <div className="flex items-end gap-3">
-              <div className="flex-1">
-                <Input
-                  label="Participant From Student Master Data"
-                  leftIcon="search"
-                  autoComplete="off"
-                  value={participantSearch}
-                  onFocus={() => setParticipantDropdownOpen(true)}
-                  onChange={(event) => {
-                    setParticipantSearch(event.target.value);
-                    setParticipantDropdownOpen(true);
-                  }}
-                  placeholder="Search & Pick a Student"
-                />
-                {participantDropdownOpen && (
-                  <div className="relative">
-                    <div className="absolute inset-x-0 top-1 z-10 max-h-52 overflow-y-auto rounded-xl border border-rose-100 bg-white p-1 shadow-lg">
-                      {participantOptions
-                        .filter(
-                          (student) =>
-                            !participantIds.includes(student.id) &&
-                            (!participantSearch.trim() ||
-                              `${student.name} ${student.email} ${student.account_name}`
-                                .toLowerCase()
-                                .includes(participantSearch.toLowerCase()))
-                        )
-                        .slice(0, 20)
-                        .map((student) => (
-                          <button
-                            key={student.id}
-                            type="button"
-                            className="w-full rounded-lg px-3 py-2 text-left hover:bg-rose-50"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                              setParticipantIds((ids) => [...ids, student.id]);
-                              setParticipantSearch("");
-                            }}
-                          >
-                            <span className="block text-sm font-medium">{student.name}</span>
-                            <span className="block text-xs text-zinc-500">
-                              {student.email} · {student.account_name}
-                            </span>
-                          </button>
-                        ))}
-                      {participantOptions.filter((student) => !participantIds.includes(student.id)).length === 0 && (
-                        <p className="px-3 py-2 text-sm text-zinc-500">No Students found.</p>
-                      )}
-                    </div>
+              {participantDropdownOpen && (
+                <div className="relative">
+                  <div className="absolute inset-x-0 top-1 z-10 max-h-52 overflow-y-auto rounded-xl border border-rose-100 bg-white p-1 shadow-lg">
+                    {participantOptions
+                      .filter(
+                        (student) =>
+                          !participantIds.includes(student.id) &&
+                          (!participantSearch.trim() ||
+                            `${student.name} ${student.email} ${student.account_name}`
+                              .toLowerCase()
+                              .includes(participantSearch.toLowerCase()))
+                      )
+                      .slice(0, 20)
+                      .map((student) => (
+                        <button
+                          key={student.id}
+                          type="button"
+                          className="w-full rounded-lg px-3 py-2 text-left hover:bg-rose-50"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            setParticipantIds((ids) => [...ids, student.id]);
+                            setParticipantSearch("");
+                          }}
+                        >
+                          <span className="block text-sm font-medium">{student.name}</span>
+                          <span className="block text-xs text-zinc-500">
+                            {student.email} · {student.account_name}
+                          </span>
+                        </button>
+                      ))}
+                    {participantOptions.filter((student) => !participantIds.includes(student.id)).length === 0 && (
+                      <p className="px-3 py-2 text-sm text-zinc-500">No Students found.</p>
+                    )}
                   </div>
-                )}
-              </div>
-              <button
-                type="button"
-                aria-label={participantDropdownOpen ? "Close Student options" : "Open Student options"}
-                aria-expanded={participantDropdownOpen}
-                onClick={() => setParticipantDropdownOpen((open) => !open)}
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-              >
-                <LordIcon src="users" size={18} colors="primary:#ffffff,secondary:#ffffff" />
-              </button>
+                </div>
+              )}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <p className="mb-2 text-sm text-gray-600">Student Preview</p>
-              <div className="grid grid-cols-[1fr_1fr_1.3fr_1fr_3rem] gap-2 rounded-xl bg-neutral-100 p-3 text-xs font-medium text-gray-600">
-                <span>NAME</span>
-                <span>ACCOUNT NAME</span>
-                <span>EMAIL</span>
-                <span>ROLE</span>
-                <span>ACTION</span>
-              </div>
-              <div>
-                {participantIds.map((id) => {
-                  const student = participantOptions.find((option) => option.id === id);
-                  if (!student) return null;
-                  return (
-                    <div
-                      key={id}
-                      className="grid grid-cols-[1fr_1fr_1.3fr_1fr_3rem] items-center gap-2 border-b border-[#E9E9E9] p-3 text-xs text-zinc-700"
-                    >
-                      <span className="break-words font-medium">{student.name}</span>
-                      <span className="break-words">{student.account_name}</span>
-                      <span className="break-all">{student.email}</span>
-                      <span className="break-words">{student.company_role || "-"}</span>
-                      <IconButton
-                        label={`Remove ${student.name}`}
-                        icon="close"
-                        variant="danger"
-                        size="sm"
-                        onClick={() => setParticipantIds((ids) => ids.filter((value) => value !== id))}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
+            <button
+              type="button"
+              aria-label={participantDropdownOpen ? "Close Student options" : "Open Student options"}
+              aria-expanded={participantDropdownOpen}
+              onClick={() => setParticipantDropdownOpen((open) => !open)}
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
+            >
+              <LordIcon src="users" size={18} colors="primary:#ffffff,secondary:#ffffff" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <p className="mb-2 text-sm text-gray-600">Student Preview</p>
+            <div className="grid grid-cols-[1fr_1fr_1.3fr_1fr_3rem] gap-2 rounded-xl bg-neutral-100 p-3 text-xs font-medium text-gray-600">
+              <span>NAME</span>
+              <span>ACCOUNT NAME</span>
+              <span>EMAIL</span>
+              <span>ROLE</span>
+              <span>ACTION</span>
             </div>
-            {participantError && (
-              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">
-                {participantError}
-              </p>
-            )}
-            <div className="flex justify-end gap-3 border-t border-zinc-200 pt-4">
-              <Button variant="ghost" disabled={participantBusy} onClick={() => setParticipantModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button disabled={participantBusy} onClick={() => void saveParticipants()}>
-                {participantBusy ? "Saving…" : "Save Participant"}
-              </Button>
+            <div>
+              {participantIds.map((id) => {
+                const student = participantOptions.find((option) => option.id === id);
+                if (!student) return null;
+                return (
+                  <div
+                    key={id}
+                    className="grid grid-cols-[1fr_1fr_1.3fr_1fr_3rem] items-center gap-2 border-b border-[#E9E9E9] p-3 text-xs text-zinc-700"
+                  >
+                    <span className="break-words font-medium">{student.name}</span>
+                    <span className="break-words">{student.account_name}</span>
+                    <span className="break-all">{student.email}</span>
+                    <span className="break-words">{student.company_role || "-"}</span>
+                    <IconButton
+                      label={`Remove ${student.name}`}
+                      icon="close"
+                      variant="danger"
+                      size="sm"
+                      onClick={() => setParticipantIds((ids) => ids.filter((value) => value !== id))}
+                    />
+                  </div>
+                );
+              })}
             </div>
+          </div>
+          {participantError && (
+            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">
+              {participantError}
+            </p>
+          )}
+          <div className="flex justify-end gap-3 border-t border-zinc-200 pt-4">
+            <Button variant="ghost" disabled={participantBusy} onClick={() => setParticipantModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button disabled={participantBusy} onClick={() => void saveParticipants()}>
+              {participantBusy ? "Saving…" : "Save Participant"}
+            </Button>
+          </div>
         </Modal>
       )}
 
@@ -1213,198 +1340,321 @@ export default function RequestFormReviewPage() {
           onClose={() => {
             if (!busy) setDetail(null);
           }}
-          className="max-h-[92vh] w-full max-w-[902px] overflow-y-auto"
+          className="max-h-[92vh] w-full max-w-[902px] overflow-hidden flex flex-col p-6"
         >
-            <div className="mb-5 flex items-start justify-between">
-              <h2 className="text-2xl font-medium text-gray-600">{formName(detail.item)} Details</h2>
-              <IconButton label="Close" icon="close" size="sm" onClick={() => setDetail(null)} />
-            </div>
-            <div className="mb-4 rounded-xl bg-neutral-50 px-3 py-2 text-sm text-gray-600">
-              Request Form #: <span className="font-medium">{detail.item.request_form_number}</span>
+          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pr-1">
+            <header className="flex shrink-0 items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <h2 className="text-2xl font-medium text-gray-600">{formName(detail.item)} Details</h2>
+                <Badge variant={statusVariant(detail.item.status)} showDot>
+                  {statusLabel(detail.item.status)}
+                </Badge>
+              </div>
+              <IconButton label="Close details" icon="close" size="sm" onClick={() => setDetail(null)} />
+            </header>
+
+            <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+              NO.:{" "}
+              <span className="font-medium text-gray-900">
+                {detail.item.quotation_code ?? "-"}
+              </span>
               {detail.item.training_id && (
                 <>
-                  {" "}
-                  <span className="mx-2 text-zinc-400">·</span> Training ID:{" "}
-                  <span className="font-medium">{detail.item.training_id}</span>
+                  <span className="mx-2 text-zinc-300">·</span> Training ID:{" "}
+                  <span className="font-medium text-gray-900">{detail.item.training_id}</span>
                 </>
               )}
             </div>
+
             {detail.item.review_note && (
-              <p className="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+              <p className="rounded-xl border border-red-500 bg-red-50 p-3 text-sm text-red-600">
                 Revision note: {detail.item.review_note}
               </p>
             )}
-            <div className="grid gap-6 lg:grid-cols-2">
-              <section className="space-y-6 rounded-3xl border border-gray-200 p-4">
+
+            {/* 2 Columns: Quotation / Account Details on the LEFT, Form Details on the RIGHT */ }
+                      < div className = "grid grid-cols-1 md:grid-cols-2 gap-6 items-start" >
+                      {/* LEFT COLUMN: Quotation / Account Details */ }
+                      < section className = "space-y-4 rounded-3xl border border-gray-200 p-4" >
                 <div className="flex items-center gap-2">
                   <LordIcon src="building" size={19} colors="primary:#4b5563,secondary:#9ca3af" />
-                  <h3 className="font-medium text-slate-900">Account Details</h3>
+                  <h3 className="font-medium text-slate-900">
+                    {detail.item.quotation_id ? "Quotation Details" : "Account Details"}
+                  </h3>
                 </div>
-                <div className="space-y-4 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+
+                <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                   <div className="flex items-center gap-3">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
-                      <LordIcon src="building" size={20} colors="primary:#ffffff,secondary:#ffffff" />
+                      <LordIcon src={detail.item.quotation_id ? "receipt" : "building"} size={20} colors="primary:#ffffff,secondary:#ffffff" />
                     </span>
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-gray-600">{detail.item.account_name}</p>
-                      <p className="truncate text-sm font-medium text-zinc-950/60">{detail.item.industry_name ?? "-"}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-gray-700 text-base">
+                        {detail.item.quotation_code || detail.item.account_name}
+                      </p>
+                      <p className="truncate text-sm font-medium text-zinc-950/60">
+                        {detail.item.quotation_id ? detail.item.account_name : (detail.item.industry_name ?? "-")}
+                      </p>
                     </div>
+                    {detail.item.quotation_id && (
+                      <Badge variant="success" showDot>Approved</Badge>
+                    )}
                   </div>
+
                   <div className="border-t border-zinc-950/20" />
-                  <div className="space-y-3">
-                    {detailRow("PIC", detail.item.pic_name, <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" />)}
-                    {detailRow("PIC Email", detail.item.pic_email ?? "-", <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" />)}
-                    {detailRow("Course", detail.courses.map((item) => String(item.course_name)).join(", ") || "-", <LordIcon src="file-text" size={17} colors="primary:#de1641,secondary:#de1641" />)}
-                    {detailRow("Course Type", deliveryLabel(course?.delivery_type), <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" />)}
-                    {detailRow("Amount Student", String(course?.amount_student ?? "-"), <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" />)}
+
+                  <div className="space-y-3 text-sm">
+                    {detail.item.account_address && (
+                      <div className="flex justify-between items-start gap-4">
+                        <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                          <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>Company Address</span>
+                        </div>
+                        <span className="flex-1 text-right font-medium text-gray-700 break-words">{detail.item.account_address}</span>
+                      </div>
+                    )}
+
+                    {detail.item.account_fax_number && (
+                      <div className="flex justify-between items-center gap-4">
+                        <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                          <LordIcon src="telephone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>Fax Number</span>
+                        </div>
+                        <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.account_fax_number}</span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>PIC</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_name || "-"}</span>
+                    </div>
+
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>PIC Email</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_email ?? "-"}</span>
+                    </div>
+
+                    {detail.item.pic_phone_number && (
+                      <div className="flex justify-between items-center gap-4">
+                        <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                          <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>PIC Number</span>
+                        </div>
+                        <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_phone_number}</span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>Course</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">
+                        {detail.courses.map((item) => String(item.course_name)).join(", ") || "-"}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>Course Type</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">
+                        {detail.item.quotation_class_type
+                          ? deliveryLabel(detail.item.quotation_class_type)
+                          : detail.courses.map((c) => deliveryLabel(String(c.delivery_type))).join(", ") || "-"}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>Amount Student</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700">
+                        {detail.courses.reduce((sum, c) => sum + Number((c as Record<string, unknown>).amount_student ?? 0), 0) || "-"}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </section>
-              <section className="space-y-5 overflow-hidden rounded-3xl border border-gray-200 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <LordIcon src="file-text" size={19} colors="primary:#4b5563,secondary:#9ca3af" />
-                    <h3 className="font-medium text-slate-900">{formName(detail.item)}</h3>
-                  </div>
-                  <Badge variant={statusVariant(detail.item.status)} showDot>
-                    {statusLabel(detail.item.status)}
-                  </Badge>
+
+              {/* RIGHT COLUMN: Form Details */}
+              <section className="space-y-4 rounded-3xl border border-gray-200 p-4">
+                <div className="flex items-center gap-2">
+                  <LordIcon src="file-text" size={19} colors="primary:#4b5563,secondary:#9ca3af" />
+                  <h3 className="font-medium text-slate-900">{formName(detail.item)}</h3>
                 </div>
+
+                {/* Attachments */}
                 <div className="space-y-2">
-                  <h4 className="text-sm text-gray-600">
-                    {detail.item.form_type === "REGISTRATION" ? "Registration Attachment" : "RF Attachment"}
-                  </h4>
                   {detail.attachments.length ? (
-                    <div className="space-y-2">
-                      {detail.attachments.map((attachment) => (
+                    detail.attachments.map((a) => (
+                      <div
+                        key={a.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <div className="min-w-0">
+                            <span className="block truncate font-medium text-gray-600 text-base">{a.file_name}</span>
+                            <small className="block font-medium text-rose-600 text-sm">
+                              {(a.file_size / 1024 / 1024).toFixed(1)} MB
+                            </small>
+                          </div>
+                        </div>
                         <a
-                          key={attachment.id}
-                          href={attachment.download_url}
+                          href={a.download_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex items-center justify-between gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm hover:opacity-95 transition-opacity"
                         >
-                          <span className="flex min-w-0 items-center gap-3">
-                            <LordIcon src="file-text" size={20} colors="primary:#4b5563,secondary:#9ca3af" className="shrink-0" />
-                            <span className="min-w-0">
-                              <span className="block truncate font-medium text-gray-600">{attachment.file_name}</span>
-                              <small className="block font-medium text-rose-600">
-                                {(attachment.file_size / 1024 / 1024).toFixed(1)} MB
-                              </small>
-                            </span>
-                          </span>
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
-                            <LordIcon src="arrow-right" size={18} colors="primary:#ffffff,secondary:#ffffff" />
-                          </span>
+                          <LordIcon src="arrow-right" size={18} colors="primary:#ffffff,secondary:#ffffff" />
                         </a>
-                      ))}
-                    </div>
+                      </div>
+                    ))
                   ) : (
-                    <p className="text-sm text-zinc-500">No attachment uploaded</p>
+                    <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-xs text-zinc-500">
+                      No attachment uploaded
+                    </p>
                   )}
                 </div>
-                <div className="space-y-3">
-                  <h4 className="font-medium text-rose-600">Detail Course</h4>
-                  {detail.courses.map((requestedCourse) => (
-                    <article key={String(requestedCourse.id)} className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-gray-600">{String(requestedCourse.course_name)}</p>
-                          <p className="text-sm font-medium text-rose-600">{String(requestedCourse.language)}</p>
-                        </div>
-                        <span className="shrink-0 text-right text-xs font-medium text-zinc-950/60">
-                          {dateRange(requestedCourse)}
-                        </span>
-                      </div>
-                    </article>
-                  ))}
-                </div>
+
+                {/* Course Details Card */}
                 {detail.courses.map((requestedCourse) => (
-                  <div key={`service-${String(requestedCourse.id)}`} className="space-y-3">
-                    <div className="space-y-2">
-                      <h4 className="font-medium text-rose-600">Class Type</h4>
-                      <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                        {["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                          choice(
-                            value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
-                            String(requestedCourse.service_type).toUpperCase() === value
-                          )
-                        )}
+                  <div
+                    key={`course-${String(requestedCourse.id)}`}
+                    className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-gray-600 text-base">{String(requestedCourse.course_name)}</p>
+                        <p className="text-sm font-medium text-rose-600">{String(requestedCourse.language)}</p>
                       </div>
-                    </div>
-                    <div className="space-y-2">
-                      <h4 className="font-medium text-rose-600">Room Rental</h4>
-                      <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                        {requestedCourse.room_rental === null ? (
-                          <p className="text-sm text-zinc-500">Not specified</p>
-                        ) : requestedCourse.room_rental ? (
-                          <>
-                            <div className="flex flex-wrap gap-x-5 gap-y-2">
-                              {choice("With PC", requestedCourse.room_pc === "WITH")}
-                              {choice("Without PC", requestedCourse.room_pc === "WITHOUT")}
-                            </div>
-                            <div className="flex flex-wrap gap-x-5 gap-y-2">
-                              {(
-                                [
-                                  ["INTERNET", "With Internet Connection"],
-                                  ["LAN", "With LAN"],
-                                  ["SNACKS", "Snacks"],
-                                  ["LUNCH", "Lunch"],
-                                ] as const
-                              ).map(([value, label]) =>
-                                choice(label, ((requestedCourse.room_services as string[] | undefined) ?? []).includes(value))
-                              )}
-                            </div>
-                          </>
-                        ) : (
-                          <p className="text-sm text-zinc-500">No room rental</p>
-                        )}
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <h4 className="font-medium text-rose-600">Special Instructions</h4>
-                      <div className="min-h-12 rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-950/60">
-                        {requestedCourse.special_instruction ? (
-                          <span className="whitespace-pre-line">{String(requestedCourse.special_instruction)}</span>
-                        ) : (
-                          "-"
-                        )}
-                      </div>
+                      <span className="shrink-0 text-right text-xs font-medium text-zinc-950/60">
+                        {dateRange(requestedCourse)}
+                      </span>
                     </div>
                   </div>
                 ))}
+
+                {/* Class Type */}
+                {detail.courses.map((requestedCourse) => (
+                  <div key={`class-type-${String(requestedCourse.id)}`} className="space-y-2">
+                    <h4 className="text-base font-medium text-rose-600">Class Type</h4>
+                    <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                      {["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
+                        choice(
+                          value === "CUSTOMIZED" ? "Costumized" : value[0] + value.slice(1).toLowerCase(),
+                          String(requestedCourse.service_type ?? "").toUpperCase() === value
+                        )
+                      )}
+                    </div>
+                  </div>
+                ))}
+
+                {/* Room Rental */}
+                {detail.courses.map((requestedCourse) => (
+                  <div key={`room-${String(requestedCourse.id)}`} className="space-y-2">
+                    <h4 className="text-base font-medium text-rose-600">Room Rental</h4>
+                    <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                      {requestedCourse.room_rental === null ? (
+                        <p className="text-sm text-zinc-500">Not specified</p>
+                      ) : requestedCourse.room_rental ? (
+                        <>
+                          <div className="flex flex-wrap gap-x-5 gap-y-2">
+                            {choice("With PC", requestedCourse.room_pc === "WITH")}
+                            {choice("Without PC", requestedCourse.room_pc === "WITHOUT")}
+                            {choice("With Internet Connection", ((requestedCourse.room_services as string[] | undefined) ?? []).includes("INTERNET"))}
+                          </div>
+                          <div className="flex flex-wrap gap-x-5 gap-y-2">
+                            {choice("With LAN", ((requestedCourse.room_services as string[] | undefined) ?? []).includes("LAN"))}
+                            {choice("Snacks", ((requestedCourse.room_services as string[] | undefined) ?? []).includes("SNACKS"))}
+                            {choice("Lunch", ((requestedCourse.room_services as string[] | undefined) ?? []).includes("LUNCH"))}
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-sm text-zinc-500">No room rental</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+
+                {/* Special Instructions */}
+                <div className="space-y-2">
+                  <h4 className="text-base font-medium text-rose-600">Special Instructions</h4>
+                  <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                    {(() => {
+                      const allInstructions = [
+                        ...new Set(
+                          detail.courses
+                            .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                            .filter(Boolean)
+                        ),
+                      ];
+                      if (allInstructions.length === 0) {
+                        return <p className="text-xs text-zinc-500 font-sans">No special instructions added.</p>;
+                      }
+                      return (
+                        <ul className="space-y-1.5">
+                          {allInstructions.map((instruction, idx) => (
+                            <li key={idx} className="flex items-start gap-2 text-sm text-zinc-700">
+                              <span className="text-rose-600 font-bold select-none">•</span>
+                              <span>{instruction}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      );
+                    })()}
+                  </div>
+                </div>
               </section>
             </div>
-            {dialogError && !approvalOpen && !declineOpen && (
-              <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">
-                {dialogError}
-              </p>
-            )}
-            <div className="mt-6 flex justify-between border-t border-zinc-950/20 pt-5">
-              {detail.item.status === "WAITING" ? (
-                <div className="flex gap-3">
-                  <Button
-                    variant="soft"
-                    disabled={busy}
-                    onClick={() => {
-                      setDialogError("");
-                      setNote("");
-                      setDeclineOpen(true);
-                    }}
-                  >
-                    Decline Request
-                  </Button>
-                  <Button disabled={busy} onClick={() => void beginApproval()}>
-                    {busy ? "Loading…" : "Approve Request"}
-                  </Button>
-                </div>
-              ) : (
-                <span />
-              )}
+          </div>
+
+          {dialogError && !approvalOpen && !declineOpen && (
+            <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">
+              {dialogError}
+            </p>
+          )}
+
+          <div className="mt-6 flex items-center justify-end gap-3 border-t border-zinc-950/10 pt-5">
+            {detail.item.status === "WAITING" ? (
+              <>
+                <Button
+                  variant="destructive"
+                  rightIcon="cross-circle"
+                  className="bg-red-500/10 text-red-500 hover:bg-red-500/20"
+                  disabled={busy}
+                  onClick={() => {
+                    setDialogError("");
+                    setNote("");
+                    setDeclineOpen(true);
+                  }}
+                >
+                  Decline Request
+                </Button>
+                <Button
+                  variant="primary"
+                  rightIcon="check-circle"
+                  disabled={busy}
+                  onClick={() => void beginApproval()}
+                >
+                  {busy ? "Loading…" : "Approve Request"}
+                </Button>
+              </>
+            ) : (
               <Button variant="ghost" onClick={() => setDetail(null)}>
                 Close
               </Button>
-            </div>
+            )}
+          </div>
         </Modal>
       )}
 
@@ -1418,7 +1668,6 @@ export default function RequestFormReviewPage() {
         >
             <div className="flex items-start justify-between">
               <h2 className="text-2xl font-medium text-gray-600">Approve Request</h2>
-              <IconButton label="Close" icon="close" size="sm" onClick={() => setApprovalOpen(false)} />
             </div>
             <section className="space-y-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
               <div className="flex items-center gap-3">
