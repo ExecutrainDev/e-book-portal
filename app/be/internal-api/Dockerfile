@@ -16,8 +16,10 @@ COPY packages/api-client/package.json ./packages/api-client/package.json
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
 # ---------- 2. build ----------
-FROM deps AS build
+FROM deps AS development
 COPY . .
+
+FROM development AS build
 RUN npm run build --workspace packages/shared-types
 RUN npm run build --workspace packages/config --if-present
 RUN npm run build --workspace packages/logger --if-present
