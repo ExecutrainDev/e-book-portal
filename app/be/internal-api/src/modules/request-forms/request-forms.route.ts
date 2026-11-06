@@ -28,7 +28,7 @@ type ServiceType = typeof SERVICE_TYPES[number];
 type SessionInput = { date: string };
 type CourseInput = { courseId: string; amountStudent: number; deliveryType: DeliveryType; serviceType: ServiceType; language: string; roomRental: boolean | null; roomPc: "WITH" | "WITHOUT" | null; roomServices: typeof ROOM_SERVICES[number][]; locationType: "INTERNAL" | "CLIENT" | "ONLINE"; locationName: string; locationAddress: string; specialInstruction: string; sessions: SessionInput[] };
 type AttachmentInput = { fileName: string; contentBase64: string };
-type FormInput = { formType: "REQUEST" | "REGISTRATION"; quotationId: string | null; accountId: string; picId: string; poReference: string; trainingTitle: string; courses: CourseInput[] };
+type FormInput = { formType: "REQUEST" | "REGISTRATION"; quotationId: string | null; accountId: string; picId: string; customPicName?: string; customPicNumber?: string; poReference: string; trainingTitle: string; courses: CourseInput[] };
 type QuoteLine = { course_id: string; amount_student: number; class_type: DeliveryType; course_name: string; duration_minutes: number };
 type RequestFormRow = { id: string; request_form_number: string; quotation_id: string | null; account_id: string; pic_profile_id: string; created_by_subject: string; status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED"; review_note: string | null; po_reference: string | null; training_title: string | null; training_id?: string | null; account_name?: string; pic_name?: string; quotation_code?: string; created_at: Date; updated_at: Date };
 const pageNumber = (value: unknown, fallback: number, max: number) => value === undefined ? fallback : typeof value === "string" && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max ? Number(value) : null;
@@ -54,7 +54,9 @@ function parseInput(body: unknown): FormInput {
     formType: Joi.string().valid("REQUEST", "REGISTRATION").optional(),
     quotationId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(null, "")).optional(),
     accountId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid("")).optional(),
-    picId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid("")).optional(),
+    picId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(null, "")).optional(),
+    customPicName: Joi.string().allow("").max(255).optional(),
+    customPicNumber: Joi.string().allow("").max(50).optional(),
     poReference: Joi.string().max(150).optional(),
     trainingTitle: Joi.string().max(255).optional(),
     courses: Joi.array().length(1).items(Joi.object({
@@ -77,7 +79,10 @@ function parseInput(body: unknown): FormInput {
   if (!formType) throw new AppError(400, "Invalid form type");
   const quotationId = raw.quotationId === null || raw.quotationId === undefined || raw.quotationId === "" ? null : raw.quotationId;
   if (quotationId !== null && !isUuid(quotationId)) throw new AppError(400, "Select a valid approved Quotation");
-  if ((!quotationId && (!isUuid(raw.accountId) || !isUuid(raw.picId))) || (quotationId && ((raw.accountId !== undefined && raw.accountId !== "" && !isUuid(raw.accountId)) || (raw.picId !== undefined && raw.picId !== "" && !isUuid(raw.picId)))) || !Array.isArray(raw.courses) || raw.courses.length !== 1) throw new AppError(400, "Select an Account, PIC, and exactly one Course");
+  const hasPicId = isUuid(raw.picId);
+  const customPicName = typeof raw.customPicName === "string" ? raw.customPicName.trim() : "";
+  const customPicNumber = typeof raw.customPicNumber === "string" ? raw.customPicNumber.trim() : "";
+  if ((!quotationId && (!isUuid(raw.accountId) || (!hasPicId && !customPicName))) || (quotationId && ((raw.accountId !== undefined && raw.accountId !== "" && !isUuid(raw.accountId)) || (raw.picId !== undefined && raw.picId !== "" && !isUuid(raw.picId)))) || !Array.isArray(raw.courses) || raw.courses.length !== 1) throw new AppError(400, "Select an Account, PIC, and exactly one Course");
   if (raw.poReference !== undefined && (typeof raw.poReference !== "string" || raw.poReference.length > 150)) throw new AppError(400, "PO/SPK reference must be 150 characters or fewer");
   const courses = raw.courses.map((entry): CourseInput => {
     if (!entry || typeof entry !== "object") throw new AppError(400, "Invalid Course detail");
@@ -96,7 +101,7 @@ function parseInput(body: unknown): FormInput {
     return { courseId: course.courseId, amountStudent: Number(course.amountStudent), deliveryType: course.deliveryType as DeliveryType, serviceType: course.serviceType as ServiceType, language: course.language.trim(), roomRental, roomPc: roomRental === true ? course.roomPc as "WITH" | "WITHOUT" | null : null, roomServices: roomRental === true ? roomServices : [], locationType: course.locationType as CourseInput["locationType"], locationName: course.locationName.trim(), locationAddress: course.locationAddress.trim(), specialInstruction: typeof course.specialInstruction === "string" ? course.specialInstruction.trim() : "", sessions };
   });
   if (new Set(courses.map((course) => course.courseId)).size !== courses.length) throw new AppError(400, "A Course may only be added once to a Request Form");
-  return { formType, quotationId: quotationId as string | null, accountId: typeof raw.accountId === "string" ? raw.accountId : "", picId: typeof raw.picId === "string" ? raw.picId : "", poReference: typeof raw.poReference === "string" ? raw.poReference.trim() : "", trainingTitle: typeof raw.trainingTitle === "string" ? raw.trainingTitle.trim() : "", courses };
+  return { formType, quotationId: quotationId as string | null, accountId: typeof raw.accountId === "string" ? raw.accountId : "", picId: typeof raw.picId === "string" ? raw.picId : "", customPicName, customPicNumber, poReference: typeof raw.poReference === "string" ? raw.poReference.trim() : "", trainingTitle: typeof raw.trainingTitle === "string" ? raw.trainingTitle.trim() : "", courses };
 }
 
 async function deriveTrainingTitle(courses: CourseInput[]) {
@@ -109,8 +114,12 @@ async function deriveTrainingTitle(courses: CourseInput[]) {
 
 async function validateAccountAndPic(accountId: string, picId: string, salesSubject: string, actor: ActiveRoleAuthContext) {
   const account = await Account.findOne({ where: { id: accountId, status: "ACTIVE", account_type: "CORPORATE" }, include: [{ model: SalesAccountAssignment, as: "salesAssignments", where: { sales_subject: salesSubject, ended_at: null }, required: true }] });
-  const pic = await studentPicClient.get(actor, picId);
-  if (!account || !pic || pic.status !== "ACTIVE" || !pic.assignments.some((assignment) => assignment.account_id === accountId && !assignment.ended_at)) throw new AppError(400, "Choose an active Account assigned to you and an active PIC belonging to that Account");
+  if (!account) throw new AppError(400, "Choose an active Account assigned to you");
+  if (picId && isUuid(picId)) {
+    const pic = await studentPicClient.get(actor, picId);
+    if (!pic || pic.status !== "ACTIVE" || !pic.assignments.some((assignment) => assignment.account_id === accountId && !assignment.ended_at)) throw new AppError(400, "Choose an active Account assigned to you and an active PIC belonging to that Account");
+  }
+
 }
 
 async function approvedQuotation(quotationId: string, salesSubject: string, actor: ActiveRoleAuthContext) {
@@ -163,7 +172,17 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
   const account = form.get("account") as Account | null;
   const quotation = form.get("quotation") as Quotation | null;
   const accountIndustry = account?.get("industry") as Industry | null;
-  const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? null, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
+  const rawCourses = form.get("courses") as RequestFormCourse[] | undefined;
+  let customPicName: string | null = null;
+  let customPicNumber: string | null = null;
+  const courseInstructions = String(rawCourses?.[0]?.special_instruction ?? form.special_instruction ?? "");
+  for (const instrLine of courseInstructions.split("\n")) {
+    const nameMatch = instrLine.match(/^PIC Name:\s*(.+)$/i);
+    if (nameMatch) customPicName = nameMatch[1].trim();
+    const numMatch = instrLine.match(/^PIC Number:\s*(.+)$/i);
+    if (numMatch) customPicNumber = numMatch[1].trim();
+  }
+  const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? customPicName ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? customPicNumber ?? null, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
   const courses = (form.get("courses") as RequestFormCourse[]).map((entry) => {
     const course = entry.get("course") as Course;
     const sessions = entry.get("sessions") as RequestFormSession[];
@@ -382,7 +401,12 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
     const courses = row.get("courses") as RequestFormCourse[]; const attachments = row.get("attachments") as RequestFormAttachment[];
     const names = courses.map((entry) => (entry.get("course") as Course | undefined)?.name).filter(Boolean);
     const dates = courses.flatMap((entry) => (entry.get("sessions") as RequestFormSession[] | undefined) ?? []).map((session) => String(session.requested_date).slice(0, 10));
-    return { id: row.id, request_form_number: row.request_form_number, form_type: row.get("form_type"), quotation_id: row.quotation_id, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_name: account.name, pic_name: pic?.name ?? null, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, attachment_count: attachments.length, requested_course: names.join(", "), delivery_type: courses.map((entry) => entry.delivery_type).sort()[0] ?? null, students: courses.reduce((sum, entry) => sum + Number(entry.amount_student), 0) || null, requested_dates: dates.join(",") || null };
+    let picName = pic?.name ?? null;
+    if (!picName) {
+      const match = String(courses[0]?.special_instruction ?? "").match(/^PIC Name:\s*(.+)$/im);
+      if (match) picName = match[1].trim();
+    }
+    return { id: row.id, request_form_number: row.request_form_number, form_type: row.get("form_type"), quotation_id: row.quotation_id, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, attachment_count: attachments.length, requested_course: names.join(", "), delivery_type: courses.map((entry) => entry.delivery_type).sort()[0] ?? null, students: courses.reduce((sum, entry) => sum + Number(entry.amount_student), 0) || null, requested_dates: dates.join(",") || null };
   });
   return res.json({ items, page, pageSize, total: count });
 }));
@@ -414,9 +438,10 @@ requestFormsRouter.post("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.
   const id = randomUUID(); const now = new Date();
   await sequelize.transaction(async (transaction) => {
     const requestFormNumber = await nextRequestFormNumber(transaction);
-    await RequestForm.create({ id, request_form_number: requestFormNumber, form_type: input.formType, quotation_id: input.quotationId, created_by_subject: req.auth!.userId, reviewed_by_subject: null, attachment_file: null, training_title: trainingTitle, request_date: null, language: null, training_type: null, number_student: null, room_rental: false, special_instruction: null, approved_at: null, account_id: accountId, pic_profile_id: picId, status: "DRAFT", po_reference: input.poReference || null, review_note: null }, { transaction });
+    const targetPicId = picId && isUuid(picId) ? picId : null;
+    await RequestForm.create({ id, request_form_number: requestFormNumber, form_type: input.formType, quotation_id: input.quotationId, created_by_subject: req.auth!.userId, reviewed_by_subject: null, attachment_file: null, training_title: trainingTitle, request_date: null, language: null, training_type: null, number_student: null, room_rental: false, special_instruction: null, approved_at: null, account_id: accountId, pic_profile_id: targetPicId, status: "DRAFT", po_reference: input.poReference || null, review_note: null }, { transaction });
     await saveCourses(id, courseInputs, transaction);
-    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "REQUEST_FORM", objectId: id, after: { status: "DRAFT", quotation_id: input.quotationId, account_id: accountId, pic_profile_id: picId, course_count: courseInputs.length }, processName: "request-form-create" }, transaction);
+    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "REQUEST_FORM", objectId: id, after: { status: "DRAFT", quotation_id: input.quotationId, account_id: accountId, pic_profile_id: targetPicId, course_count: courseInputs.length }, processName: "request-form-create" }, transaction);
   });
   return res.status(201).json(await readForm(id, req.auth!, req.auth!.userId));
 }));
@@ -448,7 +473,7 @@ requestFormsRouter.put("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTION
     if (oldCourseIds.length) await RequestFormSession.destroy({ where: { request_form_course_id: { [Op.in]: oldCourseIds } }, transaction });
     await RequestFormCourse.destroy({ where: { request_form_id: old.id }, transaction });
     await saveCourses(old.id, courseInputs, transaction);
-    await old.update({ quotation_id: old.quotation_id, account_id: accountId, pic_profile_id: picId, po_reference: input.poReference || null, training_title: trainingTitle }, { transaction });
+    await old.update({ quotation_id: old.quotation_id, account_id: accountId, pic_profile_id: isUuid(picId) ? picId : null, po_reference: input.poReference || null, training_title: trainingTitle }, { transaction });
     const before: Record<string, unknown> = {}; const after: Record<string, unknown> = {};
     if ((old.po_reference ?? null) !== (input.poReference || null)) { before.po_reference = old.po_reference; after.po_reference = input.poReference || null; }
     if (Object.keys(before).length) await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: old.id, before, after, processName: "request-form-edit" }, transaction);
@@ -793,7 +818,12 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
     const account = row.get("account") as Account; const pic = picRows.find((candidate) => candidate.id === row.pic_profile_id); const quotation = row.get("quotation") as Quotation | null;
     const courses = row.get("courses") as RequestFormCourse[]; const firstCourse = courses[0]; const course = firstCourse?.get("course") as Course | undefined;
     const dates = courses.flatMap((entry) => entry.get("sessions") as RequestFormSession[]).map((session) => String(session.requested_date).slice(0, 10));
-    return { id: row.id, request_form_number: row.request_form_number, form_type: row.form_type, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_id: account.id, account_name: account.name, pic_name: pic?.name ?? null, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, requested_course: course?.name ?? null, delivery_type: firstCourse?.delivery_type ?? null, students: firstCourse?.amount_student ?? null, requested_dates: dates.join(",") || null };
+    let picName = pic?.name ?? null;
+    if (!picName) {
+      const match = String(courses[0]?.special_instruction ?? "").match(/^PIC Name:\s*(.+)$/im);
+      if (match) picName = match[1].trim();
+    }
+    return { id: row.id, request_form_number: row.request_form_number, form_type: row.form_type, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_id: account.id, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, requested_course: course?.name ?? null, delivery_type: firstCourse?.delivery_type ?? null, students: firstCourse?.amount_student ?? null, requested_dates: dates.join(",") || null };
   });
   return res.json({ items, accounts, page, pageSize, total: count });
 }));

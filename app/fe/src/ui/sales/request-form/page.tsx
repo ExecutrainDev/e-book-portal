@@ -16,6 +16,7 @@ import { NumberInput } from "@mis/ui/number-input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Pagination } from "@mis/ui/pagination";
 import { RadioButton } from "@mis/ui/radio-button";
+import { TimePicker } from "@mis/ui/time-picker";
 import { useToast } from "@mis/ui/toast";
 import { useApi } from "@/hooks/use-api";
 import { formatDate } from "@/lib/date-format";
@@ -58,6 +59,7 @@ type DetailCourse = {
   deliveryType: string;
   serviceType: string;
   language: string;
+  trainingHours?: string;
   roomRental: boolean | null;
   roomPc: string | null;
   roomServices: string[];
@@ -267,6 +269,7 @@ const emptyCourse = (): DetailCourse => ({
   deliveryType: "PRIVATE",
   serviceType: "STANDARD",
   language: "Indonesia",
+  trainingHours: "08:30 - 17:00 WIB",
   roomRental: null,
   roomPc: null,
   roomServices: [],
@@ -309,13 +312,15 @@ export default function RequestFormPage({
   const [quotePreview, setQuotePreview] = useState<QuotePreview | null>(null);
   const [accountId, setAccountId] = useState("");
   const [picId, setPicId] = useState("");
+  const [sameAsPicField, setSameAsPicField] = useState(true);
+  const [customPicName, setCustomPicName] = useState("");
+  const [customPicNumber, setCustomPicNumber] = useState("");
   const [lines, setLines] = useState<DetailCourse[]>([emptyCourse()]);
   const [notes, setNotes] = useState<string[]>([]);
   const [hasSouvenir, setHasSouvenir] = useState(false);
   const [hasHardcopyCertificate, setHasHardcopyCertificate] = useState(false);
   const [hasHardcopyManualBook, setHasHardcopyManualBook] = useState(false);
   const [hasTrainingReport, setHasTrainingReport] = useState(false);
-  const [hasExecutionTime, setHasExecutionTime] = useState(false);
   const [hasPreAssessment, setHasPreAssessment] = useState(false);
   const [hasPrePostTest, setHasPrePostTest] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -393,12 +398,14 @@ export default function RequestFormPage({
     setQuotePreview(null);
     setAccountId("");
     setPicId("");
+    setSameAsPicField(true);
+    setCustomPicName("");
+    setCustomPicNumber("");
     setNotes([]);
     setHasSouvenir(false);
     setHasHardcopyCertificate(false);
     setHasHardcopyManualBook(false);
     setHasTrainingReport(false);
-    setHasExecutionTime(false);
     setHasPreAssessment(false);
     setHasPrePostTest(false);
     setLines([
@@ -434,7 +441,9 @@ export default function RequestFormPage({
       let loadedCert = false;
       let loadedBook = false;
       let loadedReport = false;
-      let loadedTime = false;
+      let loadedTrainingHours = "08:30 - 17:00 WIB";
+      let loadedPicName = "";
+      let loadedPicNumber = "";
       let loadedPre = false;
       let loadedPrePost = false;
       const loadedCustomNotes: string[] = [];
@@ -448,8 +457,17 @@ export default function RequestFormPage({
           loadedBook = /Yes/i.test(line);
         } else if (/^Has Training Report:\s*(Yes|No)/i.test(line)) {
           loadedReport = /Yes/i.test(line);
+        } else if (/^Training Hours:\s*(.+)$/i.test(line)) {
+          const match = line.match(/^Training Hours:\s*(.+)$/i);
+          if (match) loadedTrainingHours = match[1].trim();
         } else if (/^(Training Hours \(08\.30\s*-\s*17\.00 WIB\)|Waktu Pelaksanaan \(08\.30\s*-\s*17\.00 WIB\)|Execution Time 08\.30-17\.00 WIB):\s*(Yes|No)/i.test(line)) {
-          loadedTime = /Yes/i.test(line);
+          if (/Yes/i.test(line)) loadedTrainingHours = "08:30 - 17:00 WIB";
+        } else if (/^PIC Name:\s*(.+)$/i.test(line)) {
+          const match = line.match(/^PIC Name:\s*(.+)$/i);
+          if (match) loadedPicName = match[1].trim();
+        } else if (/^PIC Number:\s*(.+)$/i.test(line)) {
+          const match = line.match(/^PIC Number:\s*(.+)$/i);
+          if (match) loadedPicNumber = match[1].trim();
         } else if (/^(Pre-Training Assessment \(Level 1 Evaluation\)|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*(Yes|No)/i.test(line)) {
           loadedPre = /Yes/i.test(line);
         } else if (/^(Pre & Post Test \(Level 2 Evaluation\)|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*(Yes|No)/i.test(line)) {
@@ -463,10 +481,18 @@ export default function RequestFormPage({
       setHasHardcopyCertificate(loadedCert);
       setHasHardcopyManualBook(loadedBook);
       setHasTrainingReport(loadedReport);
-      setHasExecutionTime(loadedTime);
       setHasPreAssessment(loadedPre);
       setHasPrePostTest(loadedPrePost);
       setNotes(loadedCustomNotes);
+      if (loadedPicName || loadedPicNumber) {
+        setSameAsPicField(false);
+        setCustomPicName(loadedPicName);
+        setCustomPicNumber(loadedPicNumber);
+      } else {
+        setSameAsPicField(true);
+        setCustomPicName("");
+        setCustomPicNumber("");
+      }
       setLines(
         value.courses.slice(0, 1).map((c) => ({
           courseId: String(c.course_id),
@@ -474,6 +500,7 @@ export default function RequestFormPage({
           deliveryType: String(c.delivery_type),
           serviceType: String(c.service_type || "STANDARD"),
           language: String(c.language || "Indonesia"),
+          trainingHours: loadedTrainingHours || "08:30 - 17:00 WIB",
           roomRental: c.room_rental === null ? null : Boolean(c.room_rental),
           roomPc: c.room_pc ? String(c.room_pc) : null,
           roomServices: Array.isArray(c.room_services) ? (c.room_services as string[]) : [],
@@ -552,12 +579,26 @@ export default function RequestFormPage({
     setError("");
     const wasEditing = Boolean(editingId);
     const uploadedCount = files.length;
+    if (sourceTab === "MANUAL" && !sameAsPicField) {
+      if (!customPicName.trim()) {
+        setError("Please enter a PIC Name");
+        setBusy(false);
+        return;
+      }
+      if (!customPicNumber.trim()) {
+        setError("Please enter a PIC Number");
+        setBusy(false);
+        return;
+      }
+    }
     try {
       const body = {
         formType: mode,
         quotationId: sourceTab === "QUOTATION" ? quotationId || null : null,
         accountId,
-        picId,
+        picId: sourceTab === "MANUAL" && !sameAsPicField ? "" : picId,
+        customPicName: sourceTab === "MANUAL" && !sameAsPicField ? customPicName.trim() : undefined,
+        customPicNumber: sourceTab === "MANUAL" && !sameAsPicField ? customPicNumber.trim() : undefined,
         trainingTitle,
         courses: lines.map((line) => {
           const isOnline = line.deliveryType.startsWith("ONLINE");
@@ -579,10 +620,16 @@ export default function RequestFormPage({
                 hasHardcopyCertificate ? "Has Hardcopy Certificate: Yes" : null,
                 hasHardcopyManualBook ? "Has Hardcopy Manual Book: Yes" : null,
                 hasTrainingReport ? "Has Training Report: Yes" : null,
-                hasExecutionTime ? "Training Hours (08.30 - 17.00 WIB): Yes" : null,
+                line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `PIC Name: ${customPicName.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `PIC Number: ${customPicNumber.trim()}` : null,
                 hasPreAssessment ? "Pre-Training Assessment (Level 1 Evaluation): Yes" : null,
                 hasPrePostTest ? "Pre & Post Test (Level 2 Evaluation): Yes" : null,
-              ].filter(Boolean) as string[] : [];
+              ].filter(Boolean) as string[] : [
+                line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `PIC Name: ${customPicName.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `PIC Number: ${customPicNumber.trim()}` : null,
+              ].filter(Boolean) as string[];
               const allNotes = [...checklistLines, ...notes.filter((note) => note.trim())];
               return allNotes.length ? { specialInstruction: allNotes.join("\n") } : {};
             })(),
@@ -917,6 +964,9 @@ export default function RequestFormPage({
                       setQuotePreview(null);
                       setAccountId("");
                       setPicId("");
+    setSameAsPicField(true);
+    setCustomPicName("");
+    setCustomPicNumber("");
                       setLines([
                         {
                           ...emptyCourse(),
@@ -940,6 +990,9 @@ export default function RequestFormPage({
                       setQuotePreview(null);
                       setAccountId("");
                       setPicId("");
+    setSameAsPicField(true);
+    setCustomPicName("");
+    setCustomPicNumber("");
                       setLines([
                         {
                           ...emptyCourse(),
@@ -993,6 +1046,9 @@ export default function RequestFormPage({
                         setQuotePreview(null);
                         setAccountId("");
                         setPicId("");
+    setSameAsPicField(true);
+    setCustomPicName("");
+    setCustomPicNumber("");
                         setLines([emptyCourse()]);
                       }
                     }}
@@ -1110,6 +1166,9 @@ export default function RequestFormPage({
                       onChange={(val) => {
                         setAccountId(val);
                         setPicId("");
+    setSameAsPicField(true);
+    setCustomPicName("");
+    setCustomPicNumber("");
                       }}
                       options={accounts.map((a) => ({ label: a.name, value: a.id }))}
                     />
@@ -1135,31 +1194,61 @@ export default function RequestFormPage({
                         </div>
                       );
                     })()}
-                    <Dropdown
-                      label="PIC"
-                      required
-                      searchable
-                      placeholder="Pick a PIC"
-                      value={picId}
-                      onChange={(val) => setPicId(val)}
-                      options={pics.map((p) => ({
-                        label: `${p.name} — ${p.email}`,
-                        value: p.id,
-                      }))}
-                    />
-                    {(() => {
-                      const selectedPic = pics.find((p) => p.id === picId);
-                      if (!selectedPic) return null;
-                      return (
-                        <div className="flex items-start gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 text-xs">
-                          <LordIcon src="smartphone" size={16} colors="primary:#de1641,secondary:#de1641" className="mt-0.5 shrink-0" />
-                          <div className="min-w-0 flex-1">
-                            <span className="block text-zinc-950/60 font-sans">PIC Number (Telp No.)</span>
-                            <span className="font-medium text-gray-700 font-sans">{selectedPic.phone_number || "-"}</span>
-                          </div>
+                    <div className="flex flex-col gap-3">
+                      <div className="flex items-center pt-1">
+                        <Checkbox
+                          checked={sameAsPicField}
+                          onChange={setSameAsPicField}
+                          label="Same as PIC Field"
+                        />
+                      </div>
+                      {sameAsPicField ? (
+                        <>
+                          <Dropdown
+                            label="PIC"
+                            required
+                            searchable
+                            placeholder="Pick a PIC"
+                            value={picId}
+                            onChange={(val) => setPicId(val)}
+                            options={pics.map((p) => ({
+                              label: `${p.name} — ${p.email}`,
+                              value: p.id,
+                            }))}
+                          />
+                          {(() => {
+                            const selectedPic = pics.find((p) => p.id === picId);
+                            if (!selectedPic) return null;
+                            return (
+                              <div className="flex items-start gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 text-xs">
+                                <LordIcon src="smartphone" size={16} colors="primary:#de1641,secondary:#de1641" className="mt-0.5 shrink-0" />
+                                <div className="min-w-0 flex-1">
+                                  <span className="block text-zinc-950/60 font-sans">PIC Number (Telp No.)</span>
+                                  <span className="font-medium text-gray-700 font-sans">{selectedPic.phone_number || "-"}</span>
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </>
+                      ) : (
+                        <div className="flex flex-col gap-3">
+                          <Input
+                            label="Name"
+                            required
+                            placeholder="Enter PIC Name"
+                            value={customPicName}
+                            onChange={(e) => setCustomPicName(e.target.value)}
+                          />
+                          <Input
+                            label="PIC Number"
+                            required
+                            placeholder="Enter PIC Number"
+                            value={customPicNumber}
+                            onChange={(e) => setCustomPicNumber(e.target.value)}
+                          />
                         </div>
-                      );
-                    })()}
+                      )}
+                    </div>
 
                     <section className="space-y-4">
                       <h4 className="text-base font-medium text-gray-600">Course Detail</h4>
@@ -1315,6 +1404,13 @@ export default function RequestFormPage({
                       }
                     />
 
+                    <TimePicker
+                      label="Training Hours"
+                      required
+                      value={line.trainingHours || "08:30 - 17:00 WIB"}
+                      onChange={(timeVal) => updateLine(index, { trainingHours: timeVal })}
+                    />
+
                     <Dropdown
                       label="Language"
                       required
@@ -1354,11 +1450,14 @@ export default function RequestFormPage({
                               ["PRIVATE", "Offline"],
                               ["INHOUSE", "Hybrid"],
                             ].map(([value, label]) => (
-                              <RadioButton
+                              <Checkbox
                                 key={value}
-                                name={`format-${index}`}
                                 checked={line.deliveryType === value}
-                                onChange={() => updateCourseDeliveryType(index, value)}
+                                onChange={(checked) => {
+                                  if (checked) {
+                                    updateCourseDeliveryType(index, value);
+                                  }
+                                }}
                                 label={label}
                               />
                             ))}
@@ -1407,24 +1506,26 @@ export default function RequestFormPage({
                             <span className="text-xs font-medium text-rose-600 font-sans">
                               Room Rental Options:
                             </span>
-                            <RadioButton
-                              name="rf-room-pc"
+                            <Checkbox
                               checked={lines[0]?.roomPc === "WITH"}
-                              onChange={() =>
-                                setLines((current) =>
-                                  current.map((l, i) => (i === 0 ? { ...l, roomPc: "WITH" } : l)),
-                                )
-                              }
+                              onChange={(checked) => {
+                                if (checked) {
+                                  setLines((current) =>
+                                    current.map((l, i) => (i === 0 ? { ...l, roomPc: "WITH" } : l)),
+                                  );
+                                }
+                              }}
                               label="With PC"
                             />
-                            <RadioButton
-                              name="rf-room-pc"
+                            <Checkbox
                               checked={lines[0]?.roomPc === "WITHOUT"}
-                              onChange={() =>
-                                setLines((current) =>
-                                  current.map((l, i) => (i === 0 ? { ...l, roomPc: "WITHOUT" } : l)),
-                                )
-                              }
+                              onChange={(checked) => {
+                                if (checked) {
+                                  setLines((current) =>
+                                    current.map((l, i) => (i === 0 ? { ...l, roomPc: "WITHOUT" } : l)),
+                                  );
+                                }
+                              }}
                               label="Without PC"
                             />
                           </div>
@@ -1467,14 +1568,7 @@ export default function RequestFormPage({
                         />
                       </div>
 
-                      {/* Training Hours (08.30 - 17.00 WIB)? */}
-                      <div className="py-2.5">
-                        <Checkbox
-                          checked={hasExecutionTime}
-                          onChange={setHasExecutionTime}
-                          label="Training Hours (08.30 - 17.00 WIB)?"
-                        />
-                      </div>
+
 
                       {/* Pre-Training Assessment (Level 1 Evaluation)? */}
                       <div className="py-2.5">
