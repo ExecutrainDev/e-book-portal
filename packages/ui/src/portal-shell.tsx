@@ -9,6 +9,7 @@ import { Button } from "./button";
 import { Dropdown } from "./dropdown";
 import { IconButton } from "./icon-button";
 import { LogoutConfirmationModal } from "./logout-confirmation-modal";
+import { LordIcon } from "./lord-icon";
 
 export type PortalNavigationItem = {
   key: string;
@@ -155,10 +156,20 @@ export function PortalShell({
         )}
         <div className="flex items-center gap-3">
           <div className="hidden min-w-0 text-right sm:block">
-            <p className="truncate text-sm font-medium text-sky-500">{userName}</p>
+            <p className="truncate text-sm font-medium text-[#169BDE]">{userName}</p>
             <p className="truncate text-xs text-zinc-950/60">{activeRole ? roleLabel(activeRole) : "-"}</p>
           </div>
-          <IconButton label="User profile" variant="profile" icon="avatar" />
+          <div
+            aria-label="User profile"
+            className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-sky-200 to-sky-500 rounded-[100px] inline-flex justify-center items-center gap-3 shrink-0 select-none shadow-xs"
+          >
+            <LordIcon
+              src="avatar"
+              size={20}
+              colors="primary:#ffffff,secondary:#ffffff"
+              className="shrink-0"
+            />
+          </div>
         </div>
         <Button variant="destructive" size="default" leftIcon="person-exit" onClick={() => setLogoutOpen(true)}>Logout</Button>
       </div>

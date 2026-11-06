@@ -95,9 +95,10 @@ export async function processRequestFormSla(now = new Date()) {
           event_key: eventKey,
           title: "Request Form belum diproses",
           message: details,
-          target_path: "/admin/trainings",
+          target_path: "/admin/trainings?tab=requested",
           created_at: now,
           read_at: null,
+          action_taken_at: null,
         })),
         { transaction }
       );

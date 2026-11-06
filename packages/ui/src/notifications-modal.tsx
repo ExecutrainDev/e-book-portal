@@ -1,9 +1,10 @@
 "use client";
 
-import { Bell, ChevronRight, CircleAlert, Info, X } from "lucide-react";
-
+import { useEffect, useMemo, useRef, useState } from "react";
 import { IconButton } from "./icon-button";
-import { Modal } from "./modal";
+import { LordIcon } from "./lord-icon";
+import { TabButton, TabList } from "./tabs";
+import { EmptyState } from "./empty-state";
 
 export type NotificationItem = {
   id: string;
@@ -11,7 +12,9 @@ export type NotificationItem = {
   message: string;
   target_path?: string;
   read_at?: string | null;
+  action_taken_at?: string | null;
   tone?: "danger" | "info";
+  created_at?: string;
 };
 
 type NotificationsModalProps = {
@@ -20,6 +23,7 @@ type NotificationsModalProps = {
   notifications: readonly NotificationItem[];
   error?: string | null;
   onSelect?: (notification: NotificationItem) => void;
+  className?: string;
 };
 
 export function NotificationsModal({
@@ -28,67 +32,210 @@ export function NotificationsModal({
   notifications,
   error,
   onSelect,
+  className = "",
 }: NotificationsModalProps) {
+  const [activeTab, setActiveTab] = useState<"PENDING" | "ACTION_TAKEN">("PENDING");
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  // Close when clicking outside or pressing Escape (no black layer backdrop)
+  useEffect(() => {
+    if (!open) return;
+
+    function handleClickOutside(event: MouseEvent | TouchEvent) {
+      const target = event.target as Node;
+      if (panelRef.current && !panelRef.current.contains(target)) {
+        if ((target as Element).closest?.("[data-notifications-trigger]")) {
+          return;
+        }
+        onClose();
+      }
+    }
+
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose]);
+
+  const pendingItems = useMemo(
+    () => notifications.filter((item) => !item.action_taken_at),
+    [notifications]
+  );
+
+  const actionTakenItems = useMemo(
+    () => notifications.filter((item) => !!item.action_taken_at),
+    [notifications]
+  );
+
+  const currentItems = activeTab === "PENDING" ? pendingItems : actionTakenItems;
+
+  if (!open) return null;
+
   return (
-    <Modal open={open} onClose={onClose}>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-1 items-center gap-2">
-              <Bell aria-hidden="true" className="size-5 text-gray-600" />
-              <h2 className="font-sans text-base font-medium text-slate-900">
-                My Notification
-              </h2>
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="notifications-title"
+        className={[
+          "absolute right-0 top-[calc(100%+12px)] z-50",
+          "w-[380px] sm:w-[440px] max-w-[calc(100vw-2rem)]",
+          "rounded-3xl border border-rose-100 bg-white p-5",
+          "shadow-2xl shadow-slate-900/15",
+          className,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <div className="flex flex-col gap-5">
+          {/* Header */}
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-1 items-center gap-2">
+                <LordIcon
+                  src="bell"
+                  size={22}
+                  trigger="hover"
+                  colors="primary:#de1641,secondary:#de1641"
+                  className="shrink-0"
+                />
+                  <h2
+                    id="notifications-title"
+                    className="font-sans text-base font-medium text-slate-900"
+                  >
+                    My Notifications
+                  </h2>
+              </div>
+              <IconButton
+                label="Close notifications"
+                size="sm"
+                icon="cross"
+                onClick={onClose}
+              />
             </div>
-            <IconButton
-              label="Close notifications"
-              size="sm"
-              icon="cross"
-              onClick={onClose}
-            />
+            <div className="h-px w-full bg-zinc-950/10" />
           </div>
-          <div className="h-px w-full bg-zinc-950/20" />
-        </div>
 
-        <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
-          {error ? (
-            <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-3 py-4 text-sm text-red-700">{error}</p>
-          ) : notifications.length === 0 ? (
-            <p className="rounded-2xl border border-rose-50 bg-neutral-50 px-3 py-6 text-center text-sm text-zinc-950/60">
-              You don&apos;t have any notifications.
-            </p>
-          ) : (
-            notifications.map((notification) => {
-              const isDanger = notification.tone !== "info";
-              const Icon = isDanger ? CircleAlert : Info;
-              const toneClass = isDanger ? "text-red-500" : "text-sky-600";
+          {/* Tab switcher: Action Required vs Action Taken (Full-Width, No Icon) */}
+          <div className="flex w-full items-center">
+            <TabList className="flex w-full">
+              <TabButton
+                active={activeTab === "PENDING"}
+                onClick={() => setActiveTab("PENDING")}
+                className="flex-1 justify-center text-center"
+              >
+                Action Required{pendingItems.length > 0 ? ` (${pendingItems.length})` : ""}
+              </TabButton>
+              <TabButton
+                active={activeTab === "ACTION_TAKEN"}
+                onClick={() => setActiveTab("ACTION_TAKEN")}
+                className="flex-1 justify-center text-center"
+              >
+                Action Taken{actionTakenItems.length > 0 ? ` (${actionTakenItems.length})` : ""}
+              </TabButton>
+            </TabList>
+          </div>
 
-              return (
-                <button
-                  key={notification.id}
-                  type="button"
-                  disabled={!onSelect}
-                  onClick={() => onSelect?.(notification)}
-                  className="flex w-full items-center gap-3 rounded-2xl border border-rose-50 bg-neutral-50 px-3 py-2.5 text-left transition-colors enabled:hover:bg-rose-50 disabled:cursor-default"
-                >
-                  <span className="flex min-w-0 flex-1 items-start gap-3">
-                    <Icon aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${toneClass}`} />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className={`font-sans text-sm font-medium ${toneClass}`}>
-                        {notification.title}
+          {/* Content list */}
+          <div className="flex max-h-[60vh] flex-col gap-2.5 overflow-y-auto pr-0.5">
+            {error ? (
+              <p
+                role="alert"
+                className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
+                {error}
+              </p>
+            ) : currentItems.length === 0 ? (
+              <div className="py-2">
+                <EmptyState
+                  size="sm"
+                  icon="bookshelf"
+                  description={
+                    activeTab === "PENDING"
+                      ? "No Action Required Found"
+                      : "No Action Taken Found"
+                  }
+                />
+              </div>
+            ) : (
+              currentItems.map((notification) => {
+                const isDanger = notification.tone !== "info";
+                const isUnread = !notification.read_at;
+
+                return (
+                  <button
+                    key={notification.id}
+                    type="button"
+                    disabled={!onSelect}
+                    onClick={() => onSelect?.(notification)}
+                    className={[
+                      "group flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all",
+                      isUnread
+                        ? "border-rose-200 bg-rose-50/40 hover:bg-rose-50/80"
+                        : "border-slate-100 bg-neutral-50/80 hover:bg-slate-100/70",
+                      "disabled:cursor-default",
+                    ].join(" ")}
+                  >
+                    <span className="flex min-w-0 flex-1 items-start gap-3">
+                      <span className="mt-0.5 shrink-0">
+                        {isDanger ? (
+                          <LordIcon
+                            src="warning-circle"
+                            size={20}
+                            trigger="hover"
+                            colors="primary:#ef4444,secondary:#ef4444"
+                            className="shrink-0"
+                          />
+                        ) : (
+                          <LordIcon
+                            src={activeTab === "ACTION_TAKEN" ? "check-circle" : "file-text"}
+                            size={20}
+                            trigger="hover"
+                            colors={
+                              activeTab === "ACTION_TAKEN"
+                                ? "primary:#10b981,secondary:#10b981"
+                                : "primary:#169BDE,secondary:#169BDE"
+                            }
+                            className="shrink-0"
+                          />
+                        )}
                       </span>
-                      <span className="font-sans text-xs text-slate-900/60">
-                        {notification.message}
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span
+                          className={`truncate font-sans text-sm font-medium ${isDanger ? "text-red-600" : "text-[#169BDE]"
+                            }`}
+                        >
+                          {notification.title}
+                        </span>
+                        <span className="line-clamp-2 font-sans text-sm text-zinc-950/60">
+                          {notification.message}
+                        </span>
                       </span>
                     </span>
-                  </span>
-                  <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-zinc-950/60" />
-                </button>
-              );
-            })
-          )}
+                    <LordIcon
+                      src="chevron-right"
+                      size={18}
+                      trigger="hover"
+                      target="button"
+                      colors="primary:#94a3b8,secondary:#94a3b8"
+                      className="shrink-0 transition-transform group-hover:translate-x-0.5"
+                    />
+                  </button>
+                );
+              })
+            )}
+          </div>
         </div>
-      </div>
-    </Modal>
+    </div >
   );
 }
