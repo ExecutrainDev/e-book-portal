@@ -3,7 +3,9 @@
   "enabled": true,
   "displayName": "MIS Student Portal",
   "internationalizationEnabled": true,
-  "supportedLocales": ["en"],
+  "supportedLocales": [
+    "en"
+  ],
   "defaultLocale": "en",
   "loginTheme": "mis-student-portal",
   "loginWithEmailAllowed": true,
@@ -19,10 +21,20 @@
   "eventsEnabled": true,
   "eventsExpiration": 34560000,
   "enabledEventTypes": [
-    "LOGIN", "LOGIN_ERROR", "LOGOUT", "LOGOUT_ERROR",
-    "RESET_PASSWORD", "RESET_PASSWORD_ERROR", "SEND_RESET_PASSWORD", "SEND_RESET_PASSWORD_ERROR",
-    "UPDATE_PASSWORD", "UPDATE_PASSWORD_ERROR", "UPDATE_CREDENTIAL", "UPDATE_CREDENTIAL_ERROR",
-    "EXECUTE_ACTIONS", "EXECUTE_ACTIONS_ERROR"
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT",
+    "LOGOUT_ERROR",
+    "RESET_PASSWORD",
+    "RESET_PASSWORD_ERROR",
+    "SEND_RESET_PASSWORD",
+    "SEND_RESET_PASSWORD_ERROR",
+    "UPDATE_PASSWORD",
+    "UPDATE_PASSWORD_ERROR",
+    "UPDATE_CREDENTIAL",
+    "UPDATE_CREDENTIAL_ERROR",
+    "EXECUTE_ACTIONS",
+    "EXECUTE_ACTIONS_ERROR"
   ],
   "adminEventsEnabled": true,
   "adminEventsDetailsEnabled": false,
@@ -32,9 +44,31 @@
   },
   "roles": {
     "realm": [
-      {"name":"student"},{"name":"pic"},{"name":"trainer"},{"name":"sales"},
-      {"name":"admin"},{"name":"finance"},{"name":"management"},
-      {"name":"mis-user-provisioner","description":"Administrative identity role for MIS account provisioning; not a business role"}
+      {
+        "name": "student"
+      },
+      {
+        "name": "pic"
+      },
+      {
+        "name": "trainer"
+      },
+      {
+        "name": "sales"
+      },
+      {
+        "name": "admin"
+      },
+      {
+        "name": "finance"
+      },
+      {
+        "name": "management"
+      },
+      {
+        "name": "mis-user-provisioner",
+        "description": "Administrative identity role for MIS account provisioning; not a business role"
+      }
     ]
   },
   "clients": [
@@ -46,14 +80,19 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "attributes": {"pkce.code.challenge.method": "S256"},
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
       "redirectUris": [
         "https://mis.executrain.co.id/api/auth/callback/keycloak",
         "https://mis.executrain.co.id/dashboard",
         "http://localhost:3100/api/auth/callback/keycloak",
         "http://localhost:3100/dashboard"
       ],
-      "webOrigins": ["https://mis.executrain.co.id", "http://localhost:3100"],
+      "webOrigins": [
+        "https://mis.executrain.co.id",
+        "http://localhost:3100"
+      ],
       "fullScopeAllowed": true,
       "protocolMappers": [
         {
@@ -77,14 +116,19 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "attributes": {"pkce.code.challenge.method": "S256"},
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
       "redirectUris": [
         "http://localhost:3001/dashboard",
         "http://localhost:3001/*",
         "http://localhost:3101/dashboard",
         "http://localhost:3101/*"
       ],
-      "webOrigins": ["http://localhost:3001", "http://localhost:3101"],
+      "webOrigins": [
+        "http://localhost:3001",
+        "http://localhost:3101"
+      ],
       "fullScopeAllowed": true,
       "protocolMappers": [
         {
@@ -118,6 +162,20 @@
       "clientId": "mis-audit-reader",
       "name": "MIS Keycloak Audit Reader",
       "secret": "3vYFsSoSUnnjDJqn2QKkHER1EMTSPBgmKu5OXVcspdkn06ZmnQpfo0xCQbOypTjQoLHgZ8t8OLuyCzSqg5qTJL",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": true,
+      "protocolMappers": []
+    },
+    {
+      "clientId": "mis-role-reader",
+      "name": "MIS Role Reader Service",
+      "secret": "fTLJHC6jpoIgC6ChLyR4me5Ql9WKjbRYJkvwh7BVuwrtcMqKd4YJwGkVcFcalFw2MvHiIiHSSIAEKbWVZKYBq",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,

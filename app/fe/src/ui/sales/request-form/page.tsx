@@ -16,6 +16,7 @@ import { NumberInput } from "@mis/ui/number-input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Pagination } from "@mis/ui/pagination";
 import { RadioButton } from "@mis/ui/radio-button";
+import { TimePicker } from "@mis/ui/time-picker";
 import { useToast } from "@mis/ui/toast";
 import { useApi } from "@/hooks/use-api";
 import { formatDate } from "@/lib/date-format";
@@ -58,6 +59,7 @@ type DetailCourse = {
   deliveryType: string;
   serviceType: string;
   language: string;
+  trainingHours?: string;
   roomRental: boolean | null;
   roomPc: string | null;
   roomServices: string[];
@@ -156,103 +158,107 @@ function QuotationPreviewCard({
   requestedDate: string;
 }) {
   return (
-    <div className="w-full max-w-sm rounded-xl bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-rose-50 inline-flex flex-col justify-center items-start gap-4 overflow-hidden">
-      <div className="self-stretch inline-flex justify-start items-center gap-3">
-        <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-[100px] flex justify-center items-center gap-3 shrink-0">
-          <LordIcon src="receipt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
-        </div>
-        <div className="flex-1 inline-flex flex-col justify-center items-start gap-0.5 min-w-0">
-          <div className="self-stretch truncate text-gray-600 text-base font-medium font-sans">
-            {quotationCode || "-"}
+    <div className="w-full rounded-2xl bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] border border-rose-50 flex flex-col justify-center items-start gap-4 overflow-hidden">
+      <div className="self-stretch inline-flex justify-between items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-full flex justify-center items-center gap-3 shrink-0">
+            <LordIcon src="receipt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
           </div>
-          <div className="self-stretch truncate text-zinc-950/60 text-sm font-medium font-sans">
-            {accountName || "-"}
+          <div className="flex-1 inline-flex flex-col justify-center items-start min-w-0">
+            <div className="self-stretch truncate text-gray-700 text-base font-medium font-sans">
+              {quotationCode || "-"}
+            </div>
+            <div className="self-stretch truncate text-zinc-950/60 text-sm font-medium font-sans">
+              {accountName || "-"}
+            </div>
           </div>
         </div>
         <Badge variant="success" showDot>
           Approved
         </Badge>
       </div>
-      <div className="self-stretch h-px bg-zinc-950/20" />
-      <div className="self-stretch flex flex-col justify-start items-start gap-3">
-        <div className="self-stretch inline-flex justify-start items-start gap-6">
-          <div className="w-36 flex shrink-0 justify-start items-center gap-2">
-            <LordIcon src="building" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-sans">Company Address</div>
+      <div className="self-stretch h-px bg-zinc-950/10" />
+      <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
+        <div className="self-stretch flex justify-between items-start gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Company Address</span>
           </div>
-          <div className="flex-1 text-gray-600 text-sm font-medium font-sans break-words">
+          <div className="flex-1 text-gray-700 font-medium font-sans text-right break-words">
             {accountAddress || "-"}
           </div>
         </div>
-        <div className="self-stretch inline-flex justify-start items-start gap-6">
-          <div className="w-36 flex shrink-0 justify-start items-center gap-2">
-            <LordIcon src="telephone" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-sans">Fax Number</div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="telephone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Fax Number</span>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
             {accountFaxNumber || "-"}
           </div>
         </div>
-        <div className="self-stretch inline-flex justify-start items-start gap-6">
-          <div className="w-36 flex shrink-0 justify-start items-center gap-2">
-            <LordIcon src="avatar-circle" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-sans">PIC</div>
+        <div className="self-stretch h-px bg-zinc-950/10" />
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">PIC</span>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
             {picName || "-"}
           </div>
         </div>
-        <div className="self-stretch inline-flex justify-start items-start gap-6">
-          <div className="w-36 flex shrink-0 justify-start items-center gap-2">
-            <LordIcon src="mail" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-sans">PIC Email</div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">PIC Email</span>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
             {picEmail || "-"}
           </div>
         </div>
-        <div className="self-stretch inline-flex justify-start items-start gap-6">
-          <div className="w-36 flex shrink-0 justify-start items-center gap-2">
-            <LordIcon src="smartphone" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-sans">PIC Number</div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">PIC Number</span>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
             {picPhoneNumber || "-"}
           </div>
         </div>
-        <div className="self-stretch inline-flex justify-start items-start gap-6">
-          <div className="w-36 flex shrink-0 justify-start items-center gap-2">
-            <LordIcon src="book" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-sans">Course</div>
+        <div className="self-stretch h-px bg-zinc-950/10" />
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Course</span>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
             {courseName || "-"}
           </div>
         </div>
-        <div className="self-stretch inline-flex justify-start items-start gap-6">
-          <div className="w-36 flex shrink-0 justify-start items-center gap-2">
-            <LordIcon src="figures" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-sans">Class Category</div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Class Category</span>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
+          <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
             {courseType || "-"}
           </div>
         </div>
-        <div className="self-stretch inline-flex justify-start items-start gap-6">
-          <div className="w-36 flex shrink-0 justify-start items-center gap-2">
-            <LordIcon src="users" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-sans">Amount Student</div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Amount Student</span>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
+          <div className="flex-1 text-gray-700 font-medium font-sans text-right">
             {amountStudent || "-"}
           </div>
         </div>
-        <div className="self-stretch inline-flex justify-start items-center gap-6">
-          <div className="w-36 flex shrink-0 justify-start items-center gap-2">
-            <LordIcon src="calendar-dots" size={18} colors="primary:#09090b,secondary:#09090b" />
-            <div className="text-zinc-950/60 text-sm font-normal font-sans">Requested Date</div>
+        <div className="self-stretch flex justify-between items-center gap-4">
+          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+            <LordIcon src="calendar-dots" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <span className="font-sans">Requested Date</span>
           </div>
-          <div className="flex-1 truncate text-gray-600 text-sm font-medium font-sans">
+          <div className="flex-1 text-gray-700 font-medium font-sans text-right">
             {requestedDate || "-"}
           </div>
         </div>
@@ -267,6 +273,7 @@ const emptyCourse = (): DetailCourse => ({
   deliveryType: "PRIVATE",
   serviceType: "STANDARD",
   language: "Indonesia",
+  trainingHours: "08:30 - 17:00 WIB",
   roomRental: null,
   roomPc: null,
   roomServices: [],
@@ -309,13 +316,15 @@ export default function RequestFormPage({
   const [quotePreview, setQuotePreview] = useState<QuotePreview | null>(null);
   const [accountId, setAccountId] = useState("");
   const [picId, setPicId] = useState("");
+  const [sameAsPicField, setSameAsPicField] = useState(true);
+  const [customPicName, setCustomPicName] = useState("");
+  const [customPicNumber, setCustomPicNumber] = useState("");
   const [lines, setLines] = useState<DetailCourse[]>([emptyCourse()]);
   const [notes, setNotes] = useState<string[]>([]);
   const [hasSouvenir, setHasSouvenir] = useState(false);
   const [hasHardcopyCertificate, setHasHardcopyCertificate] = useState(false);
   const [hasHardcopyManualBook, setHasHardcopyManualBook] = useState(false);
   const [hasTrainingReport, setHasTrainingReport] = useState(false);
-  const [hasExecutionTime, setHasExecutionTime] = useState(false);
   const [hasPreAssessment, setHasPreAssessment] = useState(false);
   const [hasPrePostTest, setHasPrePostTest] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -393,12 +402,14 @@ export default function RequestFormPage({
     setQuotePreview(null);
     setAccountId("");
     setPicId("");
+    setSameAsPicField(true);
+    setCustomPicName("");
+    setCustomPicNumber("");
     setNotes([]);
     setHasSouvenir(false);
     setHasHardcopyCertificate(false);
     setHasHardcopyManualBook(false);
     setHasTrainingReport(false);
-    setHasExecutionTime(false);
     setHasPreAssessment(false);
     setHasPrePostTest(false);
     setLines([
@@ -434,7 +445,9 @@ export default function RequestFormPage({
       let loadedCert = false;
       let loadedBook = false;
       let loadedReport = false;
-      let loadedTime = false;
+      let loadedTrainingHours = "08:30 - 17:00 WIB";
+      let loadedPicName = "";
+      let loadedPicNumber = "";
       let loadedPre = false;
       let loadedPrePost = false;
       const loadedCustomNotes: string[] = [];
@@ -448,8 +461,17 @@ export default function RequestFormPage({
           loadedBook = /Yes/i.test(line);
         } else if (/^Has Training Report:\s*(Yes|No)/i.test(line)) {
           loadedReport = /Yes/i.test(line);
+        } else if (/^Training Hours:\s*(.+)$/i.test(line)) {
+          const match = line.match(/^Training Hours:\s*(.+)$/i);
+          if (match) loadedTrainingHours = match[1].trim();
         } else if (/^(Training Hours \(08\.30\s*-\s*17\.00 WIB\)|Waktu Pelaksanaan \(08\.30\s*-\s*17\.00 WIB\)|Execution Time 08\.30-17\.00 WIB):\s*(Yes|No)/i.test(line)) {
-          loadedTime = /Yes/i.test(line);
+          if (/Yes/i.test(line)) loadedTrainingHours = "08:30 - 17:00 WIB";
+        } else if (/^PIC Name:\s*(.+)$/i.test(line)) {
+          const match = line.match(/^PIC Name:\s*(.+)$/i);
+          if (match) loadedPicName = match[1].trim();
+        } else if (/^PIC Number:\s*(.+)$/i.test(line)) {
+          const match = line.match(/^PIC Number:\s*(.+)$/i);
+          if (match) loadedPicNumber = match[1].trim();
         } else if (/^(Pre-Training Assessment \(Level 1 Evaluation\)|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*(Yes|No)/i.test(line)) {
           loadedPre = /Yes/i.test(line);
         } else if (/^(Pre & Post Test \(Level 2 Evaluation\)|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*(Yes|No)/i.test(line)) {
@@ -463,10 +485,18 @@ export default function RequestFormPage({
       setHasHardcopyCertificate(loadedCert);
       setHasHardcopyManualBook(loadedBook);
       setHasTrainingReport(loadedReport);
-      setHasExecutionTime(loadedTime);
       setHasPreAssessment(loadedPre);
       setHasPrePostTest(loadedPrePost);
       setNotes(loadedCustomNotes);
+      if (loadedPicName || loadedPicNumber) {
+        setSameAsPicField(false);
+        setCustomPicName(loadedPicName);
+        setCustomPicNumber(loadedPicNumber);
+      } else {
+        setSameAsPicField(true);
+        setCustomPicName("");
+        setCustomPicNumber("");
+      }
       setLines(
         value.courses.slice(0, 1).map((c) => ({
           courseId: String(c.course_id),
@@ -474,6 +504,7 @@ export default function RequestFormPage({
           deliveryType: String(c.delivery_type),
           serviceType: String(c.service_type || "STANDARD"),
           language: String(c.language || "Indonesia"),
+          trainingHours: loadedTrainingHours || "08:30 - 17:00 WIB",
           roomRental: c.room_rental === null ? null : Boolean(c.room_rental),
           roomPc: c.room_pc ? String(c.room_pc) : null,
           roomServices: Array.isArray(c.room_services) ? (c.room_services as string[]) : [],
@@ -552,12 +583,26 @@ export default function RequestFormPage({
     setError("");
     const wasEditing = Boolean(editingId);
     const uploadedCount = files.length;
+    if (sourceTab === "MANUAL" && !sameAsPicField) {
+      if (!customPicName.trim()) {
+        setError("Please enter a PIC Name");
+        setBusy(false);
+        return;
+      }
+      if (!customPicNumber.trim()) {
+        setError("Please enter a PIC Number");
+        setBusy(false);
+        return;
+      }
+    }
     try {
       const body = {
         formType: mode,
         quotationId: sourceTab === "QUOTATION" ? quotationId || null : null,
         accountId,
-        picId,
+        picId: sourceTab === "MANUAL" && !sameAsPicField ? "" : picId,
+        customPicName: sourceTab === "MANUAL" && !sameAsPicField ? customPicName.trim() : undefined,
+        customPicNumber: sourceTab === "MANUAL" && !sameAsPicField ? customPicNumber.trim() : undefined,
         trainingTitle,
         courses: lines.map((line) => {
           const isOnline = line.deliveryType.startsWith("ONLINE");
@@ -579,10 +624,16 @@ export default function RequestFormPage({
                 hasHardcopyCertificate ? "Has Hardcopy Certificate: Yes" : null,
                 hasHardcopyManualBook ? "Has Hardcopy Manual Book: Yes" : null,
                 hasTrainingReport ? "Has Training Report: Yes" : null,
-                hasExecutionTime ? "Training Hours (08.30 - 17.00 WIB): Yes" : null,
+                line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `PIC Name: ${customPicName.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `PIC Number: ${customPicNumber.trim()}` : null,
                 hasPreAssessment ? "Pre-Training Assessment (Level 1 Evaluation): Yes" : null,
                 hasPrePostTest ? "Pre & Post Test (Level 2 Evaluation): Yes" : null,
-              ].filter(Boolean) as string[] : [];
+              ].filter(Boolean) as string[] : [
+                line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `PIC Name: ${customPicName.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `PIC Number: ${customPicNumber.trim()}` : null,
+              ].filter(Boolean) as string[];
               const allNotes = [...checklistLines, ...notes.filter((note) => note.trim())];
               return allNotes.length ? { specialInstruction: allNotes.join("\n") } : {};
             })(),
@@ -794,10 +845,7 @@ export default function RequestFormPage({
                   <thead className="bg-neutral-100 text-sm font-normal text-zinc-950/60 border-b border-[#E9E9E9]">
                     <tr>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">
-                        Request Form #
-                      </th>
-                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">
-                        Quotation
+                        NO.
                       </th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Account</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">
@@ -820,10 +868,9 @@ export default function RequestFormPage({
                         key={item.id}
                         className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50"
                       >
-                        <td className="whitespace-nowrap px-3 py-3 font-medium">
-                          {item.request_form_number}
+                        <td className="whitespace-nowrap px-3 py-3 font-medium text-gray-800">
+                          {item.quotation_code ?? "-"}
                         </td>
-                        <td className="px-3 py-3 font-medium">{item.quotation_code ?? "-"}</td>
                         <td className="px-3 py-3 font-medium">
                           {item.account_name}
                           <div className="text-xs font-normal text-zinc-950/50">
@@ -867,7 +914,7 @@ export default function RequestFormPage({
                     ))}
                     {loading && (
                       <tr>
-                        <td colSpan={9} className="px-3 py-10 text-center text-zinc-500">
+                        <td colSpan={8} className="px-3 py-10 text-center text-zinc-500">
                           Loading {formName}s…
                         </td>
                       </tr>
@@ -900,10 +947,15 @@ export default function RequestFormPage({
               <IconButton label="Close" size="sm" icon="cross" onClick={() => setEditor(false)} />
             </div>
             {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
-            <div className="grid gap-6 lg:h-[540px] lg:grid-cols-2">
+            <div className="grid gap-6 lg:h-[560px] lg:grid-cols-2">
               {/* Left Column: Quotation / Manual Details */}
-              <div className="flex flex-col space-y-6 overflow-y-auto rounded-3xl border border-gray-200 p-4">
-                <h3 className="font-medium text-slate-900">Quotation Details</h3>
+              <div className="flex flex-col space-y-5 overflow-y-auto rounded-2xl border border-rose-100/70 bg-neutral-50/40 p-4">
+                <div className="flex items-center gap-2 border-b border-rose-100/80 pb-2.5">
+                  <div className="size-8 rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 flex items-center justify-center text-white shrink-0 shadow-xs">
+                    <LordIcon src="receipt" size={16} colors="primary:#ffffff,secondary:#ffffff" />
+                  </div>
+                  <h3 className="text-sm font-medium text-gray-800 font-sans">Quotation Details</h3>
+                </div>
                 <div className="flex gap-2 rounded-full border border-rose-600 bg-neutral-50 p-1">
                   <Button
                     type="button"
@@ -917,6 +969,9 @@ export default function RequestFormPage({
                       setQuotePreview(null);
                       setAccountId("");
                       setPicId("");
+    setSameAsPicField(true);
+    setCustomPicName("");
+    setCustomPicNumber("");
                       setLines([
                         {
                           ...emptyCourse(),
@@ -940,6 +995,9 @@ export default function RequestFormPage({
                       setQuotePreview(null);
                       setAccountId("");
                       setPicId("");
+    setSameAsPicField(true);
+    setCustomPicName("");
+    setCustomPicNumber("");
                       setLines([
                         {
                           ...emptyCourse(),
@@ -993,6 +1051,9 @@ export default function RequestFormPage({
                         setQuotePreview(null);
                         setAccountId("");
                         setPicId("");
+    setSameAsPicField(true);
+    setCustomPicName("");
+    setCustomPicNumber("");
                         setLines([emptyCourse()]);
                       }
                     }}
@@ -1110,6 +1171,9 @@ export default function RequestFormPage({
                       onChange={(val) => {
                         setAccountId(val);
                         setPicId("");
+    setSameAsPicField(true);
+    setCustomPicName("");
+    setCustomPicNumber("");
                       }}
                       options={accounts.map((a) => ({ label: a.name, value: a.id }))}
                     />
@@ -1117,7 +1181,7 @@ export default function RequestFormPage({
                       const selectedAccount = accounts.find((a) => a.id === accountId);
                       if (!selectedAccount) return null;
                       return (
-                        <div className="grid grid-cols-1 gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 text-xs sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-2 rounded-xl border border-rose-100 bg-[#FFFAFB] p-3 text-xs sm:grid-cols-2 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                           <div className="flex items-start gap-2">
                             <LordIcon src="building" size={16} colors="primary:#de1641,secondary:#de1641" className="mt-0.5 shrink-0" />
                             <div className="min-w-0 flex-1">
@@ -1135,31 +1199,61 @@ export default function RequestFormPage({
                         </div>
                       );
                     })()}
-                    <Dropdown
-                      label="PIC"
-                      required
-                      searchable
-                      placeholder="Pick a PIC"
-                      value={picId}
-                      onChange={(val) => setPicId(val)}
-                      options={pics.map((p) => ({
-                        label: `${p.name} — ${p.email}`,
-                        value: p.id,
-                      }))}
-                    />
-                    {(() => {
-                      const selectedPic = pics.find((p) => p.id === picId);
-                      if (!selectedPic) return null;
-                      return (
-                        <div className="flex items-start gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 text-xs">
-                          <LordIcon src="smartphone" size={16} colors="primary:#de1641,secondary:#de1641" className="mt-0.5 shrink-0" />
-                          <div className="min-w-0 flex-1">
-                            <span className="block text-zinc-950/60 font-sans">PIC Number (Telp No.)</span>
-                            <span className="font-medium text-gray-700 font-sans">{selectedPic.phone_number || "-"}</span>
-                          </div>
+                    <div className="flex flex-col gap-3">
+                      <div className="flex items-center pt-1">
+                        <Checkbox
+                          checked={sameAsPicField}
+                          onChange={setSameAsPicField}
+                          label="Same as PIC field (Use PIC master data)"
+                        />
+                      </div>
+                      {sameAsPicField ? (
+                        <>
+                          <Dropdown
+                            label="PIC"
+                            required
+                            searchable
+                            placeholder="Pick a PIC"
+                            value={picId}
+                            onChange={(val) => setPicId(val)}
+                            options={pics.map((p) => ({
+                              label: `${p.name} — ${p.email}`,
+                              value: p.id,
+                            }))}
+                          />
+                          {(() => {
+                            const selectedPic = pics.find((p) => p.id === picId);
+                            if (!selectedPic) return null;
+                            return (
+                              <div className="flex items-start gap-2 rounded-xl border border-rose-100 bg-[#FFFAFB] p-3 text-xs outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                                <LordIcon src="smartphone" size={16} colors="primary:#de1641,secondary:#de1641" className="mt-0.5 shrink-0" />
+                                <div className="min-w-0 flex-1">
+                                  <span className="block text-zinc-950/60 font-sans">PIC Number (Telp No.)</span>
+                                  <span className="font-medium text-gray-700 font-sans">{selectedPic.phone_number || "-"}</span>
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </>
+                      ) : (
+                        <div className="flex flex-col gap-3">
+                          <Input
+                            label="Name"
+                            required
+                            placeholder="Enter PIC Name"
+                            value={customPicName}
+                            onChange={(e) => setCustomPicName(e.target.value)}
+                          />
+                          <Input
+                            label="PIC Number"
+                            required
+                            placeholder="Enter PIC Number"
+                            value={customPicNumber}
+                            onChange={(e) => setCustomPicNumber(e.target.value)}
+                          />
                         </div>
-                      );
-                    })()}
+                      )}
+                    </div>
 
                     <section className="space-y-4">
                       <h4 className="text-base font-medium text-gray-600">Course Detail</h4>
@@ -1192,7 +1286,7 @@ export default function RequestFormPage({
                           {mode === "REGISTRATION" && (
                             <div className="flex flex-col gap-1.5">
                               <span className="text-sm font-medium text-gray-600 font-sans">
-                                Class Type *
+                                Class Type <span className="text-[#de1641] font-semibold ml-0.5">*</span>
                               </span>
                               <div className="flex items-center gap-6">
                                 <RadioButton
@@ -1228,10 +1322,12 @@ export default function RequestFormPage({
               </div>
 
               {/* Right Column: Form Inputs */}
-              <div className="space-y-5 overflow-y-auto pr-1">
-                <div className="flex items-center gap-2 text-base font-medium text-slate-900">
-                  <LordIcon src="file-text" size={20} colors="primary:#09090b,secondary:#09090b" />
-                  <span>{formName}</span>
+              <div className="flex flex-col space-y-5 overflow-y-auto rounded-2xl border border-rose-100/70 bg-neutral-50/40 p-4">
+                <div className="flex items-center gap-2 border-b border-rose-100/80 pb-2.5">
+                  <div className="size-8 rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 flex items-center justify-center text-white shrink-0 shadow-xs">
+                    <LordIcon src="file-text" size={16} colors="primary:#ffffff,secondary:#ffffff" />
+                  </div>
+                  <h3 className="text-sm font-medium text-gray-800 font-sans">{formName}</h3>
                 </div>
                 {/* Attachments are optional. Use the shared drop box so file-picker and drag/drop share one handler. */}
                 <div className="flex flex-col gap-1 text-sm">
@@ -1270,17 +1366,19 @@ export default function RequestFormPage({
 
                 {/* Training Title — tampilkan sekali */}
                 <div className="flex flex-col gap-[3px]">
-                  <span className="text-sm text-gray-600">Training Title *</span>
-                  <div className="flex h-9 items-center rounded-full border border-rose-600 bg-neutral-50 px-3">
-                    <span className="truncate text-sm text-slate-900/60">
-                      {trainingTitle || "Example: Power BI Fundamental"}
+                  <span className="text-sm font-medium text-gray-600 font-sans">
+                    Training Title <span className="text-[#de1641] font-semibold ml-0.5">*</span>
+                  </span>
+                  <div className="flex h-9 items-center rounded-full border border-zinc-950/20 bg-neutral-100/80 px-3">
+                    <span className="truncate text-sm font-medium text-gray-700 font-sans">
+                      {trainingTitle || "Auto-filled from course selection"}
                     </span>
                   </div>
                 </div>
 
                 {/* Isian yang berlaku untuk setiap course */}
                 {lines.map((line, index) => (
-                  <article key={index} className="space-y-3 rounded-2xl border border-rose-50 p-4">
+                  <article key={index} className="space-y-4 rounded-2xl border border-rose-100 bg-white p-4 shadow-2xs">
                     {mode === "REQUEST" && line.deliveryType === "INHOUSE" && (
                       <Input
                         label="Location Training"
@@ -1315,6 +1413,13 @@ export default function RequestFormPage({
                       }
                     />
 
+                    <TimePicker
+                      label="Training Hours"
+                      required
+                      value={line.trainingHours || "08:30 - 17:00 WIB"}
+                      onChange={(timeVal) => updateLine(index, { trainingHours: timeVal })}
+                    />
+
                     <Dropdown
                       label="Language"
                       required
@@ -1329,7 +1434,7 @@ export default function RequestFormPage({
                     {mode === "REQUEST" && (
                       <div className="space-y-3">
                         <div className="flex flex-col gap-1.5">
-                          <span className="text-sm font-medium text-gray-600 font-sans">Class Category *</span>
+                          <span className="text-sm font-medium text-gray-600 font-sans">Class Category <span className="text-[#de1641] font-semibold ml-0.5">*</span></span>
                           <div className="flex flex-wrap gap-4">
                             {(["STANDARD", "CUSTOMIZED", "CEO"] as const).map((value) => (
                               <Checkbox
@@ -1346,7 +1451,7 @@ export default function RequestFormPage({
 
                         <div className="flex flex-col gap-1.5">
                           <span className="text-sm font-medium text-gray-600 font-sans">
-                            Class Format *
+                            Class Format <span className="text-[#de1641] font-semibold ml-0.5">*</span>
                           </span>
                           <div className="flex flex-wrap gap-4">
                             {[
@@ -1354,11 +1459,14 @@ export default function RequestFormPage({
                               ["PRIVATE", "Offline"],
                               ["INHOUSE", "Hybrid"],
                             ].map(([value, label]) => (
-                              <RadioButton
+                              <Checkbox
                                 key={value}
-                                name={`format-${index}`}
                                 checked={line.deliveryType === value}
-                                onChange={() => updateCourseDeliveryType(index, value)}
+                                onChange={(checked) => {
+                                  if (checked) {
+                                    updateCourseDeliveryType(index, value);
+                                  }
+                                }}
                                 label={label}
                               />
                             ))}
@@ -1407,24 +1515,26 @@ export default function RequestFormPage({
                             <span className="text-xs font-medium text-rose-600 font-sans">
                               Room Rental Options:
                             </span>
-                            <RadioButton
-                              name="rf-room-pc"
+                            <Checkbox
                               checked={lines[0]?.roomPc === "WITH"}
-                              onChange={() =>
-                                setLines((current) =>
-                                  current.map((l, i) => (i === 0 ? { ...l, roomPc: "WITH" } : l)),
-                                )
-                              }
+                              onChange={(checked) => {
+                                if (checked) {
+                                  setLines((current) =>
+                                    current.map((l, i) => (i === 0 ? { ...l, roomPc: "WITH" } : l)),
+                                  );
+                                }
+                              }}
                               label="With PC"
                             />
-                            <RadioButton
-                              name="rf-room-pc"
+                            <Checkbox
                               checked={lines[0]?.roomPc === "WITHOUT"}
-                              onChange={() =>
-                                setLines((current) =>
-                                  current.map((l, i) => (i === 0 ? { ...l, roomPc: "WITHOUT" } : l)),
-                                )
-                              }
+                              onChange={(checked) => {
+                                if (checked) {
+                                  setLines((current) =>
+                                    current.map((l, i) => (i === 0 ? { ...l, roomPc: "WITHOUT" } : l)),
+                                  );
+                                }
+                              }}
                               label="Without PC"
                             />
                           </div>
@@ -1467,14 +1577,7 @@ export default function RequestFormPage({
                         />
                       </div>
 
-                      {/* Training Hours (08.30 - 17.00 WIB)? */}
-                      <div className="py-2.5">
-                        <Checkbox
-                          checked={hasExecutionTime}
-                          onChange={setHasExecutionTime}
-                          label="Training Hours (08.30 - 17.00 WIB)?"
-                        />
-                      </div>
+
 
                       {/* Pre-Training Assessment (Level 1 Evaluation)? */}
                       <div className="py-2.5">
@@ -1498,53 +1601,52 @@ export default function RequestFormPage({
                 )}
 
                 {/* Special Instructions / Notes */}
-                <div className="bg-white flex flex-col justify-start items-start gap-3 pt-2">
-                  <div className="self-stretch inline-flex justify-between items-center">
-                    <span className="text-rose-600 text-base font-medium font-sans">
+                <div className="flex flex-col gap-3 rounded-2xl border border-rose-100 bg-white p-4 shadow-2xs">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-gray-700 font-sans">
                       Special Instructions / Notes (Optional)
                     </span>
                     <AddButton size="sm" onClick={() => setNotes((current) => [...current, ""])}>
                       Add Notes
                     </AddButton>
                   </div>
-                  <div className="self-stretch h-px bg-zinc-950/20" />
+                  <div className="h-px bg-zinc-950/10" />
                   {notes.length === 0 ? (
-                    <div className="w-full rounded-xl border border-dashed border-rose-200 bg-neutral-50/70 p-4 text-center text-xs text-zinc-950/60 font-sans">
+                    <div className="w-full rounded-xl border border-dashed border-rose-200 bg-neutral-50/70 p-3 text-center text-xs text-zinc-500 font-sans">
                       No special instructions / notes added for this {formName.toLowerCase()}.
                     </div>
                   ) : (
-                    notes.map((note, index) => (
-                      <div className="self-stretch inline-flex justify-start items-end gap-3" key={index}>
-                        <div className="flex-1 inline-flex flex-col justify-start items-start gap-[3px]">
-                          <span className="text-gray-600 text-sm font-normal font-sans">
-                            Notes #{index + 1}
-                          </span>
-                          <input
-                            className="self-stretch h-9 px-3 py-2 bg-neutral-50 rounded-[100px] outline outline-1 outline-offset-[-1px] outline-rose-600 text-sm text-gray-600 focus:outline-rose-600 focus:ring-1 focus:ring-rose-200"
-                            value={note}
-                            placeholder="Add a note"
-                            onChange={(event) =>
+                    <div className="flex flex-col gap-3">
+                      {notes.map((note, index) => (
+                        <div className="flex items-end gap-2" key={index}>
+                          <div className="flex-1">
+                            <Input
+                              label={`Notes #${index + 1}`}
+                              value={note}
+                              placeholder="Add a note"
+                              onChange={(event) =>
+                                setNotes((current) =>
+                                  current.map((value, noteIndex) =>
+                                    noteIndex === index ? event.target.value : value,
+                                  ),
+                                )
+                              }
+                            />
+                          </div>
+                          <IconButton
+                            size="sm"
+                            variant="danger"
+                            icon="trash"
+                            label={`Remove note ${index + 1}`}
+                            onClick={() =>
                               setNotes((current) =>
-                                current.map((value, noteIndex) =>
-                                  noteIndex === index ? event.target.value : value,
-                                ),
+                                current.filter((_, noteIndex) => noteIndex !== index),
                               )
                             }
                           />
                         </div>
-                        <IconButton
-                          size="sm"
-                          variant="danger"
-                          icon="trash"
-                          label={`Remove note ${index + 1}`}
-                          onClick={() =>
-                            setNotes((current) =>
-                              current.filter((_, noteIndex) => noteIndex !== index),
-                            )
-                          }
-                        />
-                      </div>
-                    ))
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
@@ -1580,11 +1682,11 @@ export default function RequestFormPage({
         >
           <aside
             aria-label={`${formName} details`}
-            className={`relative z-10 flex h-full w-full max-w-[850px] flex-col justify-between overflow-hidden border-l border-gray-200 bg-white p-6 shadow-xl ${isClosingDetails ? "animate-slide-out-right" : "animate-slide-in-right"
+            className={`relative z-10 flex h-full w-full max-w-[580px] flex-col justify-between overflow-hidden border-l border-gray-200 bg-white p-6 shadow-xl ${isClosingDetails ? "animate-slide-out-right" : "animate-slide-in-right"
               }`}
           >
-            <div className="flex min-h-0 flex-col gap-6 overflow-y-auto pr-1">
-              <div className="flex shrink-0 items-start justify-between gap-3">
+            <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pr-1">
+              <header className="flex shrink-0 items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <IconButton
                     label="Close details"
@@ -1597,16 +1699,16 @@ export default function RequestFormPage({
                 <Badge variant={statusVariant(selected.item.status)} showDot>
                   {statusLabel(selected.item.status)}
                 </Badge>
-              </div>
+              </header>
 
-              <div className="rounded-xl bg-neutral-50 px-3 py-2 text-sm text-gray-600">
-                Request Form #:{" "}
+              <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                NO.:{" "}
                 <span className="font-medium text-gray-900">
-                  {selected.item.request_form_number}
+                  {selected.item.quotation_code ?? "-"}
                 </span>
                 {selected.item.training_id && (
                   <>
-                    <span className="mx-2 text-zinc-400">·</span> Training ID:{" "}
+                    <span className="mx-2 text-zinc-300">·</span> Training ID:{" "}
                     <span className="font-medium text-gray-900">{selected.item.training_id}</span>
                   </>
                 )}
@@ -1618,10 +1720,11 @@ export default function RequestFormPage({
                 </p>
               )}
 
-              <div className="grid gap-6 lg:grid-cols-2">
-                {/* Left: Quotation Preview or Manual Account Info */}
-                <section className="space-y-4 rounded-3xl border border-gray-200 p-4">
-                  <h3 className="text-base font-medium text-gray-600">
+              {/* Vertical Stack: Quotation Details on top, Form Details on the bottom */}
+              <div className="flex flex-col gap-6">
+                {/* Top: Quotation Preview or Without Quotation */}
+                <section className="space-y-3">
+                  <h3 className="text-base font-normal text-zinc-950/60">
                     {selected.item.quotation_id ? "Quotation Preview" : "Without Quotation"}
                   </h3>
                   {selected.item.quotation_id ? (
@@ -1659,53 +1762,67 @@ export default function RequestFormPage({
                       )}
                     />
                   ) : (
-                    <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-4 text-sm">
-                      <div className="flex justify-between gap-3">
+                    <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-4 text-sm outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                      <div className="flex justify-between items-start gap-3">
                         <span className="text-zinc-950/60">Account</span>
-                        <span className="font-medium text-gray-600">{selected.item.account_name}</span>
+                        <span className="font-medium text-gray-700">{selected.item.account_name}</span>
                       </div>
-                      <div className="flex justify-between gap-3">
-                        <span className="text-zinc-950/60">Company Address</span>
-                        <span className="font-medium text-gray-600 text-right break-words max-w-[60%]">{selected.item.account_address || "-"}</span>
+                      <div className="flex justify-between items-start gap-3">
+                        <span className="flex items-center gap-1.5 text-zinc-950/60 shrink-0">
+                          <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>Company Address</span>
+                        </span>
+                        <span className="font-medium text-gray-700 text-right break-words max-w-[60%]">{selected.item.account_address || "-"}</span>
                       </div>
-                      <div className="flex justify-between gap-3">
+                      <div className="flex justify-between items-center gap-3">
                         <span className="flex items-center gap-1.5 text-zinc-950/60">
-                          <LordIcon src="telephone" size={15} colors="primary:#09090b,secondary:#09090b" />
+                          <LordIcon src="telephone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
                           <span>Fax Number</span>
                         </span>
-                        <span className="font-medium text-gray-600">{selected.item.account_fax_number || "-"}</span>
+                        <span className="font-medium text-gray-700">{selected.item.account_fax_number || "-"}</span>
                       </div>
-                      <div className="flex justify-between gap-3">
-                        <span className="text-zinc-950/60">PIC</span>
-                        <span className="font-medium text-gray-600">{selected.item.pic_name}</span>
+                      <div className="h-px w-full bg-zinc-950/10" />
+                      <div className="flex justify-between items-center gap-3">
+                        <span className="flex items-center gap-1.5 text-zinc-950/60">
+                          <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>PIC</span>
+                        </span>
+                        <span className="font-medium text-gray-700">{selected.item.pic_name}</span>
                       </div>
-                      <div className="flex justify-between gap-3">
-                        <span className="text-zinc-950/60">PIC Email</span>
-                        <span className="font-medium text-gray-600">
+                      <div className="flex justify-between items-center gap-3">
+                        <span className="flex items-center gap-1.5 text-zinc-950/60">
+                          <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>PIC Email</span>
+                        </span>
+                        <span className="font-medium text-gray-700">
                           {selected.item.pic_email ?? "-"}
                         </span>
                       </div>
-                      <div className="flex justify-between gap-3">
+                      <div className="flex justify-between items-center gap-3">
                         <span className="flex items-center gap-1.5 text-zinc-950/60">
-                          <LordIcon src="smartphone" size={15} colors="primary:#09090b,secondary:#09090b" />
+                          <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
                           <span>PIC Number</span>
                         </span>
-                        <span className="font-medium text-gray-600">{selected.item.pic_phone_number || "-"}</span>
+                        <span className="font-medium text-gray-700">{selected.item.pic_phone_number || "-"}</span>
                       </div>
-                      <div className="flex justify-between gap-3">
+                      <div className="h-px w-full bg-zinc-950/10" />
+                      <div className="flex justify-between items-center gap-3">
                         <span className="flex items-center gap-1.5 text-zinc-950/60">
-                          <LordIcon src="figures" size={15} colors="primary:#09090b,secondary:#09090b" />
+                          <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
                           <span>Class Category</span>
                         </span>
-                        <span className="font-medium text-gray-600">
+                        <span className="font-medium text-gray-700">
                           {selected.courses
                             .map((c) => deliveryTypeLabel(String(c.delivery_type)))
                             .join(", ") || "-"}
                         </span>
                       </div>
-                      <div className="flex justify-between gap-3">
-                        <span className="text-zinc-950/60">Amount Student</span>
-                        <span className="font-medium text-gray-600">
+                      <div className="flex justify-between items-center gap-3">
+                        <span className="flex items-center gap-1.5 text-zinc-950/60">
+                          <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>Amount Student</span>
+                        </span>
+                        <span className="font-medium text-gray-700">
                           {selected.courses.reduce(
                             (sum, c) => sum + Number(c.amount_student ?? 0),
                             0
@@ -1716,152 +1833,185 @@ export default function RequestFormPage({
                   )}
                 </section>
 
-                {/* Right: Form Details */}
-                <section className="space-y-5 rounded-3xl border border-gray-200 bg-white p-4">
-                  <h3 className="text-base font-medium text-gray-600">{formName}</h3>
-                  <div className="text-sm text-gray-600">
-                    Training Title:{" "}
-                    <span className="font-medium text-gray-900">
-                      {selected.item.training_title || "-"}
-                    </span>
-                  </div>
-
-                  {/* Attachments */}
-                  <div className="space-y-2">
-                    <h4 className="text-sm text-gray-600">
-                      {mode === "REGISTRATION" ? "Registration Attachment" : "RF Attachment"}
-                    </h4>
-                    {selected.attachments.length ? (
-                      selected.attachments.map((a) => (
-                        <a
-                          className="flex items-center justify-between gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 hover:bg-rose-50/50 transition-colors"
-                          href={a.download_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          key={a.id}
-                        >
-                          <span className="truncate font-medium text-gray-600">
-                            {a.file_name}
-                            <small className="block font-medium text-rose-600">
-                              {(a.file_size / 1024 / 1024).toFixed(1)} MB
-                            </small>
-                          </span>
-                          <span className="rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 px-3 py-1 text-white text-xs">
-                            Download
-                          </span>
-                        </a>
-                      ))
-                    ) : (
-                      <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-950/60">
-                        No attachment uploaded
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Course Details */}
-                  <div className="space-y-3">
-                    <h4 className="text-base font-medium text-gray-600">Detail Course</h4>
-                    {selected.courses.map((course) => (
-                      <div
-                        className="space-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3"
-                        key={String(course.id)}
-                      >
-                        <div className="flex justify-between gap-3">
-                          <div>
-                            <p className="font-medium text-gray-600">
-                              {String(course.course_name)}
-                            </p>
-                            <p className="text-sm font-medium text-rose-600">
-                              {String(course.language)} · {String(course.amount_student)} students
-                            </p>
-                          </div>
-                          <span className="text-right text-xs font-medium text-zinc-950/60">
-                            {formatSessionDates(
-                              (course.sessions as Array<Record<string, string>>).map((session) =>
-                                String(session.date).slice(0, 10)
-                              )
-                            )}
-                          </span>
-                        </div>
-                        <p className="text-xs text-zinc-950/60">
-                          {deliveryTypeLabel(String(course.delivery_type))}
-                          {mode === "REQUEST" && ` · ${String(course.service_type)}`}
-                        </p>
-                        {course.location_type === "CLIENT" ? (
-                          <p className="text-xs text-zinc-950/60">
-                            Location:{" "}
-                            {[course.location_name, course.location_address]
-                              .filter(Boolean)
-                              .join(" · ") || "-"}
-                          </p>
-                        ) : course.location_type === "ONLINE" ? (
-                          <p className="text-xs text-zinc-950/60">Location: Online</p>
-                        ) : (
-                          <p className="text-xs text-zinc-950/60">
-                            Location: Internal Training Room
-                          </p>
-                        )}
-                        {Boolean(course.room_rental) && (
-                          <p className="text-xs text-zinc-950/60">
-                            Room Rental: {String(course.room_pc ?? "")} PC
-                          </p>
-                        )}
+                {/* Bottom: Form Details */}
+                <section className="space-y-5">
+                  <h3 className="text-base font-normal text-zinc-950/60">{formName}</h3>
+                  <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                    <div className="flex items-center gap-2">
+                      <LordIcon src="file-text" size={18} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                      <div className="text-sm text-gray-600">
+                        Training Title:{" "}
+                        <span className="font-medium text-gray-900">
+                          {selected.item.training_title || "-"}
+                        </span>
                       </div>
-                    ))}
-                  </div>
+                    </div>
 
-                  {/* Special Instructions */}
-                  <div className="space-y-2">
-                    <h4 className="text-base font-medium text-gray-600">Special Instructions</h4>
-                    {(() => {
-                      const allInstructions = [
-                        ...new Set(
-                          selected.courses
-                            .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
-                            .filter(Boolean)
-                        ),
-                      ];
-                      if (allInstructions.length === 0) {
+                    {/* Attachments */}
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium text-gray-700">
+                        {mode === "REGISTRATION" ? "Registration Attachment" : "RF Attachment"}
+                      </h4>
+                      {selected.attachments.length ? (
+                        selected.attachments.map((a) => (
+                          <a
+                            className="flex items-center justify-between gap-3 rounded-xl border border-rose-100 bg-white p-3 hover:bg-rose-50/50 transition-colors shadow-2xs"
+                            href={a.download_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            key={a.id}
+                          >
+                            <span className="truncate font-medium text-gray-700 text-sm">
+                              {a.file_name}
+                              <small className="block font-medium text-rose-600">
+                                {(a.file_size / 1024 / 1024).toFixed(1)} MB
+                              </small>
+                            </span>
+                            <span className="rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 px-3 py-1 text-white text-xs font-medium shrink-0">
+                              Download
+                            </span>
+                          </a>
+                        ))
+                      ) : (
+                        <p className="rounded-xl border border-rose-100 bg-white p-3 text-xs text-zinc-500">
+                          No attachment uploaded
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Course Details */}
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-medium text-gray-700">Detail Course</h4>
+                      {selected.courses.map((course) => (
+                        <div
+                          className="space-y-2.5 rounded-xl border border-rose-100 bg-white p-3.5 shadow-2xs"
+                          key={String(course.id)}
+                        >
+                          <div className="flex justify-between items-start gap-3">
+                            <div>
+                              <p className="font-medium text-gray-800 text-sm">
+                                {String(course.course_name)}
+                              </p>
+                              <p className="text-xs font-medium text-rose-600 mt-0.5">
+                                {String(course.language)} · {String(course.amount_student)} students
+                              </p>
+                            </div>
+                            <span className="text-right text-xs font-medium text-zinc-500 shrink-0">
+                              {formatSessionDates(
+                                (course.sessions as Array<Record<string, string>>).map((session) =>
+                                  String(session.date).slice(0, 10)
+                                )
+                              )}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                            <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                            <span>
+                              {deliveryTypeLabel(String(course.delivery_type))}
+                              {mode === "REQUEST" && ` · ${String(course.service_type)}`}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                            <LordIcon
+                              src={course.location_type === "ONLINE" ? "desktop-alt" : "building"}
+                              size={17}
+                              colors="primary:#de1641,secondary:#de1641"
+                              className="shrink-0"
+                            />
+                            <span>
+                              {course.location_type === "CLIENT"
+                                ? `Location: ${[course.location_name, course.location_address].filter(Boolean).join(" · ") || "-"}`
+                                : course.location_type === "ONLINE"
+                                  ? "Location: Online"
+                                  : "Location: Internal Training Room"}
+                            </span>
+                          </div>
+
+                          {Boolean(course.room_rental) && (
+                            <div className="flex items-center gap-2 text-sm font-medium text-gray-600">
+                              <LordIcon src="room" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <span>Room Rental: {String(course.room_pc ?? "")} PC</span>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Special Instructions */}
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium text-gray-700">Special Instructions</h4>
+                      {(() => {
+                        const allInstructions = [
+                          ...new Set(
+                            selected.courses
+                              .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
+                              .filter(Boolean)
+                          ),
+                        ];
+                        if (allInstructions.length === 0) {
+                          return (
+                            <div className="w-full rounded-xl border border-dashed border-rose-200 bg-white p-3 text-center text-xs text-zinc-500 font-sans">
+                              No special instructions / notes added for this {formName.toLowerCase()}.
+                            </div>
+                          );
+                        }
                         return (
-                          <div className="w-full rounded-xl border border-dashed border-rose-200 bg-neutral-50/70 p-4 text-center text-xs text-zinc-950/60 font-sans">
-                            No special instructions / notes added for this {formName.toLowerCase()}.
+                          <div className="rounded-xl border border-rose-100 bg-white p-3">
+                            <ul className="space-y-1.5">
+                              {allInstructions.map((instruction, idx) => (
+                                <li key={idx} className="flex items-start gap-2 text-sm text-gray-700">
+                                  <span className="text-rose-600 font-bold select-none">•</span>
+                                  <span>{instruction}</span>
+                                </li>
+                              ))}
+                            </ul>
                           </div>
                         );
-                      }
-                      return (
-                        <div className="whitespace-pre-line rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-950/60">
-                          {allInstructions.join("\n")}
-                        </div>
-                      );
-                    })()}
+                      })()}
+                    </div>
                   </div>
                 </section>
               </div>
             </div>
 
-            <div className="mt-6 flex justify-between border-t border-zinc-950/20 pt-5">
+            <div className="mt-6 flex items-center gap-3 border-t border-zinc-950/10 pt-5">
               {selected.item.status === "DRAFT" ? (
-                <Button
-                  variant="danger"
-                  leftIcon="trash"
-                  disabled={busy}
-                  onClick={() => setDeletingDraft(selected)}
-                >
-                  Delete Draft
-                </Button>
+                <>
+                  <Button
+                    variant="danger"
+                    leftIcon="trash"
+                    className="flex-1"
+                    disabled={busy}
+                    onClick={() => setDeletingDraft(selected)}
+                  >
+                    Delete Draft
+                  </Button>
+                  <Button className="flex-1" onClick={handleCloseDetails}>
+                    Close
+                  </Button>
+                </>
               ) : selected.item.status === "WAITING" ? (
-                <Button
-                  variant="ghost"
-                  className="border border-rose-600 text-rose-600 hover:bg-rose-50"
-                  disabled={busy}
-                  onClick={() => setWithdrawConfirmationOpen(true)}
-                >
-                  Withdraw to Draft
-                </Button>
+                <>
+                  <Button
+                    variant="ghost"
+                    leftIcon="pencil-line"
+                    className="flex-1 border border-rose-600 text-rose-600 hover:bg-rose-50"
+                    disabled={busy}
+                    onClick={() => setWithdrawConfirmationOpen(true)}
+                  >
+                    Withdraw to Draft
+                  </Button>
+                  <Button className="flex-1" onClick={handleCloseDetails}>
+                    Close
+                  </Button>
+                </>
               ) : (
-                <span />
+                <Button className="w-full" onClick={handleCloseDetails}>
+                  Close
+                </Button>
               )}
-              <Button onClick={handleCloseDetails}>Close</Button>
             </div>
           </aside>
         </div>
@@ -1875,7 +2025,7 @@ export default function RequestFormPage({
       />
       <DeleteConfirmationModal
         open={Boolean(deletingDraft)}
-        itemName={deletingDraft?.item.request_form_number ?? ""}
+        itemName={deletingDraft?.item.quotation_code || deletingDraft?.item.request_form_number || ""}
         description={`This ${formName} draft will be permanently deleted.`}
         onClose={() => setDeletingDraft(null)}
         onConfirm={() => void deleteDraft()}

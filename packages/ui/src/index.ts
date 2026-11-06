@@ -27,3 +27,4 @@ export * from "./dropdown";
 export * from "./dropdown-select";
 export * from "./number-input";
 export * from "./tabs";
+export * from "./time-picker";

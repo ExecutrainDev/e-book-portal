@@ -1,5 +1,5 @@
-import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { asyncHandler } from "../../utils/async-handler";
+import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
 import { Router } from "express";
@@ -149,7 +149,7 @@ picManagementRouter.post(
   "/",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.CREATE),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
     const { name, email, accountId, phoneNumber, phone_number } = req.body ?? {};
     if (
       typeof name !== "string" ||
@@ -276,7 +276,7 @@ picManagementRouter.put(
   "/:id",
   authorizeActiveRole(ROLES.SALES),
   authorizeCapability("PIC", ACCESS_ACTIONS.EDIT),
-  asyncHandler(async (req, res) => {
+  authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
     const { name, status, accountId, phoneNumber, phone_number } = req.body ?? {};
     if (accountId !== undefined)
       return res.status(400).json({ message: "A PIC cannot be moved to another Account" });
