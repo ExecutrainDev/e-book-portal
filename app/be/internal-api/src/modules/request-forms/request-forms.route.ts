@@ -26,7 +26,6 @@ import {
   RequestFormSession,
   Room,
   RoomReservation,
-  SalesAccountAssignment,
   SessionTrainerAssignment,
   StudentMasterProfile,
   Training,
@@ -325,19 +324,10 @@ async function deriveTrainingTitle(courses: CourseInput[]) {
 async function validateAccountAndPic(
   accountId: string,
   picId: string,
-  salesSubject: string,
   actor: ActiveRoleAuthContext
 ) {
   const account = await Account.findOne({
     where: { id: accountId, status: "ACTIVE", account_type: "CORPORATE" },
-    include: [
-      {
-        model: SalesAccountAssignment,
-        as: "salesAssignments",
-        where: { sales_subject: salesSubject, ended_at: null },
-        required: true,
-      },
-    ],
   });
   const pic = await studentPicClient.get(actor, picId);
   if (
@@ -350,7 +340,7 @@ async function validateAccountAndPic(
   )
     throw new AppError(
       400,
-      "Choose an active Account assigned to you and an active PIC belonging to that Account"
+      "Choose an active Account and an active PIC belonging to that Account"
     );
 }
 
@@ -372,19 +362,11 @@ async function approvedQuotation(
         as: "account",
         where: { status: "ACTIVE", account_type: "CORPORATE" },
         required: true,
-        include: [
-          {
-            model: SalesAccountAssignment,
-            as: "salesAssignments",
-            where: { sales_subject: salesSubject, ended_at: null },
-            required: true,
-          },
-        ],
       },
     ],
   });
   if (!quote)
-    throw new AppError(400, "Only an active Approved Quotation assigned to you can be selected");
+    throw new AppError(400, "Only your own active Approved Quotation can be selected");
   const pic = quote.pic_profile_id
     ? await studentPicClient.get(actor, quote.pic_profile_id).catch(() => null)
     : null;
@@ -878,15 +860,6 @@ requestFormsRouter.get(
         Account.findAll({
           where: { status: "ACTIVE", account_type: "CORPORATE" },
           attributes: ["id", "account_code", "name"],
-          include: [
-            {
-              model: SalesAccountAssignment,
-              as: "salesAssignments",
-              attributes: [],
-              where: { sales_subject: req.auth!.userId, ended_at: null },
-              required: true,
-            },
-          ],
           order: [["name", "ASC"]],
           raw: true,
         }),
@@ -905,15 +878,6 @@ requestFormsRouter.get(
               where: { status: "ACTIVE", account_type: "CORPORATE" },
               attributes: ["name"],
               required: true,
-              include: [
-                {
-                  model: SalesAccountAssignment,
-                  as: "salesAssignments",
-                  attributes: [],
-                  where: { sales_subject: req.auth!.userId, ended_at: null },
-                  required: true,
-                },
-              ],
             },
           ],
           order: [["updated_at", "DESC"]],
@@ -963,15 +927,6 @@ requestFormsRouter.get(
     async (auth, req, res) => {
       const account = await Account.findOne({
         where: { id: req.params.accountId, status: "ACTIVE" },
-        include: [
-          {
-            model: SalesAccountAssignment,
-            as: "salesAssignments",
-            attributes: [],
-            where: { sales_subject: req.auth!.userId, ended_at: null },
-            required: true,
-          },
-        ],
       });
       if (!account) throw new AppError(404, "Account not found");
       const items = (
@@ -1220,7 +1175,7 @@ requestFormsRouter.post(
             "Request Form Courses must come from the selected Approved Quotation"
           );
       } else {
-        await validateAccountAndPic(accountId, picId, req.auth!.userId, req.auth!);
+        await validateAccountAndPic(accountId, picId, req.auth!);
         const allowed =
           input.formType === "REGISTRATION"
             ? ["PUBLIC", "ONLINE_PUBLIC"]
@@ -1330,7 +1285,7 @@ requestFormsRouter.put(
           };
         });
       } else {
-        await validateAccountAndPic(accountId, picId, req.auth!.userId, req.auth!);
+        await validateAccountAndPic(accountId, picId, req.auth!);
         const allowed =
           input.formType === "REGISTRATION"
             ? ["PUBLIC", "ONLINE_PUBLIC"]

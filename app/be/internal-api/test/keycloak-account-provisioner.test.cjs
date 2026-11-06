@@ -1,6 +1,14 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
+process.env.NODE_ENV = "test";
+process.env.GATEWAY_SHARED_SECRET ??= "gateway-test-secret";
+process.env.SERVICE_SHARED_SECRET ??= "service-test-secret";
+process.env.DB_HOST ??= "127.0.0.1";
+process.env.DB_NAME ??= "mis-test";
+process.env.DB_USER ??= "test";
+process.env.DB_PASSWORD ??= "test";
+
 const { KeycloakAccountProvisioner, KeycloakProvisioningError } = require("../dist/modules/accounts/keycloak-account-provisioner.js");
 
 function mockResponse(status, body = undefined, headers = undefined) {
@@ -19,7 +27,7 @@ test("MIS provisioning creates a Keycloak account, assigns one known business ro
   };
   const provisioner = new KeycloakAccountProvisioner({ baseUrl: "http://keycloak:8080", realm: "mis-student-portal", clientId: "mis-account-provisioner", clientSecret: "secret" }, fetchImpl);
 
-  const created = await provisioner.createAccount({ username: "student1", email: "student1@example.test", role: "student" });
+  const created = await provisioner.createAccount({ username: "student1", email: "student1@example.test", role: "student", source: "AUTOMATIC" });
   assert.deepEqual(created, { userId: "user-123", username: "student1", email: "student1@example.test", role: "student", enabled: true, source: "AUTOMATIC" });
   const createPayload = JSON.parse(calls.find((call) => call.options.method === "POST" && call.url.endsWith("/users")).options.body);
   assert.deepEqual(createPayload.attributes, { mis_account_source: ["AUTOMATIC"] });
@@ -31,7 +39,15 @@ test("MIS provisioning creates a Keycloak account, assigns one known business ro
 test("unknown role is rejected before any Keycloak call", async () => {
   let callCount = 0;
   const provisioner = new KeycloakAccountProvisioner({ baseUrl: "http://keycloak:8080", realm: "mis-student-portal", clientId: "client", clientSecret: "secret" }, async () => { callCount++; throw new Error("unexpected"); });
-  await assert.rejects(provisioner.createAccount({ username: "bad", role: "master_admin" }), (error) => error instanceof KeycloakProvisioningError && error.statusCode === 400);
+  await assert.rejects(provisioner.createAccount({ username: "bad", role: "master_admin", source: "MANUAL" }), (error) => error instanceof KeycloakProvisioningError && error.statusCode === 400);
+  assert.equal(callCount, 0);
+});
+
+test("missing or unknown account source is rejected before any Keycloak call", async () => {
+  let callCount = 0;
+  const provisioner = new KeycloakAccountProvisioner({ baseUrl: "http://keycloak:8080", realm: "mis-student-portal", clientId: "client", clientSecret: "secret" }, async () => { callCount++; throw new Error("unexpected"); });
+  await assert.rejects(provisioner.createAccount({ username: "bad", role: "student" }), (error) => error instanceof KeycloakProvisioningError && error.statusCode === 400);
+  await assert.rejects(provisioner.createAccount({ username: "bad", role: "student", source: "UNKNOWN" }), (error) => error instanceof KeycloakProvisioningError && error.statusCode === 400);
   assert.equal(callCount, 0);
 });
 
@@ -47,14 +63,14 @@ test("failed Keycloak role assignment compensates by deleting the newly created 
     throw new Error(`Unexpected Keycloak call: ${url}`);
   };
   const provisioner = new KeycloakAccountProvisioner({ baseUrl: "http://keycloak:8080", realm: "mis-student-portal", clientId: "client", clientSecret: "secret" }, fetchImpl);
-  await assert.rejects(provisioner.createAccount({ username: "trainer1", role: "trainer" }), KeycloakProvisioningError);
+  await assert.rejects(provisioner.createAccount({ username: "trainer1", role: "trainer", source: "AUTOMATIC" }), KeycloakProvisioningError);
   assert.equal(calls.at(-1).options.method, "DELETE");
 });
 
 test("missing server-side service secret fails closed", async () => {
   let callCount = 0;
   const provisioner = new KeycloakAccountProvisioner({ baseUrl: "http://keycloak:8080", realm: "mis-student-portal", clientId: "client" }, async () => { callCount++; throw new Error("unexpected"); });
-  await assert.rejects(provisioner.createAccount({ username: "student", role: "student" }), (error) => error instanceof KeycloakProvisioningError && error.statusCode === 503);
+  await assert.rejects(provisioner.createAccount({ username: "student", role: "student", source: "AUTOMATIC" }), (error) => error instanceof KeycloakProvisioningError && error.statusCode === 503);
   assert.equal(callCount, 0);
 });
 

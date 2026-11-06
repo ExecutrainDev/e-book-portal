@@ -3,9 +3,9 @@ import { asyncHandler } from "../../utils/async-handler";
 import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
 import { Router } from "express";
-import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
+import { ACCESS_ACTIONS, ACCOUNT_SOURCES, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
-import { Account, Industry, Participant, SalesAccountAssignment, Training } from "../../database/models";
+import { Account, Industry, Participant, Quotation, RequestForm, Training } from "../../database/models";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { appendAuditTrail, appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
@@ -40,14 +40,11 @@ const publicProfile = (profile: PicRecord, account?: Record<string, unknown>) =>
   account_status: account?.status ?? null,
 });
 
-async function isSalesAccount(accountId: string, salesSubject: string, requireActive = false) {
+async function loadAccountForPic(accountId: string, requireActive = false) {
   const account = await Account.findOne({
     attributes: ["id", "name", "status", "industry_id"],
     where: { id: accountId, ...(requireActive ? { status: "ACTIVE" } : {}) },
-    include: [
-      { model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: salesSubject, ended_at: null }, required: true },
-      { model: Industry, as: "industry", attributes: ["name"], required: false },
-    ],
+    include: [{ model: Industry, as: "industry", attributes: ["name"], required: false }],
   });
   if (!account) return null;
   const plain = account.get({ plain: true }) as Record<string, unknown> & { industry?: { name: string } | null };
@@ -58,7 +55,7 @@ async function loadPic(profileId: string, actor: NonNullable<Parameters<typeof s
   const profile = await studentPicClient.get(actor, profileId);
   const activeAssignment = profile?.assignments.find((assignment) => !assignment.ended_at);
   if (!profile || !activeAssignment) return null;
-  const account = await isSalesAccount(activeAssignment.account_id, actor.userId);
+  const account = await loadAccountForPic(activeAssignment.account_id);
   if (!account) return null;
   return {
     ...profile,
@@ -91,10 +88,7 @@ picManagementRouter.get(
   authorizedBusinessHandler({ resourceGroup: "PIC", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
     const accounts = await Account.findAll({
       attributes: ["id", "account_code", "name", "status"],
-      include: [
-        { model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true },
-        { model: Industry, as: "industry", attributes: ["name"], required: false },
-      ],
+      include: [{ model: Industry, as: "industry", attributes: ["name"], required: false }],
       order: [["name", "ASC"]],
     });
     const items = accounts.map((account) => {
@@ -123,22 +117,20 @@ picManagementRouter.get(
     if (!["ALL", "PENDING", "ACTIVE", "INACTIVE"].includes(String(status)))
       return res.status(400).json({ message: "Invalid status filter" });
     const accounts = await Account.findAll({
-      attributes: ["id", "name", "status", "industry_id"], include: [
-        { model: SalesAccountAssignment, as: "salesAssignments", attributes: [], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true },
-        { model: Industry, as: "industry", attributes: ["name"], required: false },
-      ]
+      attributes: ["id", "name", "status", "industry_id"],
+      include: [{ model: Industry, as: "industry", attributes: ["name"], required: false }],
     });
-    const ownedAccounts = accounts.map((model) => {
+    const availableAccounts = accounts.map((model) => {
       const row = model.get({ plain: true }) as Record<string, unknown> & { industry?: { name: string } | null };
       return { id: String(row.id), name: String(row.name), status: String(row.status), industry_name: row.industry?.name ?? null };
     }).filter((account) => !accountId || account.id === accountId);
-    if (accountId && !ownedAccounts.length) return res.status(404).json({ message: "Account not found" });
-    const profiles = ownedAccounts.length ? await studentPicClient.list(req.auth!, { accountIds: ownedAccounts.map((account) => account.id), status: String(status), search: typeof search === "string" ? search : undefined }) : { items: [] };
-    const byAccount = new Map(ownedAccounts.map((account) => [account.id, account]));
+    if (accountId && !availableAccounts.length) return res.status(404).json({ message: "Account not found" });
+    const profiles = availableAccounts.length ? await studentPicClient.list(req.auth!, { accountId: typeof accountId === "string" ? accountId : undefined, status: String(status), search: typeof search === "string" ? search : undefined }) : { items: [] };
+    const byAccount = new Map(availableAccounts.map((account) => [account.id, account]));
     const allRows = profiles.items.flatMap((profile) => profile.assignments.filter((assignment) => !assignment.ended_at).map((assignment) => {
       const account = byAccount.get(assignment.account_id);
-      return { id: profile.id, name: profile.name, email: profile.email, status: profile.status, activation_expires_at: profile.activation_expires_at, account_id: account?.id ?? null, account_name: account?.name ?? null, account_status: account?.status ?? null, industry_name: account?.industry_name ?? null, keycloak_subject: profile.keycloak_subject };
-    }));
+      return account ? { id: profile.id, name: profile.name, email: profile.email, status: profile.status, activation_expires_at: profile.activation_expires_at, account_id: account.id, account_name: account.name, account_status: account.status, industry_name: account.industry_name ?? null, keycloak_subject: profile.keycloak_subject } : null;
+    })).filter((row): row is NonNullable<typeof row> => row !== null);
     const pending = profiles.items.filter((profile) => profile.status === "PENDING");
     await activateCompletedProfiles(pending, req.auth!);
     for (const row of allRows) {
@@ -172,9 +164,9 @@ picManagementRouter.post(
     }
     const resolvedPhone = typeof phoneNumber === "string" ? phoneNumber.trim() : typeof phone_number === "string" ? phone_number.trim() : null;
     const normalizedEmail = email.trim().toLowerCase();
-    const account = await isSalesAccount(accountId, req.auth!.userId, true);
+    const account = await loadAccountForPic(accountId, true);
     if (!account)
-      return res.status(400).json({ message: "Choose an active Account assigned to you" });
+      return res.status(400).json({ message: "Choose an active Account" });
     if ((await keycloakAccountProvisioner.findUsersByEmail(normalizedEmail)).length)
       return res.status(409).json({ message: "An account with this email address already exists" });
     const { firstName, lastName } = nameParts(name);
@@ -187,6 +179,7 @@ picManagementRouter.post(
         firstName,
         lastName,
         role: ROLES.PIC,
+        source: ACCOUNT_SOURCES.AUTOMATIC,
       });
       identity = { userId: created.userId };
       await keycloakAccountProvisioner.updateIdentity(created.userId, {
@@ -417,6 +410,13 @@ picManagementRouter.delete(
     if (!item) return res.status(404).json({ message: "PIC not found" });
     const profile = await studentPicClient.get(req.auth!, req.params.id);
     if (!profile) return res.status(404).json({ message: "PIC not found" });
+    const [quotationCount, requestFormCount] = await Promise.all([
+      Quotation.count({ where: { pic_profile_id: profile.id } }),
+      RequestForm.count({ where: { pic_profile_id: profile.id } }),
+    ]);
+    if (quotationCount || requestFormCount) {
+      return res.status(409).json({ message: "This PIC cannot be deleted while Quotation, Request Form, or Registration Form documents reference it." });
+    }
     const businessRoles = await keycloakAccountProvisioner.getBusinessRoles(
       profile.keycloak_subject
     );

@@ -117,10 +117,14 @@ test("MIS account provisioning does not duplicate identity/access events in busi
   const oldProvision = keycloakAccountProvisioner.createAccount;
   const oldAudit = AuditTrail.create;
   let audit;
-  keycloakAccountProvisioner.createAccount = async (input) => ({
-    userId: "kc-user-1", username: input.username, email: input.email,
-    role: input.role, enabled: true, source: "AUTOMATIC",
-  });
+  let provisionedSource;
+  keycloakAccountProvisioner.createAccount = async (input) => {
+    provisionedSource = input.source;
+    return {
+      userId: "kc-user-1", username: input.username, email: input.email,
+      role: input.role, enabled: true, source: input.source,
+    };
+  };
   AuditTrail.create = async (values) => { audit = values; return values; };
   try {
     await withAccountApp(async (baseUrl) => {
@@ -137,10 +141,11 @@ test("MIS account provisioning does not duplicate identity/access events in busi
       assert.equal(response.status, 201);
       const body = await response.json();
       assert.equal(body.account.userId, "kc-user-1");
-      assert.equal(body.account.source, "AUTOMATIC");
+      assert.equal(body.account.source, "MANUAL");
       assert.equal("password" in body.account, false);
     });
     assert.equal(audit, undefined);
+    assert.equal(provisionedSource, "MANUAL");
   } finally {
     keycloakAccountProvisioner.createAccount = oldProvision;
     AuditTrail.create = oldAudit;

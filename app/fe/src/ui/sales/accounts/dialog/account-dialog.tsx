@@ -8,8 +8,6 @@ import { Input } from "@mis/ui/input";
 import { Modal } from "@mis/ui/modal";
 
 export type AccountOption = { id: string; industry_code: string; name: string; status: "ACTIVE" | "INACTIVE" };
-export type SalesOption = { subject: string; name: string; email: string | null };
-export type AccountTrainingConflict = { id: string; name: string; status: "SCHEDULED" | "ONGOING"; request_form_number: string };
 export type AccountValue = {
   id: string;
   account_code: string;
@@ -19,20 +17,17 @@ export type AccountValue = {
   address?: string | null;
   fax_number?: string | null;
   status: "ACTIVE" | "INACTIVE";
-  sales_subject: string;
-  active_trainings?: AccountTrainingConflict[];
 };
 
-export function AccountDialog({ value, industries, salesUsers, currentSubject, busy, error, onClose, onSubmit }: {
-  value: AccountValue | null; industries: AccountOption[]; salesUsers: SalesOption[]; currentSubject: string;
-  busy: boolean; error?: string | null; onClose: () => void; onSubmit: (payload: { name: string; industryId: string; address?: string | null; fax_number?: string | null; status: "ACTIVE" | "INACTIVE"; salesSubject?: string }) => void;
+export function AccountDialog({ value, industries, busy, error, onClose, onSubmit }: {
+  value: AccountValue | null; industries: AccountOption[];
+  busy: boolean; error?: string | null; onClose: () => void; onSubmit: (payload: { name: string; industryId: string; address?: string | null; fax_number?: string | null; status: "ACTIVE" | "INACTIVE" }) => void;
 }) {
   const [name, setName] = useState(value?.name ?? "");
   const [industryId, setIndustryId] = useState(value?.industry_id ?? "");
   const [address, setAddress] = useState(value?.address ?? "");
   const [faxNumber, setFaxNumber] = useState(value?.fax_number ?? "");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">(value?.status ?? "ACTIVE");
-  const [salesSubject, setSalesSubject] = useState(value?.sales_subject ?? currentSubject);
   const [industryError, setIndustryError] = useState<string | null>(null);
   const activeIndustries = industries.filter((industry) => industry.status === "ACTIVE");
 
@@ -54,7 +49,6 @@ export function AccountDialog({ value, industries, salesUsers, currentSubject, b
       address: address.trim() || null,
       fax_number: faxNumber.trim() || null,
       status,
-      ...(value ? { salesSubject } : {}),
     });
   };
 
@@ -129,37 +123,6 @@ export function AccountDialog({ value, industries, salesUsers, currentSubject, b
           placeholder="Example: (021) 1234567"
           containerClassName="mb-4"
         />
-
-        {value && (
-          <div className="mb-4">
-            <Dropdown
-              label="Sales Owner"
-              value={salesSubject}
-              disabled={Boolean(value.active_trainings?.length)}
-              onChange={(val) => setSalesSubject(val)}
-              options={salesUsers.map((sales) => ({
-                label: `${sales.name}${sales.email ? ` - ${sales.email}` : ""}`,
-                value: sales.subject,
-              }))}
-            />
-            {value.active_trainings?.length ? (
-              <div role="alert" className="mt-2 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">
-                <p className="font-medium">
-                  Sales owner cannot be changed while this Account has scheduled or ongoing Training:
-                </p>
-                <ul className="mt-1 list-inside list-disc">
-                  {value.active_trainings.map((training) => (
-                    <li key={training.id}>{training.name} ({training.request_form_number})</li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <span className="mt-1 block text-xs text-zinc-500">
-                Changing the owner transfers this Account and keeps assignment history.
-              </span>
-            )}
-          </div>
-        )}
 
         <Dropdown
           label="Status"

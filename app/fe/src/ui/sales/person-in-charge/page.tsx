@@ -241,7 +241,7 @@ export default function PersonInChargePage() {
       </div>
     {editor !== undefined && <PicDialog value={editor} accounts={accounts} busy={busy} error={dialogError} onClose={() => { setEditor(undefined); setDialogError(null); }} onSubmit={save}/>}
     {selected && <PicDetailsDialog item={selected} students={students} loading={detailsLoading} onClose={() => setSelected(null)} onEdit={() => { setDialogError(null); setEditor(selected); setSelected(null); }} onDelete={() => setDeleting(selected)}/>}
-    <DeleteConfirmationModal open={Boolean(deleting)} itemName={deleting?.name ?? ""} description={`PIC “${deleting?.name ?? ""}” and its Keycloak account will be permanently deleted. Accounts with another business role must be handled separately. The audit record will be retained.`} onClose={() => setDeleting(null)} onConfirm={() => void remove()} loading={busy}/>
+    <DeleteConfirmationModal open={Boolean(deleting)} itemName={deleting?.name ?? ""} description={`PIC “${deleting?.name ?? ""}” and its Keycloak account will be permanently deleted if no Quotation, Request Form, or Registration Form refers to it. Accounts with another business role must be handled separately. The audit record will be retained.`} onClose={() => setDeleting(null)} onConfirm={() => void remove()} loading={busy}/>
     </AppShell>
   );
 }

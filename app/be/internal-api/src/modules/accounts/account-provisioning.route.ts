@@ -1,6 +1,6 @@
 import { authorizedAdminBusinessHandler } from "../../utils/authorized-business-handler";
 import { Router } from "express";
-import { isBusinessRole } from "@mis/shared-types";
+import { ACCOUNT_SOURCES, isBusinessRole } from "@mis/shared-types";
 import { KeycloakProvisioningError, keycloakAccountProvisioner } from "./keycloak-account-provisioner";
 
 export const accountProvisioningRouter = Router();
@@ -64,6 +64,7 @@ accountProvisioningRouter.post("/", authorizedAdminBusinessHandler(async (auth, 
     ...(typeof firstName === "string" ? { firstName: firstName.trim() } : {}),
     ...(typeof lastName === "string" ? { lastName: lastName.trim() } : {}),
     role,
+    source: ACCOUNT_SOURCES.MANUAL,
   }).catch((error: unknown) => {
     if (error instanceof KeycloakProvisioningError) throw error;
     throw new KeycloakProvisioningError("Keycloak account provisioning failed");
