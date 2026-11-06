@@ -362,6 +362,7 @@ services:
 
     volumes:
       - ./app/fe:/workspace/app/fe
+      - /workspace/app/fe/.next
       - ./packages/shared-types:/workspace/packages/shared-types
       - ./packages/config:/workspace/packages/config
       - ./packages/auth:/workspace/packages/auth
@@ -387,6 +388,7 @@ services:
       - edge-net
     volumes:
       - ./app/student-fe:/workspace/app/student-fe
+      - /workspace/app/student-fe/.next
       - ./packages/shared-types:/workspace/packages/shared-types
       - ./packages/auth:/workspace/packages/auth
       - ./packages/api-client:/workspace/packages/api-client

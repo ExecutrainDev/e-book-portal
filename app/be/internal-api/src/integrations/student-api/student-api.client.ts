@@ -19,6 +19,7 @@ export type PicRecord = {
   keycloak_subject: string;
   name: string;
   email: string;
+  phone_number?: string | null;
   status: "PENDING" | "ACTIVE" | "INACTIVE";
   activation_expires_at: string | Date | null;
   position: string;
@@ -88,10 +89,10 @@ export const studentPicClient = {
     const response = await requestStudentApi<{ items: PicRecord[] }>(`${STUDENT_SERVICE_PREFIX}?id=${encodeURIComponent(id)}`, actor);
     return response.items[0] ?? null;
   },
-  async create(actor: ActiveRoleAuthContext, body: { id: string; keycloakSubject: string; name: string; email: string; position: string; status: PicRecord["status"]; activationExpiresAt: string | null; accountId: string; assignedBySubject: string }) {
+  async create(actor: ActiveRoleAuthContext, body: { id: string; keycloakSubject: string; name: string; email: string; phoneNumber?: string | null; position: string; status: PicRecord["status"]; activationExpiresAt: string | null; accountId: string; assignedBySubject: string }) {
     return requestStudentApi<{ item: PicRecord }>(STUDENT_SERVICE_PREFIX, actor, { method: "POST", body });
   },
-  async update(actor: ActiveRoleAuthContext, id: string, body: { name?: string; status?: PicRecord["status"]; activationExpiresAt?: string | null }) {
+  async update(actor: ActiveRoleAuthContext, id: string, body: { name?: string; phoneNumber?: string | null; status?: PicRecord["status"]; activationExpiresAt?: string | null }) {
     return requestStudentApi<{ item: PicRecord }>(`${STUDENT_SERVICE_PREFIX}/${encodeURIComponent(id)}`, actor, { method: "PATCH", body });
   },
   async delete(actor: ActiveRoleAuthContext, id: string) {

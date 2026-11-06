@@ -22,7 +22,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  default: "min-h-11 px-4 py-2.5 text-base",
+  default: "min-h-11 px-3 py-2.5 text-base",
 
   sm: "h-8 gap-2 px-3 py-2 text-xs",
   icon: "size-8 px-0 py-0 text-base",
@@ -114,7 +114,7 @@ export function Button({
       type={type}
       disabled={disabled}
       className={[
-        "group inline-flex items-center justify-center gap-2.5",
+        "group inline-flex items-center justify-center gap-3",
 
         "rounded-[100px]",
 

@@ -58,10 +58,12 @@ accountsRouter.get("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("A
   if (search) { const escaped = `%${search.replace(/[\\%_]/g, "\\$&")}%`; Object.assign(where, { [Op.or]: [{ account_code: { [Op.iLike]: escaped } }, { name: { [Op.iLike]: escaped } }] }); }
   if (industryId) where.industry_id = industryId;
   if (status !== "ALL") where.status = status;
-  const { rows, count } = await Account.findAndCountAll({ where, include: [
-    { model: SalesAccountAssignment, as: "salesAssignments", attributes: ["sales_subject"], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true },
-    { model: Industry, as: "industry", attributes: ["industry_code", "name"], required: false },
-  ], distinct: true, order: [["name", "ASC"], ["account_code", "ASC"]], limit: pageSize, offset: (page - 1) * pageSize });
+  const { rows, count } = await Account.findAndCountAll({
+    where, include: [
+      { model: SalesAccountAssignment, as: "salesAssignments", attributes: ["sales_subject"], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true },
+      { model: Industry, as: "industry", attributes: ["industry_code", "name"], required: false },
+    ], distinct: true, order: [["name", "ASC"], ["account_code", "ASC"]], limit: pageSize, offset: (page - 1) * pageSize
+  });
   const ids = rows.map((row) => row.id);
   const [students, picResponse, trainings, activeTrainings] = await Promise.all([
     ids.length ? StudentMasterProfile.findAll({ where: { account_id: { [Op.in]: ids }, portal_enabled: true }, attributes: ["account_id"], raw: true }) : Promise.resolve([] as Array<{ account_id: string }>),
@@ -128,21 +130,25 @@ accountsRouter.get("/:id/students", authorizeActiveRole(ROLES.SALES), authorizeC
 }));
 
 accountsRouter.get("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
-  const item = await Account.findOne({ where: { id: req.params.id }, include: [
-    { model: SalesAccountAssignment, as: "salesAssignments", attributes: ["sales_subject"], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true },
-    { model: Industry, as: "industry", attributes: ["industry_code", "name"], required: false },
-  ] });
+  const item = await Account.findOne({
+    where: { id: req.params.id }, include: [
+      { model: SalesAccountAssignment, as: "salesAssignments", attributes: ["sales_subject"], where: { sales_subject: req.auth!.userId, ended_at: null }, required: true },
+      { model: Industry, as: "industry", attributes: ["industry_code", "name"], required: false },
+    ]
+  });
   if (!item) return res.status(404).json({ message: "Account not found" });
   const picRows = await studentPicClient.list(req.auth!, { accountId: item.id });
   const industry = item.get("industry") as Industry | null; const assignment = (item.get("salesAssignments") as SalesAccountAssignment[])[0];
   return res.json({ item: { ...item.toJSON(), industry_code: industry?.industry_code ?? null, industry_name: industry?.name ?? null, sales_subject: assignment.sales_subject }, pics: picRows.items.filter((pic) => pic.assignments.some((row) => !row.ended_at)).map((pic) => ({ subject: pic.keycloak_subject, name: pic.name, email: pic.email, status: pic.status })) });
 }));
 
-accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
-  const { name, industryId } = req.body ?? {};
+accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+  const { name, industryId, address, faxNumber, fax_number } = req.body ?? {};
   if (typeof name !== "string" || !name.trim() || name.trim().length > 200 || typeof industryId !== "string") {
     return res.status(400).json({ message: "Account name and Industry are required" });
   }
+  const resolvedFax = typeof faxNumber === "string" ? faxNumber.trim() : typeof fax_number === "string" ? fax_number.trim() : null;
+  const resolvedAddress = typeof address === "string" ? address.trim() : null;
   const transaction = await sequelize.transaction();
   try {
     const industry = await Industry.findByPk(industryId, { transaction, lock: transaction.LOCK.UPDATE });
@@ -150,10 +156,10 @@ accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("
     const accountType = accountTypeForIndustry(industry.industry_code);
     const item = await Account.create({
       id: randomUUID(), account_code: await nextAccountCode(transaction), name: name.trim(), account_type: accountType,
-      industry_id: industry.id, personal_student_subject: null, status: "ACTIVE",
+      industry_id: industry.id, address: resolvedAddress || null, fax_number: resolvedFax || null, personal_student_subject: null, status: "ACTIVE",
     }, { transaction });
     await SalesAccountAssignment.create({ id: randomUUID(), sales_subject: req.auth!.userId, account_id: item.id, assigned_by_subject: req.auth!.userId, ended_at: null }, { transaction });
-    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "ACCOUNT", objectId: item.id, after: { account_code: item.account_code, name: item.name, industry_id: item.industry_id, account_type: item.account_type, status: item.status, sales_subject: req.auth!.userId }, processName: "account-create" }, transaction);
+    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "ACCOUNT", objectId: item.id, after: { account_code: item.account_code, name: item.name, industry_id: item.industry_id, account_type: item.account_type, address: item.address, fax_number: item.fax_number, status: item.status, sales_subject: req.auth!.userId }, processName: "account-create" }, transaction);
     await transaction.commit();
     return res.status(201).json({ item, sales_subject: req.auth!.userId });
   } catch (error) {
@@ -163,11 +169,13 @@ accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("
   }
 }));
 
-accountsRouter.put("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
-  const { name, industryId, status, salesSubject } = req.body ?? {};
+accountsRouter.put("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+  const { name, industryId, status, salesSubject, address, faxNumber, fax_number } = req.body ?? {};
   if (typeof name !== "string" || !name.trim() || name.trim().length > 200 || typeof industryId !== "string" || !validStatus(status) || (salesSubject !== undefined && typeof salesSubject !== "string")) {
     return res.status(400).json({ message: "Account name, active Industry, status, and Sales owner are required" });
   }
+  const resolvedFax = typeof faxNumber === "string" ? faxNumber.trim() : typeof fax_number === "string" ? fax_number.trim() : undefined;
+  const resolvedAddress = typeof address === "string" ? address.trim() : undefined;
   const transaction = await sequelize.transaction();
   try {
     const account = await Account.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
@@ -206,14 +214,29 @@ accountsRouter.put("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability
         return res.status(409).json({ message: `Sales owner cannot be changed while this Account has scheduled or ongoing Training: ${trainingList}.` });
       }
     }
-    const before = { name: account.name, industry_id: account.industry_id, account_type: account.account_type, status: account.status, sales_subject: oldOwner };
-    const changed = { name: name.trim(), industry_id: industry.id, account_type: nextType, status, sales_subject: targetSubject };
+    const before = { name: account.name, industry_id: account.industry_id, account_type: account.account_type, address: account.address, fax_number: account.fax_number, status: account.status, sales_subject: oldOwner };
+    const changed = {
+      name: name.trim(),
+      industry_id: industry.id,
+      account_type: nextType,
+      status,
+      sales_subject: targetSubject,
+      ...(resolvedAddress !== undefined ? { address: resolvedAddress || null } : {}),
+      ...(resolvedFax !== undefined ? { fax_number: resolvedFax || null } : {}),
+    };
     if (oldOwner !== targetSubject) {
       await currentAssignment.update({ ended_at: new Date(), ended_by_subject: req.auth!.userId }, { transaction });
       await SalesAccountAssignment.create({ id: randomUUID(), sales_subject: targetSubject, account_id: account.id, assigned_by_subject: req.auth!.userId, ended_at: null }, { transaction });
     }
     const after = { ...changed };
-    await account.update({ name: changed.name, industry_id: changed.industry_id, account_type: changed.account_type, status: changed.status }, { transaction });
+    await account.update({
+      name: changed.name,
+      industry_id: changed.industry_id,
+      account_type: changed.account_type,
+      status: changed.status,
+      ...(resolvedAddress !== undefined ? { address: resolvedAddress || null } : {}),
+      ...(resolvedFax !== undefined ? { fax_number: resolvedFax || null } : {}),
+    }, { transaction });
     const beforeChanged: Record<string, unknown> = {};
     const afterChanged: Record<string, unknown> = {};
     for (const key of Object.keys(after) as (keyof typeof after)[]) {

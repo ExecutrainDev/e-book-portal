@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@mis/ui/badge";
 import { IconButton } from "@mis/ui/icon-button";
 import { LordIcon } from "@mis/ui/lord-icon";
@@ -30,10 +30,10 @@ export function NotificationPreviewDialog({
 }) {
   const [isClosing, setIsClosing] = useState(false);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setIsClosing(true);
     setTimeout(() => onClose(), 200);
-  };
+  }, [onClose]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -41,7 +41,7 @@ export function NotificationPreviewDialog({
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, []);
+  }, [handleClose]);
 
   return (
     <div

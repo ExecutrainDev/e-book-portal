@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { IconButton } from "@mis/ui/icon-button";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { formatDateTime } from "@/lib/date-format";
@@ -55,10 +55,10 @@ export function AuditDetailDialog({ entry, onClose }: { entry: AuditDetail; onCl
   const after = parseSnapshot(entry.data_after);
   const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort();
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setIsClosing(true);
     setTimeout(() => onClose(), 200);
-  };
+  }, [onClose]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -66,7 +66,7 @@ export function AuditDetailDialog({ entry, onClose }: { entry: AuditDetail; onCl
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, []);
+  }, [handleClose]);
 
   return (
     <div

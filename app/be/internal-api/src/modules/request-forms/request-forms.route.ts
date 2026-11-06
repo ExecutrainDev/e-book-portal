@@ -402,8 +402,11 @@ async function approvedQuotation(
     quote: {
       ...quote.toJSON(),
       account_name: account?.name ?? "",
+      account_address: account?.address ?? "",
+      account_fax_number: account?.fax_number ?? "",
       pic_name: pic?.name ?? "",
       pic_email: pic?.email ?? "",
+      pic_phone_number: pic?.phone_number ?? "",
     },
     lines: lines.map((line) => ({
       course_id: line.course_id,

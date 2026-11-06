@@ -10,6 +10,7 @@ import { EmptyState } from "@mis/ui/empty-state";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
+import { Modal } from "@mis/ui/modal";
 import { Pagination } from "@mis/ui/pagination";
 import { useApi } from "@/hooks/use-api";
 import { useToast } from "@mis/ui/toast";
@@ -1079,14 +1080,13 @@ export default function RequestFormReviewPage() {
       )}
 
       {participantModalOpen && trainingDetail && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4"
-          onClick={() => !participantBusy && setParticipantModalOpen(false)}
+        <Modal
+          open
+          onClose={() => {
+            if (!participantBusy) setParticipantModalOpen(false);
+          }}
+          className="flex max-h-[92vh] w-full max-w-[902px] flex-col gap-6 overflow-hidden"
         >
-          <div
-            className="flex max-h-[92vh] w-full max-w-[902px] flex-col gap-6 overflow-hidden rounded-3xl border border-rose-50 bg-white p-5"
-            onClick={(event) => event.stopPropagation()}
-          >
             <div className="flex items-start justify-between">
               <h2 className="text-2xl font-medium text-gray-600">Manage Participant</h2>
               <IconButton
@@ -1103,7 +1103,11 @@ export default function RequestFormReviewPage() {
                   leftIcon="search"
                   autoComplete="off"
                   value={participantSearch}
-                  onChange={(event) => setParticipantSearch(event.target.value)}
+                  onFocus={() => setParticipantDropdownOpen(true)}
+                  onChange={(event) => {
+                    setParticipantSearch(event.target.value);
+                    setParticipantDropdownOpen(true);
+                  }}
                   placeholder="Search & Pick a Student"
                 />
                 {participantDropdownOpen && (
@@ -1124,6 +1128,7 @@ export default function RequestFormReviewPage() {
                             key={student.id}
                             type="button"
                             className="w-full rounded-lg px-3 py-2 text-left hover:bg-rose-50"
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => {
                               setParticipantIds((ids) => [...ids, student.id]);
                               setParticipantSearch("");
@@ -1199,19 +1204,17 @@ export default function RequestFormReviewPage() {
                 {participantBusy ? "Saving…" : "Save Participant"}
               </Button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {detail && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => !busy && setDetail(null)}
+        <Modal
+          open
+          onClose={() => {
+            if (!busy) setDetail(null);
+          }}
+          className="max-h-[92vh] w-full max-w-[902px] overflow-y-auto"
         >
-          <div
-            className="max-h-[92vh] w-full max-w-[902px] overflow-y-auto rounded-3xl border border-rose-50 bg-white p-5 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
             <div className="mb-5 flex items-start justify-between">
               <h2 className="text-2xl font-medium text-gray-600">{formName(detail.item)} Details</h2>
               <IconButton label="Close" icon="close" size="sm" onClick={() => setDetail(null)} />
@@ -1402,19 +1405,17 @@ export default function RequestFormReviewPage() {
                 Close
               </Button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {approvalOpen && detail && course && approvalOptions && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
-          onClick={() => !busy && setApprovalOpen(false)}
+        <Modal
+          open
+          onClose={() => {
+            if (!busy) setApprovalOpen(false);
+          }}
+          className="max-h-[92vh] w-full max-w-md space-y-5 overflow-y-auto"
         >
-          <div
-            className="max-h-[92vh] w-full max-w-md space-y-5 overflow-y-auto rounded-3xl border border-rose-50 bg-white p-5 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
             <div className="flex items-start justify-between">
               <h2 className="text-2xl font-medium text-gray-600">Approve Request</h2>
               <IconButton label="Close" icon="close" size="sm" onClick={() => setApprovalOpen(false)} />
@@ -1487,6 +1488,7 @@ export default function RequestFormReviewPage() {
                         key={trainer.id}
                         type="button"
                         className="w-full rounded-lg px-3 py-2 text-left hover:bg-rose-50 focus:bg-rose-50 focus:outline-none"
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
                           setTrainerId(trainer.id);
                           setTrainerSearch(
@@ -1569,19 +1571,17 @@ export default function RequestFormReviewPage() {
                 {busy ? "Approving…" : "Approve Request"}
               </Button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {declineOpen && detail && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
-          onClick={() => !busy && setDeclineOpen(false)}
+        <Modal
+          open
+          onClose={() => {
+            if (!busy) setDeclineOpen(false);
+          }}
+          className="w-full max-w-md space-y-6"
         >
-          <div
-            className="w-full max-w-md space-y-6 rounded-3xl border border-rose-50 bg-white p-5 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
             <div className="flex items-start justify-between">
               <h2 className="text-2xl font-medium text-gray-600">Decline Reason</h2>
               <IconButton label="Close" icon="close" size="sm" onClick={() => setDeclineOpen(false)} />
@@ -1605,8 +1605,7 @@ export default function RequestFormReviewPage() {
                 {busy ? "Saving…" : "Confirm Decline"}
               </Button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </AppShell>
   );
