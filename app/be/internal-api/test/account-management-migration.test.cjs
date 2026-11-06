@@ -24,8 +24,7 @@ test("Database rules protect inactive Accounts and the Personal Industry", () =>
   assert.match(migration, /tr_account_type_matches_industry/);
 });
 
-test("Account API scopes reads/writes to active Sales assignment and blocks Training-backed deletion", () => {
-  assert.match(route, /sa\.\[sales_subject\] = :subject AND sa\.\[ended_at\] IS NULL/);
+test("Account API keeps Sales role enforcement and Training-backed deletion protection", () => {
   assert.match(route, /assertAccountDeletable/);
   assert.match(policy, /Training history/i);
   assert.match(route, /authorizeActiveRole\(ROLES\.SALES\)/);

@@ -2,7 +2,7 @@ import { authorizedBusinessHandler } from "../../utils/authorized-business-handl
 import { randomUUID } from "node:crypto";
 import { Op, col, fn } from "sequelize";
 import { Router } from "express";
-import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
+import { ACCESS_ACTIONS, ACCOUNT_SOURCES, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
 import { Course, Evaluation, Participant, RequestForm, SessionTrainerAssignment, TrainerBooking, TrainerCertification, TrainerProfile, TrainerUnavailableDate, Training, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
@@ -475,6 +475,7 @@ trainersRouter.post(
         firstName,
         lastName,
         role: ROLES.TRAINER,
+        source: ACCOUNT_SOURCES.AUTOMATIC,
       });
       subject = identity.userId;
       await keycloakAccountProvisioner.updateIdentity(subject, {

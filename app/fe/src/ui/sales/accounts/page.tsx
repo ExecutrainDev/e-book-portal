@@ -11,23 +11,21 @@ import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { Pagination } from "@mis/ui/pagination";
 import { useApi } from "@/hooks/use-api";
-import { useAuth } from "@/providers/keycloak-provider";
 import { useToast } from "@mis/ui/toast";
 import { AccountDetailsDialog, type AccountStudent } from "./dialog/account-details-dialog";
-import { AccountDialog, type AccountOption, type AccountValue, type SalesOption } from "./dialog/account-dialog";
+import { AccountDialog, type AccountOption, type AccountValue } from "./dialog/account-dialog";
 
 type AccountRow = AccountValue & { account_type: string; industry_code: string; student_count: number; pic_count: number; pics: string[]; training_count: number };
 type PageResult = { items: AccountRow[]; page: number; pageSize: number; total: number };
 const EMPTY: PageResult = { items: [], page: 1, pageSize: 8, total: 0 };
 
 export default function AccountsPage() {
-    const api = useApi(); const { keycloak } = useAuth();
+    const api = useApi();
     const { showToast } = useToast();
-    const [result, setResult] = useState<PageResult>(EMPTY); const [industries, setIndustries] = useState<AccountOption[]>([]); const [salesUsers, setSalesUsers] = useState<SalesOption[]>([]);
+    const [result, setResult] = useState<PageResult>(EMPTY); const [industries, setIndustries] = useState<AccountOption[]>([]);
     const [searchDraft, setSearchDraft] = useState(""); const [search, setSearch] = useState(""); const [industryId, setIndustryId] = useState("ALL"); const [status, setStatus] = useState("ALL"); const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null); const [dialogError, setDialogError] = useState<string | null>(null);
     const [editor, setEditor] = useState<AccountValue | null | undefined>(undefined); const [selected, setSelected] = useState<AccountRow | null>(null); const [students, setStudents] = useState<AccountStudent[]>([]); const [pics, setPics] = useState<{ subject: string; name: string; email: string | null; status?: "PENDING" | "ACTIVE" | "INACTIVE" }[]>([]); const [detailsLoading, setDetailsLoading] = useState(false); const [deleting, setDeleting] = useState<AccountRow | null>(null);
-    const currentSubject = String((keycloak.tokenParsed as { sub?: string } | undefined)?.sub ?? "");
 
     const load = useCallback(async () => {
         setLoading(true); setError(null); try {
@@ -37,10 +35,10 @@ export default function AccountsPage() {
     }, [api, page, search, industryId, status]);
     useEffect(() => { void load(); }, [load]);
     useEffect(() => { const timer = window.setTimeout(() => { setPage(1); setSearch(searchDraft.trim()); }, 250); return () => window.clearTimeout(timer); }, [searchDraft]);
-    useEffect(() => { void Promise.all([api<{ items: AccountOption[] }>("/api/v1/internal/accounts/industries").then((r) => setIndustries(r.items)), api<{ items: SalesOption[] }>("/api/v1/internal/accounts/sales-users").then((r) => setSalesUsers(r.items))]).catch((cause) => setError(cause instanceof Error ? cause.message : "Failed to load Account options")); }, [api]);
+    useEffect(() => { void api<{ items: AccountOption[] }>("/api/v1/internal/accounts/industries").then((r) => setIndustries(r.items)).catch((cause) => setError(cause instanceof Error ? cause.message : "Failed to load Account options")); }, [api]);
 
     const openDetails = async (account: AccountRow) => { setSelected(account); setStudents([]); setPics([]); setDetailsLoading(true); try { const [studentResult, detail] = await Promise.all([api<{ items: AccountStudent[] }>(`/api/v1/internal/accounts/${account.id}/students`), api<{ item: AccountRow; pics: typeof pics }>(`/api/v1/internal/accounts/${account.id}`)]); setStudents(studentResult.items); setPics(detail.pics); } catch (cause) { setError(cause instanceof Error ? cause.message : "Failed to load Account details"); } finally { setDetailsLoading(false); } };
-    const save = async (value: { name: string; industryId: string; address?: string | null; fax_number?: string | null; status: "ACTIVE" | "INACTIVE"; salesSubject?: string }) => { setBusy(true); setDialogError(null); try { const existing = editor && editor !== null ? editor.id : null; await api(`/api/v1/internal/accounts${existing ? `/${existing}` : ""}`, { method: existing ? "PUT" : "POST", body: JSON.stringify(value) }); showToast(existing ? "Account updated successfully." : "Account added successfully."); setEditor(undefined); setDialogError(null); setSelected(null); await load(); } catch (cause) { setDialogError(cause instanceof Error ? cause.message : "Failed to save Account"); } finally { setBusy(false); } };
+    const save = async (value: { name: string; industryId: string; address?: string | null; fax_number?: string | null; status: "ACTIVE" | "INACTIVE" }) => { setBusy(true); setDialogError(null); try { const existing = editor && editor !== null ? editor.id : null; await api(`/api/v1/internal/accounts${existing ? `/${existing}` : ""}`, { method: existing ? "PUT" : "POST", body: JSON.stringify(value) }); showToast(existing ? "Account updated successfully." : "Account added successfully."); setEditor(undefined); setDialogError(null); setSelected(null); await load(); } catch (cause) { setDialogError(cause instanceof Error ? cause.message : "Failed to save Account"); } finally { setBusy(false); } };
     const remove = async () => { if (!deleting) return; setBusy(true); setError(null); try { await api(`/api/v1/internal/accounts/${deleting.id}`, { method: "DELETE" }); showToast("Account deleted successfully."); setDeleting(null); setSelected(null); await load(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Failed to delete Account"); setDeleting(null); } finally { setBusy(false); } };
 
 
@@ -50,7 +48,7 @@ export default function AccountsPage() {
                 <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
                     <div>
                         <h1 className="text-3xl font-medium text-gray-600">Account</h1>
-                        <p className="mt-1 text-sm text-zinc-600">Manage your assigned client Accounts and Personal Accounts.</p>
+                        <p className="mt-1 text-sm text-zinc-600">Manage client Accounts and Personal Accounts shared with all Sales.</p>
                     </div>
                     <AddButton onClick={() => { setDialogError(null); setEditor(null); }}>Add Account</AddButton>
                 </section>
@@ -180,9 +178,9 @@ export default function AccountsPage() {
                     )}
                 </section>
             </div>
-            {editor !== undefined && <AccountDialog value={editor ?? null} industries={industries} salesUsers={salesUsers} currentSubject={currentSubject} busy={busy} error={dialogError} onClose={() => { setEditor(undefined); setDialogError(null); }} onSubmit={save} />}
+            {editor !== undefined && <AccountDialog value={editor ?? null} industries={industries} busy={busy} error={dialogError} onClose={() => { setEditor(undefined); setDialogError(null); }} onSubmit={save} />}
             {selected && <AccountDetailsDialog account={selected} pics={pics} students={students} loadingStudents={detailsLoading} canDelete={selected.training_count === 0} onClose={() => setSelected(null)} onEdit={() => { setDialogError(null); setEditor(selected); setSelected(null); }} onDelete={() => { if (!selected.training_count) setDeleting(selected); }} />}
-            <DeleteConfirmationModal open={Boolean(deleting)} itemName={deleting?.name ?? ""} description={`Account “${deleting?.name ?? ""}” will be permanently deleted along with non-Training references. Account with Training history cannot be deleted.`} onClose={() => setDeleting(null)} onConfirm={() => void remove()} loading={busy} />
+            <DeleteConfirmationModal open={Boolean(deleting)} itemName={deleting?.name ?? ""} description={`Account “${deleting?.name ?? ""}” will be permanently deleted if no Training, Quotation, Request Form, Registration Form, or Student profile refers to it.`} onClose={() => setDeleting(null)} onConfirm={() => void remove()} loading={busy} />
         </AppShell>
     );
 }

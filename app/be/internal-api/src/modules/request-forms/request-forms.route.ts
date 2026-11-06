@@ -27,7 +27,6 @@ import {
   RequestFormSession,
   Room,
   RoomReservation,
-  SalesAccountAssignment,
   SessionTrainerAssignment,
   StudentMasterProfile,
   Training,
@@ -245,14 +244,26 @@ async function deriveTrainingTitle(courses: CourseInput[]) {
   return title;
 }
 
-async function validateAccountAndPic(accountId: string, picId: string, salesSubject: string, actor: ActiveRoleAuthContext) {
-  const account = await Account.findOne({ where: { id: accountId, status: "ACTIVE", account_type: "CORPORATE" }, include: [{ model: SalesAccountAssignment, as: "salesAssignments", where: { sales_subject: salesSubject, ended_at: null }, required: true }] });
-  if (!account) throw new AppError(400, "Choose an active Account assigned to you");
-  if (picId && isUuid(picId)) {
+async function validateAccountAndPic(
+  accountId: string,
+  picId: string,
+  actor: ActiveRoleAuthContext
+) {
+  const account = await Account.findOne({
+    where: { id: accountId, status: "ACTIVE", account_type: "CORPORATE" },
+  });
+  if (!account) throw new AppError(400, "Choose an active Account");
+  if (isUuid(picId)) {
     const pic = await studentPicClient.get(actor, picId);
-    if (!pic || pic.status !== "ACTIVE" || !pic.assignments.some((assignment) => assignment.account_id === accountId && !assignment.ended_at)) throw new AppError(400, "Choose an active Account assigned to you and an active PIC belonging to that Account");
+    if (
+      !pic ||
+      pic.status !== "ACTIVE" ||
+      !pic.assignments.some(
+        (assignment) => assignment.account_id === accountId && !assignment.ended_at
+      )
+    )
+      throw new AppError(400, "Choose an active PIC belonging to that Account");
   }
-
 }
 
 async function approvedQuotation(
@@ -273,19 +284,11 @@ async function approvedQuotation(
         as: "account",
         where: { status: "ACTIVE", account_type: "CORPORATE" },
         required: true,
-        include: [
-          {
-            model: SalesAccountAssignment,
-            as: "salesAssignments",
-            where: { sales_subject: salesSubject, ended_at: null },
-            required: true,
-          },
-        ],
       },
     ],
   });
   if (!quote)
-    throw new AppError(400, "Only an active Approved Quotation assigned to you can be selected");
+    throw new AppError(400, "Only your own active Approved Quotation can be selected");
   const pic = quote.pic_profile_id
     ? await studentPicClient.get(actor, quote.pic_profile_id).catch(() => null)
     : null;
@@ -780,15 +783,6 @@ requestFormsRouter.get(
         Account.findAll({
           where: { status: "ACTIVE", account_type: "CORPORATE" },
           attributes: ["id", "account_code", "name"],
-          include: [
-            {
-              model: SalesAccountAssignment,
-              as: "salesAssignments",
-              attributes: [],
-              where: { sales_subject: req.auth!.userId, ended_at: null },
-              required: true,
-            },
-          ],
           order: [["name", "ASC"]],
           raw: true,
         }),
@@ -807,15 +801,6 @@ requestFormsRouter.get(
               where: { status: "ACTIVE", account_type: "CORPORATE" },
               attributes: ["name"],
               required: true,
-              include: [
-                {
-                  model: SalesAccountAssignment,
-                  as: "salesAssignments",
-                  attributes: [],
-                  where: { sales_subject: req.auth!.userId, ended_at: null },
-                  required: true,
-                },
-              ],
             },
           ],
           order: [["updated_at", "DESC"]],
@@ -865,15 +850,6 @@ requestFormsRouter.get(
     async (auth, req, res) => {
       const account = await Account.findOne({
         where: { id: req.params.accountId, status: "ACTIVE" },
-        include: [
-          {
-            model: SalesAccountAssignment,
-            as: "salesAssignments",
-            attributes: [],
-            where: { sales_subject: req.auth!.userId, ended_at: null },
-            required: true,
-          },
-        ],
       });
       if (!account) throw new AppError(404, "Account not found");
       const items = (
@@ -970,74 +946,241 @@ requestFormsRouter.get(
   )
 );
 
-requestFormsRouter.post("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
-  const input = parseInput(req.body); let accountId = input.accountId; let picId = input.picId; let courseInputs = input.courses;
-  if (input.quotationId) {
-    const { quote, lines } = await approvedQuotation(input.quotationId, req.auth!.userId, req.auth!);
-    const actualType = quote.class_type === "PUBLIC" || quote.class_type === "ONLINE_PUBLIC" ? "REGISTRATION" : "REQUEST";
-    if (input.formType !== actualType) throw new AppError(400, "The selected Quotation belongs to a different form type");
-    const deliveryType = quote.class_type as DeliveryType;
-    accountId = quote.account_id; picId = quote.pic_profile_id;
-    courseInputs = lines.filter((line) => input.courses.some((course) => course.courseId === line.course_id)).map((line) => {
-      const provided = input.courses.find((course) => course.courseId === line.course_id);
-      const isOnline = deliveryType === "ONLINE_PUBLIC" || deliveryType === "ONLINE_PRIVATE";
-      const locationType = isOnline ? "ONLINE" : deliveryType === "INHOUSE" ? "CLIENT" : provided?.locationType ?? "INTERNAL";
-      return { courseId: line.course_id, amountStudent: Number(line.amount_student), deliveryType, serviceType: provided?.serviceType ?? "STANDARD", language: provided?.language ?? "Indonesia", roomRental: provided?.roomRental ?? null, roomPc: provided?.roomPc ?? null, roomServices: provided?.roomServices ?? [], locationType, locationName: locationType === "CLIENT" ? provided?.locationName ?? "" : "", locationAddress: locationType === "CLIENT" ? provided?.locationAddress ?? "" : "", specialInstruction: provided?.specialInstruction ?? "", sessions: provided?.sessions ?? [] };
-    });
-    if (input.courses.some((course) => !lines.some((line) => line.course_id === course.courseId))) throw new AppError(400, "Request Form Courses must come from the selected Quotation");
-  } else {
-    await validateAccountAndPic(accountId, picId, req.auth!.userId, req.auth!);
-    const allowed = input.formType === "REGISTRATION" ? ["PUBLIC", "ONLINE_PUBLIC"] : ["PRIVATE", "INHOUSE", "ONLINE_PRIVATE"];
-    if (courseInputs.some((course) => !allowed.includes(course.deliveryType))) throw new AppError(400, "Course type does not match the selected Request/Registration Form menu");
-  }
-  await validateCourses(courseInputs);
-  const trainingTitle = await deriveTrainingTitle(courseInputs);
-  const id = randomUUID(); const now = new Date();
-  await sequelize.transaction(async (transaction) => {
-    const requestFormNumber = await nextRequestFormNumber(transaction);
-    const targetPicId = picId && isUuid(picId) ? picId : null;
-    await RequestForm.create({ id, request_form_number: requestFormNumber, form_type: input.formType, quotation_id: input.quotationId, created_by_subject: req.auth!.userId, reviewed_by_subject: null, attachment_file: null, training_title: trainingTitle, request_date: null, language: null, training_type: null, number_student: null, room_rental: false, special_instruction: null, approved_at: null, account_id: accountId, pic_profile_id: targetPicId, status: "DRAFT", po_reference: input.poReference || null, review_note: null }, { transaction });
-    await saveCourses(id, courseInputs, transaction);
-    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "REQUEST_FORM", objectId: id, after: { status: "DRAFT", quotation_id: input.quotationId, account_id: accountId, pic_profile_id: targetPicId, course_count: courseInputs.length }, processName: "request-form-create" }, transaction);
-  });
-  return res.status(201).json(await readForm(id, req.auth!, req.auth!.userId));
-}));
+requestFormsRouter.post(
+  "/",
+  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE),
+  authorizedBusinessHandler(
+    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] },
+    async (auth, req, res) => {
+      const input = parseInput(req.body);
+      let accountId = input.accountId;
+      let picId = input.picId;
+      let courseInputs = input.courses;
+      if (input.quotationId) {
+        const { quote, lines } = await approvedQuotation(
+          input.quotationId,
+          req.auth!.userId,
+          req.auth!
+        );
+        const actualType =
+          quote.class_type === "PUBLIC" || quote.class_type === "ONLINE_PUBLIC"
+            ? "REGISTRATION"
+            : "REQUEST";
+        if (input.formType !== actualType)
+          throw new AppError(400, "The selected Quotation belongs to a different form type");
+        const deliveryType = quote.class_type as DeliveryType;
+        accountId = quote.account_id;
+        picId = quote.pic_profile_id;
+        courseInputs = lines
+          .filter((line) => input.courses.some((course) => course.courseId === line.course_id))
+          .map((line) => {
+            const provided = input.courses.find((course) => course.courseId === line.course_id);
+            const isOnline = deliveryType === "ONLINE_PUBLIC" || deliveryType === "ONLINE_PRIVATE";
+            const locationType = isOnline
+              ? "ONLINE"
+              : deliveryType === "INHOUSE"
+                ? "CLIENT"
+                : (provided?.locationType ?? "INTERNAL");
+            return {
+              courseId: line.course_id,
+              amountStudent: Number(line.amount_student),
+              deliveryType,
+              serviceType: provided?.serviceType ?? "STANDARD",
+              language: provided?.language ?? "Indonesia",
+              roomRental: provided?.roomRental ?? null,
+              roomPc: provided?.roomPc ?? null,
+              roomServices: provided?.roomServices ?? [],
+              locationType,
+              locationName: locationType === "CLIENT" ? (provided?.locationName ?? "") : "",
+              locationAddress: locationType === "CLIENT" ? (provided?.locationAddress ?? "") : "",
+              specialInstruction: provided?.specialInstruction ?? "",
+              sessions: provided?.sessions ?? [],
+            };
+          });
+        if (
+          input.courses.some((course) => !lines.some((line) => line.course_id === course.courseId))
+        )
+          throw new AppError(
+            400,
+            "Request Form Courses must come from the selected Approved Quotation"
+          );
+      } else {
+        await validateAccountAndPic(accountId, picId, req.auth!);
+        const allowed =
+          input.formType === "REGISTRATION"
+            ? ["PUBLIC", "ONLINE_PUBLIC"]
+            : ["PRIVATE", "INHOUSE", "ONLINE_PRIVATE"];
+        if (courseInputs.some((course) => !allowed.includes(course.deliveryType)))
+          throw new AppError(
+            400,
+            "Course type does not match the selected Request/Registration Form menu"
+          );
+      }
+      await validateCourses(courseInputs);
+      const trainingTitle = await deriveTrainingTitle(courseInputs);
+      const id = randomUUID();
+      const now = new Date();
+      await sequelize.transaction(async (transaction) => {
+        const requestFormNumber = await nextRequestFormNumber(transaction);
+        await RequestForm.create(
+          {
+            id,
+            request_form_number: requestFormNumber,
+            form_type: input.formType,
+            quotation_id: input.quotationId,
+            created_by_subject: req.auth!.userId,
+            reviewed_by_subject: null,
+            attachment_file: null,
+            training_title: trainingTitle,
+            request_date: null,
+            language: null,
+            training_type: null,
+            number_student: null,
+            room_rental: false,
+            special_instruction: null,
+            approved_at: null,
+            account_id: accountId,
+            pic_profile_id: isUuid(picId) ? picId : null,
+            status: "DRAFT",
+            po_reference: input.poReference || null,
+            review_note: null,
+          },
+          { transaction }
+        );
+        await saveCourses(id, courseInputs, transaction);
+        await appendRequestAuditTrail(
+          req,
+          {
+            action: "CREATE",
+            objectType: "REQUEST_FORM",
+            objectId: id,
+            after: {
+              status: "DRAFT",
+              quotation_id: input.quotationId,
+              account_id: accountId,
+              pic_profile_id: isUuid(picId) ? picId : null,
+              course_count: courseInputs.length,
+            },
+            processName: "request-form-create",
+          },
+          transaction
+        );
+      });
+      return res.status(201).json(await readForm(id, req.auth!, req.auth!.userId));
+    }
+  )
+);
 
-requestFormsRouter.put("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
-  const input = parseInput(req.body); const old = await RequestForm.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId } });
-  if (!old) throw new AppError(404, "Request Form not found");
-  if (old.status !== "DRAFT" && old.status !== "REVISION") throw new AppError(409, "Only a Draft or returned Revision Request Form can be edited");
-  if (input.formType !== old.get("form_type")) throw new AppError(400, "Form type cannot be changed");
-  let accountId = input.accountId; let picId = input.picId; let courseInputs = input.courses;
-  if (old.quotation_id) {
-    if (input.quotationId !== old.quotation_id) throw new AppError(400, "The source Quotation cannot be changed");
-    const { quote, lines } = await approvedQuotation(old.quotation_id, req.auth!.userId, req.auth!);
-    if (input.courses.some((course) => !lines.some((row) => row.course_id === course.courseId))) throw new AppError(400, "Only Courses included in the source Quotation can be selected");
-    if (!old.account_id || !old.pic_profile_id) throw new AppError(409, "The Request Form has no linked Account or PIC");
-    accountId = old.account_id; picId = old.pic_profile_id;
-    courseInputs = input.courses.map((course) => { const original = lines.find((row) => row.course_id === course.courseId)!; return { ...course, amountStudent: Number(original.amount_student), deliveryType: quote.class_type as DeliveryType }; });
-  } else {
-    await validateAccountAndPic(accountId, picId, req.auth!.userId, req.auth!);
-    const allowed = input.formType === "REGISTRATION" ? ["PUBLIC", "ONLINE_PUBLIC"] : ["PRIVATE", "INHOUSE", "ONLINE_PRIVATE"];
-    if (courseInputs.some((course) => !allowed.includes(course.deliveryType))) throw new AppError(400, "Course type does not match the selected Request/Registration Form menu");
-  }
-  await validateCourses(courseInputs, Boolean(old.quotation_id));
-  const trainingTitle = await deriveTrainingTitle(courseInputs);
-  const transaction = await sequelize.transaction();
-  try {
-    const oldCourses = await RequestFormCourse.findAll({ where: { request_form_id: old.id }, attributes: ["id"], transaction });
-    const oldCourseIds = oldCourses.map((course) => course.id);
-    if (oldCourseIds.length) await RequestFormSession.destroy({ where: { request_form_course_id: { [Op.in]: oldCourseIds } }, transaction });
-    await RequestFormCourse.destroy({ where: { request_form_id: old.id }, transaction });
-    await saveCourses(old.id, courseInputs, transaction);
-    await old.update({ quotation_id: old.quotation_id, account_id: accountId, pic_profile_id: isUuid(picId) ? picId : null, po_reference: input.poReference || null, training_title: trainingTitle }, { transaction });
-    const before: Record<string, unknown> = {}; const after: Record<string, unknown> = {};
-    if ((old.po_reference ?? null) !== (input.poReference || null)) { before.po_reference = old.po_reference; after.po_reference = input.poReference || null; }
-    if (Object.keys(before).length) await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: old.id, before, after, processName: "request-form-edit" }, transaction);
-    await transaction.commit();
-  } catch (error) { await transaction.rollback(); throw error; }
-  return res.json(await readForm(old.id, req.auth!, req.auth!.userId));
-}));
+requestFormsRouter.put(
+  "/:id",
+  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT),
+  authorizedBusinessHandler(
+    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] },
+    async (auth, req, res) => {
+      const input = parseInput(req.body);
+      const old = await RequestForm.findOne({
+        where: { id: req.params.id, created_by_subject: req.auth!.userId },
+      });
+      if (!old) throw new AppError(404, "Request Form not found");
+      if (old.status !== "DRAFT" && old.status !== "REVISION")
+        throw new AppError(409, "Only a Draft or returned Revision Request Form can be edited");
+      if (input.formType !== old.get("form_type"))
+        throw new AppError(400, "Form type cannot be changed");
+      let accountId = input.accountId;
+      let picId = input.picId;
+      let courseInputs = input.courses;
+      if (old.quotation_id) {
+        if (input.quotationId !== old.quotation_id)
+          throw new AppError(400, "The source Approved Quotation cannot be changed");
+        const { quote, lines } = await approvedQuotation(
+          old.quotation_id,
+          req.auth!.userId,
+          req.auth!
+        );
+        if (input.courses.some((course) => !lines.some((row) => row.course_id === course.courseId)))
+          throw new AppError(
+            400,
+            "Only Courses included in the source Approved Quotation can be selected"
+          );
+        if (!old.account_id || !old.pic_profile_id)
+          throw new AppError(409, "The Request Form has no linked Account or PIC");
+        accountId = old.account_id;
+        picId = old.pic_profile_id;
+        courseInputs = input.courses.map((course) => {
+          const original = lines.find((row) => row.course_id === course.courseId)!;
+          return {
+            ...course,
+            amountStudent: Number(original.amount_student),
+            deliveryType: quote.class_type as DeliveryType,
+          };
+        });
+      } else {
+        await validateAccountAndPic(accountId, picId, req.auth!);
+        const allowed =
+          input.formType === "REGISTRATION"
+            ? ["PUBLIC", "ONLINE_PUBLIC"]
+            : ["PRIVATE", "INHOUSE", "ONLINE_PRIVATE"];
+        if (courseInputs.some((course) => !allowed.includes(course.deliveryType)))
+          throw new AppError(
+            400,
+            "Course type does not match the selected Request/Registration Form menu"
+          );
+      }
+      await validateCourses(courseInputs, Boolean(old.quotation_id));
+      const trainingTitle = await deriveTrainingTitle(courseInputs);
+      const transaction = await sequelize.transaction();
+      try {
+        const oldCourses = await RequestFormCourse.findAll({
+          where: { request_form_id: old.id },
+          attributes: ["id"],
+          transaction,
+        });
+        const oldCourseIds = oldCourses.map((course) => course.id);
+        if (oldCourseIds.length)
+          await RequestFormSession.destroy({
+            where: { request_form_course_id: { [Op.in]: oldCourseIds } },
+            transaction,
+          });
+        await RequestFormCourse.destroy({ where: { request_form_id: old.id }, transaction });
+        await saveCourses(old.id, courseInputs, transaction);
+        await old.update(
+          {
+            quotation_id: old.quotation_id,
+            account_id: accountId,
+            pic_profile_id: isUuid(picId) ? picId : null,
+            po_reference: input.poReference || null,
+            training_title: trainingTitle,
+          },
+          { transaction }
+        );
+        const before: Record<string, unknown> = {};
+        const after: Record<string, unknown> = {};
+        if ((old.po_reference ?? null) !== (input.poReference || null)) {
+          before.po_reference = old.po_reference;
+          after.po_reference = input.poReference || null;
+        }
+        if (Object.keys(before).length)
+          await appendRequestAuditTrail(
+            req,
+            {
+              action: "UPDATE",
+              objectType: "REQUEST_FORM",
+              objectId: old.id,
+              before,
+              after,
+              processName: "request-form-edit",
+            },
+            transaction
+          );
+        await transaction.commit();
+      } catch (error) {
+        await transaction.rollback();
+        throw error;
+      }
+      return res.json(await readForm(old.id, req.auth!, req.auth!.userId));
+    }
+  )
+);
 
 requestFormsRouter.post(
   "/:id/attachments",

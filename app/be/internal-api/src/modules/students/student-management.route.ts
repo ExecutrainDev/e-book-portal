@@ -2,7 +2,7 @@ import { authorizedBusinessHandler } from "../../utils/authorized-business-handl
 import { randomUUID } from "node:crypto";
 import { Op, col, fn, where } from "sequelize";
 import { Router } from "express";
-import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
+import { ACCESS_ACTIONS, ACCOUNT_SOURCES, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
 import { Account, Participant, StudentMasterProfile, Training } from "../../database/models";
@@ -148,6 +148,7 @@ async function provisionStudentProfile(
       firstName,
       lastName,
       role: ROLES.STUDENT,
+      source: ACCOUNT_SOURCES.AUTOMATIC,
     });
     identityId = identity.userId;
     await keycloakAccountProvisioner.updateIdentity(identityId, {
