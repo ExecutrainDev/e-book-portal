@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
+import { Modal } from "@mis/ui/modal";
 
 export type StudentPortalStatus = "ACTIVE" | "INACTIVE" | "HAVENT_LOGIN";
 export type StudentValue = {
@@ -48,28 +49,10 @@ export function StudentDialog({
   const [name, setName] = useState(value?.name ?? "");
   const [email, setEmail] = useState(value?.email ?? "");
   const [accountId, setAccountId] = useState(value?.account_id ?? "");
-  const [accountQuery, setAccountQuery] = useState(value?.account_name ?? "");
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [companyRole, setCompanyRole] = useState(value?.company_role ?? "");
   const [portalStatus, setPortalStatus] = useState<"ACTIVE" | "INACTIVE">(
     value?.portal_status === "INACTIVE" ? "INACTIVE" : "ACTIVE"
   );
-
-  const matchingAccounts = useMemo(() => {
-    const query = accountQuery.trim().toLocaleLowerCase();
-    if (!query) return [];
-    return accounts.filter((account) =>
-      `${account.name} ${account.account_code}`.toLocaleLowerCase().includes(query)
-    );
-  }, [accountQuery, accounts]);
-
-  useEffect(() => {
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onClose();
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [busy, onClose]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -83,18 +66,18 @@ export function StudentDialog({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/40 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+    <Modal
+      open
+      onClose={() => {
+        if (!busy) onClose();
       }}
+      className="max-h-[calc(100vh-2rem)] w-full max-w-sm overflow-y-auto"
     >
       <form
         role="dialog"
         aria-modal="true"
         aria-labelledby="student-dialog-title"
         onSubmit={submit}
-        className="max-h-[calc(100vh-2rem)] w-full max-w-sm overflow-y-auto rounded-3xl border border-rose-50 bg-white p-5 shadow-xl"
       >
         <header className="mb-6 flex items-start justify-between gap-4">
           <h2 id="student-dialog-title" className="text-2xl font-medium text-gray-600">
@@ -134,67 +117,21 @@ export function StudentDialog({
           )}
         </div>
 
-        <div className="relative mb-4">
-          <label htmlFor="student-account-search" className="block text-sm font-medium text-gray-600">
-            Account *
-          </label>
-          <span className="mt-1 flex h-9 w-full items-center gap-2 rounded-full border border-rose-600 bg-neutral-50 px-3 focus-within:ring-2 focus-within:ring-rose-200">
-            <LordIcon src="search" size={16} className="shrink-0" />
-            <input
-              id="student-account-search"
-              role="combobox"
-              aria-autocomplete="list"
-              aria-expanded={accountMenuOpen && accountQuery.trim().length > 0}
-              aria-controls="student-account-options"
-              autoComplete="off"
-              required={!accountId}
-              value={accountQuery}
-              onChange={(event) => {
-                setAccountQuery(event.target.value);
-                setAccountId("");
-                setAccountMenuOpen(Boolean(event.target.value.trim()));
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && accountMenuOpen) {
-                  event.stopPropagation();
-                  setAccountMenuOpen(false);
-                }
-              }}
-              placeholder="Search Account"
-              className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-900/40"
-            />
-            <LordIcon src="chevron-down" size={16} className="shrink-0" />
-          </span>
-          {accountMenuOpen && accountQuery.trim() && (
-            <ul
-              id="student-account-options"
-              role="listbox"
-              className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-rose-100 bg-white py-1 shadow-lg"
-            >
-              {matchingAccounts.length ? (
-                matchingAccounts.map((account) => (
-                  <li key={account.id} role="option" aria-selected={account.id === accountId}>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => {
-                        setAccountId(account.id);
-                        setAccountQuery(account.name);
-                        setAccountMenuOpen(false);
-                      }}
-                      className="flex w-full flex-col px-3 py-2 text-left hover:bg-rose-50 focus:bg-rose-50 focus:outline-none"
-                    >
-                      <span className="text-sm font-medium text-gray-700">{account.name}</span>
-                      <span className="text-xs text-zinc-500">{account.account_code}</span>
-                    </button>
-                  </li>
-                ))
-              ) : (
-                <li className="px-3 py-2 text-sm text-zinc-500">No matching Account found.</li>
-              )}
-            </ul>
-          )}
-        </div>
+        <Dropdown
+          label="Account"
+          required
+          searchable
+          searchPlaceholder="Search Account..."
+          placeholder="Pick an Account"
+          value={accountId}
+          onChange={(val) => setAccountId(val)}
+          options={accounts.map((account) => ({
+            value: account.id,
+            label: account.name,
+            description: account.account_code,
+          }))}
+          containerClassName="mb-4"
+        />
 
         <Input
           label="Student Company Role"
@@ -249,6 +186,6 @@ export function StudentDialog({
           </Button>
         </footer>
       </form>
-    </div>
+    </Modal>
   );
 }

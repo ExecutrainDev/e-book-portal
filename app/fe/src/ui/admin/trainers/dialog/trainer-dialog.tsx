@@ -6,6 +6,7 @@ import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
+import { Modal } from "@mis/ui/modal";
 import { DateInput } from "@/components/date-input";
 
 export type TrainerCertification = { id?: string; name: string; expires_at?: string; expiresAt?: string; days_until_expiry?: number };
@@ -72,18 +73,18 @@ export function TrainerDialog({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/40 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+    <Modal
+      open
+      onClose={() => {
+        if (!busy) onClose();
       }}
+      className="max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto"
     >
       <form
         role="dialog"
         aria-modal="true"
         aria-labelledby="trainer-dialog-title"
         onSubmit={submit}
-        className="max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-rose-50 bg-white p-5 shadow-xl"
       >
         <header className="mb-6 flex items-start justify-between">
           <h2 id="trainer-dialog-title" className="text-2xl font-medium text-gray-600">
@@ -233,6 +234,6 @@ export function TrainerDialog({
           </Button>
         </footer>
       </form>
-    </div>
+    </Modal>
   );
 }

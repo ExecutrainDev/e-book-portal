@@ -5,6 +5,7 @@ import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
+import { Modal } from "@mis/ui/modal";
 
 export type RoomFacility = { name: string; amount: string };
 export type TrainingRoomFormValue = {
@@ -73,18 +74,18 @@ export function TrainingRoomDialog({
     );
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/40 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+    <Modal
+      open
+      onClose={() => {
+        if (!busy) onClose();
       }}
+      className="max-h-[90vh] w-full max-w-md overflow-y-auto"
     >
       <form
         role="dialog"
         aria-modal="true"
         aria-labelledby="training-room-dialog-title"
         onSubmit={submit}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-rose-50 bg-white p-5 shadow-xl"
       >
         <header className="mb-6 flex items-start justify-between gap-4">
           <h2 id="training-room-dialog-title" className="text-2xl font-medium text-gray-600">
@@ -182,6 +183,6 @@ export function TrainingRoomDialog({
           </Button>
         </footer>
       </form>
-    </div>
+    </Modal>
   );
 }

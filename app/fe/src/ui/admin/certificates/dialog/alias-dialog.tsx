@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
+import { Modal } from "@mis/ui/modal";
 
 export type CourseAlias = {
   id: string;
@@ -27,14 +28,6 @@ export function AliasDialog({
   const [aliasName, setAliasName] = useState(value?.aliasName ?? "");
   const [usedSince, setUsedSince] = useState(value?.usedSince ?? "March 2026");
 
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) onClose();
-    };
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, [busy, onClose]);
-
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!courseName.trim() || !aliasName.trim()) return;
@@ -46,17 +39,17 @@ export function AliasDialog({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose();
+    <Modal
+      open
+      onClose={() => {
+        if (!busy) onClose();
       }}
+      className="w-full max-w-md p-6"
     >
       <form
         role="dialog"
         aria-modal="true"
         onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-3xl border border-rose-50 bg-white p-6 shadow-xl"
       >
         <header className="mb-6 flex items-start justify-between gap-4">
           <div>
@@ -110,7 +103,6 @@ export function AliasDialog({
           </Button>
         </footer>
       </form>
-    </div>
+    </Modal>
   );
 }
-

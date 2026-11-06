@@ -56,6 +56,15 @@ app.use(pinoHttp({
  * Gateway hanya melakukan passthrough ke Keycloak.
  */
 
+// If auth.localhost is accessed at root path "/", redirect to Keycloak admin console
+app.get("/", (req, res, next) => {
+  const host = (req.headers.host ?? "").toLowerCase();
+  if (host.startsWith("auth.") || host === env.keycloakPublicHost.toLowerCase()) {
+    return res.redirect("/admin");
+  }
+  next();
+});
+
 app.use("/realms", realmProxy);
 app.use("/resources", resourcesProxy);
 app.use("/admin", adminProxy);
@@ -66,7 +75,11 @@ app.use("/admin", adminProxy);
  * =====================================================
  */
 
-app.use(helmet());
+const isHttps = process.env.PUBLIC_SCHEME === "https" || process.env.ENABLE_HSTS === "true";
+
+app.use(helmet({
+  hsts: isHttps ? true : { maxAge: 0 },
+}));
 app.use(corsMiddleware);
 app.use(apiErrorFormatter);
 

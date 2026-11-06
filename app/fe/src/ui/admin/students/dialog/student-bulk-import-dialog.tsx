@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Download, Info, Upload, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, Info, X } from "lucide-react";
 import * as XLSX from "xlsx";
 import { Button } from "@mis/ui/button";
 import { DropBox } from "@mis/ui/drop-box";
@@ -78,7 +78,7 @@ export function StudentBulkImportDialog({ api, onClose, onComplete }: { api: Api
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const currentItems = result?.items ?? preview?.items ?? [];
+  const currentItems = useMemo(() => result?.items ?? preview?.items ?? [], [result?.items, preview?.items]);
   const totalPages = Math.max(1, Math.ceil(currentItems.length / PAGE_SIZE));
   const displayedItems = useMemo(() => currentItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [currentItems, page]);
 
@@ -140,11 +140,10 @@ export function StudentBulkImportDialog({ api, onClose, onComplete }: { api: Api
         onFileChange={(file) => void selectFile(file ?? undefined)}
         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         showFilePreview={false}
-        icon={<Upload size={20} />}
-        dropzoneClassName="flex min-h-48 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-6 text-center"
+        dropzoneClassName="min-h-48"
         dropMessage={
-          <span className="text-sm text-gray-600">
-            Drag and drop a file here, or <span className="text-rose-600">choose a file</span>
+          <span className="text-sm text-gray-600 font-sans">
+            Drag and drop a file here, or <span className="text-rose-600 font-medium">choose a file</span>
             {selectedFile && <span className="mt-2 block font-medium text-gray-700">{selectedFile.name}</span>}
           </span>
         }

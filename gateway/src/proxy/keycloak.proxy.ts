@@ -25,6 +25,13 @@ function baseOptions(prefix: string) {
 
         proxyReq.setHeader("x-forwarded-port", publicIssuer.port || (protocol === "https" ? "443" : "80"));
       },
+      proxyRes: (proxyRes: any) => {
+        const isHttps = process.env.PUBLIC_SCHEME === "https" || process.env.ENABLE_HSTS === "true";
+        if (!isHttps) {
+          // Tell browsers to clear HSTS so http://auth.localhost:4000 is not forced to HTTPS
+          proxyRes.headers["strict-transport-security"] = "max-age=0";
+        }
+      },
     },
   };
 }

@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type KeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { LordIcon, type LordIconName } from "./lord-icon";
 
 export type DropdownOption<T = string> = {
@@ -160,6 +161,16 @@ function renderDropdownLabel(label: ReactNode, required?: boolean) {
   );
 }
 
+interface MenuCoords {
+  top?: number;
+  bottom?: number;
+  left?: number;
+  right?: number;
+  width?: number;
+  minWidth?: number;
+  maxHeight?: number;
+}
+
 export function Dropdown<T = string>({
   options,
   value: controlledValue,
@@ -193,7 +204,16 @@ export function Dropdown<T = string>({
 }: DropdownProps<T>) {
   const generatedId = useId();
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const [mounted, setMounted] = useState(false);
+  const [coords, setCoords] = useState<MenuCoords>({});
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Normalize options to DropdownOption<T>
   const normalizedOptions: DropdownOption<T>[] = options.map((opt) => {
@@ -215,60 +235,73 @@ export function Dropdown<T = string>({
   const isOpenControlled = controlledOpen !== undefined;
   const isOpen = isOpenControlled ? controlledOpen : internalOpen;
 
-  const [computedPlacement, setComputedPlacement] = useState(placement);
-
-  useEffect(() => {
-    if (!isOpen || !dropdownRef.current) return;
-
-    const updatePlacement = () => {
-      if (!dropdownRef.current) return;
-      const rect = dropdownRef.current.getBoundingClientRect();
-      const viewportHeight = window.innerHeight;
-      const viewportWidth = window.innerWidth;
-
-      const estimatedHeight = 280;
-      const estimatedWidth = 240;
-
-      const spaceBelow = viewportHeight - rect.bottom;
-      const spaceAbove = rect.top;
-      const spaceRight = viewportWidth - rect.left;
-      const spaceLeft = rect.right;
-
-      let vert: "top" | "bottom" = "bottom";
-      if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
-        vert = "top";
-      }
-
-      let horiz: "start" | "end" = "start";
-      if (spaceRight < estimatedWidth && spaceLeft > spaceRight) {
-        horiz = "end";
-      }
-
-      if (placement === "bottom" && vert === "top") {
-        setComputedPlacement("top-start");
-      } else if (placement === "bottom" && vert === "bottom") {
-        setComputedPlacement("bottom");
-      } else {
-        setComputedPlacement(`${vert}-${horiz}` as any);
-      }
-    };
-
-    updatePlacement();
-    window.addEventListener("resize", updatePlacement);
-    window.addEventListener("scroll", updatePlacement, true);
-    return () => {
-      window.removeEventListener("resize", updatePlacement);
-      window.removeEventListener("scroll", updatePlacement, true);
-    };
-  }, [isOpen, placement]);
-
   const [searchQuery, setSearchQuery] = useState("");
   const [focusedIndex, setFocusedIndex] = useState(-1);
 
   const selectedOption = normalizedOptions.find((opt) => opt.value === currentValue);
 
+  const updateCoords = useCallback(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const viewportHeight = window.innerHeight;
+    const viewportWidth = window.innerWidth;
+
+    const spaceBelow = viewportHeight - rect.bottom;
+    const spaceAbove = rect.top;
+
+    let openAbove = false;
+    if (placement.startsWith("top")) {
+      openAbove = spaceAbove >= 150 || spaceAbove > spaceBelow;
+    } else {
+      openAbove = spaceBelow < 220 && spaceAbove > spaceBelow;
+    }
+
+    let top: number | undefined;
+    let bottom: number | undefined;
+    let calculatedMaxHeight: number;
+
+    if (openAbove) {
+      bottom = viewportHeight - rect.top + 6;
+      calculatedMaxHeight = Math.max(120, Math.min(spaceAbove - 16, 320));
+    } else {
+      top = rect.bottom + 6;
+      calculatedMaxHeight = Math.max(120, Math.min(spaceBelow - 16, 320));
+    }
+
+    let left: number | undefined;
+    let right: number | undefined;
+
+    const isTriggerWidth = menuWidth === "trigger" || menuWidth === "full";
+    const expectedWidth = isTriggerWidth ? rect.width : 240;
+
+    if (placement === "bottom-end" || placement === "top-end") {
+      right = Math.max(12, viewportWidth - rect.right);
+    } else if (placement === "bottom") {
+      left = Math.max(12, Math.min(rect.left + rect.width / 2 - expectedWidth / 2, viewportWidth - expectedWidth - 12));
+    } else {
+      if (rect.left + expectedWidth > viewportWidth - 12 && rect.right >= expectedWidth) {
+        right = Math.max(12, viewportWidth - rect.right);
+      } else {
+        left = Math.max(12, Math.min(rect.left, viewportWidth - expectedWidth - 12));
+      }
+    }
+
+    setCoords({
+      top,
+      bottom,
+      left,
+      right,
+      width: isTriggerWidth ? rect.width : undefined,
+      minWidth: menuWidth === "auto" ? Math.max(rect.width, 200) : undefined,
+      maxHeight: calculatedMaxHeight,
+    });
+  }, [placement, menuWidth]);
+
   const setOpen = useCallback(
     (nextOpen: boolean) => {
+      if (nextOpen) {
+        updateCoords();
+      }
       if (!isOpenControlled) {
         setInternalOpen(nextOpen);
       }
@@ -278,15 +311,32 @@ export function Dropdown<T = string>({
         setFocusedIndex(-1);
       }
     },
-    [isOpenControlled, onOpenChange]
+    [isOpenControlled, onOpenChange, updateCoords]
   );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    updateCoords();
+    const handleScrollOrResize = () => {
+      updateCoords();
+    };
+    window.addEventListener("scroll", handleScrollOrResize, true);
+    window.addEventListener("resize", handleScrollOrResize);
+    return () => {
+      window.removeEventListener("scroll", handleScrollOrResize, true);
+      window.removeEventListener("resize", handleScrollOrResize);
+    };
+  }, [isOpen, updateCoords]);
 
   // Close when clicking outside
   useEffect(() => {
     if (!isOpen) return;
 
     function handleClickOutside(event: MouseEvent | TouchEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const clickedInsideDropdown = dropdownRef.current?.contains(target);
+      const clickedInsideMenu = menuRef.current?.contains(target);
+      if (!clickedInsideDropdown && !clickedInsideMenu) {
         setOpen(false);
       }
     }
@@ -382,18 +432,9 @@ export function Dropdown<T = string>({
     );
   };
 
-  // Positioning classes for adjustable opened menu
-  const placementClasses = {
-    "bottom-start": "top-full left-0 mt-1.5",
-    "bottom-end": "top-full right-0 mt-1.5",
-    "bottom": "top-full left-1/2 -translate-x-1/2 mt-1.5",
-    "top-start": "bottom-full left-0 mb-1.5",
-    "top-end": "bottom-full right-0 mb-1.5",
-  }[computedPlacement] ?? "top-full left-0 mt-1.5";
-
   const widthClass = {
-    trigger: "w-full",
-    full: "w-full",
+    trigger: "",
+    full: "",
     auto: "w-auto min-w-[200px]",
   }[menuWidth] ?? menuWidth;
 
@@ -425,6 +466,7 @@ export function Dropdown<T = string>({
 
       {/* Main Trigger Button */}
       <button
+        ref={triggerRef}
         id={generatedId}
         type="button"
         aria-label={ariaLabel}
@@ -518,153 +560,179 @@ export function Dropdown<T = string>({
         </span>
       </button>
 
-      {/* ADJUSTABLE OPENED STATE MENU */}
-      {isOpen && (
-        <div
-          role="listbox"
-          tabIndex={-1}
-          className={[
-            "absolute z-[100] rounded-3xl border border-rose-50 bg-white p-1.5 shadow-xl shadow-rose-950/5",
-            "backdrop-blur-sm animate-in fade-in zoom-in-95 duration-150",
-            placementClasses,
-            widthClass,
-            menuClassName,
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        >
-          {/* Optional Search bar in opened state with LordIcon search */}
-          {searchable && (
-            <div className="mb-1.5 px-1 pt-1">
-              <div className="flex h-8 items-center gap-2 rounded-full border border-zinc-950/60 bg-neutral-50 px-3 transition-colors focus-within:border-rose-600 focus-within:ring-1 focus-within:ring-rose-200 hover:border-rose-600">
-                <LordIcon
-                  src="search"
-                  size={20}
-                  trigger="hover"
-                  colors="primary:#6b7280,secondary:#9ca3af"
-                  className="shrink-0"
-                />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="min-w-0 flex-1 bg-transparent text-xs text-slate-900 outline-none placeholder:text-zinc-950/40"
-                  onClick={(e) => e.stopPropagation()}
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="text-zinc-400 hover:text-zinc-600"
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Optional Adjustable Header Content Slot */}
-          {headerContent && <div className="border-b border-rose-50/80 px-2 py-1.5">{headerContent}</div>}
-
-          {/* Scrollable Options List with >= 4px padding between buttons */}
+      {/* ADJUSTABLE OPENED STATE MENU - PORTALED TO DOCUMENT.BODY TO IGNORE CONTAINER OVERFLOW/CLIPPING */}
+      {isOpen &&
+        mounted &&
+        createPortal(
           <div
+            ref={menuRef}
+            role="listbox"
+            tabIndex={-1}
+            style={{
+              position: "fixed",
+              top: coords.top !== undefined ? `${coords.top}px` : undefined,
+              bottom: coords.bottom !== undefined ? `${coords.bottom}px` : undefined,
+              left: coords.left !== undefined ? `${coords.left}px` : undefined,
+              right: coords.right !== undefined ? `${coords.right}px` : undefined,
+              width: coords.width !== undefined ? `${coords.width}px` : undefined,
+              minWidth: coords.minWidth !== undefined ? `${coords.minWidth}px` : undefined,
+              maxHeight: coords.maxHeight !== undefined ? `${coords.maxHeight}px` : undefined,
+              zIndex: 999999,
+            }}
             className={[
-              "flex flex-col gap-1 overflow-y-auto overscroll-contain p-1 pr-1.5",
-              "[scrollbar-width:thin] [scrollbar-color:#e5e7eb_transparent]",
-              maxHeight,
-            ].join(" ")}
+              "flex flex-col rounded-3xl border border-rose-50 bg-white p-1.5 shadow-xl shadow-rose-950/5",
+              "backdrop-blur-sm animate-in fade-in zoom-in-95 duration-150",
+              widthClass,
+              menuClassName,
+            ]
+              .filter(Boolean)
+              .join(" ")}
           >
-            {filteredOptions.length === 0 ? (
-              <div className="px-3 py-4 text-center text-xs text-zinc-950/60">
-                {emptyMessage}
+            {/* Optional Search bar in opened state with LordIcon search */}
+            {searchable && (
+              <div className="mb-1.5 px-1 pt-1 shrink-0">
+                <div className="flex h-8 items-center gap-2 rounded-full border border-zinc-950/60 bg-neutral-50 px-3 transition-colors focus-within:border-rose-600 focus-within:ring-1 focus-within:ring-rose-200 hover:border-rose-600">
+                  <LordIcon
+                    src="search"
+                    size={20}
+                    trigger="hover"
+                    colors="primary:#6b7280,secondary:#9ca3af"
+                    className="shrink-0"
+                  />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={searchPlaceholder}
+                    className="min-w-0 flex-1 bg-transparent text-xs text-slate-900 outline-none placeholder:text-zinc-950/40"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="text-zinc-400 hover:text-zinc-600"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
               </div>
-            ) : (
-              filteredOptions.map((opt, index) => {
-                const isSelected = opt.value === currentValue;
-                const isFocused = index === focusedIndex;
+            )}
 
-                if (renderOption) {
+            {/* Optional Adjustable Header Content Slot */}
+            {headerContent && (
+              <div className="shrink-0 border-b border-rose-50/80 px-2 py-1.5">
+                {headerContent}
+              </div>
+            )}
+
+            {/* Scrollable Options List with >= 4px padding between buttons */}
+            <div
+              className={[
+                "flex flex-1 min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain p-1 pr-1.5",
+                "[scrollbar-width:thin] [scrollbar-color:#e5e7eb_transparent]",
+                maxHeight,
+              ].join(" ")}
+            >
+              {filteredOptions.length === 0 ? (
+                <div className="px-3 py-4 text-center text-xs text-zinc-950/60">
+                  {emptyMessage}
+                </div>
+              ) : (
+                filteredOptions.map((opt, index) => {
+                  const isSelected = opt.value === currentValue;
+                  const isFocused = index === focusedIndex;
+
+                  if (renderOption) {
+                    return (
+                      <div
+                        key={String(opt.value)}
+                        role="option"
+                        aria-selected={isSelected}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => selectOption(opt)}
+                        className={opt.disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer"}
+                      >
+                        {renderOption(opt, { selected: isSelected, active: isFocused })}
+                      </div>
+                    );
+                  }
+
                   return (
-                    <div
+                    <button
                       key={String(opt.value)}
+                      type="button"
                       role="option"
                       aria-selected={isSelected}
+                      disabled={opt.disabled}
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => selectOption(opt)}
-                      className={opt.disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer"}
+                      onMouseEnter={() => setFocusedIndex(index)}
+                      className={[
+                        "group/opt flex w-full items-center justify-between gap-2.5 rounded-full px-3 py-1.5 text-left text-sm font-normal",
+                        "transition-colors duration-150",
+                        isSelected
+                          ? "bg-rose-50/80 text-rose-600"
+                          : isFocused
+                          ? "bg-rose-50 text-rose-600"
+                          : "text-gray-700 hover:bg-rose-50 hover:text-rose-600",
+                        opt.disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
                     >
-                      {renderOption(opt, { selected: isSelected, active: isFocused })}
-                    </div>
-                  );
-                }
-
-                return (
-                  <button
-                    key={String(opt.value)}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    disabled={opt.disabled}
-                    onClick={() => selectOption(opt)}
-                    onMouseEnter={() => setFocusedIndex(index)}
-                    className={[
-                      "group/opt flex w-full items-center justify-between gap-2.5 rounded-full px-3 py-1.5 text-left text-sm font-normal",
-                      "transition-colors duration-150",
-                      isSelected
-                        ? "bg-rose-50/80 text-rose-600"
-                        : isFocused
-                        ? "bg-rose-50 text-rose-600"
-                        : "text-gray-700 hover:bg-rose-50 hover:text-rose-600",
-                      opt.disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    <span className="flex min-w-0 flex-1 items-center gap-2">
-                      {opt.icon && (
-                        <span className="shrink-0">
-                          {typeof opt.icon === "string" ? (
-                            <LordIcon
-                              src={opt.icon as LordIconName}
-                              size={20}
-                              trigger="hover"
-                              colors={isSelected || isFocused ? "primary:#de1641,secondary:#de1641" : "primary:#6b7280,secondary:#9ca3af"}
-                            />
-                          ) : (
-                            opt.icon
-                          )}
-                        </span>
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-normal">{opt.label}</span>
-                        {opt.description && (
-                          <span className="block truncate text-xs text-zinc-950/50">
-                            {opt.description}
+                      <span className="flex min-w-0 flex-1 items-center gap-2">
+                        {opt.icon && (
+                          <span className="shrink-0">
+                            {typeof opt.icon === "string" ? (
+                              <LordIcon
+                                src={opt.icon as LordIconName}
+                                size={20}
+                                trigger="hover"
+                                colors={
+                                  isSelected || isFocused
+                                    ? "primary:#de1641,secondary:#de1641"
+                                    : "primary:#6b7280,secondary:#9ca3af"
+                                }
+                              />
+                            ) : (
+                              opt.icon
+                            )}
                           </span>
                         )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-normal">{opt.label}</span>
+                          {opt.description && (
+                            <span className="block truncate text-xs text-zinc-950/50">
+                              {opt.description}
+                            </span>
+                          )}
+                        </span>
                       </span>
-                    </span>
 
-                    {/* Selected checkmark indicator - animated 20px LordIcon */}
-                    {isSelected && (
-                      <span className="shrink-0 text-rose-600">
-                        <DropdownCheckIcon />
-                      </span>
-                    )}
-                  </button>
-                );
-              })
+                      {/* Selected checkmark indicator - animated 20px LordIcon */}
+                      {isSelected && (
+                        <span className="shrink-0 text-rose-600">
+                          <DropdownCheckIcon />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Optional Adjustable Footer Content Slot */}
+            {footerContent && (
+              <div className="shrink-0 mt-1 border-t border-rose-50/80 px-2 pt-1.5">
+                {footerContent}
+              </div>
             )}
-          </div>
-
-          {/* Optional Adjustable Footer Content Slot */}
-          {footerContent && (
-            <div className="mt-1 border-t border-rose-50/80 px-2 pt-1.5">{footerContent}</div>
-          )}
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

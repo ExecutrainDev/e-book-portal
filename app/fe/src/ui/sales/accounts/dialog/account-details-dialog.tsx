@@ -104,6 +104,36 @@ export function AccountDetailsDialog({
           </section>
 
           <section className="flex shrink-0 flex-col gap-3">
+            <h3 className="text-base font-normal text-zinc-950/60">Company Details</h3>
+            <div className="flex flex-col gap-2.5 rounded-xl bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+              <div className="flex items-start gap-3">
+                <LordIcon
+                  src="compass"
+                  size={20}
+                  colors="primary:#de1641,secondary:#de1641"
+                  className="shrink-0 mt-0.5"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-normal text-zinc-950/40">Address</p>
+                  <p className="text-sm font-medium text-gray-600 break-words">{account.address || "—"}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3 border-t border-[#FFE7EB]/60 pt-2">
+                <LordIcon
+                  src="telephone"
+                  size={20}
+                  colors="primary:#de1641,secondary:#de1641"
+                  className="shrink-0 mt-0.5"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-normal text-zinc-950/40">Fax No.</p>
+                  <p className="text-sm font-medium text-gray-600">{account.fax_number || "—"}</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="flex shrink-0 flex-col gap-3">
             <h3 className="text-base font-normal text-zinc-950/60">PIC Name</h3>
             {pics.length ? (
               pics.map((pic) => (
