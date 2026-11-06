@@ -256,7 +256,7 @@ export function DatePicker({
           onClick={handleToggle}
         >
           {label}
-          {required && <span className="ml-0.5 text-rose-600">*</span>}
+          {required && <span className="text-[#de1641] font-semibold ml-0.5">*</span>}
         </label>
       )}
 

@@ -98,12 +98,16 @@ export function Checkbox({
               ? "primary:#de1641,secondary:#de1641"
               : "primary:#a1a1aa,secondary:#a1a1aa"
         }
-        className="shrink-0 transition-colors"
+        className="shrink-0 transition-colors group-hover/checkbox:[--lord-icon-primary:#de1641] group-hover/checkbox:[--lord-icon-secondary:#de1641] group-active/checkbox:[--lord-icon-primary:#de1641] group-active/checkbox:[--lord-icon-secondary:#de1641]"
       />
       {label && (
         <span
           className={`text-sm font-normal font-sans transition-colors ${
-            isChecked ? "text-gray-900 font-medium" : "text-zinc-950/70 group-hover/checkbox:text-zinc-900"
+            disabled
+              ? "text-zinc-400"
+              : isChecked
+                ? "text-[#de1641] font-medium group-hover/checkbox:text-rose-700 active:text-rose-700"
+                : "text-zinc-950/70 group-hover/checkbox:text-[#de1641] group-active/checkbox:text-[#de1641]"
           } ${labelClassName}`}
         >
           {label}

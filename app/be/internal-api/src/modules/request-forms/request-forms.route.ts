@@ -72,6 +72,7 @@ type CourseInput = {
   locationName: string;
   locationAddress: string;
   specialInstruction: string;
+  trainingHours?: string;
   sessions: SessionInput[];
 };
 type AttachmentInput = { fileName: string; contentBase64: string };
@@ -128,6 +129,7 @@ function parseInput(body: unknown): FormInput {
       locationName: Joi.string().allow("").max(150).required(),
       locationAddress: Joi.string().allow("").max(500).required(),
       specialInstruction: Joi.string().allow("").max(4000).optional(),
+      trainingHours: Joi.string().allow("").max(100).optional(),
       sessions: Joi.array().max(100).items(Joi.object({ date: Joi.string().pattern(/^(?:\d{4}-\d{2}-\d{2})?$/).required() }).unknown(false)).required(),
     }).unknown(false)).required(),
   }).unknown(false), body);
@@ -208,6 +210,7 @@ function parseInput(body: unknown): FormInput {
       specialInstruction:
         typeof course.specialInstruction === "string" ? course.specialInstruction.trim() : "",
       sessions,
+      trainingHours: typeof course.trainingHours === "string" ? course.trainingHours.trim() : "",
     };
   });
   if (new Set(courses.map((course) => course.courseId)).size !== courses.length) throw new AppError(400, "A Course may only be added once to a Request Form");

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button";
+import { Dropdown } from "./dropdown";
 import { LordIcon } from "./lord-icon";
 
 export interface TimePickerProps {
@@ -39,35 +40,30 @@ export interface TimePickerProps {
 
   /** Custom popover class */
   popoverClassName?: string;
-
-  /** Clearable */
-  clearable?: boolean;
 }
 
-const HOURS = Array.from({ length: 16 }, (_, i) => String(i + 7).padStart(2, "0")); // 07 to 22
-const MINUTES = ["00", "15", "30", "45"];
-const TIMEZONES = ["WIB", "WITA", "WIT"];
-
-const PRESETS = [
-  { label: "08:30 – 17:00 (Full Day)", value: "08:30 - 17:00 WIB", startH: "08", startM: "30", endH: "17", endM: "00", tz: "WIB" },
-  { label: "09:00 – 16:00 (Standard)", value: "09:00 - 16:00 WIB", startH: "09", startM: "00", endH: "16", endM: "00", tz: "WIB" },
-  { label: "08:30 – 12:00 (Morning)", value: "08:30 - 12:00 WIB", startH: "08", startM: "30", endH: "12", endM: "00", tz: "WIB" },
-  { label: "13:00 – 17:00 (Afternoon)", value: "13:00 - 17:00 WIB", startH: "13", startM: "00", endH: "17", endM: "00", tz: "WIB" },
-];
+const TIME_OPTIONS = Array.from({ length: 31 }, (_, i) => {
+  const totalMinutes = 7 * 60 + i * 30; // 07:00 to 22:00 in 30-minute intervals
+  const h = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+  const m = String(totalMinutes % 60).padStart(2, "0");
+  return `${h}:${m}`;
+});
 
 function parseTimeRange(val?: string) {
-  if (!val) return { startH: "08", startM: "30", endH: "17", endM: "00", tz: "WIB" };
-  const match = val.match(/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})(?:\s*(WIB|WITA|WIT))?/i);
+  if (!val) return { start: "08:30", end: "17:00" };
+  const match = val.match(/(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})/i);
   if (match) {
     return {
-      startH: match[1].padStart(2, "0"),
-      startM: match[2],
-      endH: match[3].padStart(2, "0"),
-      endM: match[4],
-      tz: (match[5] ? match[5].toUpperCase() : "WIB"),
+      start: match[1],
+      end: match[2],
     };
   }
-  return { startH: "08", startM: "30", endH: "17", endM: "00", tz: "WIB" };
+  return { start: "08:30", end: "17:00" };
+}
+
+function ensureOption(list: string[], time: string) {
+  if (!time || list.includes(time)) return list;
+  return [...list, time].sort();
 }
 
 export function TimePicker({
@@ -80,17 +76,13 @@ export function TimePicker({
   className = "",
   triggerClassName = "",
   popoverClassName = "",
-  clearable = true,
 }: TimePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   const initial = parseTimeRange(value);
-  const [startHour, setStartHour] = useState(initial.startH);
-  const [startMinute, setStartMinute] = useState(initial.startM);
-  const [endHour, setEndHour] = useState(initial.endH);
-  const [endMinute, setEndMinute] = useState(initial.endM);
-  const [timezone, setTimezone] = useState(initial.tz);
+  const [startTime, setStartTime] = useState(initial.start);
+  const [endTime, setEndTime] = useState(initial.end);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -104,11 +96,8 @@ export function TimePicker({
   useEffect(() => {
     if (value) {
       const parsed = parseTimeRange(value);
-      setStartHour(parsed.startH);
-      setStartMinute(parsed.startM);
-      setEndHour(parsed.endH);
-      setEndMinute(parsed.endM);
-      setTimezone(parsed.tz);
+      setStartTime(parsed.start);
+      setEndTime(parsed.end);
     }
   }, [value]);
 
@@ -117,17 +106,29 @@ export function TimePicker({
   const updateCoords = useCallback(() => {
     if (!triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const popoverWidth = 320;
-    const popoverHeight = 360;
+    const popoverWidth = 280;
+    const popoverHeight = 185;
 
-    let left = rect.left;
-    if (left + popoverWidth > window.innerWidth - 12) {
-      left = Math.max(12, window.innerWidth - popoverWidth - 12);
+    const spaceRight = window.innerWidth - rect.right;
+    const spaceLeft = rect.left;
+
+    let top: number;
+    let left: number;
+
+    // Prefer opening to the right if there's room (>= 296px)
+    if (spaceRight >= popoverWidth + 16) {
+      left = rect.right + 10;
+      top = Math.max(12, Math.min(rect.top - 8, window.innerHeight - popoverHeight - 12));
     }
-
-    let top = rect.bottom + 6;
-    if (top + popoverHeight > window.innerHeight - 12) {
-      top = Math.max(12, rect.top - popoverHeight - 6);
+    // Else if there's room on the left
+    else if (spaceLeft >= popoverWidth + 16) {
+      left = rect.left - popoverWidth - 10;
+      top = Math.max(12, Math.min(rect.top - 8, window.innerHeight - popoverHeight - 12));
+    }
+    // Else fall back to bottom
+    else {
+      left = Math.max(12, Math.min(rect.left, window.innerWidth - popoverWidth - 12));
+      top = Math.max(12, Math.min(rect.bottom + 6, window.innerHeight - popoverHeight - 12));
     }
 
     setCoords({ top, left });
@@ -148,7 +149,15 @@ export function TimePicker({
     if (!isOpen) return;
 
     function handleClickOutside(event: MouseEvent) {
-      const target = event.target as Node;
+      const target = event.target as HTMLElement;
+      // Do not close if clicking inside a dropdown listbox or menu (which is portaled to body)
+      if (
+        target?.closest?.('[role="listbox"]') ||
+        target?.closest?.('[data-portal="dropdown"]') ||
+        target?.closest?.(".group\\/dropdown")
+      ) {
+        return;
+      }
       if (
         triggerRef.current &&
         !triggerRef.current.contains(target) &&
@@ -165,43 +174,27 @@ export function TimePicker({
       }
     }
 
-    function handleScrollOrResize() {
-      updateCoords();
-    }
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("scroll", handleScrollOrResize, true);
-    window.addEventListener("resize", handleScrollOrResize);
+    window.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("scroll", updateCoords, true);
+    window.addEventListener("resize", updateCoords);
+    window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      window.removeEventListener("resize", handleScrollOrResize);
+      window.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("scroll", updateCoords, true);
+      window.removeEventListener("resize", updateCoords);
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen, updateCoords]);
 
-  const applyCustomTime = (sh = startHour, sm = startMinute, eh = endHour, em = endMinute, tz = timezone) => {
-    const formatted = `${sh}:${sm} - ${eh}:${em} ${tz}`;
+  const applyCustomTime = () => {
+    const formatted = `${startTime} - ${endTime} WIB`;
     onChange?.(formatted);
     closePicker();
   };
 
-  const applyPreset = (preset: typeof PRESETS[number]) => {
-    setStartHour(preset.startH);
-    setStartMinute(preset.startM);
-    setEndHour(preset.endH);
-    setEndMinute(preset.endM);
-    setTimezone(preset.tz);
-    onChange?.(preset.value);
-    closePicker();
-  };
-
-  const clearSelection = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onChange?.("");
-  };
+  const startOptions = ensureOption(TIME_OPTIONS, startTime);
+  const endOptions = ensureOption(TIME_OPTIONS, endTime);
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
@@ -210,10 +203,11 @@ export function TimePicker({
           htmlFor={containerId}
           className="block text-sm font-medium text-gray-600 font-sans"
         >
-          {label} {required && <span className="text-[#de1641] font-semibold">*</span>}
+          {label} {required && <span className="text-[#de1641] font-semibold ml-0.5">*</span>}
         </label>
       )}
 
+      {/* Trigger Button - No clear 'X' button */}
       <button
         ref={triggerRef}
         id={containerId}
@@ -223,55 +217,41 @@ export function TimePicker({
         className={[
           "group/time-picker inline-flex h-9 sm:h-10 w-full items-center justify-between gap-2 rounded-full border border-rose-600 bg-white px-3 sm:px-4 py-2 text-left transition-colors font-sans",
           "focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-700",
-          disabled ? "cursor-not-allowed opacity-50 bg-neutral-100 border-gray-300" : "cursor-pointer hover:border-rose-700",
+          disabled
+            ? "cursor-not-allowed opacity-50 bg-neutral-100 border-gray-300"
+            : "cursor-pointer hover:border-rose-700",
           triggerClassName,
         ]
           .filter(Boolean)
           .join(" ")}
       >
-        <span className={`block flex-1 truncate text-sm font-normal font-sans ${value ? "text-slate-900" : "text-zinc-400"}`}>
+        <span
+          className={`block flex-1 truncate text-sm font-normal font-sans ${
+            value ? "text-slate-900" : "text-zinc-400"
+          }`}
+        >
           {value || placeholder}
         </span>
 
-        <span className="flex shrink-0 items-center gap-1.5">
-          {clearable && Boolean(value) && !disabled && (
-            <span
-              role="button"
-              tabIndex={0}
-              aria-label="Clear time selection"
-              onClick={clearSelection}
-              className="rounded-full p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 cursor-pointer"
-            >
-              <LordIcon
-                src="cross-circle"
-                size={14}
-                trigger="hover"
-                colors="primary:#9ca3af,secondary:#9ca3af"
-                className="shrink-0 transition-colors hover:[--lord-icon-primary:#de1641] hover:[--lord-icon-secondary:#de1641]"
-              />
-            </span>
-          )}
-
-          <LordIcon
-            src="clock"
-            size={20}
-            trigger="hover"
-            target="button"
-            colors={
-              isOpen
-                ? "primary:#de1641,secondary:#de1641"
-                : "primary:#6b7280,secondary:#9ca3af"
-            }
-            className={`shrink-0 transition-colors duration-150 ${
-              isOpen
-                ? "[--lord-icon-primary:#de1641] [--lord-icon-secondary:#de1641]"
-                : "group-hover/time-picker:[--lord-icon-primary:#de1641] group-hover/time-picker:[--lord-icon-secondary:#de1641]"
-            }`}
-          />
-        </span>
+        <LordIcon
+          src="clock"
+          size={20}
+          trigger="hover"
+          target="button"
+          colors={
+            isOpen
+              ? "primary:#de1641,secondary:#de1641"
+              : "primary:#6b7280,secondary:#9ca3af"
+          }
+          className={`shrink-0 transition-colors duration-150 ${
+            isOpen
+              ? "[--lord-icon-primary:#de1641] [--lord-icon-secondary:#de1641]"
+              : "group-hover/time-picker:[--lord-icon-primary:#de1641] group-hover/time-picker:[--lord-icon-secondary:#de1641]"
+          }`}
+        />
       </button>
 
-      {/* Popover Card */}
+      {/* Popover Card - Positioned to the right like DatePicker */}
       {isOpen &&
         mounted &&
         createPortal(
@@ -281,156 +261,58 @@ export function TimePicker({
               position: "fixed",
               top: `${coords.top}px`,
               left: `${coords.left}px`,
-              zIndex: 999999,
+              zIndex: 999990,
             }}
             className={[
-              "w-[340px] rounded-3xl border border-rose-50 bg-white p-4 shadow-xl shadow-rose-950/10 backdrop-blur-sm font-sans flex flex-col gap-3.5 animate-in fade-in zoom-in-95 duration-150",
+              "w-[280px] rounded-2xl border border-rose-50 bg-white p-3.5 shadow-xl shadow-rose-950/10 backdrop-blur-sm font-sans flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150",
               popoverClassName,
             ]
               .filter(Boolean)
               .join(" ")}
           >
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-rose-50 pb-2">
-              <div className="flex items-center gap-2">
-                <LordIcon src="clock" size={18} colors="primary:#de1641,secondary:#de1641" />
-                <span className="text-sm font-medium text-gray-800">Training Hours</span>
-              </div>
-              <button
-                type="button"
-                onClick={closePicker}
-                className="rounded-full p-1 text-zinc-400 hover:bg-neutral-100 hover:text-zinc-600 transition-colors cursor-pointer"
-                aria-label="Close time picker"
-              >
-                <LordIcon src="close" size={14} colors="primary:#71717a,secondary:#71717a" />
-              </button>
+            {/* Header: No 'X' button */}
+            <div className="flex items-center gap-2 border-b border-rose-50 pb-2">
+              <LordIcon src="clock" size={16} colors="primary:#de1641,secondary:#de1641" />
+              <span className="text-sm font-medium text-gray-800">Training Hours</span>
             </div>
 
-            {/* Presets */}
-            <div className="space-y-1.5">
-              <span className="text-xs font-medium text-zinc-500">Quick Presets</span>
-              <div className="grid grid-cols-2 gap-1.5">
-                {PRESETS.map((preset) => (
-                  <button
-                    key={preset.value}
-                    type="button"
-                    onClick={() => applyPreset(preset)}
-                    className={`rounded-xl border px-2.5 py-1.5 text-left text-xs font-sans transition-all cursor-pointer ${
-                      value === preset.value
-                        ? "border-rose-600 bg-rose-50 text-rose-700 font-medium shadow-xs"
-                        : "border-gray-200 bg-neutral-50/70 text-gray-700 hover:border-rose-300 hover:bg-rose-50/40"
-                    }`}
-                  >
-                    <span className="block font-medium">{preset.value.replace(" WIB", "")}</span>
-                    <span className="block text-[10px] text-zinc-500">
-                      {preset.label.split("(")[1]?.replace(")", "")}
-                    </span>
-                  </button>
-                ))}
-              </div>
+            {/* Custom Hours: Start Time & End Time Dropdowns */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <Dropdown
+                label={<span className="text-xs font-medium text-gray-600 font-sans">Start Time</span>}
+                value={startTime}
+                onChange={(val) => setStartTime(val)}
+                options={startOptions.map((t) => ({ label: t, value: t }))}
+                searchable
+                searchPlaceholder="Search..."
+              />
+              <Dropdown
+                label={<span className="text-xs font-medium text-gray-600 font-sans">End Time</span>}
+                value={endTime}
+                onChange={(val) => setEndTime(val)}
+                options={endOptions.map((t) => ({ label: t, value: t }))}
+                searchable
+                searchPlaceholder="Search..."
+              />
             </div>
 
-            {/* Custom Hours Selector */}
-            <div className="space-y-2 border-t border-rose-50 pt-3">
-              <span className="text-xs font-medium text-zinc-500">Custom Hours</span>
-              <div className="grid grid-cols-2 gap-3">
-                {/* Start Time */}
-                <div className="space-y-1">
-                  <span className="block text-[11px] font-medium text-gray-600">Start Time</span>
-                  <div className="flex items-center gap-1">
-                    <select
-                      value={startHour}
-                      onChange={(e) => setStartHour(e.target.value)}
-                      className="h-8 flex-1 rounded-lg border border-gray-200 bg-neutral-50 px-1.5 text-xs text-gray-800 outline-none focus:border-rose-600 focus:bg-white"
-                    >
-                      {HOURS.map((h) => (
-                        <option key={h} value={h}>
-                          {h}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-xs font-semibold text-zinc-400">:</span>
-                    <select
-                      value={startMinute}
-                      onChange={(e) => setStartMinute(e.target.value)}
-                      className="h-8 flex-1 rounded-lg border border-gray-200 bg-neutral-50 px-1.5 text-xs text-gray-800 outline-none focus:border-rose-600 focus:bg-white"
-                    >
-                      {MINUTES.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* End Time */}
-                <div className="space-y-1">
-                  <span className="block text-[11px] font-medium text-gray-600">End Time</span>
-                  <div className="flex items-center gap-1">
-                    <select
-                      value={endHour}
-                      onChange={(e) => setEndHour(e.target.value)}
-                      className="h-8 flex-1 rounded-lg border border-gray-200 bg-neutral-50 px-1.5 text-xs text-gray-800 outline-none focus:border-rose-600 focus:bg-white"
-                    >
-                      {HOURS.map((h) => (
-                        <option key={h} value={h}>
-                          {h}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-xs font-semibold text-zinc-400">:</span>
-                    <select
-                      value={endMinute}
-                      onChange={(e) => setEndMinute(e.target.value)}
-                      className="h-8 flex-1 rounded-lg border border-gray-200 bg-neutral-50 px-1.5 text-xs text-gray-800 outline-none focus:border-rose-600 focus:bg-white"
-                    >
-                      {MINUTES.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Timezone */}
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[11px] font-medium text-gray-600">Timezone:</span>
-                <div className="flex items-center gap-1">
-                  {TIMEZONES.map((tz) => (
-                    <button
-                      key={tz}
-                      type="button"
-                      onClick={() => setTimezone(tz)}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                        timezone === tz
-                          ? "bg-rose-600 text-white"
-                          : "bg-neutral-100 text-gray-600 hover:bg-neutral-200"
-                      }`}
-                    >
-                      {tz}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Actions */}
+            {/* Actions: Cancel & Set Hours */}
             <div className="flex items-center justify-end gap-2 border-t border-rose-50 pt-2.5">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="!h-7 !px-2.5 !text-xs font-medium font-sans"
                 onClick={closePicker}
               >
                 Cancel
               </Button>
               <Button
                 type="button"
+                variant="primary"
                 size="sm"
-                onClick={() => applyCustomTime()}
+                className="!h-7 !px-3 !text-xs font-medium font-sans"
+                onClick={applyCustomTime}
               >
                 Set Hours
               </Button>
@@ -441,4 +323,3 @@ export function TimePicker({
     </div>
   );
 }
-
