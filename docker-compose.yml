@@ -99,6 +99,17 @@ services:
     env_file:
       - ./keycloak/.env
 
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/${KEYCLOAK_DB_NAME:-keycloak_db}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER:-mis_keycloak}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME: http://auth.localhost:4000
+      KC_HOSTNAME_ADMIN: http://auth.localhost:4000
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD}
+
     command:
       - start-dev
       - --import-realm
@@ -136,13 +147,14 @@ services:
     build:
       context: .
       dockerfile: app/be/student-api/Dockerfile
+      target: development
 
     env_file:
       - ./app/be/student-api/.env
 
     container_name: mis-student-api
 
-    command: ["npm", "run", "dev"]
+    command: ["npm", "run", "dev", "--workspace", "@mis/student-api"]
 
     environment:
       PORT: 4001
@@ -165,6 +177,7 @@ services:
     volumes:
       - ./app/be/student-api:/workspace/app/be/student-api
       - ./packages/shared-types:/workspace/packages/shared-types
+      - ./packages/logger:/workspace/packages/logger
       - student-api-node-modules:/workspace/node_modules
 
 
@@ -177,13 +190,14 @@ services:
     build:
       context: .
       dockerfile: app/be/internal-api/Dockerfile
+      target: development
 
     env_file:
       - ./app/be/internal-api/.env
 
     container_name: mis-internal-api
 
-    command: ["npm", "run", "dev"]
+    command: ["npm", "run", "dev", "--workspace", "@mis/internal-api"]
 
     environment:
       PORT: 4002
@@ -213,6 +227,7 @@ services:
     volumes:
       - ./app/be/internal-api:/workspace/app/be/internal-api
       - ./packages/shared-types:/workspace/packages/shared-types
+      - ./packages/logger:/workspace/packages/logger
       - internal-api-node-modules:/workspace/node_modules
 
 
@@ -224,6 +239,7 @@ services:
     build:
       context: .
       dockerfile: app/be/internal-api/Dockerfile
+      target: development
 
     container_name: mis-system-monitor
     env_file:
@@ -239,7 +255,7 @@ services:
       MONITOR_INTERVAL_MS: 30000
       MONITOR_FAILURE_THRESHOLD: 2
       MONITOR_STARTUP_GRACE_MS: 90000
-    command: ["npm", "run", "monitor"]
+    command: ["npm", "run", "monitor", "--workspace", "@mis/internal-api"]
     restart: unless-stopped
     networks:
       - internal-net
@@ -257,17 +273,18 @@ services:
     build:
       context: .
       dockerfile: gateway/Dockerfile
+      target: development
 
     container_name: mis-api-gateway
 
     # Local development runs the TypeScript watcher; the image default is production.
-    command: ["npm", "run", "dev"]
+    command: ["npm", "run", "dev", "--workspace", "@mis/gateway"]
 
     environment:
       PORT: 4000
 
       # Frontend origin
-      CORS_ORIGIN: http://localhost:3000,http://localhost:3001
+      CORS_ORIGIN: http://localhost:3100,http://localhost:3001
 
       # Backend services
       STUDENT_API_URL: http://student-api:4001
@@ -318,6 +335,8 @@ services:
     volumes:
       - ./gateway:/workspace/gateway
       - ./packages/shared-types:/workspace/packages/shared-types
+      - ./packages/config:/workspace/packages/config
+      - ./packages/logger:/workspace/packages/logger
       - gateway-node-modules:/workspace/node_modules
 
 
@@ -332,10 +351,11 @@ services:
     build:
       context: .
       dockerfile: app/fe/Dockerfile
+      target: development
 
     container_name: mis-frontend
 
-    command: ["npm", "run", "dev"]
+    command: ["npm", "run", "dev", "--workspace", "@mis/internal-frontend"]
 
     environment:
       # API Gateway
@@ -361,14 +381,16 @@ services:
       - ./packages/config:/workspace/packages/config
       - ./packages/auth:/workspace/packages/auth
       - ./packages/api-client:/workspace/packages/api-client
+      - ./packages/logger:/workspace/packages/logger
       - ./packages/ui:/workspace/packages/ui
 
   student-frontend:
     build:
       context: .
       dockerfile: app/student-fe/Dockerfile
+      target: development
     container_name: mis-student-frontend
-    command: ["npm", "run", "dev"]
+    command: ["npm", "run", "dev", "--workspace", "@mis/student-frontend"]
     environment:
       NEXT_PUBLIC_API_BASE_URL: http://api.localhost:4000
       NEXT_PUBLIC_KEYCLOAK_URL: http://auth.localhost:4000
