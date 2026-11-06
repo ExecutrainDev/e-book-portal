@@ -1,3 +1,4 @@
+import { asyncHandler } from "../../utils/async-handler";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { asyncHandler } from "../../utils/async-handler";
 import { randomUUID } from "node:crypto";
@@ -142,7 +143,7 @@ accountsRouter.get("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability
   return res.json({ item: { ...item.toJSON(), industry_code: industry?.industry_code ?? null, industry_name: industry?.name ?? null, sales_subject: assignment.sales_subject }, pics: picRows.items.filter((pic) => pic.assignments.some((row) => !row.ended_at)).map((pic) => ({ subject: pic.keycloak_subject, name: pic.name, email: pic.email, status: pic.status })) });
 }));
 
-accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.CREATE), asyncHandler(async (req, res) => {
+accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const { name, industryId, address, faxNumber, fax_number } = req.body ?? {};
   if (typeof name !== "string" || !name.trim() || name.trim().length > 200 || typeof industryId !== "string") {
     return res.status(400).json({ message: "Account name and Industry are required" });
@@ -169,7 +170,7 @@ accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("
   }
 }));
 
-accountsRouter.put("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.EDIT), asyncHandler(async (req, res) => {
+accountsRouter.put("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
   const { name, industryId, status, salesSubject, address, faxNumber, fax_number } = req.body ?? {};
   if (typeof name !== "string" || !name.trim() || name.trim().length > 200 || typeof industryId !== "string" || !validStatus(status) || (salesSubject !== undefined && typeof salesSubject !== "string")) {
     return res.status(400).json({ message: "Account name, active Industry, status, and Sales owner are required" });

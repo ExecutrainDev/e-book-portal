@@ -95,7 +95,7 @@ function PortalSidebar({ navigation, activePath, userName, activeRole, collapsed
   ];
 
   return (
-    <div className="flex h-full flex-col justify-between overflow-hidden p-5">
+    <div className="flex h-full flex-col overflow-hidden p-5">
       <div
         className={`flex-1 overflow-y-auto overscroll-contain pr-1 -mr-1 [scrollbar-width:thin] [scrollbar-color:#e5e7eb_transparent] ${
           collapsed ? "flex flex-col items-center gap-6" : "flex flex-col gap-6"
@@ -104,16 +104,7 @@ function PortalSidebar({ navigation, activePath, userName, activeRole, collapsed
         {topItems.length > 0 && renderSection(dashboardInSection ? navigation.dashboardSectionTitle : undefined, topItems)}
         {navigation.sections.map((section, index) => renderSection(section.title ?? `section-${index}`, section.items))}
       </div>
-      <div className={`shrink-0 pt-4 border-t border-rose-50/80 ${collapsed ? "flex justify-center" : "flex items-center justify-end gap-3"}`}>
-        {!collapsed && <div className="h-10 w-[3px] rounded-[1px] bg-sky-500" />}
-        {!collapsed && (
-          <div className="min-w-0 flex-1 text-right">
-            <p className="truncate text-base font-medium text-sky-500">{userName}</p>
-            <p className="truncate text-sm text-zinc-950/60">{activeRole ?? "-"}</p>
-          </div>
-        )}
-        <IconButton label="User profile" variant="profile" icon="avatar" />
-      </div>
+
     </div>
   );
 }
@@ -162,6 +153,13 @@ export function PortalShell({
             containerClassName="flex items-center gap-2 space-y-0"
           />
         )}
+        <div className="flex items-center gap-3">
+          <div className="hidden min-w-0 text-right sm:block">
+            <p className="truncate text-sm font-medium text-sky-500">{userName}</p>
+            <p className="truncate text-xs text-zinc-950/60">{activeRole ? roleLabel(activeRole) : "-"}</p>
+          </div>
+          <IconButton label="User profile" variant="profile" icon="avatar" />
+        </div>
         <Button variant="destructive" size="default" leftIcon="person-exit" onClick={() => setLogoutOpen(true)}>Logout</Button>
       </div>
     </header>
