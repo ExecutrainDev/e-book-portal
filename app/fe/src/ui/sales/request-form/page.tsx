@@ -57,6 +57,7 @@ type Session = { date: string };
 type DetailCourse = {
   courseId: string;
   amountStudent: number;
+  amountObserver?: number | null;
   deliveryType: string;
   serviceType: string;
   language: string;
@@ -284,6 +285,7 @@ function QuotationPreviewCard({
 const emptyCourse = (): DetailCourse => ({
   courseId: "",
   amountStudent: 1,
+  amountObserver: null,
   deliveryType: "PRIVATE",
   serviceType: "STANDARD",
   language: "Indonesia",
@@ -459,6 +461,7 @@ export default function RequestFormPage({
       let loadedBook = false;
       let loadedReport = false;
       let loadedTrainingHours = "08:30 - 17:00 WIB";
+      let loadedAmountObserver: number | null = null;
       let loadedPicName = "";
       let loadedPicNumber = "";
       let loadedPre = false;
@@ -474,6 +477,9 @@ export default function RequestFormPage({
           loadedBook = /Yes/i.test(line);
         } else if (/^Has Training Report:\s*(Yes|No)/i.test(line)) {
           loadedReport = /Yes/i.test(line);
+        } else if (/^Amount Observer:\s*(\d+)$/i.test(line)) {
+          const match = line.match(/^Amount Observer:\s*(\d+)$/i);
+          if (match) loadedAmountObserver = Number(match[1]);
         } else if (/^Training Hours:\s*(.+)$/i.test(line)) {
           const match = line.match(/^Training Hours:\s*(.+)$/i);
           if (match) loadedTrainingHours = match[1].trim();
@@ -514,6 +520,11 @@ export default function RequestFormPage({
         value.courses.slice(0, 1).map((c) => ({
           courseId: String(c.course_id),
           amountStudent: Number(c.amount_student) || 1,
+          amountObserver:
+            (c as Record<string, unknown>).amount_observer !== undefined &&
+            (c as Record<string, unknown>).amount_observer !== null
+              ? Number((c as Record<string, unknown>).amount_observer)
+              : loadedAmountObserver,
           deliveryType: String(c.delivery_type),
           serviceType: String(c.service_type || "STANDARD"),
           language: String(c.language || "Indonesia"),
@@ -624,6 +635,10 @@ export default function RequestFormPage({
           return {
             ...line,
             amountStudent: Number(line.amountStudent) || 1,
+            amountObserver:
+              line.amountObserver !== undefined && line.amountObserver !== null
+                ? Number(line.amountObserver)
+                : null,
             serviceType: mode === "REGISTRATION" ? "STANDARD" : line.serviceType || "STANDARD",
             roomRental: mode === "REGISTRATION" ? false : line.roomRental,
             roomPc: mode === "REGISTRATION" || !line.roomRental ? null : line.roomPc,
@@ -638,6 +653,9 @@ export default function RequestFormPage({
                 hasHardcopyManualBook ? "Has Hardcopy Manual Book: Yes" : null,
                 hasTrainingReport ? "Has Training Report: Yes" : null,
                 line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
+                line.amountObserver !== undefined && line.amountObserver !== null && Number(line.amountObserver) > 0
+                  ? `Amount Observer: ${line.amountObserver}`
+                  : null,
                 sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `PIC Name: ${customPicName.trim()}` : null,
                 sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `PIC Number: ${customPicNumber.trim()}` : null,
                 hasPreAssessment ? "Pre-Training Assessment (Level 1 Evaluation): Yes" : null,
@@ -1291,6 +1309,22 @@ export default function RequestFormPage({
                             }
                           />
 
+                          {mode === "REQUEST" && (
+                            <NumberInput
+                              label="Amount Observer (optional)"
+                              min={0}
+                              value={line.amountObserver ?? ""}
+                              onChange={(e) =>
+                                updateLine(index, {
+                                  amountObserver:
+                                    e.target.value === ""
+                                      ? null
+                                      : Math.max(0, parseInt(e.target.value, 10) || 0),
+                                })
+                              }
+                            />
+                          )}
+
                           {/* For Registration Form: Public vs Online Public */}
                           {mode === "REGISTRATION" && (
                             <div className="flex flex-col gap-1.5">
@@ -1831,6 +1865,25 @@ export default function RequestFormPage({
                                           {selected.courses.reduce((sum, c) => sum + Number(c.amount_student ?? 0), 0) || "-"}
                                         </span>
                                       </div>
+                                      {(() => {
+                                        const observerMatch = selected.courses
+                                          .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
+                                          .find((l) => /^Amount Observer:\s*(\d+)$/i.test(l.trim()));
+                                        const observerCount = (selected.courses[0] as Record<string, unknown>)?.amount_observer ??
+                                          (observerMatch ? observerMatch.replace(/^Amount Observer:\s*/i, "").trim() : null);
+                                        if (!observerCount) return null;
+                                        return (
+                                          <div className="flex justify-between items-center gap-4">
+                                            <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                              <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                              <span>Amount Observer</span>
+                                            </div>
+                                            <span className="flex-1 text-right font-medium text-gray-700">
+                                              {String(observerCount)}
+                                            </span>
+                                          </div>
+                                        );
+                                      })()}
                                     </div>
                                   </div>
                                 </section>
@@ -1949,7 +2002,8 @@ export default function RequestFormPage({
                                                 ...new Set(
                                                   selected.courses
                                                     .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
-                                                    .filter(Boolean)
+                                                    .map((l) => l.trim())
+                                                    .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^PIC (Name|Number):/i.test(l))
                                                 ),
                                               ];
                                               if (allInstructions.length === 0) {

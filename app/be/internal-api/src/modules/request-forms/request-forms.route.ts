@@ -73,6 +73,7 @@ type SessionInput = { date: string };
 type CourseInput = {
   courseId: string;
   amountStudent: number;
+  amountObserver?: number | null;
   deliveryType: DeliveryType;
   serviceType: ServiceType;
   language: string;
@@ -141,6 +142,7 @@ function parseInput(body: unknown): FormInput {
       locationAddress: Joi.string().allow("").max(500).required(),
       specialInstruction: Joi.string().allow("").max(4000).optional(),
       trainingHours: Joi.string().allow("").max(100).optional(),
+      amountObserver: Joi.number().integer().min(0).max(100000).allow(null).optional(),
       sessions: Joi.array().max(100).items(Joi.object({ date: Joi.string().pattern(/^(?:\d{4}-\d{2}-\d{2})?$/).required() }).unknown(false)).required(),
     }).unknown(false)).required(),
   }).unknown(false), body);
@@ -222,6 +224,7 @@ function parseInput(body: unknown): FormInput {
         typeof course.specialInstruction === "string" ? course.specialInstruction.trim() : "",
       sessions,
       trainingHours: typeof course.trainingHours === "string" ? course.trainingHours.trim() : "",
+      amountObserver: course.amountObserver !== undefined && course.amountObserver !== null ? Number(course.amountObserver) : null,
     };
   });
   if (new Set(courses.map((course) => course.courseId)).size !== courses.length) throw new AppError(400, "A Course may only be added once to a Request Form");
@@ -391,6 +394,10 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
       duration_minutes: course.duration_minutes,
       room_services: JSON.parse(String(entry.room_services || "[]")) as string[],
       sessions: sessions.map((session) => ({ id: session.id, date: session.requested_date })),
+      amount_observer: (() => {
+        const match = String(entry.special_instruction ?? "").match(/^Amount Observer:\s*(\d+)$/im);
+        return match ? Number(match[1]) : null;
+      })(),
     };
   });
   const attachments = (form.get("attachments") as RequestFormAttachment[]).map((attachment) => ({

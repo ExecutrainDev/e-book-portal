@@ -1481,6 +1481,25 @@ export default function RequestFormReviewPage() {
                         {detail.courses.reduce((sum, c) => sum + Number((c as Record<string, unknown>).amount_student ?? 0), 0) || "-"}
                       </span>
                     </div>
+                    {(() => {
+                      const observerMatch = detail.courses
+                        .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                        .find((l) => /^Amount Observer:\s*(\d+)$/i.test(l.trim()));
+                      const observerCount = (detail.courses[0] as Record<string, unknown>)?.amount_observer ??
+                        (observerMatch ? observerMatch.replace(/^Amount Observer:\s*/i, "").trim() : null);
+                      if (!observerCount) return null;
+                      return (
+                        <div className="flex justify-between items-center gap-4">
+                          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                            <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                            <span>Amount Observer</span>
+                          </div>
+                          <span className="flex-1 text-right font-medium text-gray-700">
+                            {String(observerCount)}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               </section>
@@ -1595,7 +1614,8 @@ export default function RequestFormReviewPage() {
                         ...new Set(
                           detail.courses
                             .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
-                            .filter(Boolean)
+                            .map((l) => l.trim())
+                            .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^PIC (Name|Number):/i.test(l))
                         ),
                       ];
                       if (allInstructions.length === 0) {
