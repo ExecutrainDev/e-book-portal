@@ -34,7 +34,7 @@ const itemShape = async (profile: PicProfile) => ({
   assignments: (await PicAccountAssignment.findAll({ where: { pic_profile_id: profile.id }, order: [["assigned_at", "ASC"]] })).map(assignmentShape),
 });
 
-picDomainRouter.get("/", authorizedBusinessHandler(["sales"], async (auth, req, res) => {
+picDomainRouter.get("/", authorizedBusinessHandler(["sales", "admin"], async (auth, req, res) => {
   const schema = Joi.object({ id: uuid.optional(), profileIds: Joi.string().max(20000).allow("").optional(), accountId: uuid.optional(), accountIds: Joi.string().max(20000).allow("").optional(), status: statusSchema.optional(), search: Joi.string().max(150).allow("").optional() }).unknown(false);
   const { error, value } = schema.validate(req.query);
   if (error) throw new AppError(400, "Invalid PIC search filters");
