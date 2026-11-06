@@ -74,46 +74,10 @@ type CourseInput = {
   sessions: SessionInput[];
 };
 type AttachmentInput = { fileName: string; contentBase64: string };
-type FormInput = {
-  formType: "REQUEST" | "REGISTRATION";
-  quotationId: string | null;
-  accountId: string;
-  picId: string;
-  poReference: string;
-  trainingTitle: string;
-  courses: CourseInput[];
-};
-type QuoteLine = {
-  course_id: string;
-  amount_student: number;
-  class_type: DeliveryType;
-  course_name: string;
-  duration_minutes: number;
-};
-type RequestFormRow = {
-  id: string;
-  request_form_number: string;
-  quotation_id: string | null;
-  account_id: string;
-  pic_profile_id: string;
-  created_by_subject: string;
-  status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED";
-  review_note: string | null;
-  po_reference: string | null;
-  training_title: string | null;
-  training_id?: string | null;
-  account_name?: string;
-  pic_name?: string;
-  quotation_code?: string;
-  created_at: Date;
-  updated_at: Date;
-};
-const pageNumber = (value: unknown, fallback: number, max: number) =>
-  value === undefined
-    ? fallback
-    : typeof value === "string" && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max
-      ? Number(value)
-      : null;
+type FormInput = { formType: "REQUEST" | "REGISTRATION"; quotationId: string | null; accountId: string; picId: string; customPicName?: string; customPicNumber?: string; poReference: string; trainingTitle: string; courses: CourseInput[] };
+type QuoteLine = { course_id: string; amount_student: number; class_type: DeliveryType; course_name: string; duration_minutes: number };
+type RequestFormRow = { id: string; request_form_number: string; quotation_id: string | null; account_id: string; pic_profile_id: string; created_by_subject: string; status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED"; review_note: string | null; po_reference: string | null; training_title: string | null; training_id?: string | null; account_name?: string; pic_name?: string; quotation_code?: string; created_at: Date; updated_at: Date };
+const pageNumber = (value: unknown, fallback: number, max: number) => value === undefined ? fallback : typeof value === "string" && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max ? Number(value) : null;
 const escapeLike = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 const isUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
@@ -141,87 +105,40 @@ async function nextRequestFormNumber(transaction: Transaction) {
 }
 
 function parseInput(body: unknown): FormInput {
-  const raw = validateBody<Record<string, unknown>>(
-    Joi.object({
-      formType: Joi.string().valid("REQUEST", "REGISTRATION").optional(),
-      quotationId: Joi.alternatives()
-        .try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(null, ""))
-        .optional(),
-      accountId: Joi.alternatives()
-        .try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(""))
-        .optional(),
-      picId: Joi.alternatives()
-        .try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(""))
-        .optional(),
-      poReference: Joi.string().max(150).optional(),
-      trainingTitle: Joi.string().max(255).optional(),
-      courses: Joi.array()
-        .length(1)
-        .items(
-          Joi.object({
-            courseId: Joi.string()
-              .guid({ version: ["uuidv4", "uuidv5"] })
-              .required(),
-            amountStudent: Joi.number().integer().min(1).max(100000).required(),
-            deliveryType: Joi.string()
-              .valid(...DELIVERY_TYPES)
-              .required(),
-            serviceType: Joi.string()
-              .valid(...SERVICE_TYPES)
-              .required(),
-            language: Joi.string().trim().min(1).max(50).required(),
-            roomRental: Joi.boolean().allow(null).required(),
-            roomPc: Joi.string().valid("WITH", "WITHOUT").allow(null).required(),
-            roomServices: Joi.array()
-              .items(Joi.string().valid(...ROOM_SERVICES))
-              .required(),
-            locationType: Joi.string().valid("INTERNAL", "CLIENT", "ONLINE").required(),
-            locationName: Joi.string().allow("").max(150).required(),
-            locationAddress: Joi.string().allow("").max(500).required(),
-            specialInstruction: Joi.string().allow("").max(4000).optional(),
-            sessions: Joi.array()
-              .max(100)
-              .items(
-                Joi.object({
-                  date: Joi.string()
-                    .pattern(/^(?:\d{4}-\d{2}-\d{2})?$/)
-                    .required(),
-                }).unknown(false)
-              )
-              .required(),
-          }).unknown(false)
-        )
-        .required(),
-    }).unknown(false),
-    body
-  );
-  const formType =
-    raw.formType === "REGISTRATION"
-      ? "REGISTRATION"
-      : raw.formType === "REQUEST" || raw.formType === undefined
-        ? "REQUEST"
-        : null;
+  const raw = validateBody<Record<string, unknown>>(Joi.object({
+    formType: Joi.string().valid("REQUEST", "REGISTRATION").optional(),
+    quotationId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(null, "")).optional(),
+    accountId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid("")).optional(),
+    picId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(null, "")).optional(),
+    customPicName: Joi.string().allow("").max(255).optional(),
+    customPicNumber: Joi.string().allow("").max(50).optional(),
+    poReference: Joi.string().max(150).optional(),
+    trainingTitle: Joi.string().max(255).optional(),
+    courses: Joi.array().length(1).items(Joi.object({
+      courseId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).required(),
+      amountStudent: Joi.number().integer().min(1).max(100000).required(),
+      deliveryType: Joi.string().valid(...DELIVERY_TYPES).required(),
+      serviceType: Joi.string().valid(...SERVICE_TYPES).required(),
+      language: Joi.string().trim().min(1).max(50).required(),
+      roomRental: Joi.boolean().allow(null).required(),
+      roomPc: Joi.string().valid("WITH", "WITHOUT").allow(null).required(),
+      roomServices: Joi.array().items(Joi.string().valid(...ROOM_SERVICES)).required(),
+      locationType: Joi.string().valid("INTERNAL", "CLIENT", "ONLINE").required(),
+      locationName: Joi.string().allow("").max(150).required(),
+      locationAddress: Joi.string().allow("").max(500).required(),
+      specialInstruction: Joi.string().allow("").max(4000).optional(),
+      sessions: Joi.array().max(100).items(Joi.object({ date: Joi.string().pattern(/^(?:\d{4}-\d{2}-\d{2})?$/).required() }).unknown(false)).required(),
+    }).unknown(false)).required(),
+  }).unknown(false), body);
+  const formType = raw.formType === "REGISTRATION" ? "REGISTRATION" : raw.formType === "REQUEST" || raw.formType === undefined ? "REQUEST" : null;
   if (!formType) throw new AppError(400, "Invalid form type");
-  const quotationId =
-    raw.quotationId === null || raw.quotationId === undefined || raw.quotationId === ""
-      ? null
-      : raw.quotationId;
-  if (quotationId !== null && !isUuid(quotationId))
-    throw new AppError(400, "Select a valid approved Quotation");
-  if (
-    (!quotationId && (!isUuid(raw.accountId) || !isUuid(raw.picId))) ||
-    (quotationId &&
-      ((raw.accountId !== undefined && raw.accountId !== "" && !isUuid(raw.accountId)) ||
-        (raw.picId !== undefined && raw.picId !== "" && !isUuid(raw.picId)))) ||
-    !Array.isArray(raw.courses) ||
-    raw.courses.length !== 1
-  )
-    throw new AppError(400, "Select an Account, PIC, and exactly one Course");
-  if (
-    raw.poReference !== undefined &&
-    (typeof raw.poReference !== "string" || raw.poReference.length > 150)
-  )
-    throw new AppError(400, "PO/SPK reference must be 150 characters or fewer");
+  const quotationId = raw.quotationId === null || raw.quotationId === undefined || raw.quotationId === "" ? null : raw.quotationId;
+  if (quotationId !== null && !isUuid(quotationId)) throw new AppError(400, "Select a valid approved Quotation");
+  const hasPicId = isUuid(raw.picId);
+  const customPicName = typeof raw.customPicName === "string" ? raw.customPicName.trim() : "";
+  const customPicNumber = typeof raw.customPicNumber === "string" ? raw.customPicNumber.trim() : "";
+  if ((!quotationId && (!isUuid(raw.accountId) || (!hasPicId && !customPicName))) || (quotationId && ((raw.accountId !== undefined && raw.accountId !== "" && !isUuid(raw.accountId)) || (raw.picId !== undefined && raw.picId !== "" && !isUuid(raw.picId)))) || !Array.isArray(raw.courses) || raw.courses.length !== 1) throw new AppError(400, "Select an Account, PIC, and exactly one Course");
+  if (raw.poReference !== undefined && (typeof raw.poReference !== "string" || raw.poReference.length > 150)) throw new AppError(400, "PO/SPK reference must be 150 characters or fewer");
   const courses = raw.courses.map((entry): CourseInput => {
     if (!entry || typeof entry !== "object") throw new AppError(400, "Invalid Course detail");
     const course = entry as Record<string, unknown>;
@@ -292,17 +209,8 @@ function parseInput(body: unknown): FormInput {
       sessions,
     };
   });
-  if (new Set(courses.map((course) => course.courseId)).size !== courses.length)
-    throw new AppError(400, "A Course may only be added once to a Request Form");
-  return {
-    formType,
-    quotationId: quotationId as string | null,
-    accountId: typeof raw.accountId === "string" ? raw.accountId : "",
-    picId: typeof raw.picId === "string" ? raw.picId : "",
-    poReference: typeof raw.poReference === "string" ? raw.poReference.trim() : "",
-    trainingTitle: typeof raw.trainingTitle === "string" ? raw.trainingTitle.trim() : "",
-    courses,
-  };
+  if (new Set(courses.map((course) => course.courseId)).size !== courses.length) throw new AppError(400, "A Course may only be added once to a Request Form");
+  return { formType, quotationId: quotationId as string | null, accountId: typeof raw.accountId === "string" ? raw.accountId : "", picId: typeof raw.picId === "string" ? raw.picId : "", customPicName, customPicNumber, poReference: typeof raw.poReference === "string" ? raw.poReference.trim() : "", trainingTitle: typeof raw.trainingTitle === "string" ? raw.trainingTitle.trim() : "", courses };
 }
 
 async function deriveTrainingTitle(courses: CourseInput[]) {
@@ -329,19 +237,18 @@ async function validateAccountAndPic(
   const account = await Account.findOne({
     where: { id: accountId, status: "ACTIVE", account_type: "CORPORATE" },
   });
-  const pic = await studentPicClient.get(actor, picId);
-  if (
-    !account ||
-    !pic ||
-    pic.status !== "ACTIVE" ||
-    !pic.assignments.some(
-      (assignment) => assignment.account_id === accountId && !assignment.ended_at
+  if (!account) throw new AppError(400, "Choose an active Account");
+  if (isUuid(picId)) {
+    const pic = await studentPicClient.get(actor, picId);
+    if (
+      !pic ||
+      pic.status !== "ACTIVE" ||
+      !pic.assignments.some(
+        (assignment) => assignment.account_id === accountId && !assignment.ended_at
+      )
     )
-  )
-    throw new AppError(
-      400,
-      "Choose an active Account and an active PIC belonging to that Account"
-    );
+      throw new AppError(400, "Choose an active PIC belonging to that Account");
+  }
 }
 
 async function approvedQuotation(
@@ -449,16 +356,17 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
   const account = form.get("account") as Account | null;
   const quotation = form.get("quotation") as Quotation | null;
   const accountIndustry = account?.get("industry") as Industry | null;
-  const item = {
-    ...form.toJSON(),
-    account_name: account?.name ?? null,
-    industry_name: accountIndustry?.name ?? null,
-    pic_name: pic?.name ?? null,
-    pic_email: pic?.email ?? null,
-    quotation_code: quotation?.quotation_code ?? null,
-    quotation_class_type: quotation?.class_type ?? null,
-    training_id: training?.id ?? null,
-  };
+  const rawCourses = form.get("courses") as RequestFormCourse[] | undefined;
+  let customPicName: string | null = null;
+  let customPicNumber: string | null = null;
+  const courseInstructions = String(rawCourses?.[0]?.special_instruction ?? form.special_instruction ?? "");
+  for (const instrLine of courseInstructions.split("\n")) {
+    const nameMatch = instrLine.match(/^PIC Name:\s*(.+)$/i);
+    if (nameMatch) customPicName = nameMatch[1].trim();
+    const numMatch = instrLine.match(/^PIC Number:\s*(.+)$/i);
+    if (numMatch) customPicNumber = numMatch[1].trim();
+  }
+  const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? customPicName ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? customPicNumber ?? null, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
   const courses = (form.get("courses") as RequestFormCourse[]).map((entry) => {
     const course = entry.get("course") as Course;
     const sessions = entry.get("sessions") as RequestFormSession[];
@@ -566,25 +474,25 @@ async function trainerScheduleConflicts(
   const [trainingAssignments, sessionAssignments, standaloneBookings] = await Promise.all([
     trainingIds.length
       ? TrainingTrainerAssignment.findAll({
-          where: {
-            trainer_profile_id: trainerId,
-            training_id: { [Op.in]: trainingIds },
-            ended_at: null,
-          },
-          attributes: ["training_id"],
-          ...(transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {}),
-        })
+        where: {
+          trainer_profile_id: trainerId,
+          training_id: { [Op.in]: trainingIds },
+          ended_at: null,
+        },
+        attributes: ["training_id"],
+        ...(transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {}),
+      })
       : Promise.resolve([]),
     sessionIds.length
       ? SessionTrainerAssignment.findAll({
-          where: {
-            trainer_profile_id: trainerId,
-            session_id: { [Op.in]: sessionIds },
-            ended_at: null,
-          },
-          attributes: ["session_id"],
-          ...(transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {}),
-        })
+        where: {
+          trainer_profile_id: trainerId,
+          session_id: { [Op.in]: sessionIds },
+          ended_at: null,
+        },
+        attributes: ["session_id"],
+        ...(transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {}),
+      })
       : Promise.resolve([]),
     TrainerBooking.findAll({
       where: { trainer_profile_id: trainerId, booking_date: { [Op.in]: dates }, status: "BOOKED" },
@@ -650,10 +558,10 @@ async function roomScheduleConflicts(
   const [roomBookings, reservations] = await Promise.all([
     sessionIds.length
       ? BookingRoom.findAll({
-          where: { room_id: roomId, session_id: { [Op.in]: sessionIds } },
-          attributes: ["session_id", "start_time", "end_time"],
-          ...(transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {}),
-        })
+        where: { room_id: roomId, session_id: { [Op.in]: sessionIds } },
+        attributes: ["session_id", "start_time", "end_time"],
+        ...(transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {}),
+      })
       : Promise.resolve([]),
     RoomReservation.findAll({
       where: {
@@ -899,10 +807,10 @@ requestFormsRouter.get(
       ];
       const pics = picProfileIds.length
         ? (
-            await studentPicClient
-              .list(req.auth!, { profileIds: picProfileIds, status: "ALL" })
-              .catch(() => ({ items: [] }))
-          ).items
+          await studentPicClient
+            .list(req.auth!, { profileIds: picProfileIds, status: "ALL" })
+            .catch(() => ({ items: [] }))
+        ).items
         : [];
       return res.json({
         accounts,
@@ -967,145 +875,52 @@ requestFormsRouter.get(
   )
 );
 
-requestFormsRouter.get(
-  "/",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] },
-    async (auth, req, res) => {
-      const page = pageNumber(req.query.page, 1, 1_000_000);
-      const pageSize = pageNumber(req.query.pageSize, 8, 100);
-      if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
-      const status = req.query.status ?? "ALL";
-      const search = req.query.search;
-      const deliveryType = req.query.deliveryType ?? "ALL";
-      const accountId = req.query.accountId ?? "ALL";
-      const formType = req.query.formType ?? "REQUEST";
-      if (formType !== "REQUEST" && formType !== "REGISTRATION")
-        throw new AppError(400, "Invalid form type");
-      if (
-        status !== "ALL" &&
-        !["DRAFT", "WAITING", "REVISION", "APPROVED"].includes(String(status))
-      )
-        throw new AppError(400, "Invalid Request Form status");
-      if (deliveryType !== "ALL" && !DELIVERY_TYPES.includes(String(deliveryType) as DeliveryType))
-        throw new AppError(400, "Invalid Request Form class type");
-      if (accountId !== "ALL" && !isUuid(accountId))
-        throw new AppError(400, "Invalid Request Form account");
-      if (search !== undefined && (typeof search !== "string" || search.length > 150))
-        throw new AppError(400, "Invalid search");
-      const where: Record<string, unknown> = {
-        created_by_subject: req.auth!.userId,
-        form_type: formType,
-      };
-      if (status !== "ALL") where.status = status;
-      if (accountId !== "ALL") where.account_id = accountId;
-      if (deliveryType !== "ALL") {
-        const matchingCourses = await RequestFormCourse.findAll({
-          where: { delivery_type: deliveryType },
-          attributes: ["request_form_id"],
-          raw: true,
-        });
-        where.id = {
-          [Op.in]: [...new Set(matchingCourses.map((course) => course.request_form_id))],
-        };
-      }
-      if (search)
-        Object.assign(where, {
-          [Op.or]: [
-            { po_reference: { [Op.iLike]: escapeLike(search) } },
-            { "$quotation.quotation_code$": { [Op.iLike]: escapeLike(search) } },
-            { "$account.name$": { [Op.iLike]: escapeLike(search) } },
-            { "$courses.course.name$": { [Op.iLike]: escapeLike(search) } },
-          ],
-        });
-      const include: any[] = [
-        { model: Account, as: "account", attributes: ["name"], required: true },
-        { model: Quotation, as: "quotation", attributes: ["quotation_code"], required: false },
-        {
-          model: RequestFormCourse,
-          as: "courses",
-          required: false,
-          include: [
-            { model: Course, as: "course", attributes: ["name"], required: false },
-            {
-              model: RequestFormSession,
-              as: "sessions",
-              attributes: ["requested_date"],
-              required: false,
-            },
-          ],
-        },
-        { model: RequestFormAttachment, as: "attachments", attributes: ["id"], required: false },
-      ];
-      const { rows, count } = await RequestForm.findAndCountAll({
-        where,
-        include,
-        distinct: true,
-        order: [["updated_at", "DESC"]],
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      });
-      const ids = rows.map((row) => row.id);
-      const trainings = ids.length
-        ? await Training.findAll({
-            where: { request_form_id: { [Op.in]: ids } },
-            attributes: ["id", "request_form_id"],
-            order: [["created_at", "DESC"]],
-            raw: true,
-          })
-        : [];
-      const picRows = rows.length
-        ? (
-            await studentPicClient.list(req.auth!, {
-              profileIds: [
-                ...new Set(
-                  rows.map((row) => row.pic_profile_id).filter((id): id is string => Boolean(id))
-                ),
-              ],
-              status: "ALL",
-            })
-          ).items
-        : [];
-      const items = rows.map((row) => {
-        const account = row.get("account") as Account;
-        const pic = picRows.find((candidate) => candidate.id === row.pic_profile_id);
-        const quotation = row.get("quotation") as Quotation | null;
-        const courses = row.get("courses") as RequestFormCourse[];
-        const attachments = row.get("attachments") as RequestFormAttachment[];
-        const names = courses
-          .map((entry) => (entry.get("course") as Course | undefined)?.name)
-          .filter(Boolean);
-        const dates = courses
-          .flatMap((entry) => (entry.get("sessions") as RequestFormSession[] | undefined) ?? [])
-          .map((session) => String(session.requested_date).slice(0, 10));
-        return {
-          id: row.id,
-          request_form_number: row.request_form_number,
-          form_type: row.get("form_type"),
-          quotation_id: row.quotation_id,
-          status: row.status,
-          po_reference: row.po_reference,
-          review_note: row.review_note,
-          created_at: row.created_at,
-          updated_at: row.updated_at,
-          account_name: account.name,
-          pic_name: pic?.name ?? null,
-          quotation_code: quotation?.quotation_code ?? null,
-          training_id:
-            trainings.find((training) => training.request_form_id === row.id)?.id ?? null,
-          course_count: courses.length,
-          attachment_count: attachments.length,
-          requested_course: names.join(", "),
-          delivery_type: courses.map((entry) => entry.delivery_type).sort()[0] ?? null,
-          students: courses.reduce((sum, entry) => sum + Number(entry.amount_student), 0) || null,
-          requested_dates: dates.join(",") || null,
-        };
-      });
-      return res.json({ items, page, pageSize, total: count });
+requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
+  const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
+  if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
+  const status = req.query.status ?? "ALL"; const search = req.query.search; const deliveryType = req.query.deliveryType ?? "ALL"; const accountId = req.query.accountId ?? "ALL"; const formType = req.query.formType ?? "REQUEST";
+  if (formType !== "REQUEST" && formType !== "REGISTRATION") throw new AppError(400, "Invalid form type");
+  if (status !== "ALL" && !["DRAFT", "WAITING", "REVISION", "APPROVED"].includes(String(status))) throw new AppError(400, "Invalid Request Form status");
+  if (deliveryType !== "ALL" && !DELIVERY_TYPES.includes(String(deliveryType) as DeliveryType)) throw new AppError(400, "Invalid Request Form class type");
+  if (accountId !== "ALL" && !isUuid(accountId)) throw new AppError(400, "Invalid Request Form account");
+  if (search !== undefined && (typeof search !== "string" || search.length > 150)) throw new AppError(400, "Invalid search");
+  const where: Record<string, unknown> = { created_by_subject: req.auth!.userId, form_type: formType };
+  if (status !== "ALL") where.status = status;
+  if (accountId !== "ALL") where.account_id = accountId;
+  if (deliveryType !== "ALL") {
+    const matchingCourses = await RequestFormCourse.findAll({ where: { delivery_type: deliveryType }, attributes: ["request_form_id"], raw: true });
+    where.id = { [Op.in]: [...new Set(matchingCourses.map((course) => course.request_form_id))] };
+  }
+  if (search) Object.assign(where, {
+    [Op.or]: [
+      { po_reference: { [Op.iLike]: escapeLike(search) } }, { "$quotation.quotation_code$": { [Op.iLike]: escapeLike(search) } },
+      { "$account.name$": { [Op.iLike]: escapeLike(search) } }, { "$courses.course.name$": { [Op.iLike]: escapeLike(search) } },
+    ]
+  });
+  const include: any[] = [
+    { model: Account, as: "account", attributes: ["name"], required: true },
+    { model: Quotation, as: "quotation", attributes: ["quotation_code"], required: false },
+    { model: RequestFormCourse, as: "courses", required: false, include: [{ model: Course, as: "course", attributes: ["name"], required: false }, { model: RequestFormSession, as: "sessions", attributes: ["requested_date"], required: false }] },
+    { model: RequestFormAttachment, as: "attachments", attributes: ["id"], required: false },
+  ];
+  const { rows, count } = await RequestForm.findAndCountAll({ where, include, distinct: true, order: [["updated_at", "DESC"]], limit: pageSize, offset: (page - 1) * pageSize });
+  const ids = rows.map((row) => row.id);
+  const trainings = ids.length ? await Training.findAll({ where: { request_form_id: { [Op.in]: ids } }, attributes: ["id", "request_form_id"], order: [["created_at", "DESC"]], raw: true }) : [];
+  const picRows = rows.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(rows.map((row) => row.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" })).items : [];
+  const items = rows.map((row) => {
+    const account = row.get("account") as Account; const pic = picRows.find((candidate) => candidate.id === row.pic_profile_id); const quotation = row.get("quotation") as Quotation | null;
+    const courses = row.get("courses") as RequestFormCourse[]; const attachments = row.get("attachments") as RequestFormAttachment[];
+    const names = courses.map((entry) => (entry.get("course") as Course | undefined)?.name).filter(Boolean);
+    const dates = courses.flatMap((entry) => (entry.get("sessions") as RequestFormSession[] | undefined) ?? []).map((session) => String(session.requested_date).slice(0, 10));
+    let picName = pic?.name ?? null;
+    if (!picName) {
+      const match = String(courses[0]?.special_instruction ?? "").match(/^PIC Name:\s*(.+)$/im);
+      if (match) picName = match[1].trim();
     }
-  )
-);
+    return { id: row.id, request_form_number: row.request_form_number, form_type: row.get("form_type"), quotation_id: row.quotation_id, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, attachment_count: attachments.length, requested_course: names.join(", "), delivery_type: courses.map((entry) => entry.delivery_type).sort()[0] ?? null, students: courses.reduce((sum, entry) => sum + Number(entry.amount_student), 0) || null, requested_dates: dates.join(",") || null };
+  });
+  return res.json({ items, page, pageSize, total: count });
+}));
 
 requestFormsRouter.get(
   "/:id",
@@ -1210,7 +1025,7 @@ requestFormsRouter.post(
             special_instruction: null,
             approved_at: null,
             account_id: accountId,
-            pic_profile_id: picId,
+            pic_profile_id: isUuid(picId) ? picId : null,
             status: "DRAFT",
             po_reference: input.poReference || null,
             review_note: null,
@@ -1228,7 +1043,7 @@ requestFormsRouter.post(
               status: "DRAFT",
               quotation_id: input.quotationId,
               account_id: accountId,
-              pic_profile_id: picId,
+              pic_profile_id: isUuid(picId) ? picId : null,
               course_count: courseInputs.length,
             },
             processName: "request-form-create",
@@ -1317,7 +1132,7 @@ requestFormsRouter.put(
           {
             quotation_id: old.quotation_id,
             account_id: accountId,
-            pic_profile_id: picId,
+            pic_profile_id: isUuid(picId) ? picId : null,
             po_reference: input.poReference || null,
             training_title: trainingTitle,
           },
@@ -1696,43 +1511,43 @@ requestFormReviewRouter.get(
         await Promise.all([
           trainingIds.length
             ? TrainingTrainerAssignment.findAll({
-                where: { training_id: { [Op.in]: trainingIds }, ended_at: null },
-                include: [
-                  {
-                    model: TrainerProfile,
-                    as: "trainerProfile",
-                    attributes: ["id", "name", "email", "specialization"],
-                    required: true,
-                  },
-                ],
-              })
+              where: { training_id: { [Op.in]: trainingIds }, ended_at: null },
+              include: [
+                {
+                  model: TrainerProfile,
+                  as: "trainerProfile",
+                  attributes: ["id", "name", "email", "specialization"],
+                  required: true,
+                },
+              ],
+            })
             : Promise.resolve([]),
           sessionIds.length
             ? SessionTrainerAssignment.findAll({
-                where: { session_id: { [Op.in]: sessionIds }, ended_at: null },
-                include: [
-                  {
-                    model: TrainerProfile,
-                    as: "trainerProfile",
-                    attributes: ["id", "name", "email", "specialization"],
-                    required: true,
-                  },
-                ],
-              })
+              where: { session_id: { [Op.in]: sessionIds }, ended_at: null },
+              include: [
+                {
+                  model: TrainerProfile,
+                  as: "trainerProfile",
+                  attributes: ["id", "name", "email", "specialization"],
+                  required: true,
+                },
+              ],
+            })
             : Promise.resolve([]),
           trainingIds.length
             ? (Participant.findAll({
-                attributes: ["training_id", [sequelize.fn("COUNT", sequelize.col("id")), "count"]],
-                where: { training_id: { [Op.in]: trainingIds } },
-                group: ["training_id"],
-                raw: true,
-              }) as unknown as Promise<Array<{ training_id: string; count: string | number }>>)
+              attributes: ["training_id", [sequelize.fn("COUNT", sequelize.col("id")), "count"]],
+              where: { training_id: { [Op.in]: trainingIds } },
+              group: ["training_id"],
+              raw: true,
+            }) as unknown as Promise<Array<{ training_id: string; count: string | number }>>)
             : Promise.resolve([]),
           trainerIds.length
             ? TrainerProfile.findAll({
-                where: { id: { [Op.in]: trainerIds } },
-                attributes: ["id", "name", "email", "specialization"],
-              })
+              where: { id: { [Op.in]: trainerIds } },
+              attributes: ["id", "name", "email", "specialization"],
+            })
             : Promise.resolve([]),
         ]);
 
@@ -1801,8 +1616,8 @@ requestFormReviewRouter.get(
             booking.reason === "OTHERS"
               ? (booking.reason_detail ?? "Others")
               : String(booking.reason)
-                  .toLowerCase()
-                  .replace(/^./, (letter) => letter.toUpperCase()),
+                .toLowerCase()
+                .replace(/^./, (letter) => letter.toUpperCase()),
           detailBooking: booking.detail_booking,
         };
       });
@@ -1825,1038 +1640,289 @@ requestFormReviewRouter.get(
   )
 );
 
-requestFormReviewRouter.get(
-  "/trainings/:id/detail",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] },
-    async (auth, req, res) => {
-      const training = await Training.findByPk(req.params.id, {
-        include: [
-          { model: RequestForm, as: "requestForm", required: true },
-          {
-            model: Account,
-            as: "account",
-            required: true,
-            include: [{ model: Industry, as: "industry", required: false }],
-          },
-          { model: Course, as: "course", required: true },
-          {
-            model: TrainingSession,
-            as: "sessions",
-            required: false,
-            include: [
-              {
-                model: BookingRoom,
-                as: "roomBookings",
-                required: false,
-                include: [{ model: Room, as: "room", required: false }],
-              },
-            ],
-          },
-          {
-            model: TrainingTrainerAssignment,
-            as: "trainerAssignments",
-            where: { ended_at: null },
-            required: false,
-            include: [{ model: TrainerProfile, as: "trainerProfile", required: true }],
-          },
-        ],
-      });
-      if (!training) throw new AppError(404, "Training not found");
-      const form = await readForm(training.request_form_id, req.auth!);
-      const account = training.get("account") as Account;
-      const industry = account.get("industry") as Industry | null;
-      const course = training.get("course") as Course;
-      const trainerAssignment = (
-        training.get("trainerAssignments") as TrainingTrainerAssignment[]
-      )[0];
-      const trainer = trainerAssignment?.get("trainerProfile") as TrainerProfile | undefined;
-      const sessionRows = training.get("sessions") as TrainingSession[];
-      const booking = sessionRows
-        .flatMap((session) => session.get("roomBookings") as BookingRoom[])
-        .map((row) => row.get("room") as Room | null)
-        .find(Boolean);
-      const sessions = sessionRows
-        .sort((a, b) => a.session_number - b.session_number)
-        .map(({ id, session_number, starts_at, ends_at, class_location }) => ({
-          id,
-          session_number,
-          starts_at,
-          ends_at,
-          class_location,
-        }));
-      return res.json({
-        training: {
-          ...training.toJSON(),
-          training_dates: trainingDates(sessions.map((session) => session.starts_at)),
-          course_name: course.name,
-          account_name: account.name,
-          industry_id: account.industry_id,
-          industry_name: industry?.name ?? null,
-          pic_name: form.item.pic_name,
-          pic_email: form.item.pic_email,
-          trainer_name: trainer?.name ?? null,
-          room_id: booking?.id ?? null,
-          room_name: booking?.name ?? null,
-          room_capacity: booking?.capacity ?? null,
-        },
-        form,
-        sessions,
-      });
-    }
-  )
-);
-requestFormReviewRouter.get(
-  "/trainings/:id/participants",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] },
-    async (auth, req, res) => {
-      const exists = await Training.findByPk(req.params.id, { attributes: ["id"] });
-      if (!exists) throw new AppError(404, "Training not found");
-      const participants = await Participant.findAll({
-        where: { training_id: req.params.id },
-        order: [
-          ["registered_at", "ASC"],
-          ["full_name", "ASC"],
-        ],
-      });
-      const profiles = participants.length
-        ? await StudentMasterProfile.findAll({
-            where: {
-              keycloak_subject: {
-                [Op.in]: participants
-                  .map((participant) => participant.student_subject)
-                  .filter((subject): subject is string => Boolean(subject)),
-              },
-            },
-            include: [{ model: Account, as: "account", attributes: ["name"], required: false }],
-            raw: true,
-            nest: true,
-          })
-        : [];
-      const items = participants.map((participant) => {
-        const profile = profiles.find(
-          (row) => row.keycloak_subject === participant.student_subject
-        ) as any;
-        return {
-          id: participant.id,
-          student_id: profile?.id ?? participant.student_id,
-          student_subject: participant.student_subject,
-          name: participant.full_name,
-          email: profile?.email ?? null,
-          company_role: profile?.company_role ?? null,
-          account_name: profile?.account?.name ?? null,
-        };
-      });
-      return res.json({ items });
-    }
-  )
-);
-requestFormReviewRouter.get(
-  "/trainings/:id/student-options",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] },
-    async (auth, req, res) => {
-      const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
-      if (search.length > 150) throw new AppError(400, "Student search is too long");
-      const where: Record<string, unknown> = { portal_enabled: true };
-      if (search)
-        Object.assign(where, {
-          [Op.or]: [
-            { name: { [Op.iLike]: escapeLike(search) } },
-            { email: { [Op.iLike]: escapeLike(search) } },
-            { company_role: { [Op.iLike]: escapeLike(search) } },
-            { "$account.name$": { [Op.iLike]: escapeLike(search) } },
-          ],
+requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+  const training = await Training.findByPk(req.params.id, {
+    include: [
+      { model: RequestForm, as: "requestForm", required: true },
+      { model: Account, as: "account", required: true, include: [{ model: Industry, as: "industry", required: false }] },
+      { model: Course, as: "course", required: true },
+      { model: TrainingSession, as: "sessions", required: false, include: [{ model: BookingRoom, as: "roomBookings", required: false, include: [{ model: Room, as: "room", required: false }] }] },
+      { model: TrainingTrainerAssignment, as: "trainerAssignments", where: { ended_at: null }, required: false, include: [{ model: TrainerProfile, as: "trainerProfile", required: true }] },
+    ]
+  });
+  if (!training) throw new AppError(404, "Training not found");
+  const form = await readForm(training.request_form_id, req.auth!);
+  const account = training.get("account") as Account; const industry = account.get("industry") as Industry | null;
+  const course = training.get("course") as Course;
+  const trainerAssignment = (training.get("trainerAssignments") as TrainingTrainerAssignment[])[0];
+  const trainer = trainerAssignment?.get("trainerProfile") as TrainerProfile | undefined;
+  const sessionRows = training.get("sessions") as TrainingSession[];
+  const booking = sessionRows.flatMap((session) => session.get("roomBookings") as BookingRoom[]).map((row) => row.get("room") as Room | null).find(Boolean);
+  const sessions = sessionRows.sort((a, b) => a.session_number - b.session_number).map(({ id, session_number, starts_at, ends_at, class_location }) => ({ id, session_number, starts_at, ends_at, class_location }));
+  return res.json({ training: { ...training.toJSON(), training_dates: trainingDates(sessions.map((session) => session.starts_at)), course_name: course.name, account_name: account.name, industry_id: account.industry_id, industry_name: industry?.name ?? null, pic_name: form.item.pic_name, pic_email: form.item.pic_email, trainer_name: trainer?.name ?? null, room_id: booking?.id ?? null, room_name: booking?.name ?? null, room_capacity: booking?.capacity ?? null }, form, sessions });
+}));
+requestFormReviewRouter.get("/trainings/:id/participants", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+  const exists = await Training.findByPk(req.params.id, { attributes: ["id"] });
+  if (!exists) throw new AppError(404, "Training not found");
+  const participants = await Participant.findAll({ where: { training_id: req.params.id }, order: [["registered_at", "ASC"], ["full_name", "ASC"]] });
+  const profiles = participants.length ? await StudentMasterProfile.findAll({ where: { keycloak_subject: { [Op.in]: participants.map((participant) => participant.student_subject).filter((subject): subject is string => Boolean(subject)) } }, include: [{ model: Account, as: "account", attributes: ["name"], required: false }], raw: true, nest: true }) : [];
+  const items = participants.map((participant) => {
+    const profile = profiles.find((row) => row.keycloak_subject === participant.student_subject) as any;
+    return { id: participant.id, student_id: profile?.id ?? participant.student_id, student_subject: participant.student_subject, name: participant.full_name, email: profile?.email ?? null, company_role: profile?.company_role ?? null, account_name: profile?.account?.name ?? null };
+  });
+  return res.json({ items });
+}));
+requestFormReviewRouter.get("/trainings/:id/student-options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+  const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+  if (search.length > 150) throw new AppError(400, "Student search is too long");
+  const where: Record<string, unknown> = { portal_enabled: true };
+  if (search) Object.assign(where, {
+    [Op.or]: [
+      { name: { [Op.iLike]: escapeLike(search) } }, { email: { [Op.iLike]: escapeLike(search) } },
+      { company_role: { [Op.iLike]: escapeLike(search) } }, { "$account.name$": { [Op.iLike]: escapeLike(search) } },
+    ]
+  });
+  const profiles = await StudentMasterProfile.findAll({ where, include: [{ model: Account, as: "account", attributes: ["name"], required: true }], attributes: ["id", "name", "email", "company_role"], order: [["name", "ASC"], ["id", "ASC"]], limit: 20 });
+  const items = profiles.map((profile) => ({ id: profile.id, name: profile.name, email: profile.email, company_role: profile.company_role, account_name: (profile.get("account") as Account).name }));
+  return res.json({ items });
+}));
+requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const ids = req.body?.studentIds;
+  if (!Array.isArray(ids) || ids.some((id: unknown) => typeof id !== "string" || !isUuid(id)) || new Set(ids).size !== ids.length) throw new AppError(400, "Select a valid, unique list of Students");
+  const transaction = await sequelize.transaction();
+  try {
+    const training = await Training.findByPk(req.params.id, { attributes: ["id", "name", "request_form_id", "expected_students", "status"], transaction, lock: transaction.LOCK.UPDATE });
+    if (!training) throw new AppError(404, "Training not found");
+    if (training.expected_students != null && ids.length > training.expected_students) throw new AppError(409, "Participant count cannot exceed the expected student count");
+    const profiles = ids.length ? await StudentMasterProfile.findAll({ where: { portal_enabled: true, id: { [Op.in]: ids } }, attributes: ["id", "keycloak_subject", "name"], transaction }) : [];
+    if (profiles.length !== ids.length) throw new AppError(400, "One or more Students are inactive or unavailable");
+    const targetSessions = await TrainingSession.findAll({ where: { training_id: training.id }, attributes: ["id", "starts_at", "ends_at"], include: [{ model: BookingRoom, as: "roomBookings", attributes: ["room_id"], include: [{ model: Room, as: "room", attributes: ["id", "name", "capacity"], required: false }], required: false }], transaction });
+    const roomBooking = targetSessions.flatMap((session) => session.get("roomBookings") as BookingRoom[]).find(Boolean);
+    const room = roomBooking?.get("room") as Room | null | undefined;
+    if (room && ids.length > Number(room.capacity)) throw new AppError(409, `Participant count (${ids.length}) exceeds ${room.name} room capacity (${room.capacity}).`);
+    const subjects = new Set(profiles.map((profile) => profile.keycloak_subject));
+    if (subjects.size && targetSessions.length && ["SCHEDULED", "ONGOING"].includes(training.status)) {
+      for (const subject of [...subjects].sort()) {
+        await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:subject, 0))", { replacements: { subject }, transaction });
+      }
+      const sessionConflicts = await Promise.all(targetSessions.map(async (targetSession) => {
+        const matches = await TrainingSession.findAll({
+          where: { training_id: { [Op.ne]: training.id }, starts_at: { [Op.lt]: targetSession.ends_at }, ends_at: { [Op.gt]: targetSession.starts_at } },
+          attributes: ["id", "training_id", "starts_at", "ends_at"],
+          include: [{
+            model: Training, as: "training", attributes: ["id", "name", "request_form_id"], where: { status: { [Op.in]: ["SCHEDULED", "ONGOING"] } }, required: true,
+            include: [{ model: Participant, as: "participants", attributes: ["student_subject", "full_name"], where: { student_subject: { [Op.in]: [...subjects] } }, required: true }]
+          }],
+          transaction,
         });
-      const profiles = await StudentMasterProfile.findAll({
-        where,
-        include: [{ model: Account, as: "account", attributes: ["name"], required: true }],
-        attributes: ["id", "name", "email", "company_role"],
-        order: [
-          ["name", "ASC"],
-          ["id", "ASC"],
-        ],
-        limit: 20,
-      });
-      const items = profiles.map((profile) => ({
-        id: profile.id,
-        name: profile.name,
-        email: profile.email,
-        company_role: profile.company_role,
-        account_name: (profile.get("account") as Account).name,
+        return matches;
       }));
-      return res.json({ items });
-    }
-  )
-);
-requestFormReviewRouter.put(
-  "/trainings/:id/participants",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] },
-    async (auth, req, res) => {
-      const ids = req.body?.studentIds;
-      if (
-        !Array.isArray(ids) ||
-        ids.some((id: unknown) => typeof id !== "string" || !isUuid(id)) ||
-        new Set(ids).size !== ids.length
-      )
-        throw new AppError(400, "Select a valid, unique list of Students");
-      const transaction = await sequelize.transaction();
-      try {
-        const training = await Training.findByPk(req.params.id, {
-          attributes: ["id", "name", "request_form_id", "expected_students", "status"],
-          transaction,
-          lock: transaction.LOCK.UPDATE,
-        });
-        if (!training) throw new AppError(404, "Training not found");
-        if (training.expected_students != null && ids.length > training.expected_students)
-          throw new AppError(409, "Participant count cannot exceed the expected student count");
-        const profiles = ids.length
-          ? await StudentMasterProfile.findAll({
-              where: { portal_enabled: true, id: { [Op.in]: ids } },
-              attributes: ["id", "keycloak_subject", "name"],
-              transaction,
-            })
-          : [];
-        if (profiles.length !== ids.length)
-          throw new AppError(400, "One or more Students are inactive or unavailable");
-        const targetSessions = await TrainingSession.findAll({
-          where: { training_id: training.id },
-          attributes: ["id", "starts_at", "ends_at"],
-          include: [
-            {
-              model: BookingRoom,
-              as: "roomBookings",
-              attributes: ["room_id"],
-              include: [
-                {
-                  model: Room,
-                  as: "room",
-                  attributes: ["id", "name", "capacity"],
-                  required: false,
-                },
-              ],
-              required: false,
-            },
-          ],
-          transaction,
-        });
-        const roomBooking = targetSessions
-          .flatMap((session) => session.get("roomBookings") as BookingRoom[])
-          .find(Boolean);
-        const room = roomBooking?.get("room") as Room | null | undefined;
-        if (room && ids.length > Number(room.capacity))
-          throw new AppError(
-            409,
-            `Participant count (${ids.length}) exceeds ${room.name} room capacity (${room.capacity}).`
-          );
-        const subjects = new Set(profiles.map((profile) => profile.keycloak_subject));
-        if (
-          subjects.size &&
-          targetSessions.length &&
-          ["SCHEDULED", "ONGOING"].includes(training.status)
-        ) {
-          for (const subject of [...subjects].sort()) {
-            await sequelize.query("SELECT pg_advisory_xact_lock(hashtextextended(:subject, 0))", {
-              replacements: { subject },
-              transaction,
-            });
-          }
-          const sessionConflicts = await Promise.all(
-            targetSessions.map(async (targetSession) => {
-              const matches = await TrainingSession.findAll({
-                where: {
-                  training_id: { [Op.ne]: training.id },
-                  starts_at: { [Op.lt]: targetSession.ends_at },
-                  ends_at: { [Op.gt]: targetSession.starts_at },
-                },
-                attributes: ["id", "training_id", "starts_at", "ends_at"],
-                include: [
-                  {
-                    model: Training,
-                    as: "training",
-                    attributes: ["id", "name", "request_form_id"],
-                    where: { status: { [Op.in]: ["SCHEDULED", "ONGOING"] } },
-                    required: true,
-                    include: [
-                      {
-                        model: Participant,
-                        as: "participants",
-                        attributes: ["student_subject", "full_name"],
-                        where: { student_subject: { [Op.in]: [...subjects] } },
-                        required: true,
-                      },
-                    ],
-                  },
-                ],
-                transaction,
-              });
-              return matches;
-            })
-          );
-          const conflicts = sessionConflicts.flat();
-          if (conflicts.length) {
-            const conflictingTrainingIds = [
-              ...new Set(conflicts.map((session) => session.training_id)),
-            ];
-            const labels = await trainingLabels(conflictingTrainingIds, transaction);
-            const conflict = conflicts[0];
-            const local = localDateTimeParts(new Date(conflict.starts_at));
-            const end = localDateTimeParts(new Date(conflict.ends_at));
-            const label = labels.get(conflict.training_id);
-            const otherTraining = conflict.get("training") as Training & {
-              participants?: Participant[];
-            };
-            const conflictParticipant = (
-              otherTraining.get("participants") as Participant[] | undefined
-            )?.find((participant) => subjects.has(participant.student_subject ?? ""));
-            throw new AppError(
-              409,
-              `${conflictParticipant?.full_name ?? "A selected Student"} is already assigned to ${label?.code ?? "another Training"} (${label?.name ?? otherTraining.name}) on ${local.date}, ${local.time}-${end.time}.`
-            );
-          }
-        }
-        const current = await Participant.findAll({
-          where: { training_id: req.params.id },
-          attributes: ["id", "student_subject", "student_id"],
-          transaction,
-          lock: transaction.LOCK.UPDATE,
-        });
-        const removals = current.filter(
-          (participant) => participant.student_subject && !subjects.has(participant.student_subject)
-        );
-        for (const participant of removals) {
-          const [attendance, evaluations, certificates, invoiceDetails] = await Promise.all([
-            Attendance.count({ where: { participant_id: participant.id }, transaction }),
-            Evaluation.count({ where: { participant_id: participant.id }, transaction }),
-            Certificate.count({ where: { participant_id: participant.id }, transaction }),
-            InvoiceDetail.count({ where: { participant_id: participant.id }, transaction }),
-          ]);
-          if (attendance + evaluations + certificates + invoiceDetails > 0)
-            throw new AppError(409, "A participant with training records cannot be removed");
-          await Participant.destroy({ where: { id: participant.id }, transaction });
-        }
-        const currentSubjects = new Set(
-          current.map((participant) => participant.student_subject).filter(Boolean)
-        );
-        const additions = profiles
-          .filter((profile) => !currentSubjects.has(profile.keycloak_subject))
-          .map((profile) => ({
-            id: randomUUID(),
-            training_id: req.params.id,
-            student_id: null,
-            student_subject: profile.keycloak_subject,
-            full_name: profile.name,
-            registered_at: new Date(),
-          }));
-        if (additions.length) await Participant.bulkCreate(additions, { transaction });
-        await transaction.commit();
-      } catch (error) {
-        await transaction.rollback();
-        throw error;
+      const conflicts = sessionConflicts.flat();
+      if (conflicts.length) {
+        const conflictingTrainingIds = [...new Set(conflicts.map((session) => session.training_id))];
+        const labels = await trainingLabels(conflictingTrainingIds, transaction);
+        const conflict = conflicts[0];
+        const local = localDateTimeParts(new Date(conflict.starts_at));
+        const end = localDateTimeParts(new Date(conflict.ends_at));
+        const label = labels.get(conflict.training_id);
+        const otherTraining = conflict.get("training") as Training & { participants?: Participant[] };
+        const conflictParticipant = (otherTraining.get("participants") as Participant[] | undefined)?.find((participant) => subjects.has(participant.student_subject ?? ""));
+        throw new AppError(409, `${conflictParticipant?.full_name ?? "A selected Student"} is already assigned to ${label?.code ?? "another Training"} (${label?.name ?? otherTraining.name}) on ${local.date}, ${local.time}-${end.time}.`);
       }
-      const participants = await Participant.findAll({
-        where: { training_id: req.params.id },
-        order: [
-          ["registered_at", "ASC"],
-          ["full_name", "ASC"],
-        ],
-      });
-      const participantProfiles = participants.length
-        ? await StudentMasterProfile.findAll({
-            where: {
-              keycloak_subject: {
-                [Op.in]: participants
-                  .map((participant) => participant.student_subject)
-                  .filter((subject): subject is string => Boolean(subject)),
-              },
-            },
-            include: [{ model: Account, as: "account", attributes: ["name"], required: false }],
-          })
-        : [];
-      const items = participants.map((participant) => {
-        const profile = participantProfiles.find(
-          (candidate) => candidate.keycloak_subject === participant.student_subject
-        );
-        return {
-          id: participant.id,
-          student_id: profile?.id ?? participant.student_id,
-          student_subject: participant.student_subject,
-          name: participant.full_name,
-          email: profile?.email ?? null,
-          company_role: profile?.company_role ?? null,
-          account_name: (profile?.get("account") as Account | undefined)?.name ?? null,
-        };
-      });
-      return res.json({ items });
     }
-  )
-);
-requestFormReviewRouter.get(
-  "/trainings",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] },
-    async (auth, req, res) => {
-      const page = pageNumber(req.query.page, 1, 1_000_000);
-      const pageSize = pageNumber(req.query.pageSize, 8, 100);
-      if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
-      const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
-      const status = typeof req.query.status === "string" ? req.query.status : "ALL";
-      const sessionDate = typeof req.query.sessionDate === "string" ? req.query.sessionDate : "";
-      if (
-        search.length > 150 ||
-        !["ALL", "SCHEDULED", "ONGOING", "COMPLETED", "CANCELLED"].includes(status) ||
-        (sessionDate && !validDate(sessionDate))
-      )
-        throw new AppError(400, "Invalid Training filters");
-      const where: Record<string, unknown> = {};
-      if (status !== "ALL") where.status = status;
-      if (search)
-        Object.assign(where, {
-          [Op.or]: [
-            { name: { [Op.iLike]: escapeLike(search) } },
-            { "$requestForm.request_form_number$": { [Op.iLike]: escapeLike(search) } },
-          ],
-        });
-      const dateRange = sessionDate
-        ? {
-            starts_at: {
-              [Op.gte]: new Date(`${sessionDate}T00:00:00.000Z`),
-              [Op.lt]: new Date(`${sessionDate}T23:59:59.999Z`),
-            },
-          }
-        : undefined;
-      const { rows: trainings, count } = await Training.findAndCountAll({
-        where,
-        include: [
-          {
-            model: RequestForm,
-            as: "requestForm",
-            attributes: ["request_form_number"],
-            required: true,
-          },
-          { model: Account, as: "account", attributes: ["name"], required: true },
-          { model: Course, as: "course", attributes: ["name"], required: true },
-          ...(sessionDate
-            ? [
-                {
-                  model: TrainingSession,
-                  as: "sessions",
-                  attributes: ["id"],
-                  where: dateRange,
-                  required: true,
-                },
-              ]
-            : []),
-        ],
-        distinct: true,
-        order: [["created_at", "DESC"]],
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      });
-      const ids = trainings.map((training) => training.id);
-      const [sessions, assignments] = ids.length
-        ? await Promise.all([
-            TrainingSession.findAll({
-              where: { training_id: { [Op.in]: ids } },
-              attributes: ["id", "training_id", "starts_at"],
-              include: [
-                {
-                  model: BookingRoom,
-                  as: "roomBookings",
-                  attributes: ["room_id"],
-                  include: [{ model: Room, as: "room", attributes: ["name"], required: false }],
-                  required: false,
-                },
-              ],
-            }),
-            TrainingTrainerAssignment.findAll({
-              where: { training_id: { [Op.in]: ids }, ended_at: null },
-              include: [
-                {
-                  model: TrainerProfile,
-                  as: "trainerProfile",
-                  attributes: ["name"],
-                  required: true,
-                },
-              ],
-              order: [["assigned_at", "DESC"]],
-            }),
-          ])
-        : [[], []];
-      const picRows = trainings.length
-        ? (
-            await studentPicClient.list(req.auth!, {
-              profileIds: [
-                ...new Set(
-                  trainings
-                    .map((training) => training.pic_profile_id)
-                    .filter((id): id is string => Boolean(id))
-                ),
-              ],
-              status: "ALL",
-            })
-          ).items
-        : [];
-      const items = trainings.map((training) => {
-        const requestForm = training.get("requestForm") as RequestForm;
-        const account = training.get("account") as Account;
-        const course = training.get("course") as Course;
-        const pic = picRows.find((candidate) => candidate.id === training.pic_profile_id);
-        const ownSessions = sessions.filter((session) => session.training_id === training.id);
-        const assignment = assignments.find((row) => row.training_id === training.id);
-        const roomBooking = ownSessions
-          .flatMap((session) => session.get("roomBookings") as BookingRoom[])
-          .find(Boolean);
-        const room = roomBooking?.get("room") as Room | undefined;
-        return {
-          id: training.id,
-          name: training.name,
-          training_type: training.training_type,
-          status: training.status,
-          expected_students: training.expected_students,
-          base_fee: training.base_fee,
-          request_form_number: requestForm.request_form_number,
-          account_name: account.name,
-          course_name: course.name,
-          pic_name: pic?.name ?? null,
-          training_dates: trainingDates(ownSessions.map((session) => session.starts_at)),
-          session_count: ownSessions.length,
-          trainer_name:
-            (assignment?.get("trainerProfile") as TrainerProfile | undefined)?.name ?? null,
-          room_name: room?.name ?? null,
-        };
-      });
-      return res.json({ items, page, pageSize, total: count });
-    }
-  )
-);
-requestFormReviewRouter.get(
-  "/",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] },
-    async (auth, req, res) => {
-      const page = pageNumber(req.query.page, 1, 1_000_000);
-      const pageSize = pageNumber(req.query.pageSize, 8, 100);
-      if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
-      const status = typeof req.query.status === "string" ? req.query.status : "WAITING";
-      const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
-      const accountId = typeof req.query.accountId === "string" ? req.query.accountId : "ALL";
-      if (!["ALL", "WAITING", "REVISION", "APPROVED"].includes(status))
-        throw new AppError(400, "Invalid status filter");
-      const where: Record<string, unknown> = {};
-      if (status !== "ALL") where.status = status;
-      if (accountId !== "ALL") {
-        if (!isUuid(accountId)) throw new AppError(400, "Invalid Account filter");
-        where.account_id = accountId;
-      }
-      if (search)
-        Object.assign(where, {
-          [Op.or]: [
-            { "$account.name$": { [Op.iLike]: escapeLike(search) } },
-            { "$quotation.quotation_code$": { [Op.iLike]: escapeLike(search) } },
-            { "$courses.course.name$": { [Op.iLike]: escapeLike(search) } },
-          ],
-        });
-      const { rows, count } = await RequestForm.findAndCountAll({
-        where,
-        include: [
-          { model: Account, as: "account", attributes: ["id", "name"], required: true },
-          { model: Quotation, as: "quotation", attributes: ["quotation_code"], required: false },
-          {
-            model: RequestFormCourse,
-            as: "courses",
-            required: false,
-            include: [
-              { model: Course, as: "course", attributes: ["name"], required: false },
-              {
-                model: RequestFormSession,
-                as: "sessions",
-                attributes: ["requested_date"],
-                required: false,
-              },
-            ],
-          },
-        ],
-        distinct: true,
-        order: [["updated_at", "ASC"]],
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      });
-      const ids = rows.map((row) => row.id);
-      const [trainings, accountRefs] = await Promise.all([
-        ids.length
-          ? Training.findAll({
-              where: { request_form_id: { [Op.in]: ids } },
-              attributes: ["id", "request_form_id"],
-              order: [["created_at", "DESC"]],
-              raw: true,
-            })
-          : Promise.resolve([]),
-        RequestForm.findAll({
-          where: { account_id: { [Op.ne]: null } },
-          attributes: ["account_id"],
-          raw: true,
-        }),
+    const current = await Participant.findAll({ where: { training_id: req.params.id }, attributes: ["id", "student_subject", "student_id"], transaction, lock: transaction.LOCK.UPDATE });
+    const removals = current.filter((participant) => participant.student_subject && !subjects.has(participant.student_subject));
+    for (const participant of removals) {
+      const [attendance, evaluations, certificates, invoiceDetails] = await Promise.all([
+        Attendance.count({ where: { participant_id: participant.id }, transaction }), Evaluation.count({ where: { participant_id: participant.id }, transaction }),
+        Certificate.count({ where: { participant_id: participant.id }, transaction }), InvoiceDetail.count({ where: { participant_id: participant.id }, transaction }),
       ]);
-      const accountIds = [
-        ...new Set(
-          accountRefs.map((row) => row.account_id).filter((id): id is string => Boolean(id))
-        ),
-      ];
-      const accounts = accountIds.length
-        ? await Account.findAll({
-            where: { id: { [Op.in]: accountIds } },
-            attributes: ["id", "name"],
-            order: [["name", "ASC"]],
-            raw: true,
-          })
-        : [];
-      const picRows = rows.length
-        ? (
-            await studentPicClient.list(req.auth!, {
-              profileIds: [
-                ...new Set(
-                  rows.map((row) => row.pic_profile_id).filter((id): id is string => Boolean(id))
-                ),
-              ],
-              status: "ALL",
-            })
-          ).items
-        : [];
-      const items = rows.map((row) => {
-        const account = row.get("account") as Account;
-        const pic = picRows.find((candidate) => candidate.id === row.pic_profile_id);
-        const quotation = row.get("quotation") as Quotation | null;
-        const courses = row.get("courses") as RequestFormCourse[];
-        const firstCourse = courses[0];
-        const course = firstCourse?.get("course") as Course | undefined;
-        const dates = courses
-          .flatMap((entry) => entry.get("sessions") as RequestFormSession[])
-          .map((session) => String(session.requested_date).slice(0, 10));
-        return {
-          id: row.id,
-          request_form_number: row.request_form_number,
-          form_type: row.form_type,
-          status: row.status,
-          po_reference: row.po_reference,
-          review_note: row.review_note,
-          created_at: row.created_at,
-          updated_at: row.updated_at,
-          account_id: account.id,
-          account_name: account.name,
-          pic_name: pic?.name ?? null,
-          quotation_code: quotation?.quotation_code ?? null,
-          training_id:
-            trainings.find((training) => training.request_form_id === row.id)?.id ?? null,
-          course_count: courses.length,
-          requested_course: course?.name ?? null,
-          delivery_type: firstCourse?.delivery_type ?? null,
-          students: firstCourse?.amount_student ?? null,
-          requested_dates: dates.join(",") || null,
-        };
-      });
-      return res.json({ items, accounts, page, pageSize, total: count });
+      if (attendance + evaluations + certificates + invoiceDetails > 0) throw new AppError(409, "A participant with training records cannot be removed");
+      await Participant.destroy({ where: { id: participant.id }, transaction });
     }
-  )
-);
-requestFormReviewRouter.get(
-  "/:id",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] },
-    async (auth, req, res) => res.json(await readForm(req.params.id, req.auth!))
-  )
-);
-requestFormReviewRouter.get(
-  "/:id/approval-options",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] },
-    async (auth, req, res) => {
-      const form = await readForm(req.params.id, req.auth!);
-      if (form.item.status !== "WAITING")
-        throw new AppError(409, "Only a Waiting Request Form can be approved");
-      if (form.courses.length !== 1)
-        throw new AppError(409, "Approval requires exactly one Course in the Request Form");
-      const dates = (form.courses[0].sessions as Array<{ date: string }>).map((session) =>
-        String(session.date).slice(0, 10)
-      );
-      const trainerProfiles = await TrainerProfile.findAll({
-        where: { status: "ACTIVE" },
-        attributes: ["id", "name", "email", "status", "rating"],
-        order: [["name", "ASC"]],
-        raw: true,
-      });
-      const [bookings, unavailableDates] = trainerProfiles.length
-        ? await Promise.all([
-            TrainerBooking.findAll({
-              where: {
-                trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) },
-                booking_date: { [Op.in]: dates },
-                status: "BOOKED",
-              },
-              attributes: ["id", "trainer_profile_id", "booking_date", "reason", "detail_booking"],
-              order: [["booking_date", "ASC"]],
-              raw: true,
-            }),
-            TrainerUnavailableDate.findAll({
-              where: {
-                trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) },
-                unavailable_date: { [Op.in]: dates },
-              },
-              attributes: ["id", "trainer_profile_id", "unavailable_date", "reason"],
-              order: [["unavailable_date", "ASC"]],
-              raw: true,
-            }),
-          ])
-        : [[], []];
-      const trainers = trainerProfiles.map((trainer) => ({
-        ...trainer,
-        name: trainer.name ?? trainer.email,
-        booking_conflicts: bookings
-          .filter((booking) => booking.trainer_profile_id === trainer.id)
-          .map((booking) => ({
-            id: booking.id,
-            date: String(booking.booking_date).slice(0, 10),
-            reason: booking.reason,
-            detail_booking: booking.detail_booking,
-          })),
-        unavailable_conflicts: unavailableDates
-          .filter((item) => item.trainer_profile_id === trainer.id)
-          .map((item) => ({
-            id: item.id,
-            date: String(item.unavailable_date).slice(0, 10),
-            reason: item.reason,
-          })),
-      }));
-      const needsRoom = form.courses[0].location_type === "INTERNAL";
-      const rooms = needsRoom
-        ? await Room.findAll({
-            where: {
-              status: "ACTIVE",
-              capacity: { [Op.gte]: Number(form.courses[0].amount_student) },
-            },
-            attributes: ["id", "room_code", "name", "capacity", "facilities"],
-            order: [["name", "ASC"]],
-            raw: true,
-          })
-        : [];
-      return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates });
+    const currentSubjects = new Set(current.map((participant) => participant.student_subject).filter(Boolean));
+    const additions = profiles.filter((profile) => !currentSubjects.has(profile.keycloak_subject)).map((profile) => ({ id: randomUUID(), training_id: req.params.id, student_id: null, student_subject: profile.keycloak_subject, full_name: profile.name, registered_at: new Date() }));
+    if (additions.length) await Participant.bulkCreate(additions, { transaction });
+    await transaction.commit();
+  } catch (error) { await transaction.rollback(); throw error; }
+  const participants = await Participant.findAll({ where: { training_id: req.params.id }, order: [["registered_at", "ASC"], ["full_name", "ASC"]] });
+  const participantProfiles = participants.length ? await StudentMasterProfile.findAll({ where: { keycloak_subject: { [Op.in]: participants.map((participant) => participant.student_subject).filter((subject): subject is string => Boolean(subject)) } }, include: [{ model: Account, as: "account", attributes: ["name"], required: false }] }) : [];
+  const items = participants.map((participant) => { const profile = participantProfiles.find((candidate) => candidate.keycloak_subject === participant.student_subject); return { id: participant.id, student_id: profile?.id ?? participant.student_id, student_subject: participant.student_subject, name: participant.full_name, email: profile?.email ?? null, company_role: profile?.company_role ?? null, account_name: (profile?.get("account") as Account | undefined)?.name ?? null }; });
+  return res.json({ items });
+}));
+requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+  const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
+  if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
+  const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+  const status = typeof req.query.status === "string" ? req.query.status : "ALL";
+  const sessionDate = typeof req.query.sessionDate === "string" ? req.query.sessionDate : "";
+  if (search.length > 150 || !["ALL", "SCHEDULED", "ONGOING", "COMPLETED", "CANCELLED"].includes(status) || (sessionDate && !validDate(sessionDate))) throw new AppError(400, "Invalid Training filters");
+  const where: Record<string, unknown> = {};
+  if (status !== "ALL") where.status = status;
+  if (search) Object.assign(where, { [Op.or]: [{ name: { [Op.iLike]: escapeLike(search) } }, { "$requestForm.request_form_number$": { [Op.iLike]: escapeLike(search) } }] });
+  const dateRange = sessionDate ? { starts_at: { [Op.gte]: new Date(`${sessionDate}T00:00:00.000Z`), [Op.lt]: new Date(`${sessionDate}T23:59:59.999Z`) } } : undefined;
+  const { rows: trainings, count } = await Training.findAndCountAll({
+    where, include: [
+      { model: RequestForm, as: "requestForm", attributes: ["request_form_number"], required: true },
+      { model: Account, as: "account", attributes: ["name"], required: true }, { model: Course, as: "course", attributes: ["name"], required: true },
+      ...(sessionDate ? [{ model: TrainingSession, as: "sessions", attributes: ["id"], where: dateRange, required: true }] : []),
+    ], distinct: true, order: [["created_at", "DESC"]], limit: pageSize, offset: (page - 1) * pageSize
+  });
+  const ids = trainings.map((training) => training.id);
+  const [sessions, assignments] = ids.length ? await Promise.all([
+    TrainingSession.findAll({ where: { training_id: { [Op.in]: ids } }, attributes: ["id", "training_id", "starts_at"], include: [{ model: BookingRoom, as: "roomBookings", attributes: ["room_id"], include: [{ model: Room, as: "room", attributes: ["name"], required: false }], required: false }] }),
+    TrainingTrainerAssignment.findAll({ where: { training_id: { [Op.in]: ids }, ended_at: null }, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["name"], required: true }], order: [["assigned_at", "DESC"]] }),
+  ]) : [[], []];
+  const picRows = trainings.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(trainings.map((training) => training.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" })).items : [];
+  const items = trainings.map((training) => {
+    const requestForm = training.get("requestForm") as RequestForm; const account = training.get("account") as Account; const course = training.get("course") as Course; const pic = picRows.find((candidate) => candidate.id === training.pic_profile_id);
+    const ownSessions = sessions.filter((session) => session.training_id === training.id);
+    const assignment = assignments.find((row) => row.training_id === training.id);
+    const roomBooking = ownSessions.flatMap((session) => session.get("roomBookings") as BookingRoom[]).find(Boolean);
+    const room = roomBooking?.get("room") as Room | undefined;
+    return { id: training.id, name: training.name, training_type: training.training_type, status: training.status, expected_students: training.expected_students, base_fee: training.base_fee, request_form_number: requestForm.request_form_number, account_name: account.name, course_name: course.name, pic_name: pic?.name ?? null, training_dates: trainingDates(ownSessions.map((session) => session.starts_at)), session_count: ownSessions.length, trainer_name: (assignment?.get("trainerProfile") as TrainerProfile | undefined)?.name ?? null, room_name: room?.name ?? null };
+  });
+  return res.json({ items, page, pageSize, total: count });
+}));
+requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+  const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
+  if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
+  const status = typeof req.query.status === "string" ? req.query.status : "WAITING";
+  const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+  const accountId = typeof req.query.accountId === "string" ? req.query.accountId : "ALL";
+  if (!["ALL", "WAITING", "REVISION", "APPROVED"].includes(status)) throw new AppError(400, "Invalid status filter");
+  const where: Record<string, unknown> = {};
+  if (status !== "ALL") where.status = status;
+  if (accountId !== "ALL") { if (!isUuid(accountId)) throw new AppError(400, "Invalid Account filter"); where.account_id = accountId; }
+  if (search) Object.assign(where, { [Op.or]: [{ "$account.name$": { [Op.iLike]: escapeLike(search) } }, { "$quotation.quotation_code$": { [Op.iLike]: escapeLike(search) } }, { "$courses.course.name$": { [Op.iLike]: escapeLike(search) } }] });
+  const { rows, count } = await RequestForm.findAndCountAll({
+    where, include: [
+      { model: Account, as: "account", attributes: ["id", "name"], required: true },
+      { model: Quotation, as: "quotation", attributes: ["quotation_code"], required: false },
+      { model: RequestFormCourse, as: "courses", required: false, include: [{ model: Course, as: "course", attributes: ["name"], required: false }, { model: RequestFormSession, as: "sessions", attributes: ["requested_date"], required: false }] },
+    ], distinct: true, order: [["updated_at", "ASC"]], limit: pageSize, offset: (page - 1) * pageSize
+  });
+  const ids = rows.map((row) => row.id);
+  const [trainings, accountRefs] = await Promise.all([
+    ids.length ? Training.findAll({ where: { request_form_id: { [Op.in]: ids } }, attributes: ["id", "request_form_id"], order: [["created_at", "DESC"]], raw: true }) : Promise.resolve([]),
+    RequestForm.findAll({ where: { account_id: { [Op.ne]: null } }, attributes: ["account_id"], raw: true }),
+  ]);
+  const accountIds = [...new Set(accountRefs.map((row) => row.account_id).filter((id): id is string => Boolean(id)))];
+  const accounts = accountIds.length ? await Account.findAll({ where: { id: { [Op.in]: accountIds } }, attributes: ["id", "name"], order: [["name", "ASC"]], raw: true }) : [];
+  const picRows = rows.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(rows.map((row) => row.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" })).items : [];
+  const items = rows.map((row) => {
+    const account = row.get("account") as Account; const pic = picRows.find((candidate) => candidate.id === row.pic_profile_id); const quotation = row.get("quotation") as Quotation | null;
+    const courses = row.get("courses") as RequestFormCourse[]; const firstCourse = courses[0]; const course = firstCourse?.get("course") as Course | undefined;
+    const dates = courses.flatMap((entry) => entry.get("sessions") as RequestFormSession[]).map((session) => String(session.requested_date).slice(0, 10));
+    let picName = pic?.name ?? null;
+    if (!picName) {
+      const match = String(courses[0]?.special_instruction ?? "").match(/^PIC Name:\s*(.+)$/im);
+      if (match) picName = match[1].trim();
     }
-  )
-);
-requestFormReviewRouter.patch(
-  "/:id/approve",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] },
-    async (auth, req, res) => {
-      const trainerId = req.body?.trainerId;
-      const roomId = req.body?.roomId ?? null;
-      const baseFee =
-        req.body?.baseFee === undefined || req.body?.baseFee === null || req.body?.baseFee === ""
-          ? null
-          : Number(req.body.baseFee);
-      const startTime = req.body?.startTime;
-      const endTime = req.body?.endTime;
-      const validTime = (value: unknown): value is string =>
-        typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
-      if (
-        !isUuid(trainerId) ||
-        (baseFee !== null && (!Number.isFinite(baseFee) || baseFee < 0)) ||
-        (roomId !== null && !isUuid(roomId)) ||
-        !validTime(startTime) ||
-        !validTime(endTime) ||
-        endTime <= startTime
-      )
-        throw new AppError(
-          400,
-          "Choose a Trainer and valid session times, and choose a Room when required"
-        );
-      const form = await readForm(req.params.id, req.auth!);
-      if (form.item.status !== "WAITING") throw new AppError(404, "Waiting Request Form not found");
-      if (form.courses.length !== 1)
-        throw new AppError(409, "Approval requires exactly one Course in the Request Form");
-      const course = form.courses[0];
-      const dates = (course.sessions as Array<{ date: string }>).map((session) =>
-        String(session.date).slice(0, 10)
-      );
-      if (!dates.length) throw new AppError(409, "The Request Form has no requested session dates");
-      const selectedTrainer = await TrainerProfile.findOne({
-        where: { id: trainerId, status: "ACTIVE" },
-        attributes: ["id"],
-      });
-      if (!selectedTrainer)
-        throw new AppError(409, "The selected Trainer is inactive or unavailable.");
-      const needsRoom = course.location_type === "INTERNAL";
-      if (needsRoom !== Boolean(roomId))
-        throw new AppError(
-          400,
-          needsRoom
-            ? "Choose a Room for this internal training location"
-            : "A Room must not be assigned to an external or online training"
-        );
+    return { id: row.id, request_form_number: row.request_form_number, form_type: row.form_type, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_id: account.id, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, requested_course: course?.name ?? null, delivery_type: firstCourse?.delivery_type ?? null, students: firstCourse?.amount_student ?? null, requested_dates: dates.join(",") || null };
+  });
+  return res.json({ items, accounts, page, pageSize, total: count });
+}));
+requestFormReviewRouter.get("/:id", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => res.json(await readForm(req.params.id, req.auth!))));
+requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+  const form = await readForm(req.params.id, req.auth!);
+  if (form.item.status !== "WAITING") throw new AppError(409, "Only a Waiting Request Form can be approved");
+  if (form.courses.length !== 1) throw new AppError(409, "Approval requires exactly one Course in the Request Form");
+  const dates = (form.courses[0].sessions as Array<{ date: string }>).map((session) => String(session.date).slice(0, 10));
+  const trainerProfiles = await TrainerProfile.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "name", "email", "status", "rating"], order: [["name", "ASC"]], raw: true });
+  const [bookings, unavailableDates] = trainerProfiles.length ? await Promise.all([
+    TrainerBooking.findAll({ where: { trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) }, booking_date: { [Op.in]: dates }, status: "BOOKED" }, attributes: ["id", "trainer_profile_id", "booking_date", "reason", "detail_booking"], order: [["booking_date", "ASC"]], raw: true }),
+    TrainerUnavailableDate.findAll({ where: { trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) }, unavailable_date: { [Op.in]: dates } }, attributes: ["id", "trainer_profile_id", "unavailable_date", "reason"], order: [["unavailable_date", "ASC"]], raw: true }),
+  ]) : [[], []];
+  const trainers = trainerProfiles.map((trainer) => ({
+    ...trainer,
+    name: trainer.name ?? trainer.email,
+    booking_conflicts: bookings.filter((booking) => booking.trainer_profile_id === trainer.id).map((booking) => ({ id: booking.id, date: String(booking.booking_date).slice(0, 10), reason: booking.reason, detail_booking: booking.detail_booking })),
+    unavailable_conflicts: unavailableDates.filter((item) => item.trainer_profile_id === trainer.id).map((item) => ({ id: item.id, date: String(item.unavailable_date).slice(0, 10), reason: item.reason })),
+  }));
+  const needsRoom = form.courses[0].location_type === "INTERNAL";
+  const rooms = needsRoom ? await Room.findAll({ where: { status: "ACTIVE", capacity: { [Op.gte]: Number(form.courses[0].amount_student) } }, attributes: ["id", "room_code", "name", "capacity", "facilities"], order: [["name", "ASC"]], raw: true }) : [];
+  return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates });
+}));
+requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const trainerId = req.body?.trainerId;
+  const roomId = req.body?.roomId ?? null;
+  const baseFee = req.body?.baseFee === undefined || req.body?.baseFee === null || req.body?.baseFee === ""
+    ? null
+    : Number(req.body.baseFee);
+  const startTime = req.body?.startTime;
+  const endTime = req.body?.endTime;
+  const validTime = (value: unknown): value is string => typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if (!isUuid(trainerId) || (baseFee !== null && (!Number.isFinite(baseFee) || baseFee < 0)) || (roomId !== null && !isUuid(roomId)) || !validTime(startTime) || !validTime(endTime) || endTime <= startTime) throw new AppError(400, "Choose a Trainer and valid session times, and choose a Room when required");
+  const form = await readForm(req.params.id, req.auth!);
+  if (form.item.status !== "WAITING") throw new AppError(404, "Waiting Request Form not found");
+  if (form.courses.length !== 1) throw new AppError(409, "Approval requires exactly one Course in the Request Form");
+  const course = form.courses[0];
+  const dates = (course.sessions as Array<{ date: string }>).map((session) => String(session.date).slice(0, 10));
+  if (!dates.length) throw new AppError(409, "The Request Form has no requested session dates");
+  const selectedTrainer = await TrainerProfile.findOne({ where: { id: trainerId, status: "ACTIVE" }, attributes: ["id"] });
+  if (!selectedTrainer) throw new AppError(409, "The selected Trainer is inactive or unavailable.");
+  const needsRoom = course.location_type === "INTERNAL";
+  if (needsRoom !== Boolean(roomId)) throw new AppError(400, needsRoom ? "Choose a Room for this internal training location" : "A Room must not be assigned to an external or online training");
+  if (roomId) {
+    const availableRoom = await Room.findOne({ where: { id: roomId, status: "ACTIVE", capacity: { [Op.gte]: Number(course.amount_student) } }, attributes: ["id"] });
+    if (!availableRoom) throw new AppError(409, "The selected Room is inactive or too small for the expected participant count.");
+  }
+  for (const date of dates) {
+    const unavailable = await trainerUnavailableConflicts(trainerId, [date]);
+    if (unavailable.length) throw new AppError(409, `The selected Trainer is marked unavailable on ${displayDate(date)}: ${unavailable[0].reason}`);
+    const trainerConflicts = await trainerScheduleConflicts(trainerId, [date], startTime, endTime);
+    if (trainerConflicts.classes.length || trainerConflicts.bookings.length) throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
+    if (roomId) {
+      const roomConflicts = await roomScheduleConflicts(roomId, [date], startTime, endTime);
+      if (roomConflicts.classes.length || roomConflicts.bookings.length) throw new AppError(409, conflictMessage("Room", roomConflicts));
+    }
+  }
+  const trainingId = randomUUID();
+  const now = new Date();
+  await sequelize.transaction(async (transaction) => {
+    const lockedTrainer = await TrainerProfile.findByPk(trainerId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!lockedTrainer || lockedTrainer.status !== "ACTIVE") throw new AppError(409, "The selected Trainer is no longer active.");
+    const lockedRoom = roomId ? await Room.findByPk(roomId, { transaction, lock: transaction.LOCK.UPDATE }) : null;
+    if (roomId && (!lockedRoom || lockedRoom.status !== "ACTIVE" || Number(lockedRoom.capacity) < Number(course.amount_student))) throw new AppError(409, "The selected Room is no longer active or has insufficient capacity.");
+    for (const date of dates) {
+      const unavailable = await trainerUnavailableConflicts(trainerId, [date], transaction);
+      if (unavailable.length) throw new AppError(409, `The selected Trainer is marked unavailable on ${displayDate(date)}: ${unavailable[0].reason}`);
+      const trainerConflicts = await trainerScheduleConflicts(trainerId, [date], startTime, endTime, transaction);
+      if (trainerConflicts.classes.length || trainerConflicts.bookings.length) throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
       if (roomId) {
-        const availableRoom = await Room.findOne({
-          where: {
-            id: roomId,
-            status: "ACTIVE",
-            capacity: { [Op.gte]: Number(course.amount_student) },
-          },
-          attributes: ["id"],
-        });
-        if (!availableRoom)
-          throw new AppError(
-            409,
-            "The selected Room is inactive or too small for the expected participant count."
-          );
+        const roomConflicts = await roomScheduleConflicts(roomId, [date], startTime, endTime, transaction);
+        if (roomConflicts.classes.length || roomConflicts.bookings.length) throw new AppError(409, conflictMessage("Room", roomConflicts));
       }
-      for (const date of dates) {
-        const unavailable = await trainerUnavailableConflicts(trainerId, [date]);
-        if (unavailable.length)
-          throw new AppError(
-            409,
-            `The selected Trainer is marked unavailable on ${displayDate(date)}: ${unavailable[0].reason}`
-          );
-        const trainerConflicts = await trainerScheduleConflicts(
-          trainerId,
-          [date],
-          startTime,
-          endTime
-        );
-        if (trainerConflicts.classes.length || trainerConflicts.bookings.length)
-          throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
-        if (roomId) {
-          const roomConflicts = await roomScheduleConflicts(roomId, [date], startTime, endTime);
-          if (roomConflicts.classes.length || roomConflicts.bookings.length)
-            throw new AppError(409, conflictMessage("Room", roomConflicts));
-        }
-      }
-      const trainingId = randomUUID();
-      const now = new Date();
-      await sequelize.transaction(async (transaction) => {
-        const lockedTrainer = await TrainerProfile.findByPk(trainerId, {
-          transaction,
-          lock: transaction.LOCK.UPDATE,
-        });
-        if (!lockedTrainer || lockedTrainer.status !== "ACTIVE")
-          throw new AppError(409, "The selected Trainer is no longer active.");
-        const lockedRoom = roomId
-          ? await Room.findByPk(roomId, { transaction, lock: transaction.LOCK.UPDATE })
-          : null;
-        if (
-          roomId &&
-          (!lockedRoom ||
-            lockedRoom.status !== "ACTIVE" ||
-            Number(lockedRoom.capacity) < Number(course.amount_student))
-        )
-          throw new AppError(
-            409,
-            "The selected Room is no longer active or has insufficient capacity."
-          );
-        for (const date of dates) {
-          const unavailable = await trainerUnavailableConflicts(trainerId, [date], transaction);
-          if (unavailable.length)
-            throw new AppError(
-              409,
-              `The selected Trainer is marked unavailable on ${displayDate(date)}: ${unavailable[0].reason}`
-            );
-          const trainerConflicts = await trainerScheduleConflicts(
-            trainerId,
-            [date],
-            startTime,
-            endTime,
-            transaction
-          );
-          if (trainerConflicts.classes.length || trainerConflicts.bookings.length)
-            throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
-          if (roomId) {
-            const roomConflicts = await roomScheduleConflicts(
-              roomId,
-              [date],
-              startTime,
-              endTime,
-              transaction
-            );
-            if (roomConflicts.classes.length || roomConflicts.bookings.length)
-              throw new AppError(409, conflictMessage("Room", roomConflicts));
-          }
-        }
-        await Training.create(
-          {
-            id: trainingId,
-            account_id: form.item.account_id,
-            name: String(form.item.training_title ?? "").slice(0, 255),
-            course_id: course.course_id,
-            syllabus_id: null,
-            request_form_id: form.item.id,
-            pic_profile_id: form.item.pic_profile_id,
-            expected_students: Number(course.amount_student),
-            training_type: course.delivery_type,
-            status: "SCHEDULED",
-            base_fee: baseFee,
-          },
-          { transaction }
-        );
-        const sessionRows: Array<Record<string, unknown>> = [];
-        const roomRows: Array<Record<string, unknown>> = [];
-        for (let index = 0; index < dates.length; index += 1) {
-          const sessionId = randomUUID();
-          sessionRows.push({
-            id: sessionId,
-            training_id: trainingId,
-            session_number: index + 1,
-            starts_at: new Date(`${dates[index]}T${startTime}:00+07:00`),
-            ends_at: new Date(`${dates[index]}T${endTime}:00+07:00`),
-            class_location: course.delivery_type.startsWith("ONLINE") ? "ONLINE" : "OFFLINE",
-          });
-          if (roomId)
-            roomRows.push({
-              id: randomUUID(),
-              session_id: sessionId,
-              room_id: roomId,
-              booking_name: String(form.item.training_title ?? "").slice(0, 150),
-              detail_booking: `Request Form ${form.item.request_form_number}`,
-              start_time: `${startTime}:00`,
-              end_time: `${endTime}:00`,
-            });
-        }
-        await TrainingSession.bulkCreate(sessionRows, { transaction });
-        if (roomRows.length) await BookingRoom.bulkCreate(roomRows, { transaction });
-        await TrainingTrainerAssignment.create(
-          {
-            id: randomUUID(),
-            training_id: trainingId,
-            trainer_profile_id: trainerId,
-            assignment_type: "PRIMARY",
-            assigned_at: now,
-            ended_at: null,
-            assigned_by_subject: req.auth!.userId,
-            ended_by_subject: null,
-          },
-          { transaction }
-        );
-        await appendRequestAuditTrail(
-          req,
-          {
-            action: "CREATE",
-            objectType: "TRAINING",
-            objectId: trainingId,
-            after: {
-              request_form_id: form.item.id,
-              request_form_number: form.item.request_form_number,
-              account_id: form.item.account_id,
-              pic_profile_id: form.item.pic_profile_id,
-              course_id: course.course_id,
-              expected_students: Number(course.amount_student),
-              status: "SCHEDULED",
-              training_type: course.delivery_type,
-              trainer_id: trainerId,
-              room_id: roomId,
-              base_fee: baseFee,
-              session_dates: dates,
-            },
-            processName: "request-form-approve-create-training",
-          },
-          transaction
-        );
-        const [updatedCount] = await RequestForm.update(
-          {
-            status: "APPROVED",
-            review_note: null,
-            reviewed_by_subject: req.auth!.userId,
-            approved_at: now,
-            sla_due_at: null,
-            sla_notified_at: null,
-          },
-          { where: { id: form.item.id, status: "WAITING" }, transaction }
-        );
-        if (!updatedCount) throw new AppError(409, "The Request Form has already been processed");
-        await appendRequestAuditTrail(
-          req,
-          {
-            action: "UPDATE",
-            objectType: "REQUEST_FORM",
-            objectId: form.item.id,
-            before: {
-              status: "WAITING",
-              training_id: null,
-              trainer_id: null,
-              room_id: null,
-              base_fee: null,
-            },
-            after: {
-              status: "APPROVED",
-              training_id: trainingId,
-              trainer_id: trainerId,
-              room_id: roomId,
-              base_fee: baseFee,
-            },
-            processName: "request-form-approve",
-          },
-          transaction
-        );
-      });
-      return res.json({
-        item: {
-          id: form.item.id,
-          requestFormNumber: form.item.request_form_number,
-          status: "APPROVED",
-          trainingId,
-        },
-      });
     }
-  )
-);
-requestFormReviewRouter.patch(
-  "/:id/return",
-  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT),
-  authorizedBusinessHandler(
-    { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] },
-    async (auth, req, res) => {
-      if (
-        typeof req.body?.note !== "string" ||
-        !req.body.note.trim() ||
-        req.body.note.length > 4000
-      )
-        throw new AppError(400, "A revision note is required");
-      const form = await RequestForm.findOne({ where: { id: req.params.id, status: "WAITING" } });
-      if (!form) throw new AppError(404, "Waiting Request Form not found");
-      await sequelize.transaction(async (transaction) => {
-        await RequestForm.update(
-          {
-            status: "REVISION",
-            review_note: req.body.note.trim(),
-            reviewed_by_subject: req.auth!.userId,
-            sla_due_at: null,
-            sla_notified_at: null,
-          },
-          { where: { id: form.id, status: "WAITING" }, transaction }
-        );
-        await appendRequestAuditTrail(
-          req,
-          {
-            action: "UPDATE",
-            objectType: "REQUEST_FORM",
-            objectId: form.id,
-            before: { status: "WAITING", review_note: form.review_note },
-            after: { status: "REVISION", review_note: req.body.note.trim() },
-            processName: "request-form-return-for-revision",
-          },
-          transaction
-        );
-      });
-      return res.json({
-        item: { id: form.id, status: "REVISION", review_note: req.body.note.trim() },
-      });
+    await Training.create({ id: trainingId, account_id: form.item.account_id, name: String(form.item.training_title ?? "").slice(0, 255), course_id: course.course_id, syllabus_id: null, request_form_id: form.item.id, pic_profile_id: form.item.pic_profile_id, expected_students: Number(course.amount_student), training_type: course.delivery_type, status: "SCHEDULED", base_fee: baseFee }, { transaction });
+    const sessionRows: Array<Record<string, unknown>> = [];
+    const roomRows: Array<Record<string, unknown>> = [];
+    for (let index = 0; index < dates.length; index += 1) {
+      const sessionId = randomUUID();
+      sessionRows.push({ id: sessionId, training_id: trainingId, session_number: index + 1, starts_at: new Date(`${dates[index]}T${startTime}:00+07:00`), ends_at: new Date(`${dates[index]}T${endTime}:00+07:00`), class_location: course.delivery_type.startsWith("ONLINE") ? "ONLINE" : "OFFLINE" });
+      if (roomId) roomRows.push({ id: randomUUID(), session_id: sessionId, room_id: roomId, booking_name: String(form.item.training_title ?? "").slice(0, 150), detail_booking: `Request Form ${form.item.request_form_number}`, start_time: `${startTime}:00`, end_time: `${endTime}:00` });
     }
-  )
-);
+    await TrainingSession.bulkCreate(sessionRows, { transaction });
+    if (roomRows.length) await BookingRoom.bulkCreate(roomRows, { transaction });
+    await TrainingTrainerAssignment.create({ id: randomUUID(), training_id: trainingId, trainer_profile_id: trainerId, assignment_type: "PRIMARY", assigned_at: now, ended_at: null, assigned_by_subject: req.auth!.userId, ended_by_subject: null }, { transaction });
+    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINING", objectId: trainingId, after: { request_form_id: form.item.id, request_form_number: form.item.request_form_number, account_id: form.item.account_id, pic_profile_id: form.item.pic_profile_id, course_id: course.course_id, expected_students: Number(course.amount_student), status: "SCHEDULED", training_type: course.delivery_type, trainer_id: trainerId, room_id: roomId, base_fee: baseFee, session_dates: dates }, processName: "request-form-approve-create-training" }, transaction);
+    const [updatedCount] = await RequestForm.update(
+      { status: "APPROVED", review_note: null, reviewed_by_subject: req.auth!.userId, approved_at: now, sla_due_at: null, sla_notified_at: null },
+      { where: { id: form.item.id, status: "WAITING" }, transaction },
+    );
+    if (!updatedCount) throw new AppError(409, "The Request Form has already been processed");
+    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: form.item.id, before: { status: "WAITING", training_id: null, trainer_id: null, room_id: null, base_fee: null }, after: { status: "APPROVED", training_id: trainingId, trainer_id: trainerId, room_id: roomId, base_fee: baseFee }, processName: "request-form-approve" }, transaction);
+  });
+  return res.json({ item: { id: form.item.id, requestFormNumber: form.item.request_form_number, status: "APPROVED", trainingId } });
+}));
+requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  if (typeof req.body?.note !== "string" || !req.body.note.trim() || req.body.note.length > 4000) throw new AppError(400, "A revision note is required");
+  const form = await RequestForm.findOne({ where: { id: req.params.id, status: "WAITING" } });
+  if (!form) throw new AppError(404, "Waiting Request Form not found");
+  await sequelize.transaction(async (transaction) => {
+    await RequestForm.update({ status: "REVISION", review_note: req.body.note.trim(), reviewed_by_subject: req.auth!.userId, sla_due_at: null, sla_notified_at: null }, { where: { id: form.id, status: "WAITING" }, transaction });
+    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: form.id, before: { status: "WAITING", review_note: form.review_note }, after: { status: "REVISION", review_note: req.body.note.trim() }, processName: "request-form-return-for-revision" }, transaction);
+  });
+  return res.json({ item: { id: form.id, status: "REVISION", review_note: req.body.note.trim() } });
+}));
