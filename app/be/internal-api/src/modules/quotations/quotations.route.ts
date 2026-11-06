@@ -203,8 +203,8 @@ quotationsRouter.put("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDI
     const normalizeLines = (lines: LineInput[]) => [...lines].sort((a, b) => a.courseId.localeCompare(b.courseId));
     const before = { quotation_code: old.quotation_code, account_id: old.account_id, pic_profile_id: old.pic_profile_id, class_type: old.class_type, status: old.status,
       lines: normalizeLines(previousLines.map((line) => ({ courseId: line.course_id, amountStudent: Number(line.amount_student), pricePerPax: Number(line.price), location: line.location ?? "" }))) };
-    const after = { quotation_code: input.quotationCode, account_id: input.accountId, pic_profile_id: input.picId, class_type: input.classType, status: "SEND_FAILED", lines: normalizeLines(input.lines) };
-    await old.update({ quotation_code: input.quotationCode, account_id: input.accountId, pic_profile_id: input.picId, class_type: input.classType, status: "SEND_FAILED" }, { transaction });
+    const after = { quotation_code: input.quotationCode, account_id: input.accountId, pic_profile_id: input.picId, class_type: input.classType, status: "REVISION", lines: normalizeLines(input.lines) };
+    await old.update({ quotation_code: input.quotationCode, account_id: input.accountId, pic_profile_id: input.picId, class_type: input.classType, status: "REVISION" }, { transaction });
     await QuotationOrder.destroy({ where: { quotation_id: req.params.id }, transaction });
     await QuotationOrder.bulkCreate(input.lines.map((line) => ({ id: randomUUID(), quotation_id: req.params.id, course_id: line.courseId, class_type: input.classType.startsWith("ONLINE_") ? "ONLINE" : input.classType, amount_student: line.amountStudent, price: line.pricePerPax, location: line.location })), { transaction });
     if (JSON.stringify(before) !== JSON.stringify(after)) await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "QUOTATION", objectId: req.params.id, before, after, processName: "quotation-edit-resend" }, transaction);
@@ -213,13 +213,16 @@ quotationsRouter.put("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDI
   return res.json({ item: { id: req.params.id, quotation_code: input.quotationCode, status: delivery.status, delivery_status: "SENT" }, message: "Updated quotation sent to PIC" });
 }));
 quotationsRouter.post("/:id/resend", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
+  const quote = await Quotation.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId, deleted_at: null }, attributes: ["id", "status"] });
+  if (!quote) throw new AppError(404, "Quotation not found");
+  if (quote.status === "APPROVED" || quote.status === "CANCELLED") throw new AppError(409, "Edit this quotation as a Revision before sending it again");
   const result = await deliver(req.params.id, req.auth!); return res.json({ item: { id: req.params.id, ...result }, message: "Quotation resent" });
 }));
 quotationsRouter.patch("/:id/status", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
-  if (!(["APPROVED", "CANCELLED", "REVISION"] as const).includes(req.body?.status)) throw new AppError(400, "Status must be Approved, Cancelled, or Revision");
+  if (!(["APPROVED", "CANCELLED"] as const).includes(req.body?.status)) throw new AppError(400, "Choose Revision in Edit Quotation to resend; only Approved or Cancelled can be set directly");
   const quote = await Quotation.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId, deleted_at: null }, include: [{ model: Account, as: "account", required: true, include: [{ model: SalesAccountAssignment, as: "salesAssignments", where: { sales_subject: req.auth!.userId, ended_at: null }, required: true }] }] });
   if (!quote) throw new AppError(404, "Quotation not found");
-  if (!["WAITING", "APPROVED", "CANCELLED", "REVISION"].includes(quote.status)) throw new AppError(409, "Only a successfully sent quotation can change status");
+  if (quote.status !== "WAITING") throw new AppError(409, "Only a Waiting quotation can be approved or cancelled");
   const currentStatus = quote.status;
   await sequelize.transaction(async (transaction) => {
     await quote.update({ status: req.body.status }, { transaction });

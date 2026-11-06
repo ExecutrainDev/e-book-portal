@@ -84,6 +84,7 @@ export default function QuotationPage() {
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [editor, setEditor] = useState<QuoteDetail | null | undefined>(undefined);
+  const [editAction, setEditAction] = useState<"" | "APPROVED" | "CANCELLED" | "REVISION">("");
   const [selected, setSelected] = useState<QuoteDetail | null>(null);
   const [deleting, setDeleting] = useState<Quote | null>(null);
   const [form, setForm] = useState<{
@@ -91,14 +92,12 @@ export default function QuotationPage() {
     accountId: string;
     picId: string;
     classType: (typeof TYPES)[number];
-    status: "WAITING" | "APPROVED" | "CANCELLED" | "REVISION";
     lines: Line[];
   }>({
     quotationCode: "",
     accountId: "",
     picId: "",
     classType: "PRIVATE",
-    status: "WAITING",
     lines: [{ courseId: "", amountStudent: 1, pricePerPax: 0, location: "" }],
   });
 
@@ -170,13 +169,13 @@ export default function QuotationPage() {
 
   const openEditor = async (quote?: Quote) => {
     setDialogError(null);
+    setEditAction("");
     if (!quote) {
       setForm({
         quotationCode: "",
         accountId: "",
         picId: "",
         classType: "PRIVATE",
-        status: "WAITING",
         lines: [{ courseId: "", amountStudent: 1, pricePerPax: 0, location: "", courseDays: 1 }],
       });
       setEditor(null);
@@ -190,7 +189,6 @@ export default function QuotationPage() {
         accountId: detail.item.account_id,
         picId: detail.item.pic_profile_id,
         classType: detail.item.class_type as (typeof TYPES)[number],
-        status: ["WAITING", "APPROVED", "CANCELLED", "REVISION"].includes(detail.item.status) ? detail.item.status as "WAITING" | "APPROVED" | "CANCELLED" | "REVISION" : "WAITING",
         lines: detail.lines.map((line) => ({
           courseId: line.course_id,
           amountStudent: Number(line.amount_student),
@@ -211,7 +209,6 @@ export default function QuotationPage() {
     setBusy(true);
     setDialogError(null);
     const created = editor === null;
-    const previousStatus = editor?.item.status;
     const isOnline = isOnlineType(form.classType);
     try {
       const payloadLines = form.lines.map((line) => ({
@@ -235,24 +232,24 @@ export default function QuotationPage() {
           return line.courseId === original.course_id && line.amountStudent === Number(original.amount_student)
             && line.pricePerPax === Number(original.price) && (isOnline || line.location === original.location);
         });
-      // A status-only change must not regenerate or email the quotation.
-      const statusOnly = contentUnchanged && form.status !== "WAITING";
-      const saved = statusOnly ? { item: { id: editor!.item.id } } : await api<{ item: { id: string } }>(
-        created ? "/api/v1/internal/quotations" : `/api/v1/internal/quotations/${editor!.item.id}`,
-        { method: created ? "POST" : "PUT", body }
-      );
-      // Sending the quotation already sets WAITING on the server.
-      if (!created && form.status !== "WAITING") {
-        await api(`/api/v1/internal/quotations/${saved.item.id}/status`, {
+      if (created) {
+        await api("/api/v1/internal/quotations", { method: "POST", body });
+      } else if (editAction === "REVISION") {
+        await api(`/api/v1/internal/quotations/${editor!.item.id}`, { method: "PUT", body });
+      } else if (editAction === "APPROVED" || editAction === "CANCELLED") {
+        if (!contentUnchanged) throw new Error("Choose Revision to save changes to quotation details and send a new PDF.");
+        await api(`/api/v1/internal/quotations/${editor!.item.id}/status`, {
           method: "PATCH",
-          body: JSON.stringify({ status: form.status }),
+          body: JSON.stringify({ status: editAction }),
         });
+      } else {
+        throw new Error("Choose Approved, Cancelled, or Revision.");
       }
       showToast(created
         ? "Quotation created successfully."
-        : previousStatus !== form.status
-          ? `Quotation status changed to ${statusLabel(form.status)} successfully.`
-          : "Quotation updated successfully.");
+        : editAction === "REVISION"
+          ? "Revised quotation sent to PIC. Status is Waiting."
+          : `Quotation status changed to ${editAction === "APPROVED" ? "Approved" : "Cancelled"} successfully.`);
       setEditor(undefined);
       await load();
     } catch (cause) {
@@ -261,7 +258,17 @@ export default function QuotationPage() {
         setEditor(undefined);
         setError(message);
         await load();
-      } else setDialogError(message);
+      } else {
+        setDialogError(message);
+        if (editor && editAction === "REVISION") {
+          try {
+            setEditor(await api<QuoteDetail>(`/api/v1/internal/quotations/${editor.item.id}`));
+            await load();
+          } catch {
+            // Preserve the delivery error if the detail refresh also fails.
+          }
+        }
+      }
     } finally {
       setBusy(false);
     }
@@ -327,7 +334,7 @@ export default function QuotationPage() {
             <h1 className="text-3xl font-medium text-gray-600">Quotation</h1>
             <p className="mt-1 max-w-3xl text-sm text-zinc-950/60">
               Training proposals sent to client PICs. An emailed quotation is set to Waiting and can
-              be approved, cancelled, or marked for revision.
+              be approved, cancelled, or revised and resent.
             </p>
           </div>
           <AddButton onClick={() => openEditor()}>
@@ -543,18 +550,23 @@ export default function QuotationPage() {
               options={pics.map((p) => ({ label: `${p.name} · ${p.email}`, value: p.id }))}
             />
             {editor ? (
-              <Dropdown
-                label="Current Status"
-                required
-                value={form.status}
-                onChange={(val) => setForm((current) => ({ ...current, status: val as typeof current.status }))}
-                options={[
-                  { label: "Waiting", value: "WAITING" },
-                  { label: "Approved", value: "APPROVED" },
-                  { label: "Cancelled", value: "CANCELLED" },
-                  { label: "Revision", value: "REVISION" },
-                ]}
-              />
+              <>
+                <Input label="Current Status" value={statusLabel(editor.item.status)} readOnly disabled />
+                <Dropdown
+                  label="Action"
+                  required
+                  value={editAction}
+                  placeholder="Choose an action"
+                  onChange={(value) => setEditAction(value as typeof editAction)}
+                  options={editor.item.status === "WAITING"
+                    ? [
+                        { label: "Approved", value: "APPROVED" },
+                        { label: "Cancelled", value: "CANCELLED" },
+                        { label: "Revision", value: "REVISION" },
+                      ]
+                    : [{ label: "Revision", value: "REVISION" }]}
+                />
+              </>
             ) : (
               <Input
                 label="Current Status"
