@@ -10,6 +10,7 @@ export class InAppNotification extends Model {
   declare target_path: string;
   declare created_at: Date;
   declare read_at: Date | null;
+  declare action_taken_at: Date | null;
 }
 
 InAppNotification.init({
@@ -21,6 +22,7 @@ InAppNotification.init({
   target_path: { type: DataTypes.STRING(255), allowNull: false },
   created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   read_at: { type: DataTypes.DATE, allowNull: true },
+  action_taken_at: { type: DataTypes.DATE, allowNull: true },
 }, {
   sequelize,
   tableName: "in_app_notification",

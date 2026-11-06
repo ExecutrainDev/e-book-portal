@@ -14,6 +14,7 @@ import {
   Course,
   CourseCategory,
   Evaluation,
+  InAppNotification,
   Industry,
   InvoiceDetail,
   Participant,
@@ -44,6 +45,17 @@ import Joi from "joi";
 import { validateBody } from "../../utils/joi-validation";
 import { trainingDates } from "./training-dates";
 import { studentPicClient } from "../../integrations/student-api/student-api.client";
+import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
+
+const SENT_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Jakarta",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 
 export const requestFormsRouter = Router();
 export const requestFormReviewRouter = Router();
@@ -1149,6 +1161,43 @@ requestFormsRouter.post(
           },
           transaction
         );
+
+        try {
+          const admins = await keycloakAccountProvisioner.listRoleMembers(ROLES.ADMIN);
+          if (admins.length) {
+            const formTypeName = (item as any).form_type === "REGISTRATION" ? "Registration Form" : "Request Form";
+            const formNumber = item.request_form_number;
+            const accountName = (detail as any).account?.name || item.account_name || "";
+            const trainingTitle = item.training_title || "";
+            const details = [
+              formNumber,
+              trainingTitle,
+              accountName,
+              `Submitted ${SENT_AT_FORMATTER.format(now)} WIB`,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+              .slice(0, 500);
+
+            const eventKey = `REQUEST_FORM_SUBMITTED:${item.id}:${now.toISOString()}`;
+            await InAppNotification.bulkCreate(
+              admins.map((admin) => ({
+                id: randomUUID(),
+                recipient_subject: admin.userId,
+                event_key: eventKey,
+                title: `${formTypeName} Baru Perlu Diproses`,
+                message: details,
+                target_path: "/admin/trainings?tab=requested",
+                created_at: now,
+                read_at: null,
+                action_taken_at: null,
+              })),
+              { transaction }
+            );
+          }
+        } catch (notifErr) {
+          console.error("Failed to notify admins of request form submission:", notifErr);
+        }
       });
       return res.json({ item: { id: item.id, status: "WAITING" } });
     }
@@ -1197,6 +1246,16 @@ requestFormsRouter.post(
             processName: "request-form-withdraw",
           },
           transaction
+        );
+        await InAppNotification.update(
+          { action_taken_at: new Date() },
+          {
+            where: {
+              event_key: { [Op.like]: `%:${form.id}:%` },
+              action_taken_at: null,
+            },
+            transaction,
+          }
         );
         await transaction.commit();
         return res.json({ item: { id: form.id, status: "DRAFT" } });
@@ -1773,6 +1832,16 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     );
     if (!updatedCount) throw new AppError(409, "The Request Form has already been processed");
     await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: form.item.id, before: { status: "WAITING", training_id: null, trainer_id: null, room_id: null, base_fee: null }, after: { status: "APPROVED", training_id: trainingId, trainer_id: trainerId, room_id: roomId, base_fee: baseFee }, processName: "request-form-approve" }, transaction);
+    await InAppNotification.update(
+      { action_taken_at: now },
+      {
+        where: {
+          event_key: { [Op.like]: `%:${form.item.id}:%` },
+          action_taken_at: null,
+        },
+        transaction,
+      }
+    );
   });
   return res.json({ item: { id: form.item.id, requestFormNumber: form.item.request_form_number, status: "APPROVED", trainingId } });
 }));
@@ -1783,6 +1852,16 @@ requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM",
   await sequelize.transaction(async (transaction) => {
     await RequestForm.update({ status: "REVISION", review_note: req.body.note.trim(), reviewed_by_subject: req.auth!.userId, sla_due_at: null, sla_notified_at: null }, { where: { id: form.id, status: "WAITING" }, transaction });
     await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: form.id, before: { status: "WAITING", review_note: form.review_note }, after: { status: "REVISION", review_note: req.body.note.trim() }, processName: "request-form-return-for-revision" }, transaction);
+    await InAppNotification.update(
+      { action_taken_at: new Date() },
+      {
+        where: {
+          event_key: { [Op.like]: `%:${form.id}:%` },
+          action_taken_at: null,
+        },
+        transaction,
+      }
+    );
   });
   return res.json({ item: { id: form.id, status: "REVISION", review_note: req.body.note.trim() } });
 }));
