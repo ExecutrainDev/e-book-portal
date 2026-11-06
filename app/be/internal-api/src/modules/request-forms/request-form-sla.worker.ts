@@ -2,16 +2,27 @@ import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
 import { ROLES } from "@mis/shared-types";
 import { sequelize } from "../../database/sequelize";
-import { InAppNotification, RequestForm } from "../../database/models";
+import { Account, InAppNotification, RequestForm } from "../../database/models";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { backgroundFailure } from "../monitoring/background-failure";
-// Business SLA: one elapsed day after the form enters Waiting.
-const SLA_DURATION_MS = 24 * 60 * 60 * 1000;
+// Calendar-time SLA: one elapsed day after the form is submitted to Admin.
+// const SLA_DURATION_MS = 24 * 60 * 60 * 1000;
+const SLA_DURATION_MS = 60 * 1000;
 const INTERVAL_MS = 60 * 1000;
+const SENT_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Jakarta",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 type WaitingForm = {
   id: string;
   request_form_number: string;
   training_title: string | null;
+  account: { name: string } | null;
   updated_at: Date | string;
   sla_due_at: Date | string | null;
 };
@@ -21,22 +32,28 @@ function asDate(value: Date | string) {
 }
 
 export async function processRequestFormSla(now = new Date()) {
-  const forms = await RequestForm.findAll({
+  const forms = (await RequestForm.findAll({
     attributes: ["id", "request_form_number", "training_title", "updated_at", "sla_due_at"],
+    include: [{ model: Account, as: "account", attributes: ["name"], required: false }],
     where: { status: "WAITING", sla_notified_at: null },
     order: [["updated_at", "ASC"]],
-  }) as unknown as WaitingForm[];
+  })) as unknown as WaitingForm[];
   if (!forms.length) return 0;
 
   const dueForms: Array<{ form: WaitingForm; dueAt: Date }> = [];
   for (const form of forms) {
-    // Recalculate from the original Waiting timestamp so existing Waiting forms
-    // are aligned with the current SLA duration.
-    const dueAt = new Date(asDate(form.updated_at).getTime() + SLA_DURATION_MS);
-    if (!form.sla_due_at || asDate(form.sla_due_at).getTime() !== dueAt.getTime()) {
-      await RequestForm.update({ sla_due_at: dueAt }, {
-        where: { id: form.id, status: "WAITING", sla_notified_at: null },
-      });
+    // Persist a deadline once. Updating sla_due_at also updates updated_at, so
+    // recalculating it on every poll would keep moving the deadline forward.
+    const dueAt = form.sla_due_at
+      ? asDate(form.sla_due_at)
+      : new Date(asDate(form.updated_at).getTime() + SLA_DURATION_MS);
+    if (!form.sla_due_at) {
+      await RequestForm.update(
+        { sla_due_at: dueAt },
+        {
+          where: { id: form.id, status: "WAITING", sla_notified_at: null },
+        }
+      );
     }
     if (dueAt <= now) dueForms.push({ form, dueAt });
   }
@@ -46,24 +63,44 @@ export async function processRequestFormSla(now = new Date()) {
   if (!admins.length) return 0;
   let notifiedCount = 0;
   for (const { form, dueAt } of dueForms) {
-    const waitingSince = asDate(form.updated_at).toISOString();
-    const eventKey = `REQUEST_FORM_SLA:${form.id}:${waitingSince}`;
+    const submittedAt = new Date(dueAt.getTime() - SLA_DURATION_MS);
+    const eventKey = `REQUEST_FORM_SLA:${form.id}:${submittedAt.toISOString()}`;
+    const details = [
+      form.request_form_number,
+      form.training_title,
+      form.account?.name,
+      `Dikirim ${SENT_AT_FORMATTER.format(submittedAt)} WIB`,
+    ]
+      .filter(Boolean)
+      .join(" · ")
+      .slice(0, 500);
     await sequelize.transaction(async (transaction) => {
-      const [claimedCount] = await RequestForm.update({ sla_notified_at: now }, {
-        where: { id: form.id, status: "WAITING", sla_notified_at: null, sla_due_at: { [Op.lte]: now } },
-        transaction,
-      });
+      const [claimedCount] = await RequestForm.update(
+        { sla_notified_at: now },
+        {
+          where: {
+            id: form.id,
+            status: "WAITING",
+            sla_notified_at: null,
+            sla_due_at: { [Op.lte]: now },
+          },
+          transaction,
+        }
+      );
       if (!claimedCount) return;
-      await InAppNotification.bulkCreate(admins.map((admin) => ({
-        id: randomUUID(),
-        recipient_subject: admin.userId,
-        event_key: eventKey,
-        title: "Request Form SLA overdue",
-        message: `${form.request_form_number}${form.training_title ? ` · ${form.training_title}` : ""} has been Waiting for more than 24 hours.`,
-        target_path: "/admin/trainings",
-        created_at: now,
-        read_at: null,
-      })), { transaction });
+      await InAppNotification.bulkCreate(
+        admins.map((admin) => ({
+          id: randomUUID(),
+          recipient_subject: admin.userId,
+          event_key: eventKey,
+          title: "Request Form belum diproses",
+          message: details,
+          target_path: "/admin/trainings",
+          created_at: now,
+          read_at: null,
+        })),
+        { transaction }
+      );
       notifiedCount += admins.length;
     });
   }
