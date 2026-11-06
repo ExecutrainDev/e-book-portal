@@ -1,4 +1,4 @@
-FROM node:24-alpine
+FROM node:24-alpine AS deps
 WORKDIR /workspace
 COPY package*.json ./
 COPY app/fe/package.json ./app/fe/package.json
@@ -13,6 +13,11 @@ COPY packages/ui/package.json ./packages/ui/package.json
 COPY packages/auth/package.json ./packages/auth/package.json
 COPY packages/api-client/package.json ./packages/api-client/package.json
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+FROM deps AS development
+COPY . .
+
+FROM deps AS production
 ENV NODE_ENV=production
 COPY . .
 WORKDIR /workspace/gateway
