@@ -8,6 +8,7 @@ export interface CreateKeycloakAccountInput {
   firstName?: string;
   lastName?: string;
   role: BusinessRole;
+  source: AccountSource;
 }
 
 export interface KeycloakAccountResult {
@@ -16,7 +17,7 @@ export interface KeycloakAccountResult {
   email?: string;
   role: BusinessRole;
   enabled: true;
-  source: typeof ACCOUNT_SOURCES.AUTOMATIC;
+  source: AccountSource;
 }
 
 export interface ListKeycloakAccountsInput {
@@ -229,6 +230,7 @@ export class KeycloakAccountProvisioner {
 
   async createAccount(input: CreateKeycloakAccountInput): Promise<KeycloakAccountResult> {
     if (!isBusinessRole(input.role)) throw new KeycloakProvisioningError("Unknown business role", 400);
+    if (!isAccountSource(input.source)) throw new KeycloakProvisioningError("Unknown account source", 400);
     const token = await this.accessToken();
     const roleResponse = await this.fetchImpl(
       `${this.realmAdminBase}/roles/${encodeURIComponent(input.role)}`,
@@ -246,7 +248,7 @@ export class KeycloakAccountProvisioner {
         ...(input.firstName ? { firstName: input.firstName } : {}),
         ...(input.lastName ? { lastName: input.lastName } : {}),
         enabled: true,
-        attributes: { mis_account_source: [ACCOUNT_SOURCES.AUTOMATIC] },
+        attributes: { mis_account_source: [input.source] },
       }),
     });
     if (createResponse.status === 409) throw new KeycloakProvisioningError("A Keycloak account with this username or email already exists", 409);
@@ -281,7 +283,7 @@ export class KeycloakAccountProvisioner {
       ...(input.email ? { email: input.email } : {}),
       role: input.role,
       enabled: true,
-      source: ACCOUNT_SOURCES.AUTOMATIC,
+      source: input.source,
     };
   }
 
