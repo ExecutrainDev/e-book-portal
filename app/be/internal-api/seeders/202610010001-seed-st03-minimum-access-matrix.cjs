@@ -15,7 +15,7 @@ const ACCESS = {
 
 async function findSeededRow(qi, transaction) {
   const [rows] = await qi.sequelize.query(
-    "SELECT TOP (1) [id], [role], [resource_group], [can_view], [can_create], [can_edit], [can_delete] FROM [dbo].[role_access_matrix] WITH (UPDLOCK, HOLDLOCK) WHERE [role] = :role AND [resource_group] = :resource_group",
+    "SELECT id, role, resource_group, can_view, can_create, can_edit, can_delete FROM role_access_matrix WHERE role = :role AND resource_group = :resource_group LIMIT 1 FOR UPDATE",
     { replacements: KEY, transaction },
   );
   return rows[0];
