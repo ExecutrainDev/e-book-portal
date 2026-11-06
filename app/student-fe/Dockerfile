@@ -14,8 +14,10 @@ COPY packages/auth/package.json ./packages/auth/package.json
 COPY packages/api-client/package.json ./packages/api-client/package.json
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-FROM deps AS build
+FROM deps AS development
 COPY . .
+
+FROM development AS build
 ARG NEXT_PUBLIC_API_BASE_URL
 ARG NEXT_PUBLIC_KEYCLOAK_URL
 ARG NEXT_PUBLIC_KEYCLOAK_REALM

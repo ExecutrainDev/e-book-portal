@@ -36,11 +36,11 @@ async function insertIfMissing(qi, table, row) {
   if (!rows.length) {
     let insertRow = row;
     if (table === "industry" && !insertRow.industry_code) {
-      const [sequence] = await qi.sequelize.query("SELECT NEXT VALUE FOR [dbo].[industry_code_seq] AS [value]");
+      const [sequence] = await qi.sequelize.query("SELECT nextval('industry_code_seq') AS value");
       insertRow = { ...insertRow, industry_code: `IND-${String(sequence[0].value).padStart(2, "0")}` };
     }
     if (table === "account" && !insertRow.account_code) {
-      const [sequence] = await qi.sequelize.query("SELECT NEXT VALUE FOR [dbo].[account_code_seq] AS [value]");
+      const [sequence] = await qi.sequelize.query("SELECT nextval('account_code_seq') AS value");
       insertRow = { ...insertRow, account_code: `ACC-${String(sequence[0].value).padStart(6, "0")}` };
     }
     await qi.bulkInsert(table, [insertRow]);
@@ -53,12 +53,12 @@ module.exports = {
     if (!["development", "test"].includes(environment)) throw new Error("EN-03 sample data is restricted to development/test.");
     const now = new Date();
     const ts = { created_at: now, updated_at: now };
-    const [personalIndustries] = await qi.sequelize.query("SELECT TOP (1) [id] FROM [dbo].[industry] WHERE [industry_code] = 'IND-PERSONAL'");
+    const [personalIndustries] = await qi.sequelize.query("SELECT id FROM industry WHERE industry_code = 'IND-PERSONAL' LIMIT 1");
     if (!personalIndustries.length) throw new Error("Apply the ST-11 migration before seeding Account samples");
     const rows = [
       ["industry", { id: ids.industry, industry_code: "IND-01", name: "Technology", status: "ACTIVE", ...ts }],
-      ["course_category", { id: ids.category, name: "Core Skills", ...ts }],
-      ["course", { id: ids.course, category_id: ids.category, name: "Communication Fundamentals", duration_minutes: 480, level: "BEGINNER", module_url: null, status: "ACTIVE", ...ts }],
+      ["course_category", { id: ids.category, category_code: "CAT-DEMO-01", name: "Core Skills", ...ts }],
+      ["course", { id: ids.course, course_code: "CRS-DEMO-01", category_id: ids.category, name: "Communication Fundamentals", duration_minutes: 480, level: "BEGINNER", module_url: null, status: "ACTIVE", ...ts }],
       ["syllabus", { id: ids.syllabus, course_id: ids.course, file_url: "https://example.invalid/syllabus/communication.pdf", ...ts }],
       ["account", { id: ids.corp, name: "Sample Corporate Account", account_type: "CORPORATE", industry_id: ids.industry, status: "ACTIVE", created_at: now, updated_at: now }],
       ["account", { id: ids.personal, name: "Sample Personal Account", account_type: "PERSONAL", industry_id: personalIndustries[0].id, status: "ACTIVE", created_at: now, updated_at: now }],
@@ -87,11 +87,11 @@ module.exports = {
     ];
     for (const [table, row] of rows) await insertIfMissing(qi, table, row);
     const seedYear = Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Jakarta" }).format(now));
-    const [sequenceRows] = await qi.sequelize.query("SELECT MAX(TRY_CONVERT(int, RIGHT([request_form_number], 4))) AS [last_number] FROM [dbo].[request_form] WHERE [request_form_number] LIKE :pattern", { replacements: { pattern: `RF-${seedYear}-%` } });
+    const [sequenceRows] = await qi.sequelize.query("SELECT MAX(NULLIF(SUBSTRING(request_form_number FROM '[0-9]{4}$'), '')::integer) AS last_number FROM request_form WHERE request_form_number LIKE :pattern", { replacements: { pattern: `RF-${seedYear}-%` } });
     const lastNumber = Number(sequenceRows[0]?.last_number ?? 0);
-    const [counterRows] = await qi.sequelize.query("SELECT [number_year] FROM [dbo].[request_form_number_sequence] WHERE [number_year]=:year", { replacements: { year: seedYear } });
+    const [counterRows] = await qi.sequelize.query("SELECT number_year FROM request_form_number_sequence WHERE number_year=:year", { replacements: { year: seedYear } });
     if (!counterRows.length) await qi.bulkInsert("request_form_number_sequence", [{ number_year: seedYear, last_number: lastNumber }]);
-    else await qi.sequelize.query("UPDATE [dbo].[request_form_number_sequence] SET [last_number]=CASE WHEN [last_number]<:lastNumber THEN :lastNumber ELSE [last_number] END WHERE [number_year]=:year", { replacements: { year: seedYear, lastNumber } });
+    else await qi.sequelize.query("UPDATE request_form_number_sequence SET last_number = GREATEST(last_number, ?) WHERE number_year = ?", { replacements: [lastNumber, seedYear] });
   },
   async down(qi) {
     if (!["development", "test"].includes(process.env.NODE_ENV || "development")) throw new Error("EN-03 sample data is restricted to development/test.");
