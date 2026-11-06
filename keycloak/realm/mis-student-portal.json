@@ -175,7 +175,7 @@
     {
       "clientId": "mis-role-reader",
       "name": "MIS Role Reader Service",
-      "secret": "fTLJHC6jpoIgC6ChLyR4me5Ql9WKjbRYJkvwh7BVuwrtcMqKd4YJwGkVcFcalFw2MvHiIiHSSIAEKbWVZKYBq",
+      "secret": "fTLJHC6jpoIgC6ChLyR4me5Ql9WKjbRYJkvwh7BVuwrtcMqKd4YJwGkVcFcalFw2MvHiIiHSSIAEKbWVZKYBqJ",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
