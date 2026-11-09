@@ -379,12 +379,12 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
   let customPicNumber: string | null = null;
   const courseInstructions = String(rawCourses?.[0]?.special_instruction ?? form.special_instruction ?? "");
   for (const instrLine of courseInstructions.split("\n")) {
-    const nameMatch = instrLine.match(/^PIC Name:\s*(.+)$/i);
+    const nameMatch = instrLine.match(/^(?:Field )?PIC Name:\s*(.+)$/i);
     if (nameMatch) customPicName = nameMatch[1].trim();
-    const numMatch = instrLine.match(/^PIC Number:\s*(.+)$/i);
+    const numMatch = instrLine.match(/^(?:Field )?PIC Number:\s*(.+)$/i);
     if (numMatch) customPicNumber = numMatch[1].trim();
   }
-  const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? customPicName ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? customPicNumber ?? null, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
+  const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? customPicName ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? customPicNumber ?? null, field_pic_name: customPicName ?? null, field_pic_number: customPicNumber ?? null, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
   const courses = (form.get("courses") as RequestFormCourse[]).map((entry) => {
     const course = entry.get("course") as Course;
     const sessions = entry.get("sessions") as RequestFormSession[];
@@ -936,7 +936,7 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
     const dates = courses.flatMap((entry) => (entry.get("sessions") as RequestFormSession[] | undefined) ?? []).map((session) => String(session.requested_date).slice(0, 10));
     let picName = pic?.name ?? null;
     if (!picName) {
-      const match = String(courses[0]?.special_instruction ?? "").match(/^PIC Name:\s*(.+)$/im);
+      const match = String(courses[0]?.special_instruction ?? "").match(/^(?:Field )?PIC Name:\s*(.+)$/im);
       if (match) picName = match[1].trim();
     }
     return { id: row.id, request_form_number: row.request_form_number, form_type: row.get("form_type"), quotation_id: row.quotation_id, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, attachment_count: attachments.length, requested_course: names.join(", "), delivery_type: courses.map((entry) => entry.delivery_type).sort()[0] ?? null, students: courses.reduce((sum, entry) => sum + Number(entry.amount_student), 0) || null, requested_dates: dates.join(",") || null };
@@ -1885,7 +1885,7 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
     const dates = courses.flatMap((entry) => entry.get("sessions") as RequestFormSession[]).map((session) => String(session.requested_date).slice(0, 10));
     let picName = pic?.name ?? null;
     if (!picName) {
-      const match = String(courses[0]?.special_instruction ?? "").match(/^PIC Name:\s*(.+)$/im);
+      const match = String(courses[0]?.special_instruction ?? "").match(/^(?:Field )?PIC Name:\s*(.+)$/im);
       if (match) picName = match[1].trim();
     }
     return { id: row.id, request_form_number: row.request_form_number, form_type: row.form_type, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_id: account.id, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, requested_course: course?.name ?? null, delivery_type: firstCourse?.delivery_type ?? null, students: firstCourse?.amount_student ?? null, requested_dates: dates.join(",") || null };

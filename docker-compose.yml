@@ -285,7 +285,7 @@ services:
       PORT: 4000
 
       # Frontend origin
-      CORS_ORIGIN: http://localhost:3100,http://localhost:3001
+      CORS_ORIGIN: http://localhost:3000,http://localhost:3001,http://localhost:3100,http://localhost:3101
 
       # Backend services
       STUDENT_API_URL: http://student-api:4001

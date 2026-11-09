@@ -1450,6 +1450,43 @@ export default function RequestFormReviewPage() {
                       </div>
                     )}
 
+                    {(() => {
+                      const customPicMatch = detail.courses
+                        .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                        .find((l) => /^(?:Field )?PIC Name:\s*(.+)$/i.test(l.trim()));
+                      const customPicNumMatch = detail.courses
+                        .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                        .find((l) => /^(?:Field )?PIC Number:\s*(.+)$/i.test(l.trim()));
+                      const fieldName = (detail.item as Record<string, unknown>).field_pic_name ??
+                        (customPicMatch ? customPicMatch.replace(/^(?:Field )?PIC Name:\s*/i, "").trim() : null);
+                      const fieldNum = (detail.item as Record<string, unknown>).field_pic_number ??
+                        (customPicNumMatch ? customPicNumMatch.replace(/^(?:Field )?PIC Number:\s*/i, "").trim() : null);
+                      if (!fieldName && !fieldNum) return null;
+                      return (
+                        <>
+                          {fieldName ? (
+                            <div className="flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span>Field PIC</span>
+                              </div>
+                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldName)}</span>
+                            </div>
+                          ) : null}
+                          {fieldNum ? (
+                            <div className="flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span>Field PIC Number</span>
+                              </div>
+                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldNum)}</span>
+                            </div>
+                          ) : null}
+                        </>
+                      );
+                    })()}
+
+
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
                         <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
@@ -1615,7 +1652,7 @@ export default function RequestFormReviewPage() {
                           detail.courses
                             .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
                             .map((l) => l.trim())
-                            .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^PIC (Name|Number):/i.test(l))
+                            .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^(?:Field )?PIC (Name|Number):/i.test(l))
                         ),
                       ];
                       if (allInstructions.length === 0) {

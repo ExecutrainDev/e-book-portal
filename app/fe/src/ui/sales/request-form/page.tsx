@@ -101,6 +101,8 @@ type Details = {
     quotation_class_type?: string | null;
     training_title?: string | null;
     industry_name?: string | null;
+    field_pic_name?: string | null;
+    field_pic_number?: string | null;
   };
   courses: Array<Record<string, unknown>>;
   attachments: Array<{ id: string; file_name: string; file_size: number; download_url: string }>;
@@ -326,7 +328,7 @@ export default function RequestFormPage({
   const [withdrawConfirmationOpen, setWithdrawConfirmationOpen] = useState(false);
   const [deletingDraft, setDeletingDraft] = useState<Details | null>(null);
   const [editingId, setEditingId] = useState("");
-  const [sourceTab, setSourceTab] = useState<"QUOTATION" | "MANUAL">("QUOTATION");
+  const [sourceTab, setSourceTab] = useState<"QUOTATION" | "MANUAL">("MANUAL");
   const [quotationId, setQuotationId] = useState("");
   const [quotePreview, setQuotePreview] = useState<QuotePreview | null>(null);
   const [accountId, setAccountId] = useState("");
@@ -412,7 +414,7 @@ export default function RequestFormPage({
 
   function openNew() {
     setEditingId("");
-    setSourceTab("QUOTATION");
+    setSourceTab("MANUAL");
     setQuotationId("");
     setQuotePreview(null);
     setAccountId("");
@@ -485,11 +487,11 @@ export default function RequestFormPage({
           if (match) loadedTrainingHours = match[1].trim();
         } else if (/^(Training Hours \(08\.30\s*-\s*17\.00 WIB\)|Waktu Pelaksanaan \(08\.30\s*-\s*17\.00 WIB\)|Execution Time 08\.30-17\.00 WIB):\s*(Yes|No)/i.test(line)) {
           if (/Yes/i.test(line)) loadedTrainingHours = "08:30 - 17:00 WIB";
-        } else if (/^PIC Name:\s*(.+)$/i.test(line)) {
-          const match = line.match(/^PIC Name:\s*(.+)$/i);
+        } else if (/^(?:Field )?PIC Name:\s*(.+)$/i.test(line)) {
+          const match = line.match(/^(?:Field )?PIC Name:\s*(.+)$/i);
           if (match) loadedPicName = match[1].trim();
-        } else if (/^PIC Number:\s*(.+)$/i.test(line)) {
-          const match = line.match(/^PIC Number:\s*(.+)$/i);
+        } else if (/^(?:Field )?PIC Number:\s*(.+)$/i.test(line)) {
+          const match = line.match(/^(?:Field )?PIC Number:\s*(.+)$/i);
           if (match) loadedPicNumber = match[1].trim();
         } else if (/^(Pre-Training Assessment \(Level 1 Evaluation\)|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*(Yes|No)/i.test(line)) {
           loadedPre = /Yes/i.test(line);
@@ -607,16 +609,28 @@ export default function RequestFormPage({
     setError("");
     const wasEditing = Boolean(editingId);
     const uploadedCount = files.length;
-    if (sourceTab === "MANUAL" && !sameAsPicField) {
-      if (!customPicName.trim()) {
-        setError("Please enter a PIC Name");
+    if (sourceTab === "MANUAL") {
+      if (!accountId) {
+        setError("Please select an Account");
         setBusy(false);
         return;
       }
-      if (!customPicNumber.trim()) {
-        setError("Please enter a PIC Number");
+      if (!picId) {
+        setError("Please select a PIC");
         setBusy(false);
         return;
+      }
+      if (!sameAsPicField) {
+        if (!customPicName.trim()) {
+          setError("Please enter a Field PIC Name");
+          setBusy(false);
+          return;
+        }
+        if (!customPicNumber.trim()) {
+          setError("Please enter a Field PIC Number");
+          setBusy(false);
+          return;
+        }
       }
     }
     try {
@@ -624,7 +638,7 @@ export default function RequestFormPage({
         formType: mode,
         quotationId: sourceTab === "QUOTATION" ? quotationId || null : null,
         accountId,
-        picId: sourceTab === "MANUAL" && !sameAsPicField ? "" : picId,
+        picId,
         customPicName: sourceTab === "MANUAL" && !sameAsPicField ? customPicName.trim() : undefined,
         customPicNumber: sourceTab === "MANUAL" && !sameAsPicField ? customPicNumber.trim() : undefined,
         trainingTitle,
@@ -656,14 +670,14 @@ export default function RequestFormPage({
                 line.amountObserver !== undefined && line.amountObserver !== null && Number(line.amountObserver) > 0
                   ? `Amount Observer: ${line.amountObserver}`
                   : null,
-                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `PIC Name: ${customPicName.trim()}` : null,
-                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `PIC Number: ${customPicNumber.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `Field PIC Name: ${customPicName.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `Field PIC Number: ${customPicNumber.trim()}` : null,
                 hasPreAssessment ? "Pre-Training Assessment (Level 1 Evaluation): Yes" : null,
                 hasPrePostTest ? "Pre & Post Test (Level 2 Evaluation): Yes" : null,
               ].filter(Boolean) as string[] : [
                 line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
-                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `PIC Name: ${customPicName.trim()}` : null,
-                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `PIC Number: ${customPicNumber.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `Field PIC Name: ${customPicName.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `Field PIC Number: ${customPicNumber.trim()}` : null,
               ].filter(Boolean) as string[];
               const allNotes = [...checklistLines, ...notes.filter((note) => note.trim())];
               return allNotes.length ? { specialInstruction: allNotes.join("\n") } : {};
@@ -987,32 +1001,6 @@ export default function RequestFormPage({
                   <Button
                     type="button"
                     size="sm"
-                    variant={sourceTab === "QUOTATION" ? "primary" : "ghost"}
-                    disabled={Boolean(editingId)}
-                    className="flex-1"
-                    onClick={() => {
-                      setSourceTab("QUOTATION");
-                      setQuotationId("");
-                      setQuotePreview(null);
-                      setAccountId("");
-                      setPicId("");
-                      setSameAsPicField(true);
-                      setCustomPicName("");
-                      setCustomPicNumber("");
-                      setLines([
-                        {
-                          ...emptyCourse(),
-                          deliveryType: mode === "REGISTRATION" ? "PUBLIC" : "PRIVATE",
-                          locationType: "INTERNAL",
-                        },
-                      ]);
-                    }}
-                  >
-                    Pick Quotation
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
                     variant={sourceTab === "MANUAL" ? "primary" : "ghost"}
                     disabled={Boolean(editingId)}
                     className="flex-1"
@@ -1035,6 +1023,32 @@ export default function RequestFormPage({
                     }}
                   >
                     Without Quotation
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={sourceTab === "QUOTATION" ? "primary" : "ghost"}
+                    disabled={Boolean(editingId)}
+                    className="flex-1"
+                    onClick={() => {
+                      setSourceTab("QUOTATION");
+                      setQuotationId("");
+                      setQuotePreview(null);
+                      setAccountId("");
+                      setPicId("");
+                      setSameAsPicField(true);
+                      setCustomPicName("");
+                      setCustomPicNumber("");
+                      setLines([
+                        {
+                          ...emptyCourse(),
+                          deliveryType: mode === "REGISTRATION" ? "PUBLIC" : "PRIVATE",
+                          locationType: "INTERNAL",
+                        },
+                      ]);
+                    }}
+                  >
+                    With Quotation
                   </Button>
                 </div>
 
@@ -1226,55 +1240,54 @@ export default function RequestFormPage({
                         </div>
                       );
                     })()}
+                    <Dropdown
+                      label="PIC"
+                      required
+                      searchable
+                      placeholder={accountId ? "Pick a PIC" : "Select an Account first"}
+                      disabled={!accountId}
+                      value={picId}
+                      onChange={(val) => setPicId(val)}
+                      options={pics.map((p) => ({
+                        label: `${p.name} — ${p.email}`,
+                        value: p.id,
+                      }))}
+                    />
+                    {(() => {
+                      const selectedPic = pics.find((p) => p.id === picId);
+                      if (!selectedPic) return null;
+                      return (
+                        <div className="flex items-start gap-2 rounded-xl border border-rose-100 bg-[#FFFAFB] p-3 text-xs outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                          <LordIcon src="smartphone" size={16} colors="primary:#de1641,secondary:#de1641" className="mt-0.5 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-zinc-950/60 font-sans">PIC Number (Telp No.)</span>
+                            <span className="font-medium text-gray-700 font-sans">{selectedPic.phone_number || "-"}</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     <div className="flex flex-col gap-3">
                       <div className="flex items-center pt-1">
                         <Checkbox
                           checked={sameAsPicField}
                           onChange={setSameAsPicField}
-                          label="Same as PIC field (Use PIC master data)"
+                          label="Same as PIC field"
                         />
                       </div>
-                      {sameAsPicField ? (
-                        <>
-                          <Dropdown
-                            label="PIC"
-                            required
-                            searchable
-                            placeholder="Pick a PIC"
-                            value={picId}
-                            onChange={(val) => setPicId(val)}
-                            options={pics.map((p) => ({
-                              label: `${p.name} — ${p.email}`,
-                              value: p.id,
-                            }))}
-                          />
-                          {(() => {
-                            const selectedPic = pics.find((p) => p.id === picId);
-                            if (!selectedPic) return null;
-                            return (
-                              <div className="flex items-start gap-2 rounded-xl border border-rose-100 bg-[#FFFAFB] p-3 text-xs outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                                <LordIcon src="smartphone" size={16} colors="primary:#de1641,secondary:#de1641" className="mt-0.5 shrink-0" />
-                                <div className="min-w-0 flex-1">
-                                  <span className="block text-zinc-950/60 font-sans">PIC Number (Telp No.)</span>
-                                  <span className="font-medium text-gray-700 font-sans">{selectedPic.phone_number || "-"}</span>
-                                </div>
-                              </div>
-                            );
-                          })()}
-                        </>
-                      ) : (
+                      {!sameAsPicField && (
                         <div className="flex flex-col gap-3">
                           <Input
-                            label="Name"
+                            label="Field PIC Name"
                             required
-                            placeholder="Enter PIC Name"
+                            placeholder="Enter Field PIC Name"
                             value={customPicName}
                             onChange={(e) => setCustomPicName(e.target.value)}
                           />
                           <Input
-                            label="PIC Number"
+                            label="Field PIC Number"
                             required
-                            placeholder="Enter PIC Number"
+                            placeholder="Enter Field PIC Number"
                             value={customPicNumber}
                             onChange={(e) => setCustomPicNumber(e.target.value)}
                           />
@@ -1649,7 +1662,7 @@ export default function RequestFormPage({
                     <span className="text-sm font-medium text-gray-700 font-sans">
                       Special Instructions / Notes (Optional)
                     </span>
-                    <AddButton size="sm" onClick={() => setNotes((current) => [...current, ""])}>
+                    <AddButton size="sm" className="!text-sm text-sm" onClick={() => setNotes((current) => [...current, ""])}>
                       Add Notes
                     </AddButton>
                   </div>
@@ -1834,6 +1847,43 @@ export default function RequestFormPage({
                       </div>
                     )}
 
+                    {(() => {
+                      const customPicMatch = selected.courses
+                        .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
+                        .find((l) => /^(?:Field )?PIC Name:\s*(.+)$/i.test(l.trim()));
+                      const customPicNumMatch = selected.courses
+                        .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
+                        .find((l) => /^(?:Field )?PIC Number:\s*(.+)$/i.test(l.trim()));
+                      const fieldName = selected.item.field_pic_name ??
+                        (customPicMatch ? customPicMatch.replace(/^(?:Field )?PIC Name:\s*/i, "").trim() : null);
+                      const fieldNum = selected.item.field_pic_number ??
+                        (customPicNumMatch ? customPicNumMatch.replace(/^(?:Field )?PIC Number:\s*/i, "").trim() : null);
+                      if (!fieldName && !fieldNum) return null;
+                      return (
+                        <>
+                          {fieldName ? (
+                            <div className="flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span>Field PIC</span>
+                              </div>
+                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldName)}</span>
+                            </div>
+                          ) : null}
+                          {fieldNum ? (
+                            <div className="flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span>Field PIC Number</span>
+                              </div>
+                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldNum)}</span>
+                            </div>
+                          ) : null}
+                        </>
+                      );
+                    })()}
+
+
                               <div className="flex justify-between items-center gap-4">
                                 <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
                                   <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
@@ -2003,7 +2053,7 @@ export default function RequestFormPage({
                                                   selected.courses
                                                     .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
                                                     .map((l) => l.trim())
-                                                    .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^PIC (Name|Number):/i.test(l))
+                                                    .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^(?:Field )?PIC (Name|Number):/i.test(l))
                                                 ),
                                               ];
                                               if (allInstructions.length === 0) {
