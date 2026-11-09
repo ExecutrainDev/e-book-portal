@@ -138,15 +138,12 @@ function formatSessionDates(dates: string[]) {
 }
 
 const choice = (label: string, selected: boolean) => (
-  <span key={label} className="inline-flex items-center gap-2 text-sm text-zinc-950/60">
-    <span
-      className={`relative size-3 rounded-full border ${selected ? "border-rose-600" : "border-zinc-400"
-        }`}
-    >
-      {selected && <span className="absolute inset-[2px] rounded-full bg-rose-600" />}
-    </span>
-    <span>{label}</span>
-  </span>
+  <Checkbox
+    key={label}
+    label={label}
+    checked={selected}
+    disabled
+  />
 );
 
 function QuotationPreviewCard({
@@ -1752,18 +1749,12 @@ export default function RequestFormPage({
               />
             </header>
 
-              <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                NO.:{" "}
-                <span className="font-medium text-gray-900">
-                  {selected.item.quotation_code ?? "-"}
-                </span>
-                {selected.item.training_id && (
-                  <>
-                    <span className="mx-2 text-zinc-300">·</span> Training ID:{" "}
-                    <span className="font-medium text-gray-900">{selected.item.training_id}</span>
-                  </>
-                )}
-              </div>
+              {selected.item.training_id && (
+                <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                  Training ID:{" "}
+                  <span className="font-medium text-gray-900">{selected.item.training_id}</span>
+                </div>
+              )}
 
               {selected.item.review_note && (
         <p className="rounded-xl border border-red-500 bg-red-50 p-3 text-sm text-red-600">
@@ -2008,12 +1999,17 @@ export default function RequestFormPage({
                                           <div key={`class-type-${String(course.id)}`} className="space-y-2">
                                             <h4 className="text-base font-medium text-rose-600">Class Type</h4>
                                             <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                                              {["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                                                choice(
-                                                  value === "CUSTOMIZED" ? "Costumized" : value[0] + value.slice(1).toLowerCase(),
-                                                  String(course.service_type ?? "").toUpperCase() === value
-                                                )
-                                              )}
+                                              {mode === "REGISTRATION"
+                                                ? [
+                                                    choice("Public", String(course.delivery_type) === "PUBLIC"),
+                                                    choice("Online Public", String(course.delivery_type) === "ONLINE_PUBLIC"),
+                                                  ]
+                                                : ["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
+                                                    choice(
+                                                      value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
+                                                      String(course.service_type ?? "").toUpperCase() === value
+                                                    )
+                                                  )}
                                             </div>
                                           </div>
                                         ))}

@@ -23,6 +23,9 @@ export interface TimePickerProps {
   /** Change callback */
   onChange?: (value: string) => void;
 
+  /** Selection mode: "range" (default) or "single" */
+  mode?: "range" | "single";
+
   /** Placeholder when nothing is selected */
   placeholder?: string;
 
@@ -34,6 +37,9 @@ export interface TimePickerProps {
 
   /** Custom container class */
   className?: string;
+
+  /** Custom container class alias */
+  containerClassName?: string;
 
   /** Custom trigger class */
   triggerClassName?: string;
@@ -61,6 +67,12 @@ function parseTimeRange(val?: string) {
   return { start: "08:30", end: "17:00" };
 }
 
+function parseSingleTime(val?: string) {
+  if (!val) return "08:30";
+  const match = val.match(/(\d{1,2}:\d{2})/);
+  return match ? match[1] : "08:30";
+}
+
 function ensureOption(list: string[], time: string) {
   if (!time || list.includes(time)) return list;
   return [...list, time].sort();
@@ -70,10 +82,12 @@ export function TimePicker({
   label,
   value,
   onChange,
-  placeholder = "Pick Training Hours",
+  mode = "range",
+  placeholder,
   disabled = false,
   required = false,
   className = "",
+  containerClassName = "",
   triggerClassName = "",
   popoverClassName = "",
 }: TimePickerProps) {
@@ -83,6 +97,7 @@ export function TimePicker({
   const initial = parseTimeRange(value);
   const [startTime, setStartTime] = useState(initial.start);
   const [endTime, setEndTime] = useState(initial.end);
+  const [singleTime, setSingleTime] = useState(() => parseSingleTime(value));
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -95,11 +110,15 @@ export function TimePicker({
   // Sync internal state when value prop changes
   useEffect(() => {
     if (value) {
-      const parsed = parseTimeRange(value);
-      setStartTime(parsed.start);
-      setEndTime(parsed.end);
+      if (mode === "single") {
+        setSingleTime(parseSingleTime(value));
+      } else {
+        const parsed = parseTimeRange(value);
+        setStartTime(parsed.start);
+        setEndTime(parsed.end);
+      }
     }
-  }, [value]);
+  }, [value, mode]);
 
   const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
@@ -188,16 +207,24 @@ export function TimePicker({
   }, [isOpen, updateCoords]);
 
   const applyCustomTime = () => {
-    const formatted = `${startTime} - ${endTime} WIB`;
-    onChange?.(formatted);
+    if (mode === "single") {
+      onChange?.(singleTime);
+    } else {
+      const formatted = `${startTime} - ${endTime} WIB`;
+      onChange?.(formatted);
+    }
     closePicker();
   };
 
   const startOptions = ensureOption(TIME_OPTIONS, startTime);
   const endOptions = ensureOption(TIME_OPTIONS, endTime);
+  const singleOptions = ensureOption(TIME_OPTIONS, singleTime);
+
+  const defaultPlaceholder = mode === "single" ? "Pick a Time" : "Pick Training Hours";
+  const displayPlaceholder = placeholder || defaultPlaceholder;
 
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
+    <div className={`flex flex-col gap-1.5 ${containerClassName} ${className}`}>
       {label && (
         <label
           htmlFor={containerId}
@@ -230,7 +257,7 @@ export function TimePicker({
             value ? "text-slate-900" : "text-zinc-400"
           }`}
         >
-          {value || placeholder}
+          {value || displayPlaceholder}
         </span>
 
         <LordIcon
@@ -273,30 +300,45 @@ export function TimePicker({
             {/* Header: No 'X' button */}
             <div className="flex items-center gap-2 border-b border-rose-50 pb-2">
               <LordIcon src="clock" size={16} colors="primary:#de1641,secondary:#de1641" />
-              <span className="text-sm font-medium text-gray-800">Training Hours</span>
+              <span className="text-sm font-medium text-gray-800">
+                {mode === "single" ? (typeof label === "string" ? label : "Pick Time") : "Training Hours"}
+              </span>
             </div>
 
-            {/* Custom Hours: Start Time & End Time Dropdowns */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <Dropdown
-                label={<span className="text-xs font-medium text-gray-600 font-sans">Start Time</span>}
-                value={startTime}
-                onChange={(val) => setStartTime(val)}
-                options={startOptions.map((t) => ({ label: t, value: t }))}
-                searchable
-                searchPlaceholder="Search..."
-              />
-              <Dropdown
-                label={<span className="text-xs font-medium text-gray-600 font-sans">End Time</span>}
-                value={endTime}
-                onChange={(val) => setEndTime(val)}
-                options={endOptions.map((t) => ({ label: t, value: t }))}
-                searchable
-                searchPlaceholder="Search..."
-              />
-            </div>
+            {/* Custom Hours: Start Time & End Time Dropdowns or Single Time Dropdown */}
+            {mode === "single" ? (
+              <div className="w-full">
+                <Dropdown
+                  label={<span className="text-xs font-medium text-gray-600 font-sans">Time</span>}
+                  value={singleTime}
+                  onChange={(val) => setSingleTime(val)}
+                  options={singleOptions.map((t) => ({ label: t, value: t }))}
+                  searchable
+                  searchPlaceholder="Search time..."
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                <Dropdown
+                  label={<span className="text-xs font-medium text-gray-600 font-sans">Start Time</span>}
+                  value={startTime}
+                  onChange={(val) => setStartTime(val)}
+                  options={startOptions.map((t) => ({ label: t, value: t }))}
+                  searchable
+                  searchPlaceholder="Search..."
+                />
+                <Dropdown
+                  label={<span className="text-xs font-medium text-gray-600 font-sans">End Time</span>}
+                  value={endTime}
+                  onChange={(val) => setEndTime(val)}
+                  options={endOptions.map((t) => ({ label: t, value: t }))}
+                  searchable
+                  searchPlaceholder="Search..."
+                />
+              </div>
+            )}
 
-            {/* Actions: Cancel & Set Hours */}
+            {/* Actions: Cancel & Set */}
             <div className="flex items-center justify-end gap-2 border-t border-rose-50 pt-2.5">
               <Button
                 type="button"
@@ -314,7 +356,7 @@ export function TimePicker({
                 className="!h-7 !px-3 !text-xs font-medium font-sans"
                 onClick={applyCustomTime}
               >
-                Set Hours
+                {mode === "single" ? "Set Time" : "Set Hours"}
               </Button>
             </div>
           </div>,

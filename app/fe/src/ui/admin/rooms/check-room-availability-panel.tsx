@@ -4,7 +4,9 @@ import { LordIcon } from "@mis/ui/lord-icon";
 import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { Input } from "@mis/ui/input";
-import { DateInput } from "@/components/date-input";
+import { NumberInput } from "@mis/ui/number-input";
+import { DatePicker } from "@mis/ui/date-picker";
+import { TimePicker } from "@mis/ui/time-picker";
 import { formatDate } from "@/lib/date-format";
 
 export type CheckRoomAvailabilityStatus = "idle" | "booked" | "available" | "loading";
@@ -130,14 +132,15 @@ export function CheckRoomAvailabilityPanel({
         )}
 
         <div className="flex w-full flex-col gap-4">
-          <DateInput
+          <DatePicker
             label="Pick a Date"
+            mode="single"
             value={selectedDate}
-            onChange={(event) => {
+            onChange={(val) => {
               onSelectionChange();
-              onDateChange(event.target.value);
+              onDateChange(typeof val === "string" ? val : val[0] || "");
             }}
-            className="border-rose-600"
+            placeholder="Pick a Date"
           />
           <Dropdown
             label="Pick Room Name"
@@ -151,19 +154,18 @@ export function CheckRoomAvailabilityPanel({
             className="border-rose-600"
           />
           <div className="grid grid-cols-2 gap-3">
-            <Input
+            <TimePicker
               label="Start Time"
-              type="time"
+              mode="single"
               value={startTime}
-              onChange={(event) => {
+              onChange={(val) => {
                 onSelectionChange();
-                onStartTimeChange(event.target.value);
+                onStartTimeChange(val);
               }}
-              className="border-rose-600"
+              placeholder="Pick Start Time"
             />
-            <Input
+            <NumberInput
               label="Duration (minutes)"
-              type="number"
               min={15}
               max={720}
               step={15}

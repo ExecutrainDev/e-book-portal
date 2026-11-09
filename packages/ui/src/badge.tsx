@@ -4,12 +4,14 @@ type BadgeVariant =
   | "success"
   | "danger"
   | "warning"
-  | "neutral";
+  | "neutral"
+  | "info";
 
 type BadgeProps = {
   children: ReactNode;
   variant?: BadgeVariant;
   showDot?: boolean;
+  className?: string;
 };
 
 const variants: Record<BadgeVariant, string> = {
@@ -20,16 +22,20 @@ const variants: Record<BadgeVariant, string> = {
     "bg-red-500/10 text-red-500 outline outline-1 outline-offset-[-1px] outline-red-500",
 
   warning:
-    "bg-yellow-500/20 text-yellow-500 outline outline-1 outline-offset-[-1px] outline-yellow-500",
+    "bg-amber-300/20 text-amber-500 outline outline-1 outline-offset-[-1px] outline-amber-300",
 
   neutral:
-    "bg-gray-100 text-gray-600 outline outline-1 outline-offset-[-1px] outline-gray-300",
+    "bg-zinc-300/20 text-zinc-500 outline outline-1 outline-offset-[-1px] outline-zinc-400",
+
+  info:
+    "bg-blue-500/20 text-blue-500 outline outline-1 outline-offset-[-1px] outline-blue-500",
 };
 
 export function Badge({
   children,
   variant = "neutral",
   showDot = false,
+  className = "",
 }: BadgeProps) {
   return (
     <span
@@ -39,6 +45,7 @@ export function Badge({
         "px-3 py-1",
         "text-xs font-medium",
         variants[variant],
+        className,
       ].join(" ")}
     >
       {showDot && <span className="size-1.5 rounded-full bg-current" />}

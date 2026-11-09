@@ -61,8 +61,8 @@ export function Checkbox({
     <label
       htmlFor={inputId}
       className={[
-        "inline-flex items-center gap-2 cursor-pointer select-none group/checkbox",
-        disabled ? "cursor-not-allowed opacity-50" : "",
+        "inline-flex items-center gap-2 select-none group/checkbox",
+        disabled ? "cursor-default pointer-events-none" : "cursor-pointer",
         className,
       ]
         .filter(Boolean)
@@ -93,7 +93,9 @@ export function Checkbox({
         trigger="hover"
         colors={
           disabled
-            ? "primary:#d1d5db,secondary:#d1d5db"
+            ? isChecked
+              ? "primary:#de1641,secondary:#de1641"
+              : "primary:#d1d5db,secondary:#d1d5db"
             : isChecked
               ? "primary:#de1641,secondary:#de1641"
               : "primary:#a1a1aa,secondary:#a1a1aa"
@@ -104,7 +106,9 @@ export function Checkbox({
         <span
           className={`text-sm font-normal font-sans transition-colors ${
             disabled
-              ? "text-zinc-400"
+              ? isChecked
+                ? "text-gray-800 font-medium"
+                : "text-zinc-400"
               : isChecked
                 ? "text-[#de1641] font-medium group-hover/checkbox:text-rose-700 active:text-rose-700"
                 : "text-zinc-950/70 group-hover/checkbox:text-[#de1641] group-active/checkbox:text-[#de1641]"

@@ -37,6 +37,9 @@ export interface DatePickerProps {
   /** Custom container class */
   className?: string;
 
+  /** Custom container class alias */
+  containerClassName?: string;
+
   /** Custom trigger class */
   triggerClassName?: string;
 
@@ -86,6 +89,7 @@ export function DatePicker({
   disabled = false,
   required = false,
   className = "",
+  containerClassName = "",
   triggerClassName = "",
   popoverClassName = "",
   placement = "auto",
@@ -247,7 +251,7 @@ export function DatePicker({
   return (
     <div
       ref={containerRef}
-      className={`relative flex flex-col gap-[3px] font-sans ${className}`}
+      className={`relative flex flex-col gap-[3px] font-sans ${containerClassName} ${className}`}
     >
       {label && (
         <label

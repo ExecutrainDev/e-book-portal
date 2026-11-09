@@ -9,6 +9,7 @@ import { Dropdown } from "@mis/ui/dropdown";
 import { EmptyState } from "@mis/ui/empty-state";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
+import { NumberInput } from "@mis/ui/number-input";
 import { Pagination } from "@mis/ui/pagination";
 import { useApi } from "@/hooks/use-api";
 import { useToast } from "@mis/ui/toast";
@@ -125,9 +126,8 @@ export default function TrainingRoomsPage() {
               containerClassName="w-full sm:w-64"
             />
             <div className="flex flex-wrap gap-3">
-              <Input
+              <NumberInput
                 label="Minimum Capacity"
-                type="number"
                 min={1}
                 value={minCapacity}
                 onChange={(event) => {
