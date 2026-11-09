@@ -281,14 +281,13 @@ export function ManageTestModal({ open, onClose }: ManageTestModalProps) {
                   </div>
 
                   {/* Delete Answer Button */}
-                  <button
-                    type="button"
+                  <IconButton
+                    label="Delete answer"
+                    icon="trash"
+                    size="sm"
+                    variant="destructive"
                     onClick={() => handleDeleteAnswer(q.id, aIndex)}
-                    className="size-8 rounded-full bg-red-500/10 flex items-center justify-center text-red-500 hover:bg-red-500/20 transition-colors shrink-0"
-                    title="Delete answer"
-                  >
-                    <LordIcon src="trash" size={14} colors="primary:#ef4444,secondary:#ef4444" />
-                  </button>
+                  />
                 </div>
               ))}
 

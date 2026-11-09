@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { LordIcon, type LordIconName } from "./lord-icon";
 
-export type ButtonVariant = "primary" | "soft" | "ghost" | "danger" | "destructive" | "navigation";
+export type ButtonVariant = "primary" | "soft" | "ghost" | "danger" | "destructive" | "navigation" | "gray";
 
 export type ButtonSize = "default" | "sm" | "icon";
 
@@ -90,24 +90,33 @@ export function Button({
       return ["bg-[#FF4343]/20", "text-[#FF4343]", "hover:bg-[#FF4343]/30"].join(" ");
     }
 
+    if (variant === "gray") {
+      return ["bg-transparent", "text-gray-600", "hover:bg-neutral-100", "hover:text-gray-900"].join(" ");
+    }
+
     return ["bg-transparent", "text-gray-600", "hover:bg-gray-100"].join(" ");
   };
 
   const isDestructive = variant === "danger" || variant === "destructive";
+  const isGray = variant === "gray";
 
   const iconHoverClass =
     variant === "primary"
       ? "group-hover:text-white group-hover:[--lord-icon-primary:#ffffff] group-hover:[--lord-icon-secondary:#ffffff]"
       : isDestructive
         ? "group-hover:text-[#FF4343] group-hover:[--lord-icon-primary:#FF4343] group-hover:[--lord-icon-secondary:#FF4343]"
-        : "group-hover:text-[#DE1641] group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]";
+        : isGray
+          ? "group-hover:text-gray-900 group-hover:[--lord-icon-primary:#374151] group-hover:[--lord-icon-secondary:#374151]"
+          : "group-hover:text-[#DE1641] group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]";
 
   const defaultIconColors =
     variant === "primary"
       ? "primary:#ffffff,secondary:#ffffff"
       : isDestructive
         ? "primary:#FF4343,secondary:#FF4343"
-        : "primary:#de1641,secondary:#de1641";
+        : isGray
+          ? "primary:#4b5563,secondary:#4b5563"
+          : "primary:#de1641,secondary:#de1641";
 
   return (
     <button

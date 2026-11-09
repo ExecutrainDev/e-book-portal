@@ -5,7 +5,8 @@ type BadgeVariant =
   | "danger"
   | "warning"
   | "neutral"
-  | "info";
+  | "info"
+  | "orange";
 
 type BadgeProps = {
   children: ReactNode;
@@ -29,6 +30,9 @@ const variants: Record<BadgeVariant, string> = {
 
   info:
     "bg-blue-500/20 text-blue-500 outline outline-1 outline-offset-[-1px] outline-blue-500",
+
+  orange:
+    "bg-orange-400/20 text-orange-400 outline outline-1 outline-offset-[-1px] outline-orange-400",
 };
 
 export function Badge({

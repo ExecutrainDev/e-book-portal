@@ -161,7 +161,7 @@ export default function TrainerMyClassListPage() {
           {/* Incoming Class Card */}
           <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4">
             <div className="flex items-center gap-1.5">
-              <LordIcon src="book" size={18} colors="primary:#475569,secondary:#64748b" />
+              <LordIcon src="bookmark" size={18} colors="primary:#475569,secondary:#64748b" />
               <span className="text-sm font-medium text-slate-900/60 font-sans">Incoming Class</span>
             </div>
             <div className="text-3xl font-medium text-rose-600 font-sans">3</div>
@@ -274,7 +274,7 @@ export default function TrainerMyClassListPage() {
                             variant="primary"
                             size="sm"
                             leftIcon="monitor"
-                            onClick={() => router.push(`/trainer/trainings/${item.id}`)}
+                            onClick={() => router.push("/trainer/monitor-class")}
                           >
                             Monitor Class
                           </Button>

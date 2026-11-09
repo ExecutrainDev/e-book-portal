@@ -5,7 +5,7 @@ export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon: ReactNode | LordIconName | (string & {});
   label: string;
   size?: "sm" | "md";
-  variant?: "default" | "primary" | "soft" | "danger" | "profile" | "ghost-red";
+  variant?: "default" | "primary" | "soft" | "danger" | "destructive" | "profile" | "ghost-red";
 };
 
 export function IconButton({
@@ -31,6 +31,8 @@ export function IconButton({
 
     danger: "group bg-[#FF4343]/20 text-[#FF4343] hover:bg-[#FF4343]/30 disabled:opacity-40 disabled:pointer-events-none",
 
+    destructive: "group bg-red-500/10 text-red-500 hover:bg-red-500/20 disabled:opacity-40 disabled:pointer-events-none",
+
     profile: "bg-radial-[at_50%_0%] from-sky-200 to-sky-500 text-white",
 
     "ghost-red": "group bg-transparent text-rose-600 hover:bg-rose-50 hover:text-rose-700",
@@ -39,14 +41,14 @@ export function IconButton({
   const renderIcon = () => {
     if (typeof icon === "string") {
       const iconSize = size === "sm" ? 18 : 20;
-      if (variant === "danger") {
+      if (variant === "danger" || variant === "destructive") {
         return (
           <LordIcon
             src={icon as LordIconName}
             size={iconSize}
             trigger="hover"
             target="button"
-            colors="primary:#FF4343,secondary:#FF4343"
+            colors="primary:#ef4444,secondary:#ef4444"
             className="shrink-0"
           />
         );
