@@ -56,6 +56,7 @@ type QuotePreview = {
 type Session = { date: string };
 type DetailCourse = {
   courseId: string;
+  proposedCourseName: string;
   amountStudent: number;
   amountObserver?: number | null;
   deliveryType: string;
@@ -101,6 +102,8 @@ type Details = {
     quotation_class_type?: string | null;
     training_title?: string | null;
     industry_name?: string | null;
+    field_pic_name?: string | null;
+    field_pic_number?: string | null;
   };
   courses: Array<Record<string, unknown>>;
   attachments: Array<{ id: string; file_name: string; file_size: number; download_url: string }>;
@@ -136,15 +139,12 @@ function formatSessionDates(dates: string[]) {
 }
 
 const choice = (label: string, selected: boolean) => (
-  <span key={label} className="inline-flex items-center gap-2 text-sm text-zinc-950/60">
-    <span
-      className={`relative size-3 rounded-full border ${selected ? "border-rose-600" : "border-zinc-400"
-        }`}
-    >
-      {selected && <span className="absolute inset-[2px] rounded-full bg-rose-600" />}
-    </span>
-    <span>{label}</span>
-  </span>
+  <Checkbox
+    key={label}
+    label={label}
+    checked={selected}
+    disabled
+  />
 );
 
 function QuotationPreviewCard({
@@ -284,6 +284,7 @@ function QuotationPreviewCard({
 
 const emptyCourse = (): DetailCourse => ({
   courseId: "",
+  proposedCourseName: "",
   amountStudent: 1,
   amountObserver: null,
   deliveryType: "PRIVATE",
@@ -326,7 +327,7 @@ export default function RequestFormPage({
   const [withdrawConfirmationOpen, setWithdrawConfirmationOpen] = useState(false);
   const [deletingDraft, setDeletingDraft] = useState<Details | null>(null);
   const [editingId, setEditingId] = useState("");
-  const [sourceTab, setSourceTab] = useState<"QUOTATION" | "MANUAL">("QUOTATION");
+  const [sourceTab, setSourceTab] = useState<"QUOTATION" | "MANUAL">("MANUAL");
   const [quotationId, setQuotationId] = useState("");
   const [quotePreview, setQuotePreview] = useState<QuotePreview | null>(null);
   const [accountId, setAccountId] = useState("");
@@ -360,7 +361,7 @@ export default function RequestFormPage({
   const trainingTitle = [
     ...new Set(
       lines
-        .map((line) => courses.find((course) => course.id === line.courseId)?.name)
+        .map((line) => line.courseId === "OTHER" ? line.proposedCourseName.trim() : courses.find((course) => course.id === line.courseId)?.name)
         .filter(Boolean)
     ),
   ].join(" + ");
@@ -412,7 +413,7 @@ export default function RequestFormPage({
 
   function openNew() {
     setEditingId("");
-    setSourceTab("QUOTATION");
+    setSourceTab("MANUAL");
     setQuotationId("");
     setQuotePreview(null);
     setAccountId("");
@@ -485,11 +486,11 @@ export default function RequestFormPage({
           if (match) loadedTrainingHours = match[1].trim();
         } else if (/^(Training Hours \(08\.30\s*-\s*17\.00 WIB\)|Waktu Pelaksanaan \(08\.30\s*-\s*17\.00 WIB\)|Execution Time 08\.30-17\.00 WIB):\s*(Yes|No)/i.test(line)) {
           if (/Yes/i.test(line)) loadedTrainingHours = "08:30 - 17:00 WIB";
-        } else if (/^PIC Name:\s*(.+)$/i.test(line)) {
-          const match = line.match(/^PIC Name:\s*(.+)$/i);
+        } else if (/^(?:Field )?PIC Name:\s*(.+)$/i.test(line)) {
+          const match = line.match(/^(?:Field )?PIC Name:\s*(.+)$/i);
           if (match) loadedPicName = match[1].trim();
-        } else if (/^PIC Number:\s*(.+)$/i.test(line)) {
-          const match = line.match(/^PIC Number:\s*(.+)$/i);
+        } else if (/^(?:Field )?PIC Number:\s*(.+)$/i.test(line)) {
+          const match = line.match(/^(?:Field )?PIC Number:\s*(.+)$/i);
           if (match) loadedPicNumber = match[1].trim();
         } else if (/^(Pre-Training Assessment \(Level 1 Evaluation\)|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*(Yes|No)/i.test(line)) {
           loadedPre = /Yes/i.test(line);
@@ -518,7 +519,8 @@ export default function RequestFormPage({
       }
       setLines(
         value.courses.slice(0, 1).map((c) => ({
-          courseId: String(c.course_id),
+          courseId: c.proposed_course_name ? "OTHER" : String(c.course_id ?? ""),
+          proposedCourseName: String(c.proposed_course_name ?? ""),
           amountStudent: Number(c.amount_student) || 1,
           amountObserver:
             (c as Record<string, unknown>).amount_observer !== undefined &&
@@ -607,16 +609,33 @@ export default function RequestFormPage({
     setError("");
     const wasEditing = Boolean(editingId);
     const uploadedCount = files.length;
-    if (sourceTab === "MANUAL" && !sameAsPicField) {
-      if (!customPicName.trim()) {
-        setError("Please enter a PIC Name");
+    if (sourceTab === "MANUAL") {
+      if (!accountId) {
+        setError("Please select an Account");
         setBusy(false);
         return;
       }
-      if (!customPicNumber.trim()) {
-        setError("Please enter a PIC Number");
+      if (mode === "REQUEST" && lines.some((line) => line.courseId === "OTHER" && !line.proposedCourseName.trim())) {
+        setError("Please enter the new Course name");
         setBusy(false);
         return;
+      }
+      if (!picId) {
+        setError("Please select a PIC");
+        setBusy(false);
+        return;
+      }
+      if (!sameAsPicField) {
+        if (!customPicName.trim()) {
+          setError("Please enter a Field PIC Name");
+          setBusy(false);
+          return;
+        }
+        if (!customPicNumber.trim()) {
+          setError("Please enter a Field PIC Number");
+          setBusy(false);
+          return;
+        }
       }
     }
     try {
@@ -624,7 +643,7 @@ export default function RequestFormPage({
         formType: mode,
         quotationId: sourceTab === "QUOTATION" ? quotationId || null : null,
         accountId,
-        picId: sourceTab === "MANUAL" && !sameAsPicField ? "" : picId,
+        picId,
         customPicName: sourceTab === "MANUAL" && !sameAsPicField ? customPicName.trim() : undefined,
         customPicNumber: sourceTab === "MANUAL" && !sameAsPicField ? customPicNumber.trim() : undefined,
         trainingTitle,
@@ -634,6 +653,8 @@ export default function RequestFormPage({
           const locationType = isOnline ? "ONLINE" : isClient ? "CLIENT" : "INTERNAL";
           return {
             ...line,
+            courseId: line.courseId === "OTHER" ? null : line.courseId,
+            proposedCourseName: line.courseId === "OTHER" ? line.proposedCourseName.trim() : undefined,
             amountStudent: Number(line.amountStudent) || 1,
             amountObserver:
               line.amountObserver !== undefined && line.amountObserver !== null
@@ -656,14 +677,14 @@ export default function RequestFormPage({
                 line.amountObserver !== undefined && line.amountObserver !== null && Number(line.amountObserver) > 0
                   ? `Amount Observer: ${line.amountObserver}`
                   : null,
-                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `PIC Name: ${customPicName.trim()}` : null,
-                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `PIC Number: ${customPicNumber.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `Field PIC Name: ${customPicName.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `Field PIC Number: ${customPicNumber.trim()}` : null,
                 hasPreAssessment ? "Pre-Training Assessment (Level 1 Evaluation): Yes" : null,
                 hasPrePostTest ? "Pre & Post Test (Level 2 Evaluation): Yes" : null,
               ].filter(Boolean) as string[] : [
                 line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
-                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `PIC Name: ${customPicName.trim()}` : null,
-                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `PIC Number: ${customPicNumber.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicName ? `Field PIC Name: ${customPicName.trim()}` : null,
+                sourceTab === "MANUAL" && !sameAsPicField && customPicNumber ? `Field PIC Number: ${customPicNumber.trim()}` : null,
               ].filter(Boolean) as string[];
               const allNotes = [...checklistLines, ...notes.filter((note) => note.trim())];
               return allNotes.length ? { specialInstruction: allNotes.join("\n") } : {};
@@ -827,7 +848,7 @@ export default function RequestFormPage({
                 containerClassName="min-w-40"
               />
               <Dropdown
-                label="Company"
+                label="Account"
                 searchable
                 value={accountFilter}
                 onChange={(val) => {
@@ -835,7 +856,7 @@ export default function RequestFormPage({
                   setAccountFilter(val);
                 }}
                 options={[
-                  { label: "All Company", value: "ALL" },
+                  { label: "All Account", value: "ALL" },
                   ...accounts.map((account) => ({ label: account.name, value: account.id })),
                 ]}
                 containerClassName="min-w-40"
@@ -987,32 +1008,6 @@ export default function RequestFormPage({
                   <Button
                     type="button"
                     size="sm"
-                    variant={sourceTab === "QUOTATION" ? "primary" : "ghost"}
-                    disabled={Boolean(editingId)}
-                    className="flex-1"
-                    onClick={() => {
-                      setSourceTab("QUOTATION");
-                      setQuotationId("");
-                      setQuotePreview(null);
-                      setAccountId("");
-                      setPicId("");
-                      setSameAsPicField(true);
-                      setCustomPicName("");
-                      setCustomPicNumber("");
-                      setLines([
-                        {
-                          ...emptyCourse(),
-                          deliveryType: mode === "REGISTRATION" ? "PUBLIC" : "PRIVATE",
-                          locationType: "INTERNAL",
-                        },
-                      ]);
-                    }}
-                  >
-                    Pick Quotation
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
                     variant={sourceTab === "MANUAL" ? "primary" : "ghost"}
                     disabled={Boolean(editingId)}
                     className="flex-1"
@@ -1035,6 +1030,32 @@ export default function RequestFormPage({
                     }}
                   >
                     Without Quotation
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={sourceTab === "QUOTATION" ? "primary" : "ghost"}
+                    disabled={Boolean(editingId)}
+                    className="flex-1"
+                    onClick={() => {
+                      setSourceTab("QUOTATION");
+                      setQuotationId("");
+                      setQuotePreview(null);
+                      setAccountId("");
+                      setPicId("");
+                      setSameAsPicField(true);
+                      setCustomPicName("");
+                      setCustomPicNumber("");
+                      setLines([
+                        {
+                          ...emptyCourse(),
+                          deliveryType: mode === "REGISTRATION" ? "PUBLIC" : "PRIVATE",
+                          locationType: "INTERNAL",
+                        },
+                      ]);
+                    }}
+                  >
+                    With Quotation
                   </Button>
                 </div>
 
@@ -1226,55 +1247,54 @@ export default function RequestFormPage({
                         </div>
                       );
                     })()}
+                    <Dropdown
+                      label="PIC"
+                      required
+                      searchable
+                      placeholder={accountId ? "Pick a PIC" : "Select an Account first"}
+                      disabled={!accountId}
+                      value={picId}
+                      onChange={(val) => setPicId(val)}
+                      options={pics.map((p) => ({
+                        label: `${p.name} — ${p.email}`,
+                        value: p.id,
+                      }))}
+                    />
+                    {(() => {
+                      const selectedPic = pics.find((p) => p.id === picId);
+                      if (!selectedPic) return null;
+                      return (
+                        <div className="flex items-start gap-2 rounded-xl border border-rose-100 bg-[#FFFAFB] p-3 text-xs outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                          <LordIcon src="smartphone" size={16} colors="primary:#de1641,secondary:#de1641" className="mt-0.5 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-zinc-950/60 font-sans">PIC Number (Telp No.)</span>
+                            <span className="font-medium text-gray-700 font-sans">{selectedPic.phone_number || "-"}</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     <div className="flex flex-col gap-3">
                       <div className="flex items-center pt-1">
                         <Checkbox
                           checked={sameAsPicField}
                           onChange={setSameAsPicField}
-                          label="Same as PIC field (Use PIC master data)"
+                          label="Same as PIC field"
                         />
                       </div>
-                      {sameAsPicField ? (
-                        <>
-                          <Dropdown
-                            label="PIC"
-                            required
-                            searchable
-                            placeholder="Pick a PIC"
-                            value={picId}
-                            onChange={(val) => setPicId(val)}
-                            options={pics.map((p) => ({
-                              label: `${p.name} — ${p.email}`,
-                              value: p.id,
-                            }))}
-                          />
-                          {(() => {
-                            const selectedPic = pics.find((p) => p.id === picId);
-                            if (!selectedPic) return null;
-                            return (
-                              <div className="flex items-start gap-2 rounded-xl border border-rose-100 bg-[#FFFAFB] p-3 text-xs outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                                <LordIcon src="smartphone" size={16} colors="primary:#de1641,secondary:#de1641" className="mt-0.5 shrink-0" />
-                                <div className="min-w-0 flex-1">
-                                  <span className="block text-zinc-950/60 font-sans">PIC Number (Telp No.)</span>
-                                  <span className="font-medium text-gray-700 font-sans">{selectedPic.phone_number || "-"}</span>
-                                </div>
-                              </div>
-                            );
-                          })()}
-                        </>
-                      ) : (
+                      {!sameAsPicField && (
                         <div className="flex flex-col gap-3">
                           <Input
-                            label="Name"
+                            label="Field PIC Name"
                             required
-                            placeholder="Enter PIC Name"
+                            placeholder="Enter Field PIC Name"
                             value={customPicName}
                             onChange={(e) => setCustomPicName(e.target.value)}
                           />
                           <Input
-                            label="PIC Number"
+                            label="Field PIC Number"
                             required
-                            placeholder="Enter PIC Number"
+                            placeholder="Enter Field PIC Number"
                             value={customPicNumber}
                             onChange={(e) => setCustomPicNumber(e.target.value)}
                           />
@@ -1295,9 +1315,19 @@ export default function RequestFormPage({
                             searchable
                             placeholder="Pick a Course"
                             value={line.courseId}
-                            onChange={(val) => updateLine(index, { courseId: val })}
-                            options={courses.map((c) => ({ label: c.name, value: c.id }))}
+                            onChange={(val) => updateLine(index, { courseId: val, proposedCourseName: val === "OTHER" ? line.proposedCourseName : "" })}
+                            options={[...courses.map((c) => ({ label: c.name, value: c.id })), ...(mode === "REQUEST" ? [{ label: "Other", value: "OTHER" }] : [])]}
                           />
+                          {mode === "REQUEST" && line.courseId === "OTHER" && (
+                            <Input
+                              label="New Course Name *"
+                              required
+                              maxLength={150}
+                              placeholder="Enter Course Name"
+                              value={line.proposedCourseName}
+                              onChange={(event) => updateLine(index, { proposedCourseName: event.target.value })}
+                            />
+                          )}
 
                           <NumberInput
                             label="Amount Student"
@@ -1331,27 +1361,29 @@ export default function RequestFormPage({
                               <span className="text-sm font-medium text-gray-600 font-sans">
                                 Class Type <span className="text-[#de1641] font-semibold ml-0.5">*</span>
                               </span>
-                              <div className="flex items-center gap-6">
-                                <RadioButton
-                                  name={`class-type-${index}`}
+                              <div className="flex flex-wrap gap-4">
+                                <Checkbox
                                   checked={line.deliveryType === "PUBLIC"}
-                                  onChange={() =>
-                                    updateLine(index, {
-                                      deliveryType: "PUBLIC",
-                                      locationType: "INTERNAL",
-                                    })
-                                  }
+                                  onChange={(checked) => {
+                                    if (checked) {
+                                      updateLine(index, {
+                                        deliveryType: "PUBLIC",
+                                        locationType: "INTERNAL",
+                                      });
+                                    }
+                                  }}
                                   label="Public"
                                 />
-                                <RadioButton
-                                  name={`class-type-${index}`}
+                                <Checkbox
                                   checked={line.deliveryType === "ONLINE_PUBLIC"}
-                                  onChange={() =>
-                                    updateLine(index, {
-                                      deliveryType: "ONLINE_PUBLIC",
-                                      locationType: "ONLINE",
-                                    })
-                                  }
+                                  onChange={(checked) => {
+                                    if (checked) {
+                                      updateLine(index, {
+                                        deliveryType: "ONLINE_PUBLIC",
+                                        locationType: "ONLINE",
+                                      });
+                                    }
+                                  }}
                                   label="Online Public"
                                 />
                               </div>
@@ -1649,7 +1681,7 @@ export default function RequestFormPage({
                     <span className="text-sm font-medium text-gray-700 font-sans">
                       Special Instructions / Notes (Optional)
                     </span>
-                    <AddButton size="sm" onClick={() => setNotes((current) => [...current, ""])}>
+                    <AddButton size="sm" className="!text-sm text-sm" onClick={() => setNotes((current) => [...current, ""])}>
                       Add Notes
                     </AddButton>
                   </div>
@@ -1737,18 +1769,12 @@ export default function RequestFormPage({
               />
             </header>
 
-              <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                NO.:{" "}
-                <span className="font-medium text-gray-900">
-                  {selected.item.quotation_code ?? "-"}
-                </span>
-                {selected.item.training_id && (
-                  <>
-                    <span className="mx-2 text-zinc-300">·</span> Training ID:{" "}
-                    <span className="font-medium text-gray-900">{selected.item.training_id}</span>
-                  </>
-                )}
-              </div>
+              {selected.item.training_id && (
+                <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                  Training ID:{" "}
+                  <span className="font-medium text-gray-900">{selected.item.training_id}</span>
+                </div>
+              )}
 
               {selected.item.review_note && (
         <p className="rounded-xl border border-red-500 bg-red-50 p-3 text-sm text-red-600">
@@ -1833,6 +1859,43 @@ export default function RequestFormPage({
                         <span className="flex-1 text-right font-medium text-gray-700 truncate">{selected.item.pic_phone_number}</span>
                       </div>
                     )}
+
+                    {(() => {
+                      const customPicMatch = selected.courses
+                        .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
+                        .find((l) => /^(?:Field )?PIC Name:\s*(.+)$/i.test(l.trim()));
+                      const customPicNumMatch = selected.courses
+                        .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
+                        .find((l) => /^(?:Field )?PIC Number:\s*(.+)$/i.test(l.trim()));
+                      const fieldName = selected.item.field_pic_name ??
+                        (customPicMatch ? customPicMatch.replace(/^(?:Field )?PIC Name:\s*/i, "").trim() : null);
+                      const fieldNum = selected.item.field_pic_number ??
+                        (customPicNumMatch ? customPicNumMatch.replace(/^(?:Field )?PIC Number:\s*/i, "").trim() : null);
+                      if (!fieldName && !fieldNum) return null;
+                      return (
+                        <>
+                          {fieldName ? (
+                            <div className="flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span>Field PIC</span>
+                              </div>
+                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldName)}</span>
+                            </div>
+                          ) : null}
+                          {fieldNum ? (
+                            <div className="flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span>Field PIC Number</span>
+                              </div>
+                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldNum)}</span>
+                            </div>
+                          ) : null}
+                        </>
+                      );
+                    })()}
+
 
                               <div className="flex justify-between items-center gap-4">
                                 <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
@@ -1956,12 +2019,17 @@ export default function RequestFormPage({
                                           <div key={`class-type-${String(course.id)}`} className="space-y-2">
                                             <h4 className="text-base font-medium text-rose-600">Class Type</h4>
                                             <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                                              {["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                                                choice(
-                                                  value === "CUSTOMIZED" ? "Costumized" : value[0] + value.slice(1).toLowerCase(),
-                                                  String(course.service_type ?? "").toUpperCase() === value
-                                                )
-                                              )}
+                                              {mode === "REGISTRATION"
+                                                ? [
+                                                    choice("Public", String(course.delivery_type) === "PUBLIC"),
+                                                    choice("Online Public", String(course.delivery_type) === "ONLINE_PUBLIC"),
+                                                  ]
+                                                : ["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
+                                                    choice(
+                                                      value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
+                                                      String(course.service_type ?? "").toUpperCase() === value
+                                                    )
+                                                  )}
                                             </div>
                                           </div>
                                         ))}
@@ -2003,7 +2071,7 @@ export default function RequestFormPage({
                                                   selected.courses
                                                     .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
                                                     .map((l) => l.trim())
-                                                    .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^PIC (Name|Number):/i.test(l))
+                                                    .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^(?:Field )?PIC (Name|Number):/i.test(l))
                                                 ),
                                               ];
                                               if (allInstructions.length === 0) {

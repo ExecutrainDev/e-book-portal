@@ -19,21 +19,27 @@ function Read-DotEnv([string]$filePath) {
 
 $rootEnvPath = Join-Path $repositoryRoot '.env'
 $keycloakEnvPath = Join-Path $repositoryRoot 'keycloak\.env'
-if (!(Test-Path -LiteralPath $rootEnvPath) -or !(Test-Path -LiteralPath $keycloakEnvPath)) {
-    throw 'Required local .env files are missing; copy the example files and configure credentials first.'
+if (!(Test-Path -LiteralPath $rootEnvPath)) {
+    throw 'The root .env file is missing; copy .env.example and configure local credentials first.'
 }
 
 $rootEnv = Read-DotEnv $rootEnvPath
-$mailEnv = Read-DotEnv $keycloakEnvPath
-$requiredRoot = @('KEYCLOAK_PORT', 'KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME', 'KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD')
-$requiredMail = @('MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'MAIL_FROM_ADDRESS')
+$mailEnv = if (Test-Path -LiteralPath $keycloakEnvPath) { Read-DotEnv $keycloakEnvPath } else { @{} }
+$requiredRoot = @('KEYCLOAK_PORT', 'KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME', 'KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD', 'KEYCLOAK_ROLE_READER_CLIENT_SECRET')
 foreach ($key in $requiredRoot) { if ([string]::IsNullOrWhiteSpace($rootEnv[$key])) { throw "Missing $key in root .env." } }
-foreach ($key in $requiredMail) { if ([string]::IsNullOrWhiteSpace($mailEnv[$key])) { throw "Missing $key in keycloak/.env." } }
+if ($rootEnv['KEYCLOAK_ROLE_READER_CLIENT_SECRET'] -eq 'CHANGE_ME') { throw 'Set KEYCLOAK_ROLE_READER_CLIENT_SECRET in root .env before configuring Keycloak.' }
+$requiredMail = @('MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'MAIL_FROM_ADDRESS')
+$configureSmtp = @($requiredMail | Where-Object { [string]::IsNullOrWhiteSpace($mailEnv[$_]) }).Count -eq 0
+$mailEncryption = if ([string]::IsNullOrWhiteSpace($mailEnv['MAIL_ENCRYPTION'])) { 'tls' } else { $mailEnv['MAIL_ENCRYPTION'].ToLowerInvariant() }
+if ($configureSmtp -and $mailEncryption -notin @('tls', 'ssl', 'none')) {
+    throw 'MAIL_ENCRYPTION in keycloak/.env must be tls, ssl, or none.'
+}
 
 $baseUrl = "http://localhost:$($rootEnv['KEYCLOAK_PORT'])"
 $realmUrl = "$baseUrl/admin/realms/mis-student-portal"
 $frontendClientId = 'mis-student-portal-frontend'
 $studentFrontendClientId = 'student-portal-frontend'
+$roleReaderClientId = 'mis-role-reader'
 
 try {
     $tokenReply = Invoke-RestMethod -Method Post `
@@ -56,14 +62,18 @@ try {
     if ($studentClientMatches -and $studentClientMatches.Count -gt 1) {
         throw 'More than one Student Portal client was found in the MIS realm.'
     }
+    $roleReaderClientMatches = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients?clientId=$roleReaderClientId" -Headers $headers
+    if ($roleReaderClientMatches -and $roleReaderClientMatches.Count -gt 1) {
+        throw 'More than one MIS role-reader client was found in the MIS realm.'
+    }
 } catch {
     throw 'Could not read the MIS realm or frontend client from the local Keycloak Admin API. Check that Keycloak is running and the bootstrap admin credentials in .env are valid.'
 }
 
 $frontendClient.publicClient = $true
 $frontendClient.standardFlowEnabled = $true
-$frontendClient.redirectUris = @($frontendClient.redirectUris + @('http://localhost:3000/dashboard', 'http://localhost:3000/*') | Select-Object -Unique)
-$frontendClient.webOrigins = @($frontendClient.webOrigins + 'http://localhost:3000' | Select-Object -Unique)
+$frontendClient.redirectUris = @($frontendClient.redirectUris + @('http://localhost:3100/dashboard', 'http://localhost:3100/*', 'http://localhost:3000/dashboard', 'http://localhost:3000/*') | Select-Object -Unique)
+$frontendClient.webOrigins = @($frontendClient.webOrigins + @('http://localhost:3100', 'http://localhost:3000') | Select-Object -Unique)
 $clientAttributes = $frontendClient.attributes
 if ($null -eq $clientAttributes) {
     $clientAttributes = [pscustomobject]@{}
@@ -90,26 +100,32 @@ $realm.failureFactor = 10
 $realm.bruteForceStrategy = 'MULTIPLE'
 $realm.waitIncrementSeconds = 300
 $realm.maxFailureWaitSeconds = 300
-$realm.smtpServer = [pscustomobject]@{
-    host = $mailEnv['MAIL_HOST']
-    port = $mailEnv['MAIL_PORT']
-    from = $mailEnv['MAIL_FROM_ADDRESS']
-    fromDisplayName = 'MIS Student Portal'
-    auth = 'true'
-    user = $mailEnv['MAIL_USERNAME']
-    password = $mailEnv['MAIL_PASSWORD']
-    ssl = 'false'
-    starttls = 'true'
+if ($configureSmtp) {
+    $mailSsl = if ($mailEncryption -eq 'ssl') { 'true' } else { 'false' }
+    $mailStartTls = if ($mailEncryption -eq 'tls') { 'true' } else { 'false' }
+    $realm.smtpServer = [pscustomobject]@{
+        host = $mailEnv['MAIL_HOST']
+        port = $mailEnv['MAIL_PORT']
+        from = $mailEnv['MAIL_FROM_ADDRESS']
+        fromDisplayName = 'MIS Student Portal'
+        auth = 'true'
+        user = $mailEnv['MAIL_USERNAME']
+        password = $mailEnv['MAIL_PASSWORD']
+        ssl = $mailSsl
+        starttls = $mailStartTls
+    }
 }
 
 if (!$Apply) {
-    Write-Output 'Ready to configure ST-01, MIS Internal, and Student Portal browser clients (public clients with PKCE S256). No settings were changed. Re-run with -Apply to apply.'
+    Write-Output 'Ready to configure ST-01, MIS browser clients (public clients with PKCE S256), and the confidential MIS role-reader service client. No settings were changed. Re-run with -Apply to apply.'
     exit 0
 }
 
+$configurationStep = 'saving realm settings'
 try {
     $body = $realm | ConvertTo-Json -Depth 100 -Compress
     Invoke-RestMethod -Method Put -Uri $realmUrl -Headers $headers -ContentType 'application/json' -Body $body | Out-Null
+    $configurationStep = 'updating the MIS frontend client'
     $clientBody = $frontendClient | ConvertTo-Json -Depth 100 -Compress
     Invoke-RestMethod -Method Put -Uri "$realmUrl/clients/$($clientMatches[0].id)" -Headers $headers -ContentType 'application/json' -Body $clientBody | Out-Null
 
@@ -147,6 +163,7 @@ try {
     if (!$studentClientMatches -or $studentClientMatches.Count -ne 1) {
         throw 'Could not create or resolve the Student Portal OIDC client.'
     }
+    $configurationStep = 'updating the Student Portal client'
     $studentClient = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients/$($studentClientMatches[0].id)" -Headers $headers
     $studentClient.publicClient = $true
     $studentClient.standardFlowEnabled = $true
@@ -170,8 +187,74 @@ try {
     $studentClient.protocolMappers = @($studentClient.protocolMappers | Where-Object { $_.name -ne 'student-portal-audience' }) + @($studentAudienceMapper)
     $studentClientBody = $studentClient | ConvertTo-Json -Depth 100 -Compress
     Invoke-RestMethod -Method Put -Uri "$realmUrl/clients/$($studentClientMatches[0].id)" -Headers $headers -ContentType 'application/json' -Body $studentClientBody | Out-Null
+
+    $configurationStep = 'creating the MIS role-reader client'
+    if (!$roleReaderClientMatches) {
+        $roleReaderClientDefinition = [pscustomobject]@{
+            clientId = $roleReaderClientId
+            name = 'MIS Role Reader Service'
+            enabled = $true
+            protocol = 'openid-connect'
+            publicClient = $false
+            clientAuthenticatorType = 'client-secret'
+            secret = $rootEnv['KEYCLOAK_ROLE_READER_CLIENT_SECRET']
+            serviceAccountsEnabled = $true
+            standardFlowEnabled = $false
+            directAccessGrantsEnabled = $false
+            implicitFlowEnabled = $false
+            fullScopeAllowed = $true
+            protocolMappers = @()
+        }
+        $roleReaderClientBody = $roleReaderClientDefinition | ConvertTo-Json -Depth 100 -Compress
+        Invoke-RestMethod -Method Post -Uri "$realmUrl/clients" -Headers $headers -ContentType 'application/json' -Body $roleReaderClientBody | Out-Null
+        $roleReaderClientMatches = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients?clientId=$roleReaderClientId" -Headers $headers
+    }
+
+    if (!$roleReaderClientMatches -or $roleReaderClientMatches.Count -ne 1) {
+        throw 'Could not create or resolve the MIS role-reader client.'
+    }
+    $configurationStep = 'configuring the MIS role-reader client'
+    $roleReaderClient = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients/$($roleReaderClientMatches[0].id)" -Headers $headers
+    $roleReaderClient.enabled = $true
+    $roleReaderClient.publicClient = $false
+    $roleReaderClient.clientAuthenticatorType = 'client-secret'
+    $roleReaderClient.serviceAccountsEnabled = $true
+    $roleReaderClient.standardFlowEnabled = $false
+    $roleReaderClient.directAccessGrantsEnabled = $false
+    $roleReaderClient.implicitFlowEnabled = $false
+    $roleReaderClient.fullScopeAllowed = $true
+    $roleReaderClientBody = $roleReaderClient | ConvertTo-Json -Depth 100 -Compress
+    Invoke-RestMethod -Method Put -Uri "$realmUrl/clients/$($roleReaderClientMatches[0].id)" -Headers $headers -ContentType 'application/json' -Body $roleReaderClientBody | Out-Null
+
+    $configurationStep = 'checking the MIS role-reader secret'
+    $roleReaderCredential = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients/$($roleReaderClientMatches[0].id)/client-secret" -Headers $headers
+    if ($roleReaderCredential.value -ne $rootEnv['KEYCLOAK_ROLE_READER_CLIENT_SECRET']) {
+        throw 'The mis-role-reader client secret in Keycloak does not match KEYCLOAK_ROLE_READER_CLIENT_SECRET in the root .env.'
+    }
+
+    $configurationStep = 'assigning the role-reader permission'
+    $configurationStep = 'resolving the role-reader service account'
+    $serviceAccount = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients/$($roleReaderClientMatches[0].id)/service-account-user" -Headers $headers
+    $configurationStep = 'resolving realm-management'
+    $realmManagementMatches = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients?clientId=realm-management" -Headers $headers
+    if (!$realmManagementMatches -or $realmManagementMatches.Count -ne 1) {
+        throw 'Could not resolve the realm-management client.'
+    }
+    $configurationStep = 'resolving realm-management view-users'
+    $viewUsersRole = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients/$($realmManagementMatches[0].id)/roles/view-users" -Headers $headers
+    $configurationStep = 'checking existing role-reader permissions'
+    $assignedRoles = Invoke-RestMethod -Method Get -Uri "$realmUrl/users/$($serviceAccount.id)/role-mappings/clients/$($realmManagementMatches[0].id)" -Headers $headers
+    if (!($assignedRoles | Where-Object { $_.id -eq $viewUsersRole.id })) {
+        $configurationStep = 'granting realm-management view-users to the role-reader service account'
+        $roleBody = ConvertTo-Json -InputObject @($viewUsersRole) -Depth 20 -Compress
+        Invoke-RestMethod -Method Post -Uri "$realmUrl/users/$($serviceAccount.id)/role-mappings/clients/$($realmManagementMatches[0].id)" -Headers $headers -ContentType 'application/json' -Body $roleBody | Out-Null
+    }
 } catch {
-    throw 'Keycloak rejected the ST-01 or frontend-client update. No credentials or server response details were printed.'
+    throw "Keycloak configuration failed while $configurationStep. No credentials or server response details were printed."
 }
 
-Write-Output 'ST-01 realm settings saved. MIS Internal and Student Portal clients are public and use PKCE S256; local redirect addresses were added. Reset link lifetime: 15 minutes; login accepts username or email; accounts lock for 5 minutes after 10 consecutive failures. SMTP configured from keycloak/.env.'
+if ($configureSmtp) {
+    Write-Output 'Local Keycloak configuration saved. Browser clients use PKCE S256 and include local redirect addresses. The MIS role-reader client and realm-management view-users permission are configured. Reset link lifetime: 15 minutes; login accepts username or email; accounts lock for 5 minutes after 10 consecutive failures. SMTP configured from keycloak/.env.'
+} else {
+    Write-Output 'Local Keycloak configuration saved. Browser clients use PKCE S256 and include local redirect addresses. The MIS role-reader client and realm-management view-users permission are configured. SMTP settings were left unchanged because keycloak/.env does not contain all MAIL_* values.'
+}

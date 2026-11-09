@@ -10,6 +10,8 @@ export class Training extends Model {
   declare course_id: string;
   declare syllabus_id: string | null;
   declare request_form_id: string;
+  declare class_code: string;
+  declare class_code_year: number;
   declare pic_profile_id: string | null;
   declare expected_students: number | null;
   declare training_type: "PUBLIC" | "PRIVATE" | "INHOUSE" | "ONLINE_PUBLIC" | "ONLINE_PRIVATE";
@@ -27,6 +29,8 @@ Training.init(
     course_id: { type: DataTypes.UUID, allowNull: false },
     syllabus_id: { type: DataTypes.UUID, allowNull: true },
     request_form_id: { type: DataTypes.UUID, allowNull: false },
+    class_code: { type: DataTypes.STRING(4), allowNull: false, validate: { is: /^E\d{3}$/ } },
+    class_code_year: { type: DataTypes.INTEGER, allowNull: false },
     pic_profile_id: { type: DataTypes.UUID, allowNull: true },
     expected_students: { type: DataTypes.INTEGER, allowNull: true, validate: { min: 1 } },
     training_type: { type: DataTypes.STRING(20), allowNull: false, validate: { isIn: [["PUBLIC", "PRIVATE", "INHOUSE", "ONLINE_PUBLIC", "ONLINE_PRIVATE"]] } },

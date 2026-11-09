@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
+import { Checkbox } from "@mis/ui/checkbox";
+import { DatePicker } from "@mis/ui/date-picker";
 import { Dropdown } from "@mis/ui/dropdown";
 import { EmptyState } from "@mis/ui/empty-state";
 import { IconButton } from "@mis/ui/icon-button";
@@ -32,6 +34,9 @@ type Item = {
   requested_course: string | null;
   delivery_type: string | null;
   students: number | null;
+  allocated_students?: number;
+  remaining_students?: number;
+  training_count?: number;
   requested_dates: string | null;
   created_at: string;
   updated_at: string;
@@ -64,9 +69,16 @@ type ApprovalOptions = {
     unavailable_conflicts: Array<{ id: string; date: string; reason: string }>;
   }>;
   rooms: Array<{ id: string; room_code: string; name: string; capacity: number; facilities: string | null }>;
+  syllabuses: Array<{ id: string; version: string }>;
   roomRequired: boolean;
   sessions: string[];
+  requestedStudents: number;
+  allocatedStudents: number;
+  remainingStudents: number;
+  existingTrainings: Array<{ id: string; class_code: string; expected_students: number }>;
 };
+
+type AllocationSelection = { key: string; trainerId: string; roomId: string };
 
 type TrainingItem = {
   id: string;
@@ -88,7 +100,7 @@ type TrainingDetail = {
   training: TrainingItem & {
     request_form_id: string;
     course_id: string;
-    base_fee: number | string | null;
+    class_code: string;
     room_capacity: number | null;
     industry_name: string | null;
     pic_email: string | null;
@@ -317,12 +329,8 @@ export default function RequestFormReviewPage() {
   const [search, setSearch] = useState("");
   const [detail, setDetail] = useState<Detail | null>(null);
   const [approvalOptions, setApprovalOptions] = useState<ApprovalOptions | null>(null);
-  const [trainerId, setTrainerId] = useState("");
-  const [trainerSearch, setTrainerSearch] = useState("");
-  const [trainerDropdownOpen, setTrainerDropdownOpen] = useState(false);
-  const [roomId, setRoomId] = useState("");
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
+  const [allocationSelections, setAllocationSelections] = useState<AllocationSelection[]>([]);
+  const [syllabusId, setSyllabusId] = useState("");
   const [note, setNote] = useState("");
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [declineOpen, setDeclineOpen] = useState(false);
@@ -512,12 +520,8 @@ export default function RequestFormReviewPage() {
     try {
       const options = await api<ApprovalOptions>(`/api/v1/internal/request-form-review/${detail.item.id}/approval-options`);
       setApprovalOptions(options);
-      setTrainerId("");
-      setTrainerSearch("");
-      setTrainerDropdownOpen(false);
-      setRoomId("");
-      setStartTime("");
-      setEndTime("");
+      setAllocationSelections([{ key: crypto.randomUUID(), trainerId: "", roomId: "" }]);
+      setSyllabusId("");
       setApprovalOpen(true);
     } catch (cause) {
       setDialogError(cause instanceof Error ? cause.message : "Could not load approval options");
@@ -530,26 +534,28 @@ export default function RequestFormReviewPage() {
     if (
       !detail ||
       !approvalOptions ||
-      !trainerId ||
-      !startTime ||
-      !endTime ||
-      endTime <= startTime ||
-      (approvalOptions.roomRequired && !roomId)
+      !syllabusId ||
+      !allocationSelections.length ||
+      allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && !selection.roomId))
     )
       return;
     setBusy(true);
     setDialogError("");
     try {
-      await api(`/api/v1/internal/request-form-review/${detail.item.id}/approve`, {
+      const result = await api<{ item: { allocatedThisAction: number; remainingStudents: number; status: Item["status"] } }>(`/api/v1/internal/request-form-review/${detail.item.id}/approve`, {
         method: "PATCH",
         body: JSON.stringify({
-          trainerId,
-          roomId: approvalOptions.roomRequired ? roomId : null,
-          startTime,
-          endTime,
+          allocations: allocationSelections.map((selection) => ({
+            trainerId: selection.trainerId,
+            roomId: approvalOptions.roomRequired ? selection.roomId : null,
+          })),
+          syllabusId,
         }),
       });
-      showToast(`${formName(detail.item)} approved and scheduled successfully.`);
+      const remainingStudents = result.item.remainingStudents;
+      showToast(remainingStudents > 0
+        ? `${result.item.allocatedThisAction} participants allocated. ${remainingStudents} remain on the Request Form.`
+        : `${formName(detail.item)} fully allocated and approved successfully.`);
       setApprovalOpen(false);
       setDetail(null);
       await load();
@@ -582,24 +588,33 @@ export default function RequestFormReviewPage() {
   }
 
   const course = detail?.courses[0];
-  const filteredTrainers = (approvalOptions?.trainers ?? []).filter((trainer) =>
-    trainer.name.toLowerCase().includes(trainerSearch.trim().toLowerCase())
-  );
-  const selectedTrainerBookingConflicts =
-    approvalOptions?.trainers.find((trainer) => trainer.id === trainerId)?.booking_conflicts ?? [];
-  const selectedTrainerUnavailableConflicts =
-    approvalOptions?.trainers.find((trainer) => trainer.id === trainerId)?.unavailable_conflicts ?? [];
+  let previewRemaining = approvalOptions?.remainingStudents ?? 0;
+  const allocationPreview = allocationSelections.map((selection, index) => {
+    const room = approvalOptions?.rooms.find((candidate) => candidate.id === selection.roomId);
+    const students = approvalOptions?.roomRequired ? Math.min(room?.capacity ?? 0, previewRemaining) : index === 0 ? previewRemaining : 0;
+    previewRemaining -= students;
+    return { ...selection, room, students };
+  });
+  const selectedAllocationStudents = allocationPreview.reduce((sum, allocation) => sum + allocation.students, 0);
+  const remainingAfterSelection = Math.max(0, (approvalOptions?.remainingStudents ?? 0) - selectedAllocationStudents);
+  const selectedTrainerIds = allocationSelections.map((selection) => selection.trainerId).filter(Boolean);
+  const duplicateTrainer = new Set(selectedTrainerIds).size !== selectedTrainerIds.length;
+  const selectedRoomIds = allocationSelections.map((selection) => selection.roomId).filter(Boolean);
+  const duplicateRoom = new Set(selectedRoomIds).size !== selectedRoomIds.length;
+  const selectedTrainers = (approvalOptions?.trainers ?? []).filter((trainer) => selectedTrainerIds.includes(trainer.id));
+  const hasTrainerConflict = selectedTrainers.some((trainer) => trainer.booking_conflicts.length || trainer.unavailable_conflicts.length);
+  const trainerOptions = [
+    { value: "", label: "Pick a Trainer (& Status)" },
+    ...(approvalOptions?.trainers ?? []).map((trainer) => ({ value: trainer.id, label: `${trainer.name} · ${trainer.status} · ★ ${Number(trainer.rating ?? 0).toFixed(1)}` })),
+  ];
 
   const choice = (label: string, selected: boolean) => (
-    <span key={label} className="inline-flex items-center gap-2 text-sm text-zinc-950/60">
-      <span
-        className={`relative size-3 shrink-0 rounded-full border ${selected ? "border-rose-600" : "border-zinc-400"
-          }`}
-      >
-        {selected && <span className="absolute inset-[3px] rounded-full bg-rose-600" />}
-      </span>
-      {label}
-    </span>
+    <Checkbox
+      key={label}
+      label={label}
+      checked={selected}
+      disabled
+    />
   );
 
   const trainingStatusOptions = [
@@ -611,7 +626,7 @@ export default function RequestFormReviewPage() {
   ];
 
   const accountOptions = [
-    { value: "ALL", label: "All Company" },
+    { value: "ALL", label: "All Account" },
     ...accounts.map((acc) => ({ value: acc.id, label: acc.name })),
   ];
 
@@ -627,6 +642,14 @@ export default function RequestFormReviewPage() {
     ...(approvalOptions?.rooms ?? []).map((r) => ({
       value: r.id,
       label: `${r.room_code} · ${r.name} · Capacity ${r.capacity}`,
+    })),
+  ];
+
+  const syllabusOptions = [
+    { value: "", label: "Pick a Syllabus" },
+    ...(approvalOptions?.syllabuses ?? []).map((syllabus) => ({
+      value: syllabus.id,
+      label: syllabus.version,
     })),
   ];
 
@@ -691,14 +714,16 @@ export default function RequestFormReviewPage() {
                     }}
                     placeholder="Example: RF-2026-0001"
                   />
-                  <Input
+                  <DatePicker
                     label="Training Sessions"
-                    type="date"
+                    mode="single"
                     value={trainingSessionDate}
-                    onChange={(event) => {
+                    onChange={(val) => {
                       setPage(1);
-                      setTrainingSessionDate(event.target.value);
+                      setTrainingSessionDate(typeof val === "string" ? val : val[0] || "");
                     }}
+                    placeholder="Pick a Date"
+                    clearable
                   />
                   <Dropdown
                     label="Status"
@@ -825,7 +850,7 @@ export default function RequestFormReviewPage() {
                     placeholder="Example: Data Analytics"
                   />
                   <Dropdown
-                    label="Company"
+                    label="Account"
                     value={accountFilter}
                     onChange={(val) => {
                       setPage(1);
@@ -860,7 +885,7 @@ export default function RequestFormReviewPage() {
                           <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Account</th>
                           <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Requested Course</th>
                           <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Form Type</th>
-                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Students</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Allocated / Remaining</th>
                           <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Requested Date</th>
                           <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Status</th>
                           <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Action</th>
@@ -882,7 +907,9 @@ export default function RequestFormReviewPage() {
                               <span className="font-medium">{formName(item)}</span>
                               <span className="ml-1 text-xs text-zinc-500">({deliveryLabel(item.delivery_type)})</span>
                             </td>
-                            <td className="px-3 py-3">{item.students ?? "-"}</td>
+                            <td className="px-3 py-3">
+                              {item.students == null ? "-" : `${item.allocated_students ?? 0} / ${item.remaining_students ?? item.students} of ${item.students}`}
+                            </td>
                             <td className="px-3 py-3">{formatDates(datesFromItem(item))}</td>
                             <td className="px-3 py-3">
                               <Badge variant={statusVariant(item.status)} showDot>
@@ -1017,12 +1044,7 @@ export default function RequestFormReviewPage() {
                     </div>
                     <div className="border-t border-zinc-950/20" />
                     <p className="font-medium text-gray-600">
-                      Base Fee:{" "}
-                      <span className="text-rose-600">
-                        {trainingDetail.training.base_fee == null
-                          ? "-"
-                          : `Rp ${Number(trainingDetail.training.base_fee).toLocaleString("id-ID")}`}
-                      </span>
+                      Class Code: <span className="text-rose-600">{trainingDetail.training.class_code}</span>
                     </p>
                   </div>
                 </section>
@@ -1353,18 +1375,12 @@ export default function RequestFormReviewPage() {
               <IconButton label="Close details" icon="close" size="sm" onClick={() => setDetail(null)} />
             </header>
 
-            <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-              NO.:{" "}
-              <span className="font-medium text-gray-900">
-                {detail.item.quotation_code ?? "-"}
-              </span>
-              {detail.item.training_id && (
-                <>
-                  <span className="mx-2 text-zinc-300">·</span> Training ID:{" "}
-                  <span className="font-medium text-gray-900">{detail.item.training_id}</span>
-                </>
-              )}
-            </div>
+            {detail.item.training_id && (
+              <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                Training ID:{" "}
+                <span className="font-medium text-gray-900">{detail.item.training_id}</span>
+              </div>
+            )}
 
             {detail.item.review_note && (
               <p className="rounded-xl border border-red-500 bg-red-50 p-3 text-sm text-red-600">
@@ -1450,6 +1466,43 @@ export default function RequestFormReviewPage() {
                       </div>
                     )}
 
+                    {(() => {
+                      const customPicMatch = detail.courses
+                        .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                        .find((l) => /^(?:Field )?PIC Name:\s*(.+)$/i.test(l.trim()));
+                      const customPicNumMatch = detail.courses
+                        .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                        .find((l) => /^(?:Field )?PIC Number:\s*(.+)$/i.test(l.trim()));
+                      const fieldName = (detail.item as Record<string, unknown>).field_pic_name ??
+                        (customPicMatch ? customPicMatch.replace(/^(?:Field )?PIC Name:\s*/i, "").trim() : null);
+                      const fieldNum = (detail.item as Record<string, unknown>).field_pic_number ??
+                        (customPicNumMatch ? customPicNumMatch.replace(/^(?:Field )?PIC Number:\s*/i, "").trim() : null);
+                      if (!fieldName && !fieldNum) return null;
+                      return (
+                        <>
+                          {fieldName ? (
+                            <div className="flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span>Field PIC</span>
+                              </div>
+                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldName)}</span>
+                            </div>
+                          ) : null}
+                          {fieldNum ? (
+                            <div className="flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span>Field PIC Number</span>
+                              </div>
+                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldNum)}</span>
+                            </div>
+                          ) : null}
+                        </>
+                      );
+                    })()}
+
+
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
                         <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
@@ -1481,6 +1534,17 @@ export default function RequestFormReviewPage() {
                         {detail.courses.reduce((sum, c) => sum + Number((c as Record<string, unknown>).amount_student ?? 0), 0) || "-"}
                       </span>
                     </div>
+                    {detail.courses.length === 1 && (
+                      <div className="flex justify-between items-center gap-4">
+                        <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                          <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>Allocated / Remaining</span>
+                        </div>
+                        <span className="flex-1 text-right font-medium text-gray-700">
+                          {Number((detail.courses[0] as Record<string, unknown>).allocated_student ?? 0)} / {Math.max(0, Number((detail.courses[0] as Record<string, unknown>).amount_student ?? 0) - Number((detail.courses[0] as Record<string, unknown>).allocated_student ?? 0))}
+                        </span>
+                      </div>
+                    )}
                     {(() => {
                       const observerMatch = detail.courses
                         .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
@@ -1568,12 +1632,17 @@ export default function RequestFormReviewPage() {
                   <div key={`class-type-${String(requestedCourse.id)}`} className="space-y-2">
                     <h4 className="text-base font-medium text-rose-600">Class Type</h4>
                     <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                      {["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                        choice(
-                          value === "CUSTOMIZED" ? "Costumized" : value[0] + value.slice(1).toLowerCase(),
-                          String(requestedCourse.service_type ?? "").toUpperCase() === value
-                        )
-                      )}
+                      {detail.item.form_type === "REGISTRATION"
+                        ? [
+                            choice("Public", String(requestedCourse.delivery_type) === "PUBLIC"),
+                            choice("Online Public", String(requestedCourse.delivery_type) === "ONLINE_PUBLIC"),
+                          ]
+                        : ["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
+                            choice(
+                              value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
+                              String(requestedCourse.service_type ?? "").toUpperCase() === value
+                            )
+                          )}
                     </div>
                   </div>
                 ))}
@@ -1615,7 +1684,7 @@ export default function RequestFormReviewPage() {
                           detail.courses
                             .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
                             .map((l) => l.trim())
-                            .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^PIC (Name|Number):/i.test(l))
+                            .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^(?:Field )?PIC (Name|Number):/i.test(l))
                         ),
                       ];
                       if (allInstructions.length === 0) {
@@ -1698,7 +1767,7 @@ export default function RequestFormReviewPage() {
                   <p className="truncate text-sm font-medium text-gray-600">{String(course.course_name)}</p>
                   <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-rose-600">
                     <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
-                    {String(course.amount_student)} Students
+                    {approvalOptions?.requestedStudents ?? String(course.amount_student)} Students
                   </p>
                 </div>
                 <Badge variant="neutral">Type: {deliveryLabel(course.delivery_type)}</Badge>
@@ -1712,106 +1781,104 @@ export default function RequestFormReviewPage() {
                 </p>
               </div>
             </section>
-            <div className="grid grid-cols-2 gap-3">
-              <Input
-                label="Start Time *"
-                type="time"
-                required
-                value={startTime}
-                onChange={(event) => setStartTime(event.target.value)}
-              />
-              <Input
-                label="End Time *"
-                type="time"
-                required
-                value={endTime}
-                onChange={(event) => setEndTime(event.target.value)}
-              />
+            <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
+              Requested: <strong>{approvalOptions.requestedStudents}</strong> · Allocated: <strong>{approvalOptions.allocatedStudents}</strong> · Remaining: <strong className="text-rose-600">{approvalOptions.remainingStudents}</strong>
             </div>
-            <p className="-mt-3 text-xs text-zinc-950/60">This time range will be applied to every requested date.</p>
-            {startTime && endTime && endTime <= startTime && (
-              <p className="text-sm text-red-600">End Time must be later than Start Time.</p>
-            )}
-            <div className="relative">
-              <Input
-                id="approval-trainer-search"
-                label="Course Trainer *"
-                role="combobox"
-                aria-expanded={trainerDropdownOpen}
-                aria-autocomplete="list"
-                autoComplete="off"
-                value={trainerSearch}
-                placeholder="Pick a Trainer (& Status)"
-                onFocus={() => setTrainerDropdownOpen(true)}
-                onChange={(event) => {
-                  setTrainerSearch(event.target.value);
-                  setTrainerId("");
-                  setTrainerDropdownOpen(true);
-                }}
-              />
-              {trainerDropdownOpen && (
-                <div className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-rose-100 bg-white p-1 shadow-lg">
-                  {filteredTrainers.length ? (
-                    filteredTrainers.map((trainer) => (
-                      <button
-                        key={trainer.id}
-                        type="button"
-                        className="w-full rounded-lg px-3 py-2 text-left hover:bg-rose-50 focus:bg-rose-50 focus:outline-none"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
-                          setTrainerId(trainer.id);
-                          setTrainerSearch(
-                            `${trainer.name} · ${trainer.status} · ★ ${Number(trainer.rating ?? 0).toFixed(1)}`
-                          );
-                          setTrainerDropdownOpen(false);
-                        }}
-                      >
-                        <span className="block text-sm font-medium text-gray-700">{trainer.name}</span>
-                        <span className="block text-xs text-zinc-500">
-                          {trainer.status} · ★ {Number(trainer.rating ?? 0).toFixed(1)}
-                          {trainer.email ? ` · ${trainer.email}` : ""}
-                        </span>
-                      </button>
-                    ))
-                  ) : (
-                    <p className="px-3 py-2 text-sm text-zinc-500">No matching Trainers found.</p>
-                  )}
+            {approvalOptions.existingTrainings.length > 0 && (
+              <div className="rounded-xl border border-rose-50 p-3">
+                <p className="mb-2 text-sm font-medium text-gray-600">Already allocated Training</p>
+                <div className="space-y-1 text-xs text-zinc-600">
+                  {approvalOptions.existingTrainings.map((training) => (
+                    <p key={training.id}>{training.class_code} · {training.expected_students} Students</p>
+                  ))}
                 </div>
+              </div>
+            )}
+            <div className="space-y-4">
+              {allocationPreview.map((allocation, index) => (
+                <section key={allocation.key} className="space-y-3 rounded-2xl border border-rose-50 bg-white p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium text-gray-600">
+                      {index === 0 ? "Course Trainer" : "Additional Separated Training"}
+                    </h3>
+                    <span className="text-xs font-medium text-rose-600">
+                      For {allocation.students} Students
+                    </span>
+                  </div>
+                  <Dropdown
+                    label={index === 0 ? "Course Trainer *" : "Additional Course Trainer *"}
+                    value={allocation.trainerId}
+                    onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, trainerId: value } : row))}
+                    options={trainerOptions}
+                  />
+                  {approvalOptions.roomRequired ? (
+                    <Dropdown
+                      label={index === 0 ? `Pick a Room (For ${allocation.students} Students) *` : `Additional Room (For ${allocation.students} Students) *`}
+                      value={allocation.roomId}
+                      onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, roomId: value } : row))}
+                      options={roomOptions}
+                    />
+                  ) : (
+                    <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-600">
+                      Room selection is not required for this location. The requested client address will be used.
+                    </p>
+                  )}
+                  {index > 0 && (
+                    <Button variant="ghost" disabled={busy} onClick={() => setAllocationSelections((current) => current.filter((row) => row.key !== allocation.key))}>
+                      Remove this Training
+                    </Button>
+                  )}
+                </section>
+              ))}
+              {approvalOptions.roomRequired && remainingAfterSelection > 0 && (
+                <Button
+                  variant="ghost"
+                  disabled={busy || allocationSelections.some((selection) => !selection.trainerId || !selection.roomId)}
+                  onClick={() => setAllocationSelections((current) => [...current, { key: crypto.randomUUID(), trainerId: "", roomId: "" }])}
+                >
+                  Add separated Training
+                </Button>
               )}
             </div>
-            {selectedTrainerBookingConflicts.length > 0 && (
+            {approvalOptions.roomRequired && approvalOptions.rooms.length === 0 && (
               <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">
-                This Trainer already has a booking on{" "}
-                {selectedTrainerBookingConflicts.map((booking) => formatDate(booking.date)).join(", ")}. Choose another
-                Trainer; this conflict blocks approval.
+                No active Room is available. This Request Form will remain in the inbox until a Room can be assigned.
               </p>
             )}
-            {selectedTrainerUnavailableConflicts.length > 0 && (
+            {duplicateTrainer && (
               <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">
-                This Trainer marked unavailable on{" "}
-                {selectedTrainerUnavailableConflicts.map((item) => `${formatDate(item.date)} (${item.reason})`).join(", ")}.
-                Choose another Trainer; this conflict blocks approval.
+                Each simultaneous Training needs a different Trainer.
               </p>
             )}
-            {approvalOptions.roomRequired ? (
-              <div>
-                <Dropdown
-                  label={`Pick a Room (For ${String(course.amount_student)} Students) *`}
-                  value={roomId}
-                  onChange={(val) => setRoomId(val)}
-                  options={roomOptions}
-                />
-                {approvalOptions.rooms.length === 0 && (
-                  <span className="mt-1 block text-xs text-red-600">
-                    No active room fits this class. Room conflicts are checked for the selected session times when you approve.
-                  </span>
-                )}
+            {duplicateRoom && (
+              <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+                Each simultaneous Training needs a different Room.
+              </p>
+            )}
+            {hasTrainerConflict && (
+              <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+                A selected Trainer has a schedule conflict or is unavailable on one of the requested dates.
+              </p>
+            )}
+            {remainingAfterSelection > 0 && selectedAllocationStudents > 0 && (
+              <div className="rounded-3xl border border-red-500 bg-red-500/10 p-3 text-sm text-red-600">
+                <p className="font-medium">Some participants will remain on this Request Form</p>
+                <p className="mt-1">These Room capacities allocate {selectedAllocationStudents} of {approvalOptions.remainingStudents} remaining students. {remainingAfterSelection} will stay in the inbox for a later allocation.</p>
               </div>
-            ) : (
-              <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-600">
-                Room selection is not required for this location. The requested client address will be used.
-              </p>
             )}
+            <div>
+              <Dropdown
+                label="Syllabus *"
+                value={syllabusId}
+                onChange={(value) => setSyllabusId(value)}
+                options={syllabusOptions}
+              />
+              {approvalOptions.syllabuses.length === 0 && (
+                <span className="mt-1 block text-xs text-red-600">
+                  This Course has no Syllabus versions. Add a Syllabus to the Course before approving this Request.
+                </span>
+              )}
+            </div>
             <div className="rounded-3xl border border-blue-400 bg-blue-500/10 p-3 text-sm text-slate-700">
               <p className="font-medium text-blue-600">Room Availability</p>
               <p className="mt-1">
@@ -1827,17 +1894,18 @@ export default function RequestFormReviewPage() {
               <Button
                 disabled={
                   busy ||
-                  !trainerId ||
-                  selectedTrainerBookingConflicts.length > 0 ||
-                  selectedTrainerUnavailableConflicts.length > 0 ||
-                  !startTime ||
-                  !endTime ||
-                  endTime <= startTime ||
-                  (approvalOptions.roomRequired && (!roomId || !approvalOptions.rooms.some((room) => room.id === roomId)))
+                  !syllabusId ||
+                  !approvalOptions.syllabuses.some((syllabus) => syllabus.id === syllabusId) ||
+                  !allocationSelections.length ||
+                  allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && (!selection.roomId || !approvalOptions.rooms.some((room) => room.id === selection.roomId)))) ||
+                  selectedAllocationStudents <= 0 ||
+                  duplicateTrainer ||
+                  duplicateRoom ||
+                  hasTrainerConflict
                 }
                 onClick={() => void approve()}
               >
-                {busy ? "Approving…" : "Approve Request"}
+                {busy ? "Saving…" : remainingAfterSelection > 0 ? `Allocate ${selectedAllocationStudents} Students` : "Approve Request"}
               </Button>
             </div>
         </Modal>

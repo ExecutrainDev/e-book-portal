@@ -10,7 +10,7 @@ The login theme accepts either username or email. Password recovery uses a Keycl
 
 The custom `UPDATE_PASSWORD` page retains Keycloak's native `logout-sessions` form control and checks it by default. Keycloak's required-action handler invalidates the user's other sessions when the password update succeeds and that control is submitted.
 
-For a local realm, run the helper after Keycloak is available to apply settings to an existing realm:
+For a local realm, run the helper after Keycloak is available to apply settings to an existing realm. SMTP is applied only when `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS` are all set in `keycloak/.env`; otherwise the helper leaves the realm's current SMTP settings unchanged. `MAIL_ENCRYPTION` accepts `tls`, `ssl`, or `none` (defaults to `tls`):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\keycloak\scripts\configure-st01.ps1 -Apply
@@ -38,7 +38,7 @@ Realm import does not overwrite an existing production realm. Apply the setting 
 
 Save the realm settings. The rule applies across both frontends because they use this same realm. Verify with a dedicated test account, not a real user's account: submit 10 incorrect passwords, confirm another login is blocked, wait 5 minutes, then confirm the account can try again. A successful login resets the failure count. Do not run `configure-st01.ps1` against production as-is: it targets `localhost` and also updates local OIDC clients and SMTP settings.
 
-The browser OIDC clients `mis-student-portal-frontend` and `student-portal-frontend` are public and use PKCE with S256. They share this realm and its users/roles, but each has its own redirect URI and web-origin allowlist. Neither may have a client secret because browser code cannot keep one confidential. After importing an existing realm, run the helper above with `-Apply` to create/configure both clients; realm import only applies on first creation. The helper currently adds localhost origins for local development. Add the Student Portal production redirect URI and origin after its domain is decided. Backend service clients remain confidential and their secrets stay in local environment files or a deployment secret manager.
+The browser OIDC clients `mis-student-portal-frontend` and `student-portal-frontend` are public and use PKCE with S256. They share this realm and its users/roles, but each has its own redirect URI and web-origin allowlist. Neither may have a client secret because browser code cannot keep one confidential. After importing an existing realm, run the helper above with `-Apply`; it creates/configures both browser clients and the confidential `mis-role-reader` service client, including its least-privilege `realm-management.view-users` role. Realm import only applies on first creation. The helper adds localhost origins for local development. Add the Student Portal production redirect URI and origin after its domain is decided. Backend service clients remain confidential and their secrets stay in local environment files or a deployment secret manager.
 
 ## MIS account provisioning
 

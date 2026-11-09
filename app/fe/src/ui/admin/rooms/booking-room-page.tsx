@@ -6,7 +6,7 @@ import { Badge } from "@mis/ui/badge";
 import { Dropdown } from "@mis/ui/dropdown";
 import { EmptyState } from "@mis/ui/empty-state";
 import { Input } from "@mis/ui/input";
-import { DateInput } from "@/components/date-input";
+import { DatePicker } from "@mis/ui/date-picker";
 import { Pagination } from "@mis/ui/pagination";
 import { useApi } from "@/hooks/use-api";
 import { useToast } from "@mis/ui/toast";
@@ -221,13 +221,16 @@ export default function BookingRoomPage() {
                 leftIcon="search"
                 containerClassName="w-full min-w-0"
               />
-              <DateInput
+              <DatePicker
                 label="Date"
+                mode="single"
                 value={bookingDate}
-                onChange={(event) => {
+                onChange={(val) => {
                   setPage(1);
-                  setBookingDate(event.target.value);
+                  setBookingDate(typeof val === "string" ? val : val[0] || "");
                 }}
+                placeholder="Pick a Date"
+                clearable
                 containerClassName="w-full min-w-0"
               />
               <Dropdown

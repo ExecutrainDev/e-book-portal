@@ -29,14 +29,13 @@ function parseInput(body: unknown, editing = false): CourseInput {
     categoryId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).required(),
     durationDays: Joi.number().integer().min(1).max(365).required(),
     level: Joi.string().valid(...LEVELS).required(),
-    status: editing ? Joi.string().valid("ACTIVE", "INACTIVE").required() : Joi.forbidden(),
+    status: editing ? Joi.string().valid("ACTIVE", "INACTIVE").optional() : Joi.forbidden(),
     syllabus: Joi.alternatives().try(
       Joi.object({ kind: Joi.valid("URL").required(), url: Joi.string().uri({ scheme: ["http", "https"] }).max(2048).required() }).unknown(false),
       Joi.object({ kind: Joi.valid("UPLOAD").required(), fileName: Joi.string().max(255).required(), contentBase64: Joi.string().max(14_000_000).pattern(/^[A-Za-z0-9+/]+={0,2}$/).required() }).unknown(false),
     ).allow(null).optional(),
   }).unknown(false), body);
   if (typeof raw.courseCode !== "string" || !raw.courseCode.trim() || raw.courseCode.trim().length > 50 || typeof raw.name !== "string" || !raw.name.trim() || raw.name.trim().length > 150 || typeof raw.categoryId !== "string" || !/^[0-9a-f-]{36}$/i.test(raw.categoryId) || !Number.isSafeInteger(raw.durationDays) || Number(raw.durationDays) < 1 || Number(raw.durationDays) > 365 || !LEVELS.includes(raw.level as typeof LEVELS[number])) throw new AppError(400, "Enter a course code, name, category, duration, and course level");
-  if (editing && raw.status !== "ACTIVE" && raw.status !== "INACTIVE") throw new AppError(400, "Course status must be Active or Inactive");
   let syllabus: SyllabusInput | undefined;
   if (raw.syllabus !== undefined && raw.syllabus !== null) {
     if (!raw.syllabus || typeof raw.syllabus !== "object") throw new AppError(400, "Invalid syllabus upload");
@@ -187,7 +186,7 @@ coursesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("CO
   if (search !== undefined && (typeof search !== "string" || search.length > 150)) return res.status(400).json({ message: "Invalid search" });
   if (categoryId !== undefined && categoryId !== "ALL" && (typeof categoryId !== "string" || !/^[0-9a-f-]{36}$/i.test(categoryId))) return res.status(400).json({ message: "Invalid category filter" });
   if (level !== undefined && level !== "ALL" && !LEVELS.includes(level as typeof LEVELS[number])) return res.status(400).json({ message: "Invalid level filter" });
-  if (status !== undefined && status !== "ALL" && status !== "ACTIVE" && status !== "INACTIVE") return res.status(400).json({ message: "Invalid status filter" });
+  if (status !== undefined && status !== "ALL" && status !== "ACTIVE" && status !== "INACTIVE" && status !== "UNASSIGNED") return res.status(400).json({ message: "Invalid status filter" });
   const pattern = search ? escapeLike(search as string) : undefined;
   const where = {
     ...(pattern ? { [Op.or]: [
@@ -199,20 +198,20 @@ coursesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("CO
     ...(level && level !== "ALL" ? { level: level as string } : {}),
     ...(status && status !== "ALL" ? { status: status as string } : {}),
   };
-  const include = [{ model: CourseCategory, as: "category", attributes: ["name"], required: true }];
+  const include = [{ model: CourseCategory, as: "category", attributes: ["name"], required: false }];
   const [total, records] = await Promise.all([
     Course.count({ where, include }),
     Course.findAll({
       where,
       include,
-      order: [["course_code", "ASC"]],
+      order: [["status", "DESC"], ["course_code", "ASC"], ["name", "ASC"]],
       limit: pageSize,
       offset: (page - 1) * pageSize,
     }),
   ]);
   const rows: Array<Record<string, unknown> & { id: string }> = records.map((record) => {
-    const row = record.get({ plain: true }) as Record<string, any> & { id: string; category: { name: string } };
-    return { ...row, category_name: row.category.name };
+    const row = record.get({ plain: true }) as Record<string, any> & { id: string; category: { name: string } | null };
+    return { ...row, category_name: row.category?.name ?? null };
   });
   const items = withLatestSyllabus(rows, await syllabusRows(rows.map(row => String(row.id))));
   return res.json({ items, page, pageSize, total });
@@ -256,14 +255,14 @@ coursesRouter.delete("/:id/practice-files/:fileId", authorizeActiveRole(ROLES.AD
 }));
 
 coursesRouter.get("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
-  const course = await Course.findByPk(req.params.id, { include: [{ model: CourseCategory, as: "category", attributes: ["name"], required: true }] });
+  const course = await Course.findByPk(req.params.id, { include: [{ model: CourseCategory, as: "category", attributes: ["name"], required: false }] });
   if (!course) return res.status(404).json({ message: "Course not found" });
-  const courseRow = course.get({ plain: true }) as Record<string, any> & { category: { name: string } };
+  const courseRow = course.get({ plain: true }) as Record<string, any> & { category: { name: string } | null };
   const { category, ...courseFields } = courseRow;
-  const row: Record<string, any> = { ...courseFields, category_name: category.name };
+  const row: Record<string, any> = { ...courseFields, category_name: category?.name ?? null };
   const versions = await Syllabus.findAll({ where: { course_id: req.params.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
   const syllabuses = versions.map(row => ({ id: row.id, url: row.file_url, download_url: syllabusDownloadUrl(row.cloudinary_public_id), created_at: row.created_at, version: versionLabel(row.created_at) }));
-  return res.json({ item: { ...row, duration_days: Math.max(1, Math.ceil(Number(row.duration_minutes) / 480)), syllabuses, practice_files: await practiceFilesForCourse(req.params.id) } });
+  return res.json({ item: { ...row, duration_days: row.duration_minutes == null ? null : Math.max(1, Math.ceil(Number(row.duration_minutes) / 480)), syllabuses, practice_files: await practiceFilesForCourse(req.params.id) } });
 }));
 
 coursesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
@@ -288,10 +287,13 @@ coursesRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability(
   try {
     const course = await Course.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!course) { await transaction.rollback(); return res.status(404).json({ message: "Course not found" }); }
+    if (course.status === "UNASSIGNED" && input.status && input.status !== "ACTIVE") throw new AppError(400, "Completing an Unassigned Course activates it automatically");
+    if (course.status !== "UNASSIGNED" && !input.status) throw new AppError(400, "Course status must be Active or Inactive");
+    const nextStatus = course.status === "UNASSIGNED" ? "ACTIVE" : input.status!;
     const codeInUse = await Course.findOne({ where: { course_code: input.courseCode }, transaction });
     if (codeInUse && codeInUse.id !== course.id) { await transaction.rollback(); return res.status(409).json({ message: "Course code is already in use" }); }
     const before: Record<string, unknown> = { course_code: course.course_code, name: course.name, category_id: course.category_id, duration_minutes: course.duration_minutes, level: course.level, status: course.status };
-    await course.update({ course_code: input.courseCode, name: input.name, category_id: input.categoryId, duration_minutes: input.durationDays * 480, level: input.level, status: input.status }, { transaction });
+    await course.update({ course_code: input.courseCode, name: input.name, category_id: input.categoryId, duration_minutes: input.durationDays * 480, level: input.level, status: nextStatus }, { transaction });
     const syllabus = input.syllabus ? await persistSyllabus(course.id, input.syllabus, transaction) : null;
     const after: Record<string, unknown> = { course_code: course.course_code, name: course.name, category_id: course.category_id, duration_minutes: course.duration_minutes, level: course.level, status: course.status };
     if (syllabus) {
