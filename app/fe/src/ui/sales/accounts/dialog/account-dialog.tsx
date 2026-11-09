@@ -143,7 +143,7 @@ export function AccountDialog({ value, industries, busy, error, onClose, onSubmi
           <Button
             type="submit"
             disabled={busy || !name.trim() || !industryId}
-            leftIcon={value ? "pencil-line" : "plus"}
+            rightIcon={value ? "floppy-disk" : "plus"}
           >
             {busy ? "Saving..." : value ? "Save Changes" : "Add Account"}
           </Button>

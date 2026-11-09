@@ -338,7 +338,7 @@ export function ManageTestModal({ open, onClose }: ManageTestModalProps) {
         </Button>
         <Button
           variant="primary"
-          leftIcon="save"
+          rightIcon="floppy-disk"
           onClick={handleSave}
           className="text-base font-medium rounded-full px-4 py-2.5 font-sans"
         >

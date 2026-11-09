@@ -524,7 +524,7 @@ export default function RequestFormPage({
           amountStudent: Number(c.amount_student) || 1,
           amountObserver:
             (c as Record<string, unknown>).amount_observer !== undefined &&
-            (c as Record<string, unknown>).amount_observer !== null
+              (c as Record<string, unknown>).amount_observer !== null
               ? Number((c as Record<string, unknown>).amount_observer)
               : loadedAmountObserver,
           deliveryType: String(c.delivery_type),
@@ -1769,18 +1769,18 @@ export default function RequestFormPage({
               />
             </header>
 
-              {selected.item.training_id && (
-                <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                  Training ID:{" "}
-                  <span className="font-medium text-gray-900">{selected.item.training_id}</span>
-                </div>
-              )}
+            {selected.item.training_id && (
+              <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                Training ID:{" "}
+                <span className="font-medium text-gray-900">{selected.item.training_id}</span>
+              </div>
+            )}
 
-              {selected.item.review_note && (
-        <p className="rounded-xl border border-red-500 bg-red-50 p-3 text-sm text-red-600">
-          Revision note: {selected.item.review_note}
-        </p>
-      )}
+            {selected.item.review_note && (
+              <p className="rounded-xl border border-red-500 bg-red-50 p-3 text-sm text-red-600">
+                Revision note: {selected.item.review_note}
+              </p>
+            )}
 
             {/* 2 Columns: Quotation / Account Details on the LEFT, Form Details on the RIGHT */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
@@ -1791,30 +1791,30 @@ export default function RequestFormPage({
                   <h3 className="font-medium text-slate-900">
                     {selected.item.quotation_id ? "Quotation Details" : "Account Details"}
                   </h3>
-                      </div>
+                </div>
 
-                      <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                        <div className="flex items-center gap-3">
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
-                            <LordIcon src={selected.item.quotation_id ? "receipt" : "building"} size={20} colors="primary:#ffffff,secondary:#ffffff" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate font-medium text-gray-700 text-base">
-                              {selected.item.quotation_code || selected.item.account_name}
-                            </p>
-                            <p className="truncate text-sm font-medium text-zinc-950/60">
-                              {selected.item.quotation_id ? selected.item.account_name : (selected.item.industry_name ?? "-")}
-                            </p>
-                          </div>
-                          {selected.item.quotation_id && (
-                            <Badge variant="success" showDot>Approved</Badge>
-                          )}
-                        </div>
+                <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
+                      <LordIcon src={selected.item.quotation_id ? "receipt" : "building"} size={20} colors="primary:#ffffff,secondary:#ffffff" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-gray-700 text-base">
+                        {selected.item.quotation_code || selected.item.account_name}
+                      </p>
+                      <p className="truncate text-sm font-medium text-zinc-950/60">
+                        {selected.item.quotation_id ? selected.item.account_name : (selected.item.industry_name ?? "-")}
+                      </p>
+                    </div>
+                    {selected.item.quotation_id && (
+                      <Badge variant="success" showDot>Approved</Badge>
+                    )}
+                  </div>
 
-                        <div className="border-t border-zinc-950/20" />
+                  <div className="border-t border-zinc-950/20" />
 
-                        <div className="space-y-3 text-sm">
-                          {selected.item.account_address && (
+                  <div className="space-y-3 text-sm">
+                    {selected.item.account_address && (
                       <div className="flex justify-between items-start gap-4">
                         <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
                           <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
@@ -1824,7 +1824,7 @@ export default function RequestFormPage({
                       </div>
                     )}
 
-                            {selected.item.account_fax_number && (
+                    {selected.item.account_fax_number && (
                       <div className="flex justify-between items-center gap-4">
                         <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
                           <LordIcon src="telephone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
@@ -1834,23 +1834,23 @@ export default function RequestFormPage({
                       </div>
                     )}
 
-                          <div className="flex justify-between items-center gap-4">
-                            <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                              <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                              <span>PIC</span>
-                            </div>
-                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{selected.item.pic_name || "-"}</span>
-                            </div>
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>PIC</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">{selected.item.pic_name || "-"}</span>
+                    </div>
 
-                            <div className="flex justify-between items-center gap-4">
-                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                                <span>PIC Email</span>
-                              </div>
-                                  <span className="flex-1 text-right font-medium text-gray-700 truncate">{selected.item.pic_email ?? "-"}</span>
-                              </div>
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>PIC Email</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">{selected.item.pic_email ?? "-"}</span>
+                    </div>
 
-                              {selected.item.pic_phone_number && (
+                    {selected.item.pic_phone_number && (
                       <div className="flex justify-between items-center gap-4">
                         <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
                           <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
@@ -1897,257 +1897,250 @@ export default function RequestFormPage({
                     })()}
 
 
-                              <div className="flex justify-between items-center gap-4">
-                                <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                  <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                                  <span>Course</span>
-                                </div>
-                                <span className="flex-1 text-right font-medium text-gray-700 truncate">
-                                  {selected.courses.map((c) => String(c.course_name)).join(", ") || "-"}
-                                </span>
-                              </div>
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>Course</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">
+                        {selected.courses.map((c) => String(c.course_name)).join(", ") || "-"}
+                      </span>
+                    </div>
 
-                                    <div className="flex justify-between items-center gap-4">
-                                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                        <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                                        <span>Course Type</span>
-                                      </div>
-                                      <span className="flex-1 text-right font-medium text-gray-700 truncate">
-                                        {selected.item.quotation_class_type
-                                          ? deliveryTypeLabel(selected.item.quotation_class_type)
-                                          : selected.courses.map((c) => deliveryTypeLabel(String(c.delivery_type))).join(", ") || "-"}
-                                      </span>
-                                    </div>
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>Course Type</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">
+                        {selected.item.quotation_class_type
+                          ? deliveryTypeLabel(selected.item.quotation_class_type)
+                          : selected.courses.map((c) => deliveryTypeLabel(String(c.delivery_type))).join(", ") || "-"}
+                      </span>
+                    </div>
 
-                                      <div className="flex justify-between items-center gap-4">
-                                        <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                          <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                                          <span>Amount Student</span>
-                                        </div>
-                                        <span className="flex-1 text-right font-medium text-gray-700">
-                                          {selected.courses.reduce((sum, c) => sum + Number(c.amount_student ?? 0), 0) || "-"}
-                                        </span>
-                                      </div>
-                                      {(() => {
-                                        const observerMatch = selected.courses
-                                          .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
-                                          .find((l) => /^Amount Observer:\s*(\d+)$/i.test(l.trim()));
-                                        const observerCount = (selected.courses[0] as Record<string, unknown>)?.amount_observer ??
-                                          (observerMatch ? observerMatch.replace(/^Amount Observer:\s*/i, "").trim() : null);
-                                        if (!observerCount) return null;
-                                        return (
-                                          <div className="flex justify-between items-center gap-4">
-                                            <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                              <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                                              <span>Amount Observer</span>
-                                            </div>
-                                            <span className="flex-1 text-right font-medium text-gray-700">
-                                              {String(observerCount)}
-                                            </span>
-                                          </div>
-                                        );
-                                      })()}
-                                    </div>
-                                  </div>
-                                </section>
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>Amount Student</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700">
+                        {selected.courses.reduce((sum, c) => sum + Number(c.amount_student ?? 0), 0) || "-"}
+                      </span>
+                    </div>
+                    {(() => {
+                      const observerMatch = selected.courses
+                        .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
+                        .find((l) => /^Amount Observer:\s*(\d+)$/i.test(l.trim()));
+                      const observerCount = (selected.courses[0] as Record<string, unknown>)?.amount_observer ??
+                        (observerMatch ? observerMatch.replace(/^Amount Observer:\s*/i, "").trim() : null);
+                      if (!observerCount) return null;
+                      return (
+                        <div className="flex justify-between items-center gap-4">
+                          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                            <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                            <span>Amount Observer</span>
+                          </div>
+                          <span className="flex-1 text-right font-medium text-gray-700">
+                            {String(observerCount)}
+                          </span>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+              </section>
 
-                                      {/* RIGHT COLUMN: Form Details */}
-                                      <section className="space-y-4 rounded-3xl border border-gray-200 p-4">
-                                        <div className="flex items-center gap-2">
-                                          <LordIcon src="file-text" size={19} colors="primary:#4b5563,secondary:#9ca3af" />
-                                          <h3 className="font-medium text-slate-900">{formName}</h3>
-                                        </div>
+              {/* RIGHT COLUMN: Form Details */}
+              <section className="space-y-4 rounded-3xl border border-gray-200 p-4">
+                <div className="flex items-center gap-2">
+                  <LordIcon src="file-text" size={19} colors="primary:#4b5563,secondary:#9ca3af" />
+                  <h3 className="font-medium text-slate-900">{formName}</h3>
+                </div>
 
-                                          {/* Attachments */}
-                                          <div className="space-y-2">
-                                            {selected.attachments.length ? (
-                                              selected.attachments.map((a) => (
-                                                <div
-                                                  key={a.id}
-                                                  className="flex items-center justify-between gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
-                                                >
-                                                  <div className="flex min-w-0 items-center gap-3">
-                                                    <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                                                    <div className="min-w-0">
-                                                      <span className="block truncate font-medium text-gray-600 text-base">{a.file_name}</span>
-                                                      <small className="block font-medium text-rose-600 text-sm">
-                                                        {(a.file_size / 1024 / 1024).toFixed(1)} MB
-                                                      </small>
-                                                    </div>
-                                                  </div>
-                                                  <a
-                                                    href={a.download_url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm hover:opacity-95 transition-opacity"
-                                                  >
-                                                    <LordIcon src="arrow-right" size={18} colors="primary:#ffffff,secondary:#ffffff" />
-                                                  </a>
-                                                </div>
-                                              ))
-                                            ) : (
-                                              <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-xs text-zinc-500">
-                                                No attachment uploaded
-                                              </p>
-                                            )}
-                                          </div>
+                {/* Attachments */}
+                <div className="space-y-2">
+                  {selected.attachments.length ? (
+                    selected.attachments.map((a) => (
+                      <div
+                        key={a.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <div className="min-w-0">
+                            <span className="block truncate font-medium text-gray-600 text-base">{a.file_name}</span>
+                            <small className="block font-medium text-rose-600 text-sm">
+                              {(a.file_size / 1024 / 1024).toFixed(1)} MB
+                            </small>
+                          </div>
+                        </div>
+                        <a
+                          href={a.download_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm hover:opacity-95 transition-opacity"
+                        >
+                          <LordIcon src="arrow-right" size={18} colors="primary:#ffffff,secondary:#ffffff" />
+                        </a>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-xs text-zinc-500">
+                      No attachment uploaded
+                    </p>
+                  )}
+                </div>
 
-                                          {/* Course Details Card */}
-                                          {selected.courses.map((course) => (
-                                            <div
-                                              key={`course-${String(course.id)}`}
-                                              className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
-                                            >
-                                              <div className="flex items-center justify-between gap-3">
-                                                <div className="min-w-0">
-                                                  <p className="truncate font-medium text-gray-600 text-base">{String(course.course_name)}</p>
-                                                  <p className="text-sm font-medium text-rose-600">{String(course.language)}</p>
-                                                </div>
-                                                <span className="shrink-0 text-right text-xs font-medium text-zinc-950/60">
-                                                  {formatSessionDates(
-                                                    (course.sessions as Array<Record<string, string>>).map((session) =>
-                                                      String(session.date).slice(0, 10)
-                                                    )
-                                                  )}
-                                                </span>
-                                              </div>
-                                            </div>
-                                          ))}
-
-                                        {/* Class Type */}
-                                        {selected.courses.map((course) => (
-                                          <div key={`class-type-${String(course.id)}`} className="space-y-2">
-                                            <h4 className="text-base font-medium text-rose-600">Class Type</h4>
-                                            <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                                              {mode === "REGISTRATION"
-                                                ? [
-                                                    choice("Public", String(course.delivery_type) === "PUBLIC"),
-                                                    choice("Online Public", String(course.delivery_type) === "ONLINE_PUBLIC"),
-                                                  ]
-                                                : ["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                                                    choice(
-                                                      value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
-                                                      String(course.service_type ?? "").toUpperCase() === value
-                                                    )
-                                                  )}
-                                            </div>
-                                          </div>
-                                        ))}
-
-                                                {/* Room Rental */}
-                                                {selected.courses.map((course) => (
-                                                  <div key={`room-${String(course.id)}`} className="space-y-2">
-                                                    <h4 className="text-base font-medium text-rose-600">Room Rental</h4>
-                                                    <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                                                      {course.room_rental === null ? (
-                                                        <p className="text-sm text-zinc-500">Not specified</p>
-                                                      ) : course.room_rental ? (
-                                                        <>
-                                                          <div className="flex flex-wrap gap-x-5 gap-y-2">
-                                                            {choice("With PC", course.room_pc === "WITH")}
-                                                            {choice("Without PC", course.room_pc === "WITHOUT")}
-                                                            {choice("With Internet Connection", ((course.room_services as string[] | undefined) ?? []).includes("INTERNET"))}
-                                                          </div>
-                                                          <div className="flex flex-wrap gap-x-5 gap-y-2">
-                                                            {choice("With LAN", ((course.room_services as string[] | undefined) ?? []).includes("LAN"))}
-                                                            {choice("Snacks", ((course.room_services as string[] | undefined) ?? []).includes("SNACKS"))}
-                                                            {choice("Lunch", ((course.room_services as string[] | undefined) ?? []).includes("LUNCH"))}
-                                                          </div>
-                                                        </>
-                                                      ) : (
-                                                        <p className="text-sm text-zinc-500">No room rental</p>
-                                                      )}
-                                                    </div>
-                                                  </div>
+                {/* Course Details Card */}
+                {selected.courses.map((course) => (
+                  <div
+                    key={`course-${String(course.id)}`}
+                    className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-gray-600 text-base">{String(course.course_name)}</p>
+                        <p className="text-sm font-medium text-rose-600">{String(course.language)}</p>
+                      </div>
+                      <span className="shrink-0 text-right text-xs font-medium text-zinc-950/60">
+                        {formatSessionDates(
+                          (course.sessions as Array<Record<string, string>>).map((session) =>
+                            String(session.date).slice(0, 10)
+                          )
+                        )}
+                      </span>
+                    </div>
+                  </div>
                 ))}
 
-                                        {/* Special Instructions */}
-                                        <div className="space-y-2">
-                                          <h4 className="text-base font-medium text-rose-600">Special Instructions</h4>
-                                          <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                                            {(() => {
-                                              const allInstructions = [
-                                                ...new Set(
-                                                  selected.courses
-                                                    .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
-                                                    .map((l) => l.trim())
-                                                    .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^(?:Field )?PIC (Name|Number):/i.test(l))
-                                                ),
-                                              ];
-                                              if (allInstructions.length === 0) {
-                                                return <p className="text-xs text-zinc-500 font-sans">No special instructions added.</p>;
-                                              }
-                                              return (
-                                                <ul className="space-y-1.5">
-                                                  {allInstructions.map((instruction, idx) => (
-                                                    <li key={idx} className="flex items-start gap-2 text-sm text-zinc-700">
-                                                      <span className="text-rose-600 font-bold select-none">•</span>
-                                                      <span>{instruction}</span>
-                                                    </li>
-                                                  ))}
-                                                </ul>
-                                              );
-                                            })()}
-                                          </div>
-                                        </div>
-                                      </section>
-                                    </div>
+                {/* Class Type */}
+                {selected.courses.map((course) => (
+                  <div key={`class-type-${String(course.id)}`} className="space-y-2">
+                    <h4 className="text-base font-medium text-rose-600">Class Type</h4>
+                    <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                      {mode === "REGISTRATION"
+                        ? [
+                          choice("Public", String(course.delivery_type) === "PUBLIC"),
+                          choice("Online Public", String(course.delivery_type) === "ONLINE_PUBLIC"),
+                        ]
+                        : ["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
+                          choice(
+                            value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
+                            String(course.service_type ?? "").toUpperCase() === value
+                          )
+                        )}
+                    </div>
+                  </div>
+                ))}
+
+                  {/* Room Rental (RF Only) */ }
+                                                {
+                    selected.item.form_type !== "REGISTRATION" && selected.courses.map((course) => (
+                      <div key={`room-${String(course.id)}`} className="space-y-2">
+                        <h4 className="text-base font-medium text-rose-600">Room Rental</h4>
+                        <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                          {course.room_rental === null ? (
+                            <p className="text-sm text-zinc-500">Not specified</p>
+                          ) : course.room_rental ? (
+                                                        <div className="flex flex-wrap gap-x-5 gap-y-2">
+                                                          {choice("With PC", course.room_pc === "WITH")}
+                                                          {choice("Without PC", course.room_pc === "WITHOUT")}
+                                                        </div>
+                          ) : (
+                            <p className="text-sm text-zinc-500">No room rental</p>
+                          )}
+                        </div>
+                      </div>
+                ))}
+
+                {/* Special Instructions */}
+                <div className="space-y-2">
+                  <h4 className="text-base font-medium text-rose-600">Special Instructions</h4>
+                  <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                    {(() => {
+                      const allInstructions = [
+                        ...new Set(
+                          selected.courses
+                            .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
+                            .map((l) => l.trim())
+                            .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^(?:Field )?PIC (Name|Number):/i.test(l))
+                        ),
+                      ];
+                      if (allInstructions.length === 0) {
+                        return <p className="text-xs text-zinc-500 font-sans">No special instructions added.</p>;
+                      }
+                      return (
+                        <ul className="space-y-1.5">
+                          {allInstructions.map((instruction, idx) => (
+                            <li key={idx} className="flex items-start gap-2 text-sm text-zinc-700">
+                              <span className="text-rose-600 font-bold select-none">•</span>
+                              <span>{instruction}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      );
+                    })()}
+                  </div>
+                </div>
+              </section>
+            </div>
           </div>
 
-                                      <div className="mt-6 flex items-center justify-end gap-3 border-t border-zinc-950/10 pt-5">
-                                        {selected.item.status === "DRAFT" ? (
-                                          <>
-                                            <Button
-                                              variant="destructive"
-                                              rightIcon="trash"
-                                              className="bg-red-500/10 text-red-500 hover:bg-red-500/20"
-                                              disabled={busy}
-                                              onClick={() => setDeletingDraft(selected)}
-                                            >
-                                              Delete Draft
-                                            </Button>
-                                            <Button variant="ghost" onClick={handleCloseDetails}>
-                                              Close
-                                            </Button>
-                                    </>
-                                  ) : selected.item.status === "WAITING" ? (
-                                  <>
-                                    <Button
-                                      variant="ghost"
-                                      rightIcon="pencil-line"
-                                      className="border border-rose-600 text-rose-600 hover:bg-rose-50"
-                                      disabled={busy}
-                                      onClick={() => setWithdrawConfirmationOpen(true)}
-                                    >
-                                      Withdraw to Draft
-                                    </Button>
-                                    <Button variant="ghost" onClick={handleCloseDetails}>
-                                      Close
-                                    </Button>
-                                  </>
-                                  ) : (
-                                  <Button variant="ghost" onClick={handleCloseDetails}>
-                                    Close
-                                  </Button>
+          <div className="mt-6 flex items-center justify-end gap-3 border-t border-zinc-950/10 pt-5">
+            {selected.item.status === "DRAFT" ? (
+              <>
+                <Button
+                  variant="destructive"
+                  rightIcon="trash"
+                  className="bg-red-500/10 text-red-500 hover:bg-red-500/20"
+                  disabled={busy}
+                  onClick={() => setDeletingDraft(selected)}
+                >
+                  Delete Draft
+                </Button>
+                <Button variant="ghost" onClick={handleCloseDetails}>
+                  Close
+                </Button>
+              </>
+            ) : selected.item.status === "WAITING" ? (
+              <>
+                <Button
+                  variant="ghost"
+                  rightIcon="pencil-line"
+                  className="border border-rose-600 text-rose-600 hover:bg-rose-50"
+                  disabled={busy}
+                  onClick={() => setWithdrawConfirmationOpen(true)}
+                >
+                  Withdraw to Draft
+                </Button>
+                <Button variant="ghost" onClick={handleCloseDetails}>
+                  Close
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" onClick={handleCloseDetails}>
+                Close
+              </Button>
             )}
-                                </div>
-                              </Modal>
-        )}
+          </div>
+        </Modal>
+      )}
 
-                              <WithdrawConfirmation
-                                open={withdrawConfirmationOpen}
-                                onClose={() => setWithdrawConfirmationOpen(false)}
-                                onConfirm={() => void withdrawSelected()}
-                                loading={busy}
-                              />
-                              <DeleteConfirmationModal
-                                open={Boolean(deletingDraft)}
-                                itemName={deletingDraft?.item.quotation_code || deletingDraft?.item.request_form_number || ""}
-                                description={`This ${formName} draft will be permanently deleted.`}
-                                onClose={() => setDeletingDraft(null)}
-                                onConfirm={() => void deleteDraft()}
-                                loading={busy}
-                              />
-                            </AppShell>
-                            );
+      <WithdrawConfirmation
+        open={withdrawConfirmationOpen}
+        onClose={() => setWithdrawConfirmationOpen(false)}
+        onConfirm={() => void withdrawSelected()}
+        loading={busy}
+      />
+      <DeleteConfirmationModal
+        open={Boolean(deletingDraft)}
+        itemName={deletingDraft?.item.quotation_code || deletingDraft?.item.request_form_number || ""}
+        description={`This ${formName} draft will be permanently deleted.`}
+        onClose={() => setDeletingDraft(null)}
+        onConfirm={() => void deleteDraft()}
+        loading={busy}
+      />
+    </AppShell>
+  );
 }

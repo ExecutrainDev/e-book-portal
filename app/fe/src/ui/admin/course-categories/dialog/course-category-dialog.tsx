@@ -73,7 +73,7 @@ export function CourseCategoryDialog({
           </Button>
           <Button
             type="submit"
-            rightIcon="plus"
+            rightIcon={value.id ? "floppy-disk" : "plus"}
             disabled={busy || !name.trim()}
           >
             {busy ? "Saving…" : value.id ? "Save Changes" : "Add Category"}

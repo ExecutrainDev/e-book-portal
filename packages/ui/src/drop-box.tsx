@@ -6,13 +6,15 @@ import { useRef, useState } from "react";
 import { IconButton } from "./icon-button";
 import { LordIcon } from "./lord-icon";
 
-type DropBoxProps = {
+export type DropBoxProps = {
   label?: string | null;
   description?: string;
   file?: File | null;
   onFileChange?: (file: File | null) => void;
   multiple?: boolean;
+  files?: File[];
   onFilesChange?: (files: File[]) => void;
+  onRemoveFile?: (index: number) => void;
   showFilePreview?: boolean;
   dropMessage?: ReactNode;
   icon?: ReactNode;
@@ -20,13 +22,22 @@ type DropBoxProps = {
   accept?: string;
 };
 
+export function formatDropBoxFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function DropBox({
   label = "Label",
   description = "Description",
   file,
   onFileChange,
   multiple = false,
+  files,
   onFilesChange,
+  onRemoveFile,
   showFilePreview = true,
   dropMessage,
   icon,
@@ -36,12 +47,13 @@ export function DropBox({
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
-  const downloadFile = () => {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
+  const downloadFile = (targetFile?: File | null) => {
+    const f = targetFile ?? file;
+    if (!f) return;
+    const url = URL.createObjectURL(f);
     const link = document.createElement("a");
     link.href = url;
-    link.download = file.name;
+    link.download = f.name;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   };
@@ -53,8 +65,8 @@ export function DropBox({
   }`;
 
   return (
-    <div className="flex flex-col gap-1">
-      {label && <span className="text-sm text-gray-600 font-sans">{label}</span>}
+    <div className="flex flex-col gap-1 font-sans">
+      {label && <span className="text-sm text-gray-600 font-sans font-medium">{label}</span>}
       <input
         ref={inputRef}
         type="file"
@@ -107,29 +119,34 @@ export function DropBox({
           </span>
           {dropMessage ?? (
             <span className="text-sm text-gray-600 font-sans">
-              Tarik / Lepaskan file disini atau{" "}
-              <span className="text-rose-600 font-medium">Pilih file Dari Komputer</span>
+              Drag / Drop files here or{" "}
+              <span className="text-rose-600 font-medium">Choose files from Computer</span>
             </span>
           )}
         </button>
       ) : (
-        <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-          <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" />
+        /* Uploaded State for Single File */
+        <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 font-sans">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+            <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" />
+          </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-base font-medium text-gray-600">{file.name}</p>
-            <p className="text-sm font-medium text-rose-600">
-              {(file.size / 1024 / 1024).toFixed(1)}Mb
+            <p className="truncate text-sm font-medium text-gray-700 font-sans">{file.name}</p>
+            <p className="text-xs font-medium text-rose-600 font-sans">
+              {formatDropBoxFileSize(file.size)}
             </p>
           </div>
           <IconButton
             label="Download file"
-            variant="primary"
+            variant="default"
+            size="sm"
             icon="download"
-            onClick={downloadFile}
+            onClick={() => downloadFile(file)}
           />
           <IconButton
             label="Remove file"
             variant="danger"
+            size="sm"
             icon="trash"
             onClick={() => {
               onFileChange?.(null);
@@ -138,7 +155,37 @@ export function DropBox({
           />
         </div>
       )}
-      {description && <span className="text-sm text-zinc-950/60 font-sans">{description}</span>}
+
+      {/* Uploaded State for Multiple Files List */}
+      {multiple && showFilePreview && files && files.length > 0 && (
+        <ul className="mt-2 space-y-2 font-sans">
+          {files.map((item, index) => (
+            <li
+              key={`${item.name}-${index}`}
+              className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 font-sans"
+            >
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-gray-700 font-sans">{item.name}</p>
+                <p className="text-xs font-medium text-rose-600 font-sans">
+                  {formatDropBoxFileSize(item.size)}
+                </p>
+              </div>
+              <IconButton
+                label={`Remove ${item.name}`}
+                variant="danger"
+                size="sm"
+                icon="trash"
+                onClick={() => onRemoveFile?.(index)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {description && <span className="text-xs text-zinc-950/60 font-sans">{description}</span>}
     </div>
   );
 }

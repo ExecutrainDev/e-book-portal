@@ -98,7 +98,7 @@ export function AliasDialog({
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy || !courseName.trim() || !aliasName.trim()}>
+          <Button type="submit" rightIcon={value ? "floppy-disk" : "plus"} disabled={busy || !courseName.trim() || !aliasName.trim()}>
             {busy ? "Saving..." : value ? "Save Changes" : "Add Alias"}
           </Button>
         </footer>

@@ -153,7 +153,7 @@ export function PicDialog({ value, accounts, busy, error, onClose, onSubmit }: {
 
         <footer className="flex justify-end gap-3">
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button type="submit" disabled={busy || !name.trim() || (!value && (!email.trim() || !accountId))} leftIcon={value ? "pencil-line" : "plus"}>
+          <Button type="submit" disabled={busy || !name.trim() || (!value && (!email.trim() || !accountId))} rightIcon={value ? "floppy-disk" : "plus"}>
             {busy ? "Saving…" : value ? "Save Changes" : "Add PIC"}
           </Button>
         </footer>

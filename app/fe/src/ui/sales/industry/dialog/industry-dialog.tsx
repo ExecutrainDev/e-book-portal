@@ -65,7 +65,7 @@ export function IndustryDialog({
         />
         <footer className="flex justify-end gap-3">
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button type="submit" disabled={busy || !name.trim()} leftIcon={value?.id ? "pencil-line" : "plus"}>{busy ? "Saving…" : value?.id ? "Save Changes" : "Add Industry"}</Button>
+          <Button type="submit" disabled={busy || !name.trim()} rightIcon={value?.id ? "floppy-disk" : "plus"}>{busy ? "Saving…" : value?.id ? "Save Changes" : "Add Industry"}</Button>
         </footer>
       </form>
     </div>

@@ -6,6 +6,7 @@ import * as XLSX from "xlsx";
 import { Button } from "@mis/ui/button";
 import { DropBox } from "@mis/ui/drop-box";
 import { IconButton } from "@mis/ui/icon-button";
+import { InfoBox } from "@mis/ui/info-box";
 import { Modal } from "@mis/ui/modal";
 import { Pagination } from "@mis/ui/pagination";
 import { useToast } from "@mis/ui/toast";
@@ -125,11 +126,12 @@ export function StudentBulkImportDialog({ api, onClose, onComplete }: { api: Api
       <IconButton label="Close" icon={<X size={18}/>} disabled={busy} onClick={onClose}/>
     </header>
 
-    {!isResult && <div className="mb-6 rounded-3xl border border-blue-500 bg-blue-500/10 p-3 text-sm">
-      <div className="flex items-center gap-1 font-medium text-blue-600"><Info size={18}/>Upload With Portal Account</div>
-      <p className="mt-2 text-slate-600">An activation email is sent only after you confirm the import. The preview does not create accounts or send email.</p>
-      <p className="mt-2 text-blue-600 underline">Student portal activation email template</p>
-    </div>}
+    {!isResult && (
+      <InfoBox title="Upload With Portal Account" className="mb-6">
+        <p>An activation email is sent only after you confirm the import. The preview does not create accounts or send email.</p>
+        <p className="mt-2 text-blue-600 underline cursor-pointer">Student portal activation email template</p>
+      </InfoBox>
+    )}
 
     {!isPreview && !isResult && <section className="mb-6">
       <div className="mb-1 text-sm text-gray-600">Excel Student Batch (.xlsx)</div>

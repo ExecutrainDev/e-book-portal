@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@mis/ui/button";
 import { DatePicker } from "@mis/ui/date-picker";
 import { IconButton } from "@mis/ui/icon-button";
+import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { Textarea } from "@mis/ui/textarea";
@@ -86,17 +87,11 @@ export function MarkNotAvailableModal({
           />
         </div>
 
-        {/* Info Notice Box with stripped 10px dashed border and info-circle LordIcon */}
-        <div className="flex flex-col gap-2 rounded-2xl border-2 border-dashed border-blue-500 bg-blue-500/20 px-3 py-2.5 [border-dasharray:10px_5px]">
-          <div className="flex items-center gap-1.5 text-sm font-medium text-blue-500 font-sans">
-            <LordIcon src="info-circle" size={18} colors="primary:#3b82f6,secondary:#3b82f6" />
-            <span>Not Available Date</span>
-          </div>
-          <p className="text-xs text-slate-900/60 font-sans leading-relaxed">
-            By taking this action, the admin will not be able to assign you on the selected date and
-            can review the reason for your unavailability.
-          </p>
-        </div>
+        {/* Info Notice Box using InfoBox component */}
+        <InfoBox title="Not Available Date">
+          By taking this action, the admin will not be able to assign you on the selected date and
+          can review the reason for your unavailability.
+        </InfoBox>
 
         {error && (
           <p role="alert" className="text-xs text-red-600 bg-red-50 p-2.5 rounded-xl border border-red-200">

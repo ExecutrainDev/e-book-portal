@@ -178,7 +178,7 @@ export function TrainingRoomDialog({
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button type="submit" rightIcon="plus" disabled={busy || !ready}>
+          <Button type="submit" rightIcon={value.id ? "floppy-disk" : "plus"} disabled={busy || !ready}>
             {busy ? "Saving…" : value.id ? "Save Changes" : "Add Training Room"}
           </Button>
         </footer>

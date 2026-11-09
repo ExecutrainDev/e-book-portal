@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
+import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { useToast } from "@mis/ui/toast";
@@ -271,15 +272,9 @@ export function AssessStudentModal({ open, onClose }: AssessStudentModalProps) {
           </div>
 
           {/* Stripped 10px Info Notice Box */}
-          <div className="flex flex-col gap-2 rounded-2xl border-2 border-dashed border-blue-500 bg-blue-500/20 px-3.5 py-3 [border-dasharray:10px_5px]">
-            <div className="flex items-center gap-1.5 text-sm font-medium text-blue-500 font-sans">
-              <LordIcon src="info-circle" size={18} colors="primary:#3b82f6,secondary:#3b82f6" />
-              <span>Description</span>
-            </div>
-            <p className="text-xs text-slate-900/60 font-sans">
-              1 = Very Poor; 2 = Poor; 3 = Fair; 4 = Good; 5 = Very Good
-            </p>
-          </div>
+          <InfoBox title="Description">
+            1 = Very Poor; 2 = Poor; 3 = Fair; 4 = Good; 5 = Very Good
+          </InfoBox>
 
           {/* Scrollable Questions list in English */}
           <div className="w-full max-h-72 overflow-y-auto pr-1 flex flex-col gap-5 [scrollbar-width:thin] [scrollbar-color:#e5e7eb_transparent] border-b border-stone-200 pb-4">

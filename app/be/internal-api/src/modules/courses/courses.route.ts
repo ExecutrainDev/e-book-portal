@@ -262,7 +262,7 @@ coursesRouter.get("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability(
   const row: Record<string, any> = { ...courseFields, category_name: category?.name ?? null };
   const versions = await Syllabus.findAll({ where: { course_id: req.params.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
   const syllabuses = versions.map(row => ({ id: row.id, url: row.file_url, download_url: syllabusDownloadUrl(row.cloudinary_public_id), created_at: row.created_at, version: versionLabel(row.created_at) }));
-  return res.json({ item: { ...row, duration_days: row.duration_minutes == null ? null : Math.max(1, Math.ceil(Number(row.duration_minutes) / 480)), syllabuses, practice_files: await practiceFilesForCourse(req.params.id) } });
+  return res.json({ item: { ...row, duration_days: row.duration_minutes == null ? null : Math.max(1, Math.ceil(Number(row.duration_minutes) / 480)), syllabuses, latest_syllabus: syllabuses[0] ?? null, syllabus_version_count: syllabuses.length, practice_files: await practiceFilesForCourse(req.params.id) } });
 }));
 
 coursesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {

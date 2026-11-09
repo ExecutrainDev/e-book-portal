@@ -5,6 +5,7 @@ import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { DropBox } from "@mis/ui/drop-box";
 import { IconButton } from "@mis/ui/icon-button";
+import { InfoBox } from "@mis/ui/info-box";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { useToast } from "@mis/ui/toast";
@@ -507,17 +508,11 @@ export function SessionPlanModal({
                     </svg>
                   </div>
 
-                  {/* Info Notice Box with info-circle LordIcon */}
-                  <div className="flex flex-col gap-2 rounded-3xl border border-blue-500 bg-blue-500/20 px-3 py-2.5">
-                    <div className="flex items-center gap-1.5 text-sm font-medium text-blue-500 font-sans">
-                      <LordIcon src="info-circle" size={18} colors="primary:#3b82f6,secondary:#3b82f6" />
-                      <span>Class Resource</span>
-                    </div>
-                    <p className="text-xs font-normal text-slate-900/60 font-sans leading-relaxed">
-                      Class resources will be available on the E-Courseware page for students, and you can share them at
-                      least one day before the training begins.
-                    </p>
-                  </div>
+                  {/* Info Notice Box using InfoBox component */}
+                  <InfoBox title="Class Resource">
+                    Class resources will be available on the E-Courseware page for students, and you can share them at
+                    least one day before the training begins.
+                  </InfoBox>
                 </div>
               </div>
 
@@ -561,7 +556,7 @@ export function SessionPlanModal({
 
         {/* Footer Action */}
         <div className="pt-4 mt-auto">
-          <Button variant="primary" fullWidth leftIcon="save" onClick={handleSave}>
+          <Button variant="primary" fullWidth rightIcon="floppy-disk" onClick={handleSave}>
             Save Session Plan
           </Button>
         </div>

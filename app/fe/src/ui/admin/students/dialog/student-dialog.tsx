@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
+import { InfoBox } from "@mis/ui/info-box";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
@@ -162,16 +163,10 @@ export function StudentDialog({
         )}
 
         {!value && (
-          <div className="mb-6 rounded-3xl border border-blue-500 bg-blue-500/10 p-3 text-sm">
-            <div className="flex items-center gap-1.5 font-medium text-blue-600">
-              <LordIcon src="info" size={18} colors="primary:#2563eb,secondary:#3b82f6" />
-              With Portal Account
-            </div>
-            <p className="mt-2 text-slate-600">
-              An activation email will be sent to the Student. The link lets them set a password and access the
-              portal.
-            </p>
-          </div>
+          <InfoBox title="With Portal Account" className="mb-6">
+            An activation email will be sent to the Student. The link lets them set a password and access the
+            portal.
+          </InfoBox>
         )}
 
         <footer className="flex justify-end gap-3">
@@ -180,6 +175,7 @@ export function StudentDialog({
           </Button>
           <Button
             type="submit"
+            rightIcon={value ? "floppy-disk" : "plus"}
             disabled={busy || !name.trim() || !accountId || (!value && !email.trim())}
           >
             {busy ? "Saving…" : value ? "Save Student" : "Add Student"}
