@@ -611,7 +611,7 @@ export default function RequestFormReviewPage() {
   ];
 
   const accountOptions = [
-    { value: "ALL", label: "All Company" },
+    { value: "ALL", label: "All Account" },
     ...accounts.map((acc) => ({ value: acc.id, label: acc.name })),
   ];
 
@@ -825,7 +825,7 @@ export default function RequestFormReviewPage() {
                     placeholder="Example: Data Analytics"
                   />
                   <Dropdown
-                    label="Company"
+                    label="Account"
                     value={accountFilter}
                     onChange={(val) => {
                       setPage(1);

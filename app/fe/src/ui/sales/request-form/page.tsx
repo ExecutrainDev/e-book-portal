@@ -841,7 +841,7 @@ export default function RequestFormPage({
                 containerClassName="min-w-40"
               />
               <Dropdown
-                label="Company"
+                label="Account"
                 searchable
                 value={accountFilter}
                 onChange={(val) => {
@@ -849,7 +849,7 @@ export default function RequestFormPage({
                   setAccountFilter(val);
                 }}
                 options={[
-                  { label: "All Company", value: "ALL" },
+                  { label: "All Account", value: "ALL" },
                   ...accounts.map((account) => ({ label: account.name, value: account.id })),
                 ]}
                 containerClassName="min-w-40"
@@ -1344,27 +1344,29 @@ export default function RequestFormPage({
                               <span className="text-sm font-medium text-gray-600 font-sans">
                                 Class Type <span className="text-[#de1641] font-semibold ml-0.5">*</span>
                               </span>
-                              <div className="flex items-center gap-6">
-                                <RadioButton
-                                  name={`class-type-${index}`}
+                              <div className="flex flex-wrap gap-4">
+                                <Checkbox
                                   checked={line.deliveryType === "PUBLIC"}
-                                  onChange={() =>
-                                    updateLine(index, {
-                                      deliveryType: "PUBLIC",
-                                      locationType: "INTERNAL",
-                                    })
-                                  }
+                                  onChange={(checked) => {
+                                    if (checked) {
+                                      updateLine(index, {
+                                        deliveryType: "PUBLIC",
+                                        locationType: "INTERNAL",
+                                      });
+                                    }
+                                  }}
                                   label="Public"
                                 />
-                                <RadioButton
-                                  name={`class-type-${index}`}
+                                <Checkbox
                                   checked={line.deliveryType === "ONLINE_PUBLIC"}
-                                  onChange={() =>
-                                    updateLine(index, {
-                                      deliveryType: "ONLINE_PUBLIC",
-                                      locationType: "ONLINE",
-                                    })
-                                  }
+                                  onChange={(checked) => {
+                                    if (checked) {
+                                      updateLine(index, {
+                                        deliveryType: "ONLINE_PUBLIC",
+                                        locationType: "ONLINE",
+                                      });
+                                    }
+                                  }}
                                   label="Online Public"
                                 />
                               </div>
