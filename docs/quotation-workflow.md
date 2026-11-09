@@ -9,3 +9,5 @@
 - VAT is 11% for Public/Online and 12% for Private/Inhouse.
 
 Bank details are shared by all types through `BANK_TRANSFER_DETAILS` in `src/modules/quotations/quotation-document.ts`. Configure `MAIL_*` and all three `CLOUDINARY_*` variables in the internal API environment as well.
+
+The internal API development and production images include Chromium for PDF generation. After changing the Dockerfile, rebuild the local service with `docker compose up -d --no-deps --build internal-api`. SMTP for quotation delivery is configured in the internal API environment separately from Keycloak's realm email settings. Retry an existing `SEND_FAILED` quotation with **Resend Quotation** instead of creating a duplicate.

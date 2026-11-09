@@ -17,6 +17,8 @@ RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
 # ---------- 2. build ----------
 FROM deps AS development
+RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont
+ENV CHROMIUM_PATH=/usr/bin/chromium-browser
 COPY . .
 
 FROM development AS build
