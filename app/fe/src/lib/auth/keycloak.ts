@@ -1,6 +1,7 @@
 "use client";
 
 import Keycloak from "keycloak-js";
+import { preserveMailboxCallback } from "./quotation-mailbox-callback";
 
 const keycloak = new Keycloak({
   url: process.env.NEXT_PUBLIC_KEYCLOAK_URL ?? "http://auth.localhost:4000",
@@ -21,6 +22,7 @@ let initPromise: Promise<boolean> | null = null;
 
 export function initializeKeycloak() {
   if (!initPromise) {
+    preserveMailboxCallback(window.location, window.history, window.sessionStorage);
     initPromise = keycloak.init({
       onLoad: "login-required",
       checkLoginIframe: false,

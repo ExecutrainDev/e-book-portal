@@ -55,17 +55,33 @@ module.exports = {
     const ts = { created_at: now, updated_at: now };
     const [personalIndustries] = await qi.sequelize.query("SELECT id FROM industry WHERE industry_code = 'IND-PERSONAL' LIMIT 1");
     if (!personalIndustries.length) throw new Error("Apply the ST-11 migration before seeding Account samples");
+    // db:seed:all does not track seed history by default. Reuse an industry
+    // with the seed's natural key when it was created outside this seeder.
+    const [technologyIndustries] = await qi.sequelize.query("SELECT id FROM industry WHERE industry_code = 'IND-01' LIMIT 1");
+    const technologyIndustryId = technologyIndustries[0]?.id ?? ids.industry;
+    const seedYear = Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Jakarta" }).format(now));
+    const [lastRequestNumberRows] = await qi.sequelize.query(
+      "SELECT MAX(NULLIF(SUBSTRING(request_form_number FROM '[0-9]{4}$'), '')::integer) AS last_number FROM request_form WHERE request_form_number LIKE :pattern",
+      { replacements: { pattern: `RF-${seedYear}-%` } },
+    );
+    const nextRequestNumber = Number(lastRequestNumberRows[0]?.last_number ?? 0);
+    const requestFormNumber = async (id, offset) => {
+      const [existing] = await qi.sequelize.query("SELECT request_form_number FROM request_form WHERE id = :id", { replacements: { id } });
+      return existing[0]?.request_form_number ?? `RF-${seedYear}-${String(nextRequestNumber + offset).padStart(4, "0")}`;
+    };
+    const publicRequestFormNumber = await requestFormNumber(ids.rfPublic, 1);
+    const privateRequestFormNumber = await requestFormNumber(ids.rfPrivate, 2);
     const rows = [
-      ["industry", { id: ids.industry, industry_code: "IND-01", name: "Technology", status: "ACTIVE", ...ts }],
+      ...(!technologyIndustries.length ? [["industry", { id: ids.industry, industry_code: "IND-01", name: "Technology", status: "ACTIVE", ...ts }]] : []),
       ["course_category", { id: ids.category, category_code: "CAT-DEMO-01", name: "Core Skills", ...ts }],
       ["course", { id: ids.course, course_code: "CRS-DEMO-01", category_id: ids.category, name: "Communication Fundamentals", duration_minutes: 480, level: "BEGINNER", module_url: null, status: "ACTIVE", ...ts }],
       ["syllabus", { id: ids.syllabus, course_id: ids.course, file_url: "https://example.invalid/syllabus/communication.pdf", ...ts }],
-      ["account", { id: ids.corp, name: "Sample Corporate Account", account_type: "CORPORATE", industry_id: ids.industry, status: "ACTIVE", created_at: now, updated_at: now }],
+      ["account", { id: ids.corp, name: "Sample Corporate Account", account_type: "CORPORATE", industry_id: technologyIndustryId, status: "ACTIVE", created_at: now, updated_at: now }],
       ["account", { id: ids.personal, name: "Sample Personal Account", account_type: "PERSONAL", industry_id: personalIndustries[0].id, status: "ACTIVE", created_at: now, updated_at: now }],
       ["quotation", { id: ids.quotation, account_id: ids.corp, created_by_subject: null, status: "APPROVED", sent_at: now, ...ts }],
       ["quotation_order", { id: ids.quotationOrder, quotation_id: ids.quotation, course_id: ids.course, class_type: "PUBLIC", amount_student: 10, price: 1000000, location: "Jakarta", ...ts }],
-      ["request_form", { id: ids.rfPublic, request_form_number: `RF-${new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Jakarta" }).format(now)}-0001`, quotation_id: ids.quotation, created_by_subject: null, reviewed_by_subject: null, attachment_file: null, training_title: "Sample Public Training", request_date: now, language: "id", training_type: "PUBLIC", number_student: 10, room_rental: false, special_instruction: null, approved_at: now, ...ts }],
-      ["request_form", { id: ids.rfPrivate, request_form_number: `RF-${new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Jakarta" }).format(now)}-0002`, quotation_id: null, created_by_subject: null, reviewed_by_subject: null, attachment_file: null, training_title: "Sample Private Training", request_date: now, language: "id", training_type: "PRIVATE", number_student: 1, room_rental: true, special_instruction: null, approved_at: now, ...ts }],
+      ["request_form", { id: ids.rfPublic, request_form_number: publicRequestFormNumber, quotation_id: ids.quotation, created_by_subject: null, reviewed_by_subject: null, attachment_file: null, training_title: "Sample Public Training", request_date: now, language: "id", training_type: "PUBLIC", number_student: 10, room_rental: false, special_instruction: null, approved_at: now, ...ts }],
+      ["request_form", { id: ids.rfPrivate, request_form_number: privateRequestFormNumber, quotation_id: null, created_by_subject: null, reviewed_by_subject: null, attachment_file: null, training_title: "Sample Private Training", request_date: now, language: "id", training_type: "PRIVATE", number_student: 1, room_rental: true, special_instruction: null, approved_at: now, ...ts }],
       ["training", { id: ids.trainingPublic, account_id: ids.corp, course_id: ids.course, request_form_id: ids.rfPublic, expected_students: 10, name: "Sample Public Training", training_type: "PUBLIC", status: "SCHEDULED", ...ts }],
       ["training", { id: ids.trainingPrivate, account_id: ids.personal, course_id: ids.course, request_form_id: ids.rfPrivate, expected_students: 1, name: "Sample Private Training", training_type: "PRIVATE", status: "SCHEDULED", ...ts }],
       ["training_session", { id: ids.sessionPublic, training_id: ids.trainingPublic, session_number: 1, starts_at: now, ends_at: new Date(now.getTime() + 3600000), class_location: "ONLINE", zoom_url: null, agenda: "Introduction", ...ts }],
@@ -86,7 +102,6 @@ module.exports = {
       ["notification_template", { id: ids.notificationTemplate, name: "Sample Training Notice", subject_email: "Training information", content: "Development sample only", is_active: false, ...ts }],
     ];
     for (const [table, row] of rows) await insertIfMissing(qi, table, row);
-    const seedYear = Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Jakarta" }).format(now));
     const [sequenceRows] = await qi.sequelize.query("SELECT MAX(NULLIF(SUBSTRING(request_form_number FROM '[0-9]{4}$'), '')::integer) AS last_number FROM request_form WHERE request_form_number LIKE :pattern", { replacements: { pattern: `RF-${seedYear}-%` } });
     const lastNumber = Number(sequenceRows[0]?.last_number ?? 0);
     const [counterRows] = await qi.sequelize.query("SELECT number_year FROM request_form_number_sequence WHERE number_year=:year", { replacements: { year: seedYear } });

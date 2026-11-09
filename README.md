@@ -25,6 +25,10 @@ Business API tidak dibuat di Next.js `app/api`, kecuali endpoint NextAuth.
 Gateway tidak memiliki database bisnis. `student-api`, `internal-api`, dan
 Keycloak masing-masing hanya menggunakan database PostgreSQL-nya sendiri.
 
+Pengiriman quotation dapat menggunakan SMTP bersama atau mailbox Microsoft 365
+milik masing-masing sales. Lihat [panduan quotation](docs/quotation-workflow.md)
+untuk konfigurasi, migrasi, dan koneksi mailbox.
+
 ## Prasyarat
 
 Install dan pastikan perintah berikut tersedia:

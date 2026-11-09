@@ -106,3 +106,39 @@ for (const [initialStatus, mode] of [["SEND_FAILED", "resend"], ["WAITING", "res
     }
   });
 }
+
+test("Microsoft mode rejects creation before writing a quotation when mailbox is disconnected", async (t) => {
+  const values = {
+    QUOTATION_MAIL_MODE: "microsoft",
+    MICROSOFT_TENANT_ID: "11111111-1111-4111-8111-111111111111",
+    MICROSOFT_CLIENT_ID: "22222222-2222-4222-8222-222222222222",
+    MICROSOFT_CLIENT_SECRET: "test-secret",
+    MICROSOFT_REDIRECT_URI: "http://localhost:3100/sales/quotation",
+    MICROSOFT_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+  };
+  for (const [key, value] of Object.entries(values)) {
+    const previous = process.env[key];
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+    process.env[key] = value;
+  }
+  let transactions = 0;
+  t.mock.method(sequelize, "query", async () => []);
+  t.mock.method(sequelize, "transaction", async () => { transactions++; throw new Error("Unexpected write"); });
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => { req.auth = { userId: "sales-test", activeRole: "sales", roles: ["sales"] }; next(); });
+  app.use(quotationsRouter);
+  app.use((error, _req, res, _next) => res.status(error.statusCode ?? 500).json({ message: error.message }));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+    });
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).message, /Connect your Microsoft 365 mailbox/);
+    assert.equal(transactions, 0);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
