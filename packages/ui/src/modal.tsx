@@ -14,6 +14,8 @@ export function Modal({ open, onClose, children, className = "" }: ModalProps) {
     return null;
   }
 
+  const hasCustomMaxWidth = /\bmax-w-/.test(className);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button
@@ -28,12 +30,15 @@ export function Modal({ open, onClose, children, className = "" }: ModalProps) {
         aria-modal="true"
         className={[
           "relative z-10",
-          "w-full max-w-[480px]",
+          "w-full",
+          hasCustomMaxWidth ? "" : "max-w-[480px]",
           "rounded-3xl border border-rose-50",
           "bg-white",
           "p-5",
           className,
-        ].join(" ")}
+        ]
+          .filter(Boolean)
+          .join(" ")}
       >
         {children}
       </div>

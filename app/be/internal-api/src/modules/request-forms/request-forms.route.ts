@@ -73,6 +73,7 @@ type SessionInput = { date: string };
 type CourseInput = {
   courseId: string;
   amountStudent: number;
+  amountObserver?: number | null;
   deliveryType: DeliveryType;
   serviceType: ServiceType;
   language: string;
@@ -141,6 +142,7 @@ function parseInput(body: unknown): FormInput {
       locationAddress: Joi.string().allow("").max(500).required(),
       specialInstruction: Joi.string().allow("").max(4000).optional(),
       trainingHours: Joi.string().allow("").max(100).optional(),
+      amountObserver: Joi.number().integer().min(0).max(100000).allow(null).optional(),
       sessions: Joi.array().max(100).items(Joi.object({ date: Joi.string().pattern(/^(?:\d{4}-\d{2}-\d{2})?$/).required() }).unknown(false)).required(),
     }).unknown(false)).required(),
   }).unknown(false), body);
@@ -222,6 +224,7 @@ function parseInput(body: unknown): FormInput {
         typeof course.specialInstruction === "string" ? course.specialInstruction.trim() : "",
       sessions,
       trainingHours: typeof course.trainingHours === "string" ? course.trainingHours.trim() : "",
+      amountObserver: course.amountObserver !== undefined && course.amountObserver !== null ? Number(course.amountObserver) : null,
     };
   });
   if (new Set(courses.map((course) => course.courseId)).size !== courses.length) throw new AppError(400, "A Course may only be added once to a Request Form");
@@ -366,7 +369,7 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
       order: [["created_at", "DESC"]],
       raw: true,
     }),
-    form.pic_profile_id ? studentPicClient.get(actor, form.pic_profile_id) : Promise.resolve(null),
+    form.pic_profile_id ? studentPicClient.get(actor, form.pic_profile_id).catch(() => null) : Promise.resolve(null),
   ]);
   const account = form.get("account") as Account | null;
   const quotation = form.get("quotation") as Quotation | null;
@@ -391,6 +394,10 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
       duration_minutes: course.duration_minutes,
       room_services: JSON.parse(String(entry.room_services || "[]")) as string[],
       sessions: sessions.map((session) => ({ id: session.id, date: session.requested_date })),
+      amount_observer: (() => {
+        const match = String(entry.special_instruction ?? "").match(/^Amount Observer:\s*(\d+)$/im);
+        return match ? Number(match[1]) : null;
+      })(),
     };
   });
   const attachments = (form.get("attachments") as RequestFormAttachment[]).map((attachment) => ({
@@ -921,7 +928,7 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
   const { rows, count } = await RequestForm.findAndCountAll({ where, include, distinct: true, order: [["updated_at", "DESC"]], limit: pageSize, offset: (page - 1) * pageSize });
   const ids = rows.map((row) => row.id);
   const trainings = ids.length ? await Training.findAll({ where: { request_form_id: { [Op.in]: ids } }, attributes: ["id", "request_form_id"], order: [["created_at", "DESC"]], raw: true }) : [];
-  const picRows = rows.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(rows.map((row) => row.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" })).items : [];
+  const picRows = rows.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(rows.map((row) => row.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" }).catch(() => ({ items: [] }))).items : [];
   const items = rows.map((row) => {
     const account = row.get("account") as Account; const pic = picRows.find((candidate) => candidate.id === row.pic_profile_id); const quotation = row.get("quotation") as Quotation | null;
     const courses = row.get("courses") as RequestFormCourse[]; const attachments = row.get("attachments") as RequestFormAttachment[];
@@ -1835,7 +1842,7 @@ requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", AC
     TrainingSession.findAll({ where: { training_id: { [Op.in]: ids } }, attributes: ["id", "training_id", "starts_at"], include: [{ model: BookingRoom, as: "roomBookings", attributes: ["room_id"], include: [{ model: Room, as: "room", attributes: ["name"], required: false }], required: false }] }),
     TrainingTrainerAssignment.findAll({ where: { training_id: { [Op.in]: ids }, ended_at: null }, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["name"], required: true }], order: [["assigned_at", "DESC"]] }),
   ]) : [[], []];
-  const picRows = trainings.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(trainings.map((training) => training.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" })).items : [];
+  const picRows = trainings.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(trainings.map((training) => training.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" }).catch(() => ({ items: [] }))).items : [];
   const items = trainings.map((training) => {
     const requestForm = training.get("requestForm") as RequestForm; const account = training.get("account") as Account; const course = training.get("course") as Course; const pic = picRows.find((candidate) => candidate.id === training.pic_profile_id);
     const ownSessions = sessions.filter((session) => session.training_id === training.id);
@@ -1871,7 +1878,7 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
   ]);
   const accountIds = [...new Set(accountRefs.map((row) => row.account_id).filter((id): id is string => Boolean(id)))];
   const accounts = accountIds.length ? await Account.findAll({ where: { id: { [Op.in]: accountIds } }, attributes: ["id", "name"], order: [["name", "ASC"]], raw: true }) : [];
-  const picRows = rows.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(rows.map((row) => row.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" })).items : [];
+  const picRows = rows.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(rows.map((row) => row.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" }).catch(() => ({ items: [] }))).items : [];
   const items = rows.map((row) => {
     const account = row.get("account") as Account; const pic = picRows.find((candidate) => candidate.id === row.pic_profile_id); const quotation = row.get("quotation") as Quotation | null;
     const courses = row.get("courses") as RequestFormCourse[]; const firstCourse = courses[0]; const course = firstCourse?.get("course") as Course | undefined;
