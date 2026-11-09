@@ -17,6 +17,7 @@ import { generateQuotationPdf, type QuotationPdfInput, type QuotationType } from
 import Joi from "joi";
 import { validateBody } from "../../utils/joi-validation";
 import { studentPicClient } from "../../integrations/student-api/student-api.client";
+import { authorizationUrl, connectMailbox, disconnectMailbox, mailboxMode, mailboxStatus, requireMailbox, sendMicrosoftQuotation } from "./sales-mailbox.service";
 
 export const quotationsRouter = Router();
 const TYPES: QuotationType[] = ["PRIVATE", "PUBLIC", "INHOUSE", "ONLINE_PUBLIC", "ONLINE_PRIVATE"];
@@ -78,7 +79,8 @@ async function uploadPdf(pdf: Buffer, publicId: string) {
     stream.end(pdf);
   });
 }
-async function sendPdf(to: string, code: string, pdf: Buffer) {
+async function sendPdf(to: string, code: string, pdf: Buffer, salesSubject: string) {
+  if (mailboxMode() === "microsoft") return sendMicrosoftQuotation(salesSubject, to, code, pdf);
   if (!env.mailHost || !env.mailUsername || !env.mailPassword || !env.mailFromAddress) throw new AppError(503, "Quotation email delivery is not configured");
   const transport = nodemailer.createTransport({ host: env.mailHost, port: env.mailPort, secure: env.mailPort === 465, auth: { user: env.mailUsername, pass: env.mailPassword }, requireTLS: env.mailEncryption === "tls" });
   await transport.sendMail({ from: { name: env.mailFromName, address: env.mailFromAddress }, to, subject: `Quotation ${code} from ExecuTrain`, text: `Dear client,\n\nPlease find attached quotation ${code}.\n\nRegards,\nExecuTrain`, attachments: [{ filename: `${code.replace(/\//g, "-")}.pdf`, content: pdf, contentType: "application/pdf" }] });
@@ -92,6 +94,7 @@ async function pdfData(quote: Quote, lines: LineInput[], actor: ActiveRoleAuthCo
 }
 async function deliver(quoteId: string, actor: ActiveRoleAuthContext) {
   const salesSubject = actor.userId;
+  await requireMailbox(salesSubject);
   const quote = await Quotation.findOne({ where: { id: quoteId, created_by_subject: salesSubject, deleted_at: null }, include: [
     { model: Account, as: "account", required: true },
   ] });
@@ -102,10 +105,11 @@ async function deliver(quoteId: string, actor: ActiveRoleAuthContext) {
   const lineRows = await QuotationOrder.findAll({ where: { quotation_id: quoteId }, attributes: ["course_id", "amount_student", "price", "location"], raw: true });
   const lines = lineRows.map((line) => ({ courseId: line.course_id, amountStudent: Number(line.amount_student), pricePerPax: Number(line.price), location: line.location ?? "" }));
   const pdf = await pdfData(quote, lines, actor);
+  if (mailboxMode() === "microsoft" && pdf.length >= 3 * 1024 * 1024) throw new AppError(413, "Quotation PDF is too large for Microsoft email delivery");
   const versions = await QuotationDocument.findAll({ where: { quotation_id: quoteId }, attributes: ["version"], order: [["version", "DESC"]], limit: 1, raw: true });
   const version = Number(versions[0]?.version ?? 0) + 1;
   const asset = await uploadPdf(pdf, `quotations/${quote.id}/v${version}`);
-  await sendPdf(picEmail, quote.quotation_code, pdf);
+  await sendPdf(picEmail, quote.quotation_code, pdf, salesSubject);
   const now = new Date();
   // Model.update mutates this instance. Capture the original state first.
   // Document versions also distinguish resends while status stays WAITING.
@@ -119,6 +123,22 @@ async function deliver(quoteId: string, actor: ActiveRoleAuthContext) {
 }
 
 quotationsRouter.use(authorizeActiveRole(ROLES.SALES));
+quotationsRouter.get("/mailbox", authorizedBusinessHandler({ roles: [ROLES.SALES] }, async (auth, _req, res) => {
+  const mode = mailboxMode();
+  return res.json({ mode, mailbox: mode === "microsoft" ? await mailboxStatus(auth.userId) : null });
+}));
+quotationsRouter.post("/mailbox/authorize", authorizedBusinessHandler({ roles: [ROLES.SALES] }, async (_auth, req, res) => {
+  if (typeof req.body?.state !== "string" || typeof req.body?.challenge !== "string") throw new AppError(400, "State and PKCE challenge are required");
+  return res.json({ url: authorizationUrl(req.body.state, req.body.challenge) });
+}));
+quotationsRouter.post("/mailbox/connect", authorizedBusinessHandler({ roles: [ROLES.SALES] }, async (auth, req, res) => {
+  if (typeof req.body?.code !== "string" || typeof req.body?.verifier !== "string") throw new AppError(400, "Authorization code and PKCE verifier are required");
+  return res.json({ mailbox: await connectMailbox(auth.userId, req.body.code, req.body.verifier) });
+}));
+quotationsRouter.delete("/mailbox", authorizedBusinessHandler({ roles: [ROLES.SALES] }, async (auth, _req, res) => {
+  await disconnectMailbox(auth.userId);
+  return res.status(204).end();
+}));
 quotationsRouter.get("/options", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const [accounts, courses] = await Promise.all([
     Account.findAll({ where: { status: "ACTIVE", account_type: "CORPORATE" }, attributes: ["id", "account_code", "name"], order: [["name", "ASC"]], raw: true }),
@@ -180,6 +200,7 @@ quotationsRouter.get("/:id/documents/:version", authorizeCapability("QUOTATION",
   return res.json({ url, expiresInSeconds: 300 });
 }));
 quotationsRouter.post("/", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
+  await requireMailbox(auth.userId);
   const input = parseInput(req.body); await assertScope(input, req.auth!);
   const id = randomUUID(); const code = input.quotationCode;
   await sequelize.transaction(async (transaction) => {
@@ -193,6 +214,7 @@ quotationsRouter.post("/", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREAT
   catch (error) { if (error instanceof AppError) return res.status(error.statusCode).json({ message: error.message, item: { id, quotation_code: code, status: "SEND_FAILED", delivery_status: "FAILED" } }); throw error; }
 }));
 quotationsRouter.put("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] }, async (auth, req, res) => {
+  await requireMailbox(auth.userId);
   const input = parseInput(req.body); await assertScope(input, req.auth!);
   const old = await Quotation.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId, deleted_at: null }, include: [{ model: Account, as: "account", required: true }] });
   if (!old) throw new AppError(404, "Quotation not found");

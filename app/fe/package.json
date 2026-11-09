@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "next lint",
     "pretest": "npm --prefix ../../ run build --workspace @mis/shared-types && npm --prefix ../../ run build --workspace @mis/config && npm --prefix ../../ run build --workspace @mis/auth && npm --prefix ../../ run build --workspace @mis/api-client && npm --prefix ../../ run build --workspace @mis/ui",
-    "test": "tsx --test test/active-role.test.ts test/api-client.test.ts test/route-access.test.ts test/normalize-calendar-dates.test.ts"
+    "test": "tsx --test test/active-role.test.ts test/api-client.test.ts test/route-access.test.ts test/normalize-calendar-dates.test.ts test/quotation-mailbox-callback.test.ts"
   },
   "dependencies": {
     "@mis/api-client": "*",

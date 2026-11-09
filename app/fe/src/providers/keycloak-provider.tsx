@@ -13,6 +13,7 @@ import {
 import { ACTIVE_ROLE_STORAGE_KEY, getAvailableBusinessRoles } from "@/lib/auth/active-role";
 import type { MisPortalRole } from "@/config/portal-roles";
 import keycloak, { initializeKeycloak } from "@/lib/auth/keycloak";
+import { MAILBOX_CALLBACK_KEY, MAILBOX_CALLBACK_PATH } from "@/lib/auth/quotation-mailbox-callback";
 import { apiRequest } from "@/lib/api/client";
 
 type AuthContextValue = {
@@ -158,6 +159,13 @@ useEffect(() => {
     router.replace("/dashboard");
   }
 }, [authenticated, availableRoles, hasAccessLogAdminRole, pathname, rolesReady, router]);
+
+useEffect(() => {
+  if (authenticated && rolesReady && activeRole === ROLES.SALES && pathname === "/dashboard" &&
+      window.sessionStorage.getItem(MAILBOX_CALLBACK_KEY)) {
+    router.replace(MAILBOX_CALLBACK_PATH);
+  }
+}, [authenticated, rolesReady, activeRole, pathname, router]);
 
 useEffect(() => {
   if (!authenticated || !rolesReady || !hasTrainerRole || !keycloak.token) return;
