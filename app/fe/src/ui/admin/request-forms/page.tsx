@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
+import { Checkbox } from "@mis/ui/checkbox";
+import { DatePicker } from "@mis/ui/date-picker";
 import { Dropdown } from "@mis/ui/dropdown";
 import { EmptyState } from "@mis/ui/empty-state";
 import { IconButton } from "@mis/ui/icon-button";
@@ -607,15 +609,12 @@ export default function RequestFormReviewPage() {
   ];
 
   const choice = (label: string, selected: boolean) => (
-    <span key={label} className="inline-flex items-center gap-2 text-sm text-zinc-950/60">
-      <span
-        className={`relative size-3 shrink-0 rounded-full border ${selected ? "border-rose-600" : "border-zinc-400"
-          }`}
-      >
-        {selected && <span className="absolute inset-[3px] rounded-full bg-rose-600" />}
-      </span>
-      {label}
-    </span>
+    <Checkbox
+      key={label}
+      label={label}
+      checked={selected}
+      disabled
+    />
   );
 
   const trainingStatusOptions = [
@@ -627,7 +626,7 @@ export default function RequestFormReviewPage() {
   ];
 
   const accountOptions = [
-    { value: "ALL", label: "All Company" },
+    { value: "ALL", label: "All Account" },
     ...accounts.map((acc) => ({ value: acc.id, label: acc.name })),
   ];
 
@@ -715,14 +714,16 @@ export default function RequestFormReviewPage() {
                     }}
                     placeholder="Example: RF-2026-0001"
                   />
-                  <Input
+                  <DatePicker
                     label="Training Sessions"
-                    type="date"
+                    mode="single"
                     value={trainingSessionDate}
-                    onChange={(event) => {
+                    onChange={(val) => {
                       setPage(1);
-                      setTrainingSessionDate(event.target.value);
+                      setTrainingSessionDate(typeof val === "string" ? val : val[0] || "");
                     }}
+                    placeholder="Pick a Date"
+                    clearable
                   />
                   <Dropdown
                     label="Status"
@@ -849,7 +850,7 @@ export default function RequestFormReviewPage() {
                     placeholder="Example: Data Analytics"
                   />
                   <Dropdown
-                    label="Company"
+                    label="Account"
                     value={accountFilter}
                     onChange={(val) => {
                       setPage(1);
@@ -1374,18 +1375,12 @@ export default function RequestFormReviewPage() {
               <IconButton label="Close details" icon="close" size="sm" onClick={() => setDetail(null)} />
             </header>
 
-            <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-              NO.:{" "}
-              <span className="font-medium text-gray-900">
-                {detail.item.quotation_code ?? "-"}
-              </span>
-              {detail.item.training_id && (
-                <>
-                  <span className="mx-2 text-zinc-300">·</span> Training ID:{" "}
-                  <span className="font-medium text-gray-900">{detail.item.training_id}</span>
-                </>
-              )}
-            </div>
+            {detail.item.training_id && (
+              <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                Training ID:{" "}
+                <span className="font-medium text-gray-900">{detail.item.training_id}</span>
+              </div>
+            )}
 
             {detail.item.review_note && (
               <p className="rounded-xl border border-red-500 bg-red-50 p-3 text-sm text-red-600">
@@ -1637,12 +1632,17 @@ export default function RequestFormReviewPage() {
                   <div key={`class-type-${String(requestedCourse.id)}`} className="space-y-2">
                     <h4 className="text-base font-medium text-rose-600">Class Type</h4>
                     <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                      {["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                        choice(
-                          value === "CUSTOMIZED" ? "Costumized" : value[0] + value.slice(1).toLowerCase(),
-                          String(requestedCourse.service_type ?? "").toUpperCase() === value
-                        )
-                      )}
+                      {detail.item.form_type === "REGISTRATION"
+                        ? [
+                            choice("Public", String(requestedCourse.delivery_type) === "PUBLIC"),
+                            choice("Online Public", String(requestedCourse.delivery_type) === "ONLINE_PUBLIC"),
+                          ]
+                        : ["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
+                            choice(
+                              value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
+                              String(requestedCourse.service_type ?? "").toUpperCase() === value
+                            )
+                          )}
                     </div>
                   </div>
                 ))}

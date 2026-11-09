@@ -5,6 +5,7 @@ import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
+import { NumberInput } from "@mis/ui/number-input";
 import { Modal } from "@mis/ui/modal";
 
 export type RoomFacility = { name: string; amount: string };
@@ -111,12 +112,11 @@ export function TrainingRoomDialog({
           placeholder="Example: Training Room A"
           containerClassName="mb-4"
         />
-        <Input
+        <NumberInput
           label="Capacity *"
           required
           min={1}
           step={1}
-          type="number"
           value={capacity}
           onChange={(event) => setCapacity(event.target.value)}
           placeholder="Example: 25"

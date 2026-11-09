@@ -7,7 +7,7 @@ import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
-import { DateInput } from "@/components/date-input";
+import { DatePicker } from "@mis/ui/date-picker";
 
 export type TrainerCertification = { id?: string; name: string; expires_at?: string; expiresAt?: string; days_until_expiry?: number };
 export type TrainerValue = {
@@ -187,16 +187,19 @@ export function TrainerDialog({
                 }
                 placeholder="Example: PMP"
               />
-              <DateInput
+              <DatePicker
                 label="Expiry Date"
                 required={Boolean(item.name)}
+                mode="single"
                 value={item.expiresAt}
-                onChange={(event) =>
+                onChange={(val) =>
                   setCertifications((items) =>
-                    items.map((current, i) => (i === index ? { ...current, expiresAt: event.target.value } : current))
+                    items.map((current, i) =>
+                      i === index ? { ...current, expiresAt: typeof val === "string" ? val : val[0] || "" } : current
+                    )
                   )
                 }
-                className="border-rose-600"
+                placeholder="Pick Expiry Date"
               />
               <button
                 type="button"

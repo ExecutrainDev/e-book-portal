@@ -139,15 +139,12 @@ function formatSessionDates(dates: string[]) {
 }
 
 const choice = (label: string, selected: boolean) => (
-  <span key={label} className="inline-flex items-center gap-2 text-sm text-zinc-950/60">
-    <span
-      className={`relative size-3 rounded-full border ${selected ? "border-rose-600" : "border-zinc-400"
-        }`}
-    >
-      {selected && <span className="absolute inset-[2px] rounded-full bg-rose-600" />}
-    </span>
-    <span>{label}</span>
-  </span>
+  <Checkbox
+    key={label}
+    label={label}
+    checked={selected}
+    disabled
+  />
 );
 
 function QuotationPreviewCard({
@@ -612,20 +609,14 @@ export default function RequestFormPage({
     setError("");
     const wasEditing = Boolean(editingId);
     const uploadedCount = files.length;
-<<<<<<< Updated upstream
     if (sourceTab === "MANUAL") {
       if (!accountId) {
         setError("Please select an Account");
-=======
-    if (mode === "REQUEST" && sourceTab === "MANUAL" && lines.some((line) => line.courseId === "OTHER" && !line.proposedCourseName.trim())) {
-      setError("Please enter the new Course name");
-      setBusy(false);
-      return;
-    }
-    if (sourceTab === "MANUAL" && !sameAsPicField) {
-      if (!customPicName.trim()) {
-        setError("Please enter a PIC Name");
->>>>>>> Stashed changes
+        setBusy(false);
+        return;
+      }
+      if (mode === "REQUEST" && lines.some((line) => line.courseId === "OTHER" && !line.proposedCourseName.trim())) {
+        setError("Please enter the new Course name");
         setBusy(false);
         return;
       }
@@ -857,7 +848,7 @@ export default function RequestFormPage({
                 containerClassName="min-w-40"
               />
               <Dropdown
-                label="Company"
+                label="Account"
                 searchable
                 value={accountFilter}
                 onChange={(val) => {
@@ -865,7 +856,7 @@ export default function RequestFormPage({
                   setAccountFilter(val);
                 }}
                 options={[
-                  { label: "All Company", value: "ALL" },
+                  { label: "All Account", value: "ALL" },
                   ...accounts.map((account) => ({ label: account.name, value: account.id })),
                 ]}
                 containerClassName="min-w-40"
@@ -1370,27 +1361,29 @@ export default function RequestFormPage({
                               <span className="text-sm font-medium text-gray-600 font-sans">
                                 Class Type <span className="text-[#de1641] font-semibold ml-0.5">*</span>
                               </span>
-                              <div className="flex items-center gap-6">
-                                <RadioButton
-                                  name={`class-type-${index}`}
+                              <div className="flex flex-wrap gap-4">
+                                <Checkbox
                                   checked={line.deliveryType === "PUBLIC"}
-                                  onChange={() =>
-                                    updateLine(index, {
-                                      deliveryType: "PUBLIC",
-                                      locationType: "INTERNAL",
-                                    })
-                                  }
+                                  onChange={(checked) => {
+                                    if (checked) {
+                                      updateLine(index, {
+                                        deliveryType: "PUBLIC",
+                                        locationType: "INTERNAL",
+                                      });
+                                    }
+                                  }}
                                   label="Public"
                                 />
-                                <RadioButton
-                                  name={`class-type-${index}`}
+                                <Checkbox
                                   checked={line.deliveryType === "ONLINE_PUBLIC"}
-                                  onChange={() =>
-                                    updateLine(index, {
-                                      deliveryType: "ONLINE_PUBLIC",
-                                      locationType: "ONLINE",
-                                    })
-                                  }
+                                  onChange={(checked) => {
+                                    if (checked) {
+                                      updateLine(index, {
+                                        deliveryType: "ONLINE_PUBLIC",
+                                        locationType: "ONLINE",
+                                      });
+                                    }
+                                  }}
                                   label="Online Public"
                                 />
                               </div>
@@ -1776,18 +1769,12 @@ export default function RequestFormPage({
               />
             </header>
 
-              <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                NO.:{" "}
-                <span className="font-medium text-gray-900">
-                  {selected.item.quotation_code ?? "-"}
-                </span>
-                {selected.item.training_id && (
-                  <>
-                    <span className="mx-2 text-zinc-300">·</span> Training ID:{" "}
-                    <span className="font-medium text-gray-900">{selected.item.training_id}</span>
-                  </>
-                )}
-              </div>
+              {selected.item.training_id && (
+                <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                  Training ID:{" "}
+                  <span className="font-medium text-gray-900">{selected.item.training_id}</span>
+                </div>
+              )}
 
               {selected.item.review_note && (
         <p className="rounded-xl border border-red-500 bg-red-50 p-3 text-sm text-red-600">
@@ -2032,12 +2019,17 @@ export default function RequestFormPage({
                                           <div key={`class-type-${String(course.id)}`} className="space-y-2">
                                             <h4 className="text-base font-medium text-rose-600">Class Type</h4>
                                             <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                                              {["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                                                choice(
-                                                  value === "CUSTOMIZED" ? "Costumized" : value[0] + value.slice(1).toLowerCase(),
-                                                  String(course.service_type ?? "").toUpperCase() === value
-                                                )
-                                              )}
+                                              {mode === "REGISTRATION"
+                                                ? [
+                                                    choice("Public", String(course.delivery_type) === "PUBLIC"),
+                                                    choice("Online Public", String(course.delivery_type) === "ONLINE_PUBLIC"),
+                                                  ]
+                                                : ["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
+                                                    choice(
+                                                      value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
+                                                      String(course.service_type ?? "").toUpperCase() === value
+                                                    )
+                                                  )}
                                             </div>
                                           </div>
                                         ))}

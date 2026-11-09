@@ -47,6 +47,7 @@ import { validateBody } from "../../utils/joi-validation";
 import { trainingDates } from "./training-dates";
 import { studentPicClient } from "../../integrations/student-api/student-api.client";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
+import { sendRequestFormSubmissionEmail } from "./request-form-email.service";
 
 const SENT_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jakarta",
@@ -1402,6 +1403,33 @@ requestFormsRouter.post(
           console.error("Failed to notify admins of request form submission:", notifErr);
         }
       });
+
+      const formType = (item as any).form_type === "REGISTRATION" ? "REGISTRATION" : "REQUEST";
+      const accountName = (detail as any).account?.name || (item as any).account_name || "";
+      const trainingTitle = (item as any).training_title || "";
+
+      let submitterName: string | undefined;
+      let submitterEmail: string | undefined;
+      try {
+        const salesIdentity = await keycloakAccountProvisioner.getIdentity(req.auth!.userId);
+        submitterName = [salesIdentity.firstName, salesIdentity.lastName].filter(Boolean).join(" ") || salesIdentity.username;
+        submitterEmail = salesIdentity.email;
+      } catch {
+        // Fallback if sales identity is not reachable
+      }
+
+      void sendRequestFormSubmissionEmail({
+        formType,
+        requestFormNumber: item.request_form_number,
+        accountName,
+        trainingTitle,
+        submittedAt: now,
+        submittedBy: {
+          name: submitterName,
+          email: submitterEmail,
+        },
+      });
+
       return res.json({ item: { id: item.id, status: "WAITING" } });
     }
   )
