@@ -1,7 +1,7 @@
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
-import { Op, type Transaction } from "sequelize";
+import { Op, QueryTypes, col, fn, where, type Transaction } from "sequelize";
 import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES, type ActiveRoleAuthContext } from "@mis/shared-types";
 import { env } from "../../config/env";
@@ -16,6 +16,7 @@ import {
   Evaluation,
   InAppNotification,
   Industry,
+  Invoice,
   InvoiceDetail,
   Participant,
   Quotation,
@@ -27,6 +28,7 @@ import {
   RequestFormSession,
   Room,
   RoomReservation,
+  Syllabus,
   SessionTrainerAssignment,
   StudentMasterProfile,
   Training,
@@ -71,7 +73,8 @@ type DeliveryType = (typeof DELIVERY_TYPES)[number];
 type ServiceType = (typeof SERVICE_TYPES)[number];
 type SessionInput = { date: string };
 type CourseInput = {
-  courseId: string;
+  courseId: string | null;
+  proposedCourseName: string | null;
   amountStudent: number;
   amountObserver?: number | null;
   deliveryType: DeliveryType;
@@ -129,7 +132,8 @@ function parseInput(body: unknown): FormInput {
     poReference: Joi.string().max(150).optional(),
     trainingTitle: Joi.string().max(255).optional(),
     courses: Joi.array().length(1).items(Joi.object({
-      courseId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).required(),
+      courseId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(null)).required(),
+      proposedCourseName: Joi.string().trim().min(1).max(150).optional(),
       amountStudent: Joi.number().integer().min(1).max(100000).required(),
       deliveryType: Joi.string().valid(...DELIVERY_TYPES).required(),
       serviceType: Joi.string().valid(...SERVICE_TYPES).required(),
@@ -159,7 +163,8 @@ function parseInput(body: unknown): FormInput {
     if (!entry || typeof entry !== "object") throw new AppError(400, "Invalid Course detail");
     const course = entry as Record<string, unknown>;
     if (
-      !isUuid(course.courseId) ||
+      (!isUuid(course.courseId) && !(course.courseId === null && formType === "REQUEST" && !quotationId && typeof course.proposedCourseName === "string" && Boolean(course.proposedCourseName.trim()))) ||
+      (isUuid(course.courseId) && course.proposedCourseName !== undefined) ||
       !Number.isSafeInteger(course.amountStudent) ||
       Number(course.amountStudent) < 1 ||
       !DELIVERY_TYPES.includes(course.deliveryType as DeliveryType) ||
@@ -209,7 +214,8 @@ function parseInput(body: unknown): FormInput {
     const roomRental = course.roomRental as boolean | null;
     const roomServices = [...new Set(course.roomServices as (typeof ROOM_SERVICES)[number][])];
     return {
-      courseId: course.courseId,
+      courseId: isUuid(course.courseId) ? course.courseId : null,
+      proposedCourseName: isUuid(course.courseId) ? null : String(course.proposedCourseName).trim(),
       amountStudent: Number(course.amountStudent),
       deliveryType: course.deliveryType as DeliveryType,
       serviceType: course.serviceType as ServiceType,
@@ -227,19 +233,19 @@ function parseInput(body: unknown): FormInput {
       amountObserver: course.amountObserver !== undefined && course.amountObserver !== null ? Number(course.amountObserver) : null,
     };
   });
-  if (new Set(courses.map((course) => course.courseId)).size !== courses.length) throw new AppError(400, "A Course may only be added once to a Request Form");
+  if (new Set(courses.map((course) => course.courseId ?? course.proposedCourseName?.toLowerCase())).size !== courses.length) throw new AppError(400, "A Course may only be added once to a Request Form");
   return { formType, quotationId: quotationId as string | null, accountId: typeof raw.accountId === "string" ? raw.accountId : "", picId: typeof raw.picId === "string" ? raw.picId : "", customPicName, customPicNumber, poReference: typeof raw.poReference === "string" ? raw.poReference.trim() : "", trainingTitle: typeof raw.trainingTitle === "string" ? raw.trainingTitle.trim() : "", courses };
 }
 
 async function deriveTrainingTitle(courses: CourseInput[]) {
   const rows = await Course.findAll({
-    where: { id: { [Op.in]: courses.map((course) => course.courseId) } },
+    where: { id: { [Op.in]: courses.map((course) => course.courseId).filter((id): id is string => Boolean(id)) } },
     attributes: ["id", "name"],
     raw: true,
   });
   const names = new Map(rows.map((row) => [row.id, row.name]));
   const title = courses
-    .map((course) => names.get(course.courseId))
+    .map((course) => course.proposedCourseName ?? names.get(course.courseId ?? ""))
     .filter(Boolean)
     .join(" + ");
   if (!title || title.length > 255)
@@ -326,15 +332,16 @@ async function approvedQuotation(
 }
 
 async function validateCourses(courses: CourseInput[], allowInactive = false) {
+  const ids = courses.map((course) => course.courseId).filter((id): id is string => Boolean(id));
   const rows = await Course.findAll({
     where: {
-      id: { [Op.in]: courses.map((course) => course.courseId) },
+      id: { [Op.in]: ids },
       ...(allowInactive ? {} : { status: "ACTIVE" }),
     },
     attributes: ["id"],
     raw: true,
   });
-  if (rows.length !== courses.length)
+  if (rows.length !== ids.length)
     throw new AppError(400, "One or more Courses are inactive or unavailable");
 }
 
@@ -354,7 +361,7 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
         as: "courses",
         required: false,
         include: [
-          { model: Course, as: "course", required: true },
+          { model: Course, as: "course", required: false },
           { model: RequestFormSession, as: "sessions", required: false },
         ],
       },
@@ -386,12 +393,13 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
   }
   const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? customPicName ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? customPicNumber ?? null, field_pic_name: customPicName ?? null, field_pic_number: customPicNumber ?? null, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
   const courses = (form.get("courses") as RequestFormCourse[]).map((entry) => {
-    const course = entry.get("course") as Course;
+    const course = entry.get("course") as Course | null;
     const sessions = entry.get("sessions") as RequestFormSession[];
     return {
       ...entry.toJSON(),
-      course_name: course.name,
-      duration_minutes: course.duration_minutes,
+      course_name: course?.name ?? entry.proposed_course_name,
+      course_status: course?.status ?? null,
+      duration_minutes: course?.duration_minutes ?? null,
       room_services: JSON.parse(String(entry.room_services || "[]")) as string[],
       sessions: sessions.map((session) => ({ id: session.id, date: session.requested_date })),
       amount_observer: (() => {
@@ -567,6 +575,15 @@ async function trainerUnavailableConflicts(
 const displayDate = (date: string) =>
   `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
+function requestedTrainingTimeRange(specialInstruction: unknown) {
+  const match = String(specialInstruction ?? "").match(/(?:^|\n)\s*Training Hours:\s*(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\b/i);
+  if (!match) return null;
+  const startTime = match[1].padStart(5, "0");
+  const endTime = match[2].padStart(5, "0");
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(startTime) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(endTime) || endTime <= startTime) return null;
+  return { startTime, endTime };
+}
+
 async function roomScheduleConflicts(
   roomId: string,
   dates: string[],
@@ -669,6 +686,7 @@ async function saveCourses(
       id: courseRowId,
       request_form_id: requestFormId,
       course_id: course.courseId,
+      proposed_course_name: course.proposedCourseName,
       delivery_type: course.deliveryType,
       service_type: course.serviceType,
       amount_student: course.amountStudent,
@@ -917,6 +935,7 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
     [Op.or]: [
       { po_reference: { [Op.iLike]: escapeLike(search) } }, { "$quotation.quotation_code$": { [Op.iLike]: escapeLike(search) } },
       { "$account.name$": { [Op.iLike]: escapeLike(search) } }, { "$courses.course.name$": { [Op.iLike]: escapeLike(search) } },
+      { "$courses.proposed_course_name$": { [Op.iLike]: escapeLike(search) } },
     ]
   });
   const include: any[] = [
@@ -927,12 +946,12 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
   ];
   const { rows, count } = await RequestForm.findAndCountAll({ where, include, distinct: true, order: [["updated_at", "DESC"]], limit: pageSize, offset: (page - 1) * pageSize });
   const ids = rows.map((row) => row.id);
-  const trainings = ids.length ? await Training.findAll({ where: { request_form_id: { [Op.in]: ids } }, attributes: ["id", "request_form_id"], order: [["created_at", "DESC"]], raw: true }) : [];
+  const trainings = ids.length ? await Training.findAll({ where: { request_form_id: { [Op.in]: ids } }, attributes: ["id", "request_form_id", "expected_students"], order: [["created_at", "DESC"]], raw: true }) : [];
   const picRows = rows.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(rows.map((row) => row.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" }).catch(() => ({ items: [] }))).items : [];
   const items = rows.map((row) => {
     const account = row.get("account") as Account; const pic = picRows.find((candidate) => candidate.id === row.pic_profile_id); const quotation = row.get("quotation") as Quotation | null;
     const courses = row.get("courses") as RequestFormCourse[]; const attachments = row.get("attachments") as RequestFormAttachment[];
-    const names = courses.map((entry) => (entry.get("course") as Course | undefined)?.name).filter(Boolean);
+    const names = courses.map((entry) => (entry.get("course") as Course | undefined)?.name ?? entry.proposed_course_name).filter(Boolean);
     const dates = courses.flatMap((entry) => (entry.get("sessions") as RequestFormSession[] | undefined) ?? []).map((session) => String(session.requested_date).slice(0, 10));
     let picName = pic?.name ?? null;
     if (!picName) {
@@ -990,6 +1009,7 @@ requestFormsRouter.post(
                 : (provided?.locationType ?? "INTERNAL");
             return {
               courseId: line.course_id,
+              proposedCourseName: null,
               amountStudent: Number(line.amount_student),
               deliveryType,
               serviceType: provided?.serviceType ?? "STANDARD",
@@ -1289,6 +1309,39 @@ requestFormsRouter.post(
       // const slaDueAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
       const slaDueAt = new Date(now.getTime() + 60 * 1000);
       await sequelize.transaction(async (transaction) => {
+        const proposedCourses = await RequestFormCourse.findAll({
+          where: { request_form_id: item.id, proposed_course_name: { [Op.ne]: null } },
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        });
+        for (const proposal of proposedCourses) {
+          if (proposal.course_id) continue;
+          const name = proposal.proposed_course_name?.trim();
+          if (!name) throw new AppError(400, "Enter a Course name before submitting");
+          const normalizedName = name.toLowerCase();
+          await sequelize.query("SELECT pg_advisory_xact_lock(hashtext(:name))", {
+            replacements: { name: normalizedName }, transaction,
+          });
+          const matchingName = where(fn("lower", fn("btrim", col("name"))), normalizedName);
+          let course = await Course.findOne({
+            where: { status: "UNASSIGNED", [Op.and]: matchingName }, transaction,
+          });
+          if (!course) course = await Course.findOne({
+            where: { status: "ACTIVE", [Op.and]: matchingName }, transaction,
+          });
+          if (!course) {
+            course = await Course.create({
+              id: randomUUID(), name, course_code: null, category_id: null,
+              duration_minutes: null, level: null, module_url: null, status: "UNASSIGNED",
+            }, { transaction });
+            await appendRequestAuditTrail(req, {
+              action: "CREATE", objectType: "COURSE", objectId: course.id,
+              after: { name, status: "UNASSIGNED", request_form_id: item.id },
+              processName: "request-form-propose-course",
+            }, transaction);
+          }
+          await proposal.update({ course_id: course.id }, { transaction });
+        }
         await RequestForm.update(
           {
             status: "WAITING",
@@ -1863,7 +1916,7 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
   const where: Record<string, unknown> = {};
   if (status !== "ALL") where.status = status;
   if (accountId !== "ALL") { if (!isUuid(accountId)) throw new AppError(400, "Invalid Account filter"); where.account_id = accountId; }
-  if (search) Object.assign(where, { [Op.or]: [{ "$account.name$": { [Op.iLike]: escapeLike(search) } }, { "$quotation.quotation_code$": { [Op.iLike]: escapeLike(search) } }, { "$courses.course.name$": { [Op.iLike]: escapeLike(search) } }] });
+  if (search) Object.assign(where, { [Op.or]: [{ "$account.name$": { [Op.iLike]: escapeLike(search) } }, { "$quotation.quotation_code$": { [Op.iLike]: escapeLike(search) } }, { "$courses.course.name$": { [Op.iLike]: escapeLike(search) } }, { "$courses.proposed_course_name$": { [Op.iLike]: escapeLike(search) } }] });
   const { rows, count } = await RequestForm.findAndCountAll({
     where, include: [
       { model: Account, as: "account", attributes: ["id", "name"], required: true },
@@ -1888,7 +1941,9 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
       const match = String(courses[0]?.special_instruction ?? "").match(/^(?:Field )?PIC Name:\s*(.+)$/im);
       if (match) picName = match[1].trim();
     }
-    return { id: row.id, request_form_number: row.request_form_number, form_type: row.form_type, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_id: account.id, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, requested_course: course?.name ?? null, delivery_type: firstCourse?.delivery_type ?? null, students: firstCourse?.amount_student ?? null, requested_dates: dates.join(",") || null };
+    const allocatedStudents = Number(firstCourse?.allocated_student ?? 0);
+    const requestedStudents = Number(firstCourse?.amount_student ?? 0);
+    return { id: row.id, request_form_number: row.request_form_number, form_type: row.form_type, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_id: account.id, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, training_count: trainings.filter((training) => training.request_form_id === row.id).length, course_count: courses.length, requested_course: course?.name ?? firstCourse?.proposed_course_name ?? null, delivery_type: firstCourse?.delivery_type ?? null, students: requestedStudents || null, allocated_students: allocatedStudents, remaining_students: Math.max(0, requestedStudents - allocatedStudents), requested_dates: dates.join(",") || null };
   });
   return res.json({ items, accounts, page, pageSize, total: count });
 }));
@@ -1897,7 +1952,12 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
   const form = await readForm(req.params.id, req.auth!);
   if (form.item.status !== "WAITING") throw new AppError(409, "Only a Waiting Request Form can be approved");
   if (form.courses.length !== 1) throw new AppError(409, "Approval requires exactly one Course in the Request Form");
-  const dates = (form.courses[0].sessions as Array<{ date: string }>).map((session) => String(session.date).slice(0, 10));
+  const course = form.courses[0];
+  const requestedStudents = Number(course.amount_student);
+  const allocatedStudents = Number(course.allocated_student ?? 0);
+  const remainingStudents = Math.max(0, requestedStudents - allocatedStudents);
+  if (remainingStudents <= 0) throw new AppError(409, "All requested participants have already been allocated");
+  const dates = (course.sessions as Array<{ date: string }>).map((session) => String(session.date).slice(0, 10));
   const trainerProfiles = await TrainerProfile.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "name", "email", "status", "rating"], order: [["name", "ASC"]], raw: true });
   const [bookings, unavailableDates] = trainerProfiles.length ? await Promise.all([
     TrainerBooking.findAll({ where: { trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) }, booking_date: { [Op.in]: dates }, status: "BOOKED" }, attributes: ["id", "trainer_profile_id", "booking_date", "reason", "detail_booking"], order: [["booking_date", "ASC"]], raw: true }),
@@ -1909,91 +1969,152 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
     booking_conflicts: bookings.filter((booking) => booking.trainer_profile_id === trainer.id).map((booking) => ({ id: booking.id, date: String(booking.booking_date).slice(0, 10), reason: booking.reason, detail_booking: booking.detail_booking })),
     unavailable_conflicts: unavailableDates.filter((item) => item.trainer_profile_id === trainer.id).map((item) => ({ id: item.id, date: String(item.unavailable_date).slice(0, 10), reason: item.reason })),
   }));
-  const needsRoom = form.courses[0].location_type === "INTERNAL";
-  const rooms = needsRoom ? await Room.findAll({ where: { status: "ACTIVE", capacity: { [Op.gte]: Number(form.courses[0].amount_student) } }, attributes: ["id", "room_code", "name", "capacity", "facilities"], order: [["name", "ASC"]], raw: true }) : [];
-  return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates });
+  const needsRoom = course.location_type === "INTERNAL";
+  const rooms = needsRoom ? await Room.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "room_code", "name", "capacity", "facilities"], order: [["capacity", "ASC"], ["name", "ASC"]], raw: true }) : [];
+  const syllabusRows = course.course_id ? await Syllabus.findAll({
+    where: { course_id: course.course_id },
+    attributes: ["id", "created_at"],
+    order: [["created_at", "DESC"], ["id", "DESC"]],
+    raw: true,
+  }) : [];
+  const syllabuses = syllabusRows.map((syllabus) => {
+    const createdAt = syllabus.created_at instanceof Date ? syllabus.created_at : new Date(String(syllabus.created_at));
+    const version = Number.isNaN(createdAt.getTime()) ? "Syllabus" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
+    return { id: syllabus.id, version };
+  });
+  const existingTrainings = await Training.findAll({ where: { request_form_id: form.item.id }, attributes: ["id", "class_code", "expected_students"], order: [["created_at", "ASC"]], raw: true });
+  return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates, syllabuses, requestedStudents, allocatedStudents, remainingStudents, existingTrainings });
 }));
 requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
-  const trainerId = req.body?.trainerId;
-  const roomId = req.body?.roomId ?? null;
+  const syllabusId = req.body?.syllabusId;
+  const rawAllocations = req.body?.allocations;
   const baseFee = req.body?.baseFee === undefined || req.body?.baseFee === null || req.body?.baseFee === ""
     ? null
     : Number(req.body.baseFee);
-  const startTime = req.body?.startTime;
-  const endTime = req.body?.endTime;
-  const validTime = (value: unknown): value is string => typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
-  if (!isUuid(trainerId) || (baseFee !== null && (!Number.isFinite(baseFee) || baseFee < 0)) || (roomId !== null && !isUuid(roomId)) || !validTime(startTime) || !validTime(endTime) || endTime <= startTime) throw new AppError(400, "Choose a Trainer and valid session times, and choose a Room when required");
+  if (!isUuid(syllabusId) || !Array.isArray(rawAllocations) || rawAllocations.length < 1 || rawAllocations.length > 50 || (baseFee !== null && (!Number.isFinite(baseFee) || baseFee < 0))) throw new AppError(400, "Choose a Syllabus and at least one Trainer/Room allocation");
+  const allocations = rawAllocations.map((row: unknown) => {
+    if (!row || typeof row !== "object") throw new AppError(400, "Invalid Training allocation");
+    const value = row as Record<string, unknown>;
+    const roomId = value.roomId === null || value.roomId === "" || value.roomId === undefined ? null : value.roomId;
+    if (!isUuid(value.trainerId) || (roomId !== null && !isUuid(roomId))) throw new AppError(400, "Choose a valid Trainer and Room for each Training");
+    return { trainerId: value.trainerId, roomId } as { trainerId: string; roomId: string | null };
+  });
   const form = await readForm(req.params.id, req.auth!);
   if (form.item.status !== "WAITING") throw new AppError(404, "Waiting Request Form not found");
   if (form.courses.length !== 1) throw new AppError(409, "Approval requires exactly one Course in the Request Form");
   const course = form.courses[0];
+  const trainingTimeRange = requestedTrainingTimeRange(course.special_instruction);
+  if (!trainingTimeRange) throw new AppError(409, "This Request Form has no valid Training Hours. Update the Request Form before approving it.");
+  const { startTime, endTime } = trainingTimeRange;
+  const selectedSyllabus = await Syllabus.findOne({ where: { id: syllabusId, course_id: course.course_id }, attributes: ["id"] });
+  if (!selectedSyllabus) throw new AppError(409, "Choose a Syllabus belonging to the Request Form Course");
   const dates = (course.sessions as Array<{ date: string }>).map((session) => String(session.date).slice(0, 10));
   if (!dates.length) throw new AppError(409, "The Request Form has no requested session dates");
-  const selectedTrainer = await TrainerProfile.findOne({ where: { id: trainerId, status: "ACTIVE" }, attributes: ["id"] });
-  if (!selectedTrainer) throw new AppError(409, "The selected Trainer is inactive or unavailable.");
   const needsRoom = course.location_type === "INTERNAL";
-  if (needsRoom !== Boolean(roomId)) throw new AppError(400, needsRoom ? "Choose a Room for this internal training location" : "A Room must not be assigned to an external or online training");
-  if (roomId) {
-    const availableRoom = await Room.findOne({ where: { id: roomId, status: "ACTIVE", capacity: { [Op.gte]: Number(course.amount_student) } }, attributes: ["id"] });
-    if (!availableRoom) throw new AppError(409, "The selected Room is inactive or too small for the expected participant count.");
-  }
-  for (const date of dates) {
-    const unavailable = await trainerUnavailableConflicts(trainerId, [date]);
-    if (unavailable.length) throw new AppError(409, `The selected Trainer is marked unavailable on ${displayDate(date)}: ${unavailable[0].reason}`);
-    const trainerConflicts = await trainerScheduleConflicts(trainerId, [date], startTime, endTime);
-    if (trainerConflicts.classes.length || trainerConflicts.bookings.length) throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
-    if (roomId) {
-      const roomConflicts = await roomScheduleConflicts(roomId, [date], startTime, endTime);
-      if (roomConflicts.classes.length || roomConflicts.bookings.length) throw new AppError(409, conflictMessage("Room", roomConflicts));
-    }
-  }
-  const trainingId = randomUUID();
+  if (allocations.some((allocation) => needsRoom !== Boolean(allocation.roomId))) throw new AppError(400, needsRoom ? "Choose a Room for every internal Training" : "A Room must not be assigned to an external or online Training");
+  if (!needsRoom && allocations.length !== 1) throw new AppError(400, "A non-room Training can only have one allocation");
+  if (new Set(allocations.map((allocation) => allocation.trainerId)).size !== allocations.length) throw new AppError(400, "Each simultaneous Training must have a different Trainer");
+  const selectedRoomIds = allocations.map((allocation) => allocation.roomId).filter((id): id is string => Boolean(id));
+  if (new Set(selectedRoomIds).size !== selectedRoomIds.length) throw new AppError(400, "Each simultaneous Training must use a different Room");
   const now = new Date();
-  await sequelize.transaction(async (transaction) => {
-    const lockedTrainer = await TrainerProfile.findByPk(trainerId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!lockedTrainer || lockedTrainer.status !== "ACTIVE") throw new AppError(409, "The selected Trainer is no longer active.");
-    const lockedRoom = roomId ? await Room.findByPk(roomId, { transaction, lock: transaction.LOCK.UPDATE }) : null;
-    if (roomId && (!lockedRoom || lockedRoom.status !== "ACTIVE" || Number(lockedRoom.capacity) < Number(course.amount_student))) throw new AppError(409, "The selected Room is no longer active or has insufficient capacity.");
-    for (const date of dates) {
-      const unavailable = await trainerUnavailableConflicts(trainerId, [date], transaction);
-      if (unavailable.length) throw new AppError(409, `The selected Trainer is marked unavailable on ${displayDate(date)}: ${unavailable[0].reason}`);
-      const trainerConflicts = await trainerScheduleConflicts(trainerId, [date], startTime, endTime, transaction);
-      if (trainerConflicts.classes.length || trainerConflicts.bookings.length) throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
-      if (roomId) {
-        const roomConflicts = await roomScheduleConflicts(roomId, [date], startTime, endTime, transaction);
-        if (roomConflicts.classes.length || roomConflicts.bookings.length) throw new AppError(409, conflictMessage("Room", roomConflicts));
+  const classCodeYear = Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Jakarta" }).format(now));
+  const result = await sequelize.transaction(async (transaction) => {
+    const lockedForm = await RequestForm.findByPk(form.item.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!lockedForm || lockedForm.status !== "WAITING") throw new AppError(409, "The Request Form is no longer waiting for allocation");
+    const lockedCourse = await RequestFormCourse.findOne({ where: { request_form_id: lockedForm.id }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!lockedCourse) throw new AppError(409, "The Request Form no longer has a Course to allocate");
+    const requestedStudents = Number(lockedCourse.amount_student);
+    const allocatedBefore = Number(lockedCourse.allocated_student ?? 0);
+    const remainingBefore = requestedStudents - allocatedBefore;
+    if (remainingBefore <= 0) throw new AppError(409, "All requested participants have already been allocated");
+
+    const lockedSyllabus = await Syllabus.findOne({ where: { id: syllabusId, course_id: lockedCourse.course_id }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE });
+    if (!lockedSyllabus) throw new AppError(409, "The selected Syllabus is no longer available for this Course.");
+    const preparedAllocations: Array<{ trainerId: string; roomId: string | null; expectedStudents: number }> = [];
+    let remainingToAllocate = remainingBefore;
+    for (const allocation of allocations) {
+      if (remainingToAllocate <= 0) break;
+      const lockedTrainer = await TrainerProfile.findByPk(allocation.trainerId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!lockedTrainer || lockedTrainer.status !== "ACTIVE") throw new AppError(409, "A selected Trainer is no longer active.");
+      let expectedStudents = remainingToAllocate;
+      if (allocation.roomId) {
+        const lockedRoom = await Room.findByPk(allocation.roomId, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!lockedRoom || lockedRoom.status !== "ACTIVE" || Number(lockedRoom.capacity) <= 0) throw new AppError(409, "A selected Room is no longer active or has no capacity.");
+        expectedStudents = Math.min(remainingToAllocate, Number(lockedRoom.capacity));
       }
-    }
-    await Training.create({ id: trainingId, account_id: form.item.account_id, name: String(form.item.training_title ?? "").slice(0, 255), course_id: course.course_id, syllabus_id: null, request_form_id: form.item.id, pic_profile_id: form.item.pic_profile_id, expected_students: Number(course.amount_student), training_type: course.delivery_type, status: "SCHEDULED", base_fee: baseFee }, { transaction });
-    const sessionRows: Array<Record<string, unknown>> = [];
-    const roomRows: Array<Record<string, unknown>> = [];
-    for (let index = 0; index < dates.length; index += 1) {
-      const sessionId = randomUUID();
-      sessionRows.push({ id: sessionId, training_id: trainingId, session_number: index + 1, starts_at: new Date(`${dates[index]}T${startTime}:00+07:00`), ends_at: new Date(`${dates[index]}T${endTime}:00+07:00`), class_location: course.delivery_type.startsWith("ONLINE") ? "ONLINE" : "OFFLINE" });
-      if (roomId) roomRows.push({ id: randomUUID(), session_id: sessionId, room_id: roomId, booking_name: String(form.item.training_title ?? "").slice(0, 150), detail_booking: `Request Form ${form.item.request_form_number}`, start_time: `${startTime}:00`, end_time: `${endTime}:00` });
-    }
-    await TrainingSession.bulkCreate(sessionRows, { transaction });
-    if (roomRows.length) await BookingRoom.bulkCreate(roomRows, { transaction });
-    await TrainingTrainerAssignment.create({ id: randomUUID(), training_id: trainingId, trainer_profile_id: trainerId, assignment_type: "PRIMARY", assigned_at: now, ended_at: null, assigned_by_subject: req.auth!.userId, ended_by_subject: null }, { transaction });
-    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINING", objectId: trainingId, after: { request_form_id: form.item.id, request_form_number: form.item.request_form_number, account_id: form.item.account_id, pic_profile_id: form.item.pic_profile_id, course_id: course.course_id, expected_students: Number(course.amount_student), status: "SCHEDULED", training_type: course.delivery_type, trainer_id: trainerId, room_id: roomId, base_fee: baseFee, session_dates: dates }, processName: "request-form-approve-create-training" }, transaction);
-    const [updatedCount] = await RequestForm.update(
-      { status: "APPROVED", review_note: null, reviewed_by_subject: req.auth!.userId, approved_at: now, sla_due_at: null, sla_notified_at: null },
-      { where: { id: form.item.id, status: "WAITING" }, transaction },
-    );
-    if (!updatedCount) throw new AppError(409, "The Request Form has already been processed");
-    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: form.item.id, before: { status: "WAITING", training_id: null, trainer_id: null, room_id: null, base_fee: null }, after: { status: "APPROVED", training_id: trainingId, trainer_id: trainerId, room_id: roomId, base_fee: baseFee }, processName: "request-form-approve" }, transaction);
-    await InAppNotification.update(
-      { action_taken_at: now },
-      {
-        where: {
-          event_key: { [Op.like]: `%:${form.item.id}:%` },
-          action_taken_at: null,
-        },
-        transaction,
+      for (const date of dates) {
+        const unavailable = await trainerUnavailableConflicts(allocation.trainerId, [date], transaction);
+        if (unavailable.length) throw new AppError(409, `The selected Trainer is marked unavailable on ${displayDate(date)}: ${unavailable[0].reason}`);
+        const trainerConflicts = await trainerScheduleConflicts(allocation.trainerId, [date], startTime, endTime, transaction);
+        if (trainerConflicts.classes.length || trainerConflicts.bookings.length) throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
+        if (allocation.roomId) {
+          const roomConflicts = await roomScheduleConflicts(allocation.roomId, [date], startTime, endTime, transaction);
+          if (roomConflicts.classes.length || roomConflicts.bookings.length) throw new AppError(409, conflictMessage("Room", roomConflicts));
+        }
       }
-    );
+      preparedAllocations.push({ ...allocation, expectedStudents });
+      remainingToAllocate -= expectedStudents;
+    }
+    if (!preparedAllocations.length) throw new AppError(409, "Choose at least one Room and Trainer to allocate participants");
+
+    const trainingIds: string[] = [];
+    const createdTrainings: Array<{ id: string; classCode: string; expectedStudents: number; trainerId: string; roomId: string | null }> = [];
+    for (const allocation of preparedAllocations) {
+      const sequenceRows = await sequelize.query<{ last_number: number | string }>(
+        `INSERT INTO training_class_code_sequence (number_year, last_number)
+         VALUES (:year, 1)
+         ON CONFLICT (number_year)
+         DO UPDATE SET last_number = training_class_code_sequence.last_number + 1
+         WHERE training_class_code_sequence.last_number < 999
+         RETURNING last_number`,
+        { replacements: { year: classCodeYear }, transaction, type: QueryTypes.SELECT },
+      );
+      if (!sequenceRows.length) throw new AppError(409, `Class Code limit E999 has been reached for ${classCodeYear}.`);
+      const trainingId = randomUUID();
+      const classCode = `E${String(Number(sequenceRows[0].last_number)).padStart(3, "0")}`;
+      trainingIds.push(trainingId);
+      createdTrainings.push({ id: trainingId, classCode, expectedStudents: allocation.expectedStudents, trainerId: allocation.trainerId, roomId: allocation.roomId });
+      await Training.create({ id: trainingId, account_id: lockedForm.account_id, name: String(lockedForm.training_title ?? "").slice(0, 255), course_id: lockedCourse.course_id, syllabus_id: syllabusId, request_form_id: lockedForm.id, class_code: classCode, class_code_year: classCodeYear, pic_profile_id: lockedForm.pic_profile_id, expected_students: allocation.expectedStudents, training_type: lockedCourse.delivery_type, status: "SCHEDULED", base_fee: baseFee }, { transaction });
+      const sessionRows: Array<Record<string, unknown>> = [];
+      const roomRows: Array<Record<string, unknown>> = [];
+      for (let index = 0; index < dates.length; index += 1) {
+        const sessionId = randomUUID();
+        sessionRows.push({ id: sessionId, training_id: trainingId, session_number: index + 1, starts_at: new Date(`${dates[index]}T${startTime}:00+07:00`), ends_at: new Date(`${dates[index]}T${endTime}:00+07:00`), class_location: lockedCourse.delivery_type.startsWith("ONLINE") ? "ONLINE" : "OFFLINE" });
+        if (allocation.roomId) roomRows.push({ id: randomUUID(), session_id: sessionId, room_id: allocation.roomId, booking_name: String(lockedForm.training_title ?? "").slice(0, 150), detail_booking: `Request Form ${lockedForm.request_form_number}`, start_time: `${startTime}:00`, end_time: `${endTime}:00` });
+      }
+      await TrainingSession.bulkCreate(sessionRows, { transaction });
+      if (roomRows.length) await BookingRoom.bulkCreate(roomRows, { transaction });
+      await TrainingTrainerAssignment.create({ id: randomUUID(), training_id: trainingId, trainer_profile_id: allocation.trainerId, assignment_type: "PRIMARY", assigned_at: now, ended_at: null, assigned_by_subject: req.auth!.userId, ended_by_subject: null }, { transaction });
+      await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINING", objectId: trainingId, after: { request_form_id: lockedForm.id, request_form_number: lockedForm.request_form_number, class_code: classCode, class_code_year: classCodeYear, account_id: lockedForm.account_id, pic_profile_id: lockedForm.pic_profile_id, course_id: lockedCourse.course_id, syllabus_id: syllabusId, expected_students: allocation.expectedStudents, status: "SCHEDULED", training_type: lockedCourse.delivery_type, trainer_id: allocation.trainerId, room_id: allocation.roomId, base_fee: baseFee, session_dates: dates }, processName: "request-form-approve-create-training" }, transaction);
+    }
+
+    const allocatedAfter = allocatedBefore + createdTrainings.reduce((sum, allocation) => sum + allocation.expectedStudents, 0);
+    const remainingAfter = requestedStudents - allocatedAfter;
+    if (remainingAfter < 0) throw new AppError(409, "The selected Room capacities exceed the remaining participant allocation");
+    await lockedCourse.update({ allocated_student: allocatedAfter }, { transaction });
+    const completed = remainingAfter === 0;
+    await lockedForm.update({ status: completed ? "APPROVED" : "WAITING", review_note: null, reviewed_by_subject: req.auth!.userId, approved_at: completed ? now : null, ...(completed ? { sla_due_at: null, sla_notified_at: null } : {}) }, { transaction });
+
+    let invoice = await Invoice.findOne({ where: { request_form_id: lockedForm.id }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!invoice) {
+      if (!lockedForm.account_id) throw new AppError(409, "The Request Form has no Account for invoicing");
+      const account = await Account.findByPk(lockedForm.account_id, { transaction });
+      if (!account) throw new AppError(409, "The Request Form Account is no longer available");
+      const quote = lockedForm.quotation_id ? await Quotation.findByPk(lockedForm.quotation_id, { transaction }) : null;
+      const quotationOrder = lockedForm.quotation_id ? await QuotationOrder.findOne({ where: { quotation_id: lockedForm.quotation_id, course_id: lockedCourse.course_id }, transaction }) : null;
+      if (lockedForm.quotation_id && !quotationOrder) throw new AppError(409, "The Request Form Course is missing from its Quotation");
+      const invoiceQuantity = quote && ["PUBLIC", "ONLINE_PUBLIC"].includes(quote.class_type) ? 1 : requestedStudents;
+      const unitPrice = Number(quotationOrder?.price ?? 0);
+      const invoiceTotal = invoiceQuantity * unitPrice;
+      invoice = await Invoice.create({ id: randomUUID(), account_id: account.id, request_form_id: lockedForm.id, created_by_subject: req.auth!.userId, sales_subject: lockedForm.created_by_subject, bill_to_name: account.name.slice(0, 150), bill_to_address: account.address?.slice(0, 255) ?? null, description: `Request Form ${lockedForm.request_form_number}`, subtotal: invoiceTotal, grand_total: invoiceTotal, status: "DRAFT", due_date: null, publish_date: null }, { transaction });
+      await InvoiceDetail.create({ id: randomUUID(), invoice_id: invoice.id, request_form_id: lockedForm.id, training_id: null, participant_id: null, description: `${lockedForm.request_form_number} - ${String(course.course_name ?? course.proposed_course_name ?? "Course")}`, quantity: invoiceQuantity, unit_price: unitPrice, amount: invoiceTotal }, { transaction });
+    }
+
+    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: lockedForm.id, before: { status: "WAITING", allocated_students: allocatedBefore, remaining_students: remainingBefore }, after: { status: lockedForm.status, allocated_students: allocatedAfter, remaining_students: remainingAfter, training_ids: trainingIds, invoice_id: invoice.id }, processName: "request-form-allocate-training" }, transaction);
+    await InAppNotification.update({ action_taken_at: now }, { where: { event_key: { [Op.like]: `%:${lockedForm.id}:%` }, action_taken_at: null }, transaction });
+    return { trainingIds, createdTrainings, allocatedThisAction: allocatedAfter - allocatedBefore, allocatedStudents: allocatedAfter, remainingStudents: remainingAfter, status: lockedForm.status, invoiceId: invoice.id };
   });
-  return res.json({ item: { id: form.item.id, requestFormNumber: form.item.request_form_number, status: "APPROVED", trainingId } });
+  return res.json({ item: { id: form.item.id, requestFormNumber: form.item.request_form_number, status: result.status, trainingIds: result.trainingIds, trainings: result.createdTrainings, allocatedThisAction: result.allocatedThisAction, allocatedStudents: result.allocatedStudents, remainingStudents: result.remainingStudents, invoiceId: result.invoiceId } });
 }));
 requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   if (typeof req.body?.note !== "string" || !req.body.note.trim() || req.body.note.length > 4000) throw new AppError(400, "A revision note is required");

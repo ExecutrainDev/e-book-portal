@@ -58,28 +58,28 @@ export function CourseDetailsDialog({
                     <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-base font-medium text-gray-600">{course.course_code}</p>
+                    <p className="truncate text-base font-medium text-gray-600">{course.course_code || "—"}</p>
                     <p className="truncate text-sm font-medium text-zinc-950/60">{course.name}</p>
                   </div>
-                  <Badge variant={course.status === "ACTIVE" ? "success" : "danger"} showDot>
-                    {course.status === "ACTIVE" ? "Active" : "Inactive"}
+                  <Badge variant={course.status === "ACTIVE" ? "success" : course.status === "UNASSIGNED" ? "warning" : "danger"} showDot>
+                    {course.status === "UNASSIGNED" ? "Unassigned" : course.status === "ACTIVE" ? "Active" : "Inactive"}
                   </Badge>
                 </div>
                 <div className="h-px w-full bg-zinc-950/20" />
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   <div>
                     <dt className="text-zinc-500">Category</dt>
-                    <dd className="font-medium text-gray-700">{course.category_name}</dd>
+                    <dd className="font-medium text-gray-700">{course.category_name || "—"}</dd>
                   </div>
                   <div>
                     <dt className="text-zinc-500">Duration</dt>
                     <dd className="font-medium text-gray-700">
-                      {course.duration_days ?? Math.ceil(course.duration_minutes / 480)} Days
+                      {course.duration_minutes == null ? "—" : `${course.duration_days ?? Math.ceil(course.duration_minutes / 480)} Days`}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-zinc-500">Level</dt>
-                    <dd className="font-medium text-gray-700">{course.level}</dd>
+                    <dd className="font-medium text-gray-700">{course.level || "—"}</dd>
                   </div>
                 </dl>
               </div>

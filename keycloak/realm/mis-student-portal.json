@@ -3,9 +3,7 @@
   "enabled": true,
   "displayName": "MIS Student Portal",
   "internationalizationEnabled": true,
-  "supportedLocales": [
-    "en"
-  ],
+  "supportedLocales": ["en"],
   "defaultLocale": "en",
   "loginTheme": "mis-student-portal",
   "loginWithEmailAllowed": true,
@@ -89,10 +87,7 @@
         "http://localhost:3100/api/auth/callback/keycloak",
         "http://localhost:3100/dashboard"
       ],
-      "webOrigins": [
-        "https://mis.executrain.co.id",
-        "http://localhost:3100"
-      ],
+      "webOrigins": ["https://mis.executrain.co.id", "http://localhost:3100"],
       "fullScopeAllowed": true,
       "protocolMappers": [
         {
@@ -125,10 +120,7 @@
         "http://localhost:3101/dashboard",
         "http://localhost:3101/*"
       ],
-      "webOrigins": [
-        "http://localhost:3001",
-        "http://localhost:3101"
-      ],
+      "webOrigins": ["http://localhost:3001", "http://localhost:3101"],
       "fullScopeAllowed": true,
       "protocolMappers": [
         {
@@ -185,6 +177,16 @@
       "directAccessGrantsEnabled": false,
       "fullScopeAllowed": true,
       "protocolMappers": []
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-mis-role-reader",
+      "enabled": true,
+      "serviceAccountClientId": "mis-role-reader",
+      "clientRoles": {
+        "realm-management": ["view-users"]
+      }
     }
   ]
 }

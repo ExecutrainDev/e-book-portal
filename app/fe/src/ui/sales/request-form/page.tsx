@@ -56,6 +56,7 @@ type QuotePreview = {
 type Session = { date: string };
 type DetailCourse = {
   courseId: string;
+  proposedCourseName: string;
   amountStudent: number;
   amountObserver?: number | null;
   deliveryType: string;
@@ -286,6 +287,7 @@ function QuotationPreviewCard({
 
 const emptyCourse = (): DetailCourse => ({
   courseId: "",
+  proposedCourseName: "",
   amountStudent: 1,
   amountObserver: null,
   deliveryType: "PRIVATE",
@@ -362,7 +364,7 @@ export default function RequestFormPage({
   const trainingTitle = [
     ...new Set(
       lines
-        .map((line) => courses.find((course) => course.id === line.courseId)?.name)
+        .map((line) => line.courseId === "OTHER" ? line.proposedCourseName.trim() : courses.find((course) => course.id === line.courseId)?.name)
         .filter(Boolean)
     ),
   ].join(" + ");
@@ -520,7 +522,8 @@ export default function RequestFormPage({
       }
       setLines(
         value.courses.slice(0, 1).map((c) => ({
-          courseId: String(c.course_id),
+          courseId: c.proposed_course_name ? "OTHER" : String(c.course_id ?? ""),
+          proposedCourseName: String(c.proposed_course_name ?? ""),
           amountStudent: Number(c.amount_student) || 1,
           amountObserver:
             (c as Record<string, unknown>).amount_observer !== undefined &&
@@ -609,9 +612,20 @@ export default function RequestFormPage({
     setError("");
     const wasEditing = Boolean(editingId);
     const uploadedCount = files.length;
+<<<<<<< Updated upstream
     if (sourceTab === "MANUAL") {
       if (!accountId) {
         setError("Please select an Account");
+=======
+    if (mode === "REQUEST" && sourceTab === "MANUAL" && lines.some((line) => line.courseId === "OTHER" && !line.proposedCourseName.trim())) {
+      setError("Please enter the new Course name");
+      setBusy(false);
+      return;
+    }
+    if (sourceTab === "MANUAL" && !sameAsPicField) {
+      if (!customPicName.trim()) {
+        setError("Please enter a PIC Name");
+>>>>>>> Stashed changes
         setBusy(false);
         return;
       }
@@ -648,6 +662,8 @@ export default function RequestFormPage({
           const locationType = isOnline ? "ONLINE" : isClient ? "CLIENT" : "INTERNAL";
           return {
             ...line,
+            courseId: line.courseId === "OTHER" ? null : line.courseId,
+            proposedCourseName: line.courseId === "OTHER" ? line.proposedCourseName.trim() : undefined,
             amountStudent: Number(line.amountStudent) || 1,
             amountObserver:
               line.amountObserver !== undefined && line.amountObserver !== null
@@ -1308,9 +1324,19 @@ export default function RequestFormPage({
                             searchable
                             placeholder="Pick a Course"
                             value={line.courseId}
-                            onChange={(val) => updateLine(index, { courseId: val })}
-                            options={courses.map((c) => ({ label: c.name, value: c.id }))}
+                            onChange={(val) => updateLine(index, { courseId: val, proposedCourseName: val === "OTHER" ? line.proposedCourseName : "" })}
+                            options={[...courses.map((c) => ({ label: c.name, value: c.id })), ...(mode === "REQUEST" ? [{ label: "Other", value: "OTHER" }] : [])]}
                           />
+                          {mode === "REQUEST" && line.courseId === "OTHER" && (
+                            <Input
+                              label="New Course Name *"
+                              required
+                              maxLength={150}
+                              placeholder="Enter Course Name"
+                              value={line.proposedCourseName}
+                              onChange={(event) => updateLine(index, { proposedCourseName: event.target.value })}
+                            />
+                          )}
 
                           <NumberInput
                             label="Amount Student"

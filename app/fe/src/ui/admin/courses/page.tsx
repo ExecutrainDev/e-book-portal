@@ -19,7 +19,7 @@ type Category = { id: string; category_code: string; name: string };
 type CourseList = { items: CourseValue[]; page: number; pageSize: number; total: number };
 const EMPTY: CourseList = { items: [], page: 1, pageSize: 8, total: 0 };
 const categoryLabel = (level: CourseValue["level"]) =>
-  level === "BEGINNER" ? "Fundamental" : level === "ADVANCED" ? "Advanced" : "Intermediate";
+  level == null ? "—" : level === "BEGINNER" ? "Fundamental" : level === "ADVANCED" ? "Advanced" : "Intermediate";
 
 export default function CoursesPage() {
   const api = useApi();
@@ -209,7 +209,7 @@ export default function CoursesPage() {
                 value={level}
                 onChange={(val) => {
                   setPage(1);
-                  setLevel(val as CourseValue["level"] | "ALL");
+                  setLevel(val as Exclude<CourseValue["level"], null> | "ALL");
                 }}
                 options={[
                   { label: "All Level", value: "ALL" },
@@ -230,6 +230,7 @@ export default function CoursesPage() {
                   { label: "All Status", value: "ALL" },
                   { label: "Active", value: "ACTIVE" },
                   { label: "Inactive", value: "INACTIVE" },
+                  { label: "Unassigned", value: "UNASSIGNED" },
                 ]}
                 containerClassName="w-full sm:w-40"
               />
@@ -266,7 +267,7 @@ export default function CoursesPage() {
                   <tbody>
                     {result.items.map((row) => (
                       <tr key={row.id} className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50">
-                        <td className="px-3 py-3 font-medium text-zinc-700">{row.course_code}</td>
+                        <td className="px-3 py-3 font-medium text-zinc-700">{row.course_code || "—"}</td>
                         <td className="px-3 py-3">
                           <button
                             onClick={() => void openDetails(row)}
@@ -275,9 +276,9 @@ export default function CoursesPage() {
                             {row.name}
                           </button>
                         </td>
-                        <td className="px-3 py-3">{row.category_name}</td>
+                        <td className="px-3 py-3">{row.category_name || "—"}</td>
                         <td className="px-3 py-3">
-                          {row.duration_days ?? Math.max(1, Math.ceil(row.duration_minutes / 480))} Days
+                          {row.duration_minutes == null ? "—" : `${row.duration_days ?? Math.max(1, Math.ceil(row.duration_minutes / 480))} Days`}
                         </td>
                         <td className="px-3 py-3">{categoryLabel(row.level)}</td>
                         <td className="px-3 py-3">
@@ -294,8 +295,8 @@ export default function CoursesPage() {
                           )}
                         </td>
                         <td className="px-3 py-3">
-                          <Badge variant={row.status === "ACTIVE" ? "success" : "danger"} showDot>
-                            {row.status === "ACTIVE" ? "Active" : "Inactive"}
+                          <Badge variant={row.status === "ACTIVE" ? "success" : row.status === "UNASSIGNED" ? "warning" : "danger"} showDot>
+                            {row.status === "UNASSIGNED" ? "Unassigned" : row.status === "ACTIVE" ? "Active" : "Inactive"}
                           </Badge>
                         </td>
                         <td className="w-44 whitespace-nowrap px-6 py-2">

@@ -13,14 +13,14 @@ export type CourseSyllabus = { id: string; url: string; download_url?: string | 
 export type CoursePracticeFile = { id: string; name: string; url: string; download_url?: string | null; source_type: "URL" | "UPLOAD"; created_at?: string };
 export type CourseValue = {
   id: string;
-  course_code: string;
+  course_code: string | null;
   name: string;
-  category_id: string;
-  category_name: string;
-  duration_minutes: number;
-  duration_days?: number;
-  level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
-  status: "ACTIVE" | "INACTIVE";
+  category_id: string | null;
+  category_name: string | null;
+  duration_minutes: number | null;
+  duration_days?: number | null;
+  level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | null;
+  status: "ACTIVE" | "INACTIVE" | "UNASSIGNED";
   latest_syllabus: CourseSyllabus | null;
   syllabus_version_count: number;
   syllabuses?: CourseSyllabus[];
@@ -31,8 +31,8 @@ export type CoursePayload = {
   name: string;
   categoryId: string;
   durationDays: number;
-  level: CourseValue["level"];
-  status?: CourseValue["status"];
+  level: Exclude<CourseValue["level"], null>;
+  status?: Exclude<CourseValue["status"], "UNASSIGNED">;
   syllabus?: { kind: "URL"; url: string } | { kind: "UPLOAD"; fileName: string; contentBase64: string };
   practiceFilesToAdd?: Array<{ kind: "URL"; url: string } | { kind: "UPLOAD"; file: File }>;
   practiceFileIdsToRemove?: string[];
@@ -73,10 +73,10 @@ export function CourseDialog({
   const [name, setName] = useState(value?.name ?? "");
   const [categoryId, setCategoryId] = useState(value?.category_id ?? "");
   const [durationDays, setDurationDays] = useState(
-    String(value?.duration_days ?? Math.max(1, Math.ceil((value?.duration_minutes ?? 480) / 480)))
+    value?.duration_minutes == null && value ? "" : String(value?.duration_days ?? Math.max(1, Math.ceil((value?.duration_minutes ?? 480) / 480)))
   );
-  const [level, setLevel] = useState<CourseValue["level"]>(value?.level ?? "BEGINNER");
-  const [status, setStatus] = useState<CourseValue["status"]>(value?.status ?? "ACTIVE");
+  const [level, setLevel] = useState<Exclude<CourseValue["level"], null>>(value?.level ?? "BEGINNER");
+  const [status, setStatus] = useState<Exclude<CourseValue["status"], "UNASSIGNED">>(value?.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
   const [syllabusKind, setSyllabusKind] = useState<"UPLOAD" | "URL">("UPLOAD");
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState("");
@@ -128,7 +128,7 @@ export function CourseDialog({
       categoryId,
       durationDays: Number(durationDays),
       level,
-      ...(value ? { status } : {}),
+      ...(value && value.status !== "UNASSIGNED" ? { status } : {}),
       ...(syllabus ? { syllabus } : {}),
       ...(practiceFilesToAdd.length ? { practiceFilesToAdd } : {}),
       ...(removedPracticeFileIds.length ? { practiceFileIdsToRemove: removedPracticeFileIds } : {}),
@@ -237,7 +237,7 @@ export function CourseDialog({
           label="Course Level *"
           required
           value={level}
-          onChange={(next) => setLevel(next as CourseValue["level"])}
+          onChange={(next) => setLevel(next as Exclude<CourseValue["level"], null>)}
           options={[
             { value: "BEGINNER", label: "Fundamental" },
             { value: "INTERMEDIATE", label: "Intermediate" },
@@ -246,11 +246,11 @@ export function CourseDialog({
           containerClassName="mb-4"
           className="border-rose-600"
         />
-        {value && (
+        {value && value.status !== "UNASSIGNED" && (
           <Dropdown
             label="Status *"
             value={status}
-            onChange={(next) => setStatus(next as CourseValue["status"])}
+            onChange={(next) => setStatus(next as Exclude<CourseValue["status"], "UNASSIGNED">)}
             options={[
               { value: "ACTIVE", label: "Active" },
               { value: "INACTIVE", label: "Inactive" },
