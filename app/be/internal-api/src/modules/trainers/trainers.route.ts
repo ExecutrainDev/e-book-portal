@@ -5,7 +5,7 @@ import { Router } from "express";
 import { ACCESS_ACTIONS, ACCOUNT_SOURCES, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
-import { Account, BookingRoom, ClassMaterial, Course, CoursePracticeFile, Evaluation, Participant, RequestForm, Room, SessionTrainerAssignment, StudentMasterProfile, Syllabus, TrainerBooking, TrainerCertification, TrainerProfile, TrainerUnavailableDate, Training, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
+import { Account, Attendance, BookingRoom, ClassMaterial, Course, CoursePracticeFile, Evaluation, Participant, RequestForm, Room, SessionTrainerAssignment, StudentMasterProfile, Syllabus, TrainerBooking, TrainerCertification, TrainerProfile, TrainerUnavailableDate, Training, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
@@ -39,8 +39,11 @@ const jakartaDate = (value: Date | string) => {
 const jakartaToday = () => jakartaDate(new Date());
 const displayDate = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
-async function currentTrainerProfile(subject: string) {
+async function currentTrainerProfile(subject: string, email?: string) {
   let profile = await TrainerProfile.findOne({ where: { keycloak_subject: subject } });
+  if (!profile && email) {
+    profile = await TrainerProfile.findOne({ where: { email } });
+  }
   if (!profile && subject === "10dbd824-5fee-4c0f-b940-3939f9e4e8bd") {
     profile = await TrainerProfile.findOne({ where: { email: "test@mail.com" } });
   }
@@ -250,7 +253,7 @@ trainersRouter.get("/me/calendar", authorizeActiveRole(ROLES.TRAINER), authorize
   if (typeof startDate !== "string" || typeof endDate !== "string" || !isDate(startDate) || !isDate(endDate) || endDate < startDate || (new Date(`${endDate}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) / 86_400_000 > 41) {
     throw new AppError(400, "Choose a valid Trainer Calendar range of up to 42 days.");
   }
-  const profile = await currentTrainerProfile(req.auth!.userId);
+  const profile = await currentTrainerProfile(req.auth!.userId, req.auth?.email);
   const scopedSessions = await findSessionsInTrainerScope(profile.id);
   const sessionIds = scopedSessions.filter((session) => {
     const date = jakartaDate(session.starts_at);
@@ -298,6 +301,9 @@ trainersRouter.get("/me/classes", authorizeActiveRole(ROLES.TRAINER), authorized
   res.set("Cache-Control", "no-store");
   const isDevTestUser = req.auth!.userId === "10dbd824-5fee-4c0f-b940-3939f9e4e8bd" || req.auth!.email === "test@mail.com";
   let profile = await TrainerProfile.findOne({ where: { keycloak_subject: req.auth!.userId } });
+  if (!profile && req.auth!.email) {
+    profile = await TrainerProfile.findOne({ where: { email: req.auth!.email } });
+  }
   if (!profile && isDevTestUser) {
     profile = await TrainerProfile.findOne({ where: { email: "test@mail.com" } });
     if (!profile) {
@@ -416,8 +422,12 @@ trainersRouter.get("/me/classes", authorizeActiveRole(ROLES.TRAINER), authorized
       requestForm?.form_type === "REGISTRATION";
 
     const participantCount = participantCountMap.get(training.id) || training.expected_students || 0;
-    const isRunning = training.status === "ONGOING";
-    const status: "Running" | "Incoming" = isRunning ? "Running" : "Incoming";
+    const status: "Running" | "Incoming" | "Finished" =
+      training.status === "ONGOING"
+        ? "Running"
+        : training.status === "COMPLETED"
+        ? "Finished"
+        : "Incoming";
 
     if (status === "Incoming" && dateSession.some((d) => d.startsWith(currentMonthPrefix))) {
       incomingClassesThisMonth += 1;
@@ -462,7 +472,7 @@ trainersRouter.post("/me/unavailable-dates", authorizeActiveRole(ROLES.TRAINER),
   const { error, value } = schema.validate(req.body, { abortEarly: false, convert: false });
   if (error) throw new AppError(400, "Choose a valid date and enter a reason (maximum 2,000 characters).");
   if (value.date < jakartaToday()) throw new AppError(400, "Only today or a future date can be marked unavailable.");
-  const profile = await currentTrainerProfile(req.auth!.userId);
+  const profile = await currentTrainerProfile(req.auth!.userId, req.auth?.email);
   const id = randomUUID();
   await sequelize.transaction(async (transaction) => {
     const lockedProfile = await TrainerProfile.findByPk(profile.id, { transaction, lock: transaction.LOCK.UPDATE });
@@ -478,7 +488,7 @@ trainersRouter.post("/me/unavailable-dates", authorizeActiveRole(ROLES.TRAINER),
 }));
 
 trainersRouter.delete("/me/unavailable-dates/:id", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
-  const profile = await currentTrainerProfile(req.auth!.userId);
+  const profile = await currentTrainerProfile(req.auth!.userId, req.auth?.email);
   await sequelize.transaction(async (transaction) => {
     const item = await TrainerUnavailableDate.findOne({ where: { id: req.params.id, trainer_profile_id: profile.id }, transaction, lock: transaction.LOCK.UPDATE });
     if (!item) throw new AppError(404, "Unavailable date not found.");
@@ -493,6 +503,9 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
   res.set("Cache-Control", "no-store");
   const isDevTestUser = req.auth!.userId === "10dbd824-5fee-4c0f-b940-3939f9e4e8bd" || req.auth!.email === "test@mail.com";
   let profile = await TrainerProfile.findOne({ where: { keycloak_subject: req.auth!.userId } });
+  if (!profile && req.auth!.email) {
+    profile = await TrainerProfile.findOne({ where: { email: req.auth!.email } });
+  }
   if (!profile && isDevTestUser) {
     profile = await TrainerProfile.findOne({ where: { email: "test@mail.com" } });
   }
@@ -625,22 +638,110 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     participants,
   }));
 
-  const sessions = ((training.get("sessions") as TrainingSession[] | undefined) ?? [])
+  const sessionList = ((training.get("sessions") as TrainingSession[] | undefined) ?? [])
     .slice()
-    .sort((a, b) => a.session_number - b.session_number)
-    .map((session) => ({
-      id: session.id,
-      sessionNumber: session.session_number,
-      startsAt: session.starts_at,
-      endsAt: session.ends_at,
-      agenda: session.agenda,
-      classLocation: session.class_location,
-      zoomUrl: session.zoom_url,
-      roomBookings: ((session.get("roomBookings") as Array<{ start_time: string; end_time: string; get: (key: string) => unknown }>) ?? []).map((booking) => {
-        const room = booking.get("room") as { name: string; capacity: number } | null;
-        return { roomName: room?.name ?? null, roomCapacity: room?.capacity ?? null, startTime: booking.start_time, endTime: booking.end_time };
-      }),
-    }));
+    .sort((a, b) => a.session_number - b.session_number);
+  const sessionIds = sessionList.map((s) => s.id);
+
+  const [attendances, evaluations] = await Promise.all([
+    sessionIds.length ? Attendance.findAll({ where: { session_id: { [Op.in]: sessionIds } } }) : [],
+    Evaluation.findAll({ where: { training_id: training.id } }),
+  ]);
+
+  const attendanceMap = new Map<string, string>();
+  for (const a of attendances) {
+    attendanceMap.set(`${a.participant_id}:${a.session_id}`, a.status);
+  }
+
+  const evaluationMap = new Map<string, Evaluation>();
+  for (const ev of evaluations) {
+    evaluationMap.set(ev.participant_id, ev);
+  }
+
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const todaySession = sessionList.find((s) => {
+    const d = new Date(s.starts_at);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` === todayStr;
+  });
+  const currentSessionNumber = todaySession ? todaySession.session_number : (sessionList[0]?.session_number ?? 1);
+  const currentSessionId = todaySession?.id ?? sessionList[0]?.id;
+
+  let currentSessionPresentCount = 0;
+  let currentSessionAbsentCount = 0;
+
+  const participantRows = participants.map((p) => {
+    const profile = (p.student_subject ? profileMapBySubject.get(p.student_subject) : undefined)
+      || (p.student_id ? profileMapByStudentId.get(p.student_id) : undefined);
+    const accName = (profile?.get("account") as Account | null)?.name || defaultAccountName;
+    const ev = evaluationMap.get(p.id);
+
+    const sessionAttendance = sessionList.map((s) => {
+      const recorded = attendanceMap.get(`${p.id}:${s.id}`);
+      let status: "Present" | "Absent" | "-";
+      if (recorded === "PRESENT") status = "Present";
+      else if (recorded === "ABSENT") status = "Absent";
+      else status = "-";
+
+      if (s.id === currentSessionId) {
+        if (status === "Present") currentSessionPresentCount += 1;
+        else if (status === "Absent") currentSessionAbsentCount += 1;
+      }
+
+      return {
+        sessionId: s.id,
+        sessionNumber: s.session_number,
+        date: s.starts_at,
+        status,
+      };
+    });
+
+    return {
+      id: p.id,
+      name: p.full_name,
+      email: profile?.email || `${p.full_name.toLowerCase().replace(/\s+/g, ".")}@mail.com`,
+      companyRole: profile?.company_role || "Student",
+      account: accName,
+      sessionAttendance,
+      evaluation: ev ? ("Taken" as const) : ("Not Taken" as const),
+      evaluationScore: ev?.score ?? null,
+      preTest: "-",
+      postTest: "-",
+      knowledgeGain: "-",
+      gainType: "moderate" as const,
+    };
+  });
+
+  const totalParticipants = participants.length;
+  const evaluationCount = participantRows.filter((r) => r.evaluation === "Taken").length;
+
+  const summaryMetrics = {
+    totalParticipants,
+    accountName: defaultAccountName,
+    currentSessionNumber,
+    presentCount: currentSessionPresentCount,
+    notCheckOutCount: currentSessionAbsentCount,
+    evaluationCount,
+    preTestCount: 0,
+    postTestCount: 0,
+    averagePreTest: 0,
+    averagePostTest: 0,
+    averageGain: 0,
+  };
+
+  const sessions = sessionList.map((session) => ({
+    id: session.id,
+    sessionNumber: session.session_number,
+    startsAt: session.starts_at,
+    endsAt: session.ends_at,
+    agenda: session.agenda,
+    classLocation: session.class_location,
+    zoomUrl: session.zoom_url,
+    roomBookings: ((session.get("roomBookings") as Array<{ start_time: string; end_time: string; get: (key: string) => unknown }>) ?? []).map((booking) => {
+      const room = booking.get("room") as { name: string; capacity: number } | null;
+      return { roomName: room?.name ?? null, roomCapacity: room?.capacity ?? null, startTime: booking.start_time, endTime: booking.end_time };
+    }),
+  }));
 
   return res.json({
     training: {
@@ -658,6 +759,8 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     practiceFile,
     accounts,
     sessions,
+    participantRows,
+    summaryMetrics,
   });
 }));
 

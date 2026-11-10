@@ -61,65 +61,15 @@ function monthDates(month: Date) {
   );
 }
 
-// Fallback mock items matching Figma snippet if API has no records for the month
-function getFallbackMock(year: number, monthZeroIndexed: number): CalendarResponse {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const m = pad(monthZeroIndexed + 1);
-
-  return {
-    items: [
-      {
-        sessionId: "s1",
-        trainingId: "tr-1",
-        courseName: "Power Bi Fundamental",
-        sessionNumber: 1,
-        startsAt: `${year}-${m}-29T09:00:00Z`,
-        endsAt: `${year}-${m}-29T16:00:00Z`,
-        trainingType: "Public",
-        participantCount: 20,
-      },
-      {
-        sessionId: "s2",
-        trainingId: "tr-1",
-        courseName: "Power Bi Fundamental",
-        sessionNumber: 2,
-        startsAt: `${year}-${m}-01T09:00:00Z`,
-        endsAt: `${year}-${m}-01T16:00:00Z`,
-        trainingType: "Public",
-        participantCount: 20,
-      },
-      {
-        sessionId: "s3",
-        trainingId: "tr-1",
-        courseName: "Power Bi Fundamental",
-        sessionNumber: 3,
-        startsAt: `${year}-${m}-05T09:00:00Z`,
-        endsAt: `${year}-${m}-05T16:00:00Z`,
-        trainingType: "Public",
-        participantCount: 20,
-      },
-    ],
-    unavailableDates: [
-      {
-        id: "un-1",
-        date: `${year}-${m}-09`,
-        reason: "Because i got family trip and not able to do any training.",
-      },
-      {
-        id: "un-2",
-        date: `${year}-${m}-14`,
-        reason: "Doctor appointment and personal medical leave.",
-      },
-    ],
-  };
-}
-
 export default function TrainerCalendarPage() {
   const api = useApi();
   const router = useRouter();
   const { showToast } = useToast();
 
-  const [month, setMonth] = useState(() => new Date(2026, 8, 1)); // September 2026 initial
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
   const [calendar, setCalendar] = useState<CalendarResponse>({ items: [], unavailableDates: [] });
   const [loading, setLoading] = useState(false);
   const [markOpen, setMarkOpen] = useState(false);
@@ -136,19 +86,18 @@ export default function TrainerCalendarPage() {
       const res = await api<CalendarResponse>(
         `/api/v1/internal/trainers/me/calendar?${query}`,
       );
-      if (res && (res.items.length > 0 || res.unavailableDates.length > 0)) {
+      if (res) {
         setCalendar(res);
       } else {
-        // Use realistic mock data matching Figma
-        setCalendar(getFallbackMock(month.getFullYear(), month.getMonth()));
+        setCalendar({ items: [], unavailableDates: [] });
       }
-    } catch {
-      // Offline fallback
-      setCalendar(getFallbackMock(month.getFullYear(), month.getMonth()));
+    } catch (err) {
+      console.error("Failed to load trainer calendar:", err);
+      setCalendar({ items: [], unavailableDates: [] });
     } finally {
       setLoading(false);
     }
-  }, [api, month, rangeEnd, rangeStart]);
+  }, [api, rangeEnd, rangeStart]);
 
   useEffect(() => {
     void load();
@@ -183,17 +132,9 @@ export default function TrainerCalendarPage() {
       showToast(`Date ${formatDate(date)} marked as not available.`);
       setMarkOpen(false);
       await load();
-    } catch {
-      // Local fallback
-      setCalendar((prev) => ({
-        ...prev,
-        unavailableDates: [
-          ...prev.unavailableDates,
-          { id: `un-${Date.now()}`, date, reason },
-        ],
-      }));
-      showToast(`Date ${formatDate(date)} marked as not available.`);
-      setMarkOpen(false);
+    } catch (err) {
+      console.error("Failed to mark date unavailable:", err);
+      showToast("Failed to mark date as unavailable. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -206,12 +147,9 @@ export default function TrainerCalendarPage() {
       });
       showToast(`Mark removed for ${formatDate(item.date)}.`);
       await load();
-    } catch {
-      setCalendar((prev) => ({
-        ...prev,
-        unavailableDates: prev.unavailableDates.filter((u) => u.id !== item.id),
-      }));
-      showToast(`Mark removed for ${formatDate(item.date)}.`);
+    } catch (err) {
+      console.error("Failed to remove unavailable mark:", err);
+      showToast("Failed to remove mark date. Please try again.");
     }
   };
 

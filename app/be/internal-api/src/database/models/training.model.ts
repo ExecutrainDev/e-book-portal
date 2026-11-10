@@ -29,7 +29,7 @@ Training.init(
     course_id: { type: DataTypes.UUID, allowNull: false },
     syllabus_id: { type: DataTypes.UUID, allowNull: true },
     request_form_id: { type: DataTypes.UUID, allowNull: false },
-    class_code: { type: DataTypes.STRING(4), allowNull: false, validate: { is: /^E\d{3}$/ } },
+    class_code: { type: DataTypes.STRING(20), allowNull: false, validate: { is: /^[A-Z0-9]{4,10}$/ } },
     class_code_year: { type: DataTypes.INTEGER, allowNull: false },
     pic_profile_id: { type: DataTypes.UUID, allowNull: true },
     expected_students: { type: DataTypes.INTEGER, allowNull: true, validate: { min: 1 } },

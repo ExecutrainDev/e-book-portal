@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { AppShell } from "@/components/layout/app-shell";
+import { useApi } from "@/hooks/use-api";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { DatePicker } from "@mis/ui/date-picker";
@@ -26,74 +27,29 @@ export type FinishedClassItem = {
   status: "Finished";
 };
 
-const MOCK_FINISHED_CLASSES: FinishedClassItem[] = [
+// 1 dummy finished training matching the seeded COMPLETED database training
+const DUMMY_FINISHED_CLASS: FinishedClassItem[] = [
   {
-    id: "FC-001",
-    courseCode: "P002",
-    courseName: "Power BI Fundamental",
-    accountType: "PUBLIC",
-    accountCount: 4,
-    classType: "Public",
-    dateSession: ["2026-08-14", "2026-08-19"],
-    dateSessionDisplay: "14, 19 Aug 2026",
-    roomOrPlace: "PT Sudrajat, Jakarta",
-    status: "Finished",
-  },
-  {
-    id: "FC-002",
-    courseName: "Machine Learning Fundamentals",
+    id: "f1a2c3d4-0009-4000-8000-000000000001",
+    courseCode: "CRS-COMM-001",
+    courseName: "Communication Fundamentals",
     accountType: "PRIVATE",
     accountName: "PT Hexindo Adiperkasa",
-    participantCount: 4,
-    classType: "Private",
-    dateSession: ["2026-08-14", "2026-08-17", "2026-08-19"],
-    dateSessionDisplay: "14, 17, 19 Aug 2026",
-    roomOrPlace: "Bright",
-    status: "Finished",
-  },
-  {
-    id: "FC-003",
-    courseCode: "DS101",
-    courseName: "Data Science with Python",
-    accountType: "PRIVATE",
-    accountName: "PT Telkom Indonesia",
     participantCount: 8,
     classType: "Private",
-    dateSession: ["2026-08-15", "2026-08-18", "2026-08-20"],
-    dateSessionDisplay: "15, 18, 20 Aug 2026",
-    roomOrPlace: "Innovate Room, Floor 3",
-    status: "Finished",
-  },
-  {
-    id: "FC-004",
-    courseCode: "CYB201",
-    courseName: "Cybersecurity Awareness Workshop",
-    accountType: "PUBLIC",
-    accountCount: 6,
-    classType: "Public",
-    dateSession: ["2026-08-22", "2026-08-25"],
-    dateSessionDisplay: "22, 25 Aug 2026",
-    roomOrPlace: "Room Synergy",
-    status: "Finished",
-  },
-  {
-    id: "FC-005",
-    courseCode: "EXC301",
-    courseName: "Advanced Excel for Business",
-    accountType: "PRIVATE",
-    accountName: "PT Timah Jakarta",
-    participantCount: 4,
-    classType: "Private",
-    dateSession: ["2026-08-10", "2026-08-12"],
-    dateSessionDisplay: "10, 12 Aug 2026",
-    roomOrPlace: "Online Virtual Room",
+    dateSession: ["2026-10-24", "2026-10-28"],
+    dateSessionDisplay: "24, 28 Oct 2026",
+    roomOrPlace: "Demo Room",
     status: "Finished",
   },
 ];
 
 export default function TrainerFinishedClassPage() {
+  const api = useApi();
   const { showToast } = useToast();
 
+  const [loading, setLoading] = useState(true);
+  const [classes, setClasses] = useState<FinishedClassItem[]>(DUMMY_FINISHED_CLASS);
   const [searchQuery, setSearchQuery] = useState("");
   const [dateSessionFilter, setDateSessionFilter] = useState("");
   const [accountFilter, setAccountFilter] = useState("ALL");
@@ -101,13 +57,11 @@ export default function TrainerFinishedClassPage() {
   const [page, setPage] = useState(1);
   const pageSize = 5;
 
-  const accountOptions = [
+  const [accountOptions, setAccountOptions] = useState([
     { label: "All Account", value: "ALL" },
     { label: "Public", value: "PUBLIC" },
     { label: "PT Hexindo Adiperkasa", value: "PT Hexindo Adiperkasa" },
-    { label: "PT Telkom Indonesia", value: "PT Telkom Indonesia" },
-    { label: "PT Timah Jakarta", value: "PT Timah Jakarta" },
-  ];
+  ]);
 
   const classTypeOptions = [
     { label: "All Type", value: "ALL" },
@@ -115,8 +69,44 @@ export default function TrainerFinishedClassPage() {
     { label: "Private", value: "Private" },
   ];
 
+  const loadClasses = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api<{
+        items: FinishedClassItem[];
+        accounts?: Array<{ label: string; value: string }>;
+      }>("/api/v1/internal/trainers/me/classes");
+
+      const finishedOnly = (res.items || []).filter(
+        (item) => (item.status as string) === "Finished"
+      );
+
+      if (finishedOnly.length > 0) {
+        setClasses(finishedOnly);
+        const distinctAccounts = Array.from(
+          new Set(finishedOnly.map((i) => i.accountName).filter((n): n is string => Boolean(n)))
+        );
+        setAccountOptions([
+          { label: "All Account", value: "ALL" },
+          { label: "Public", value: "PUBLIC" },
+          ...distinctAccounts.map((name) => ({ label: name, value: name })),
+        ]);
+      } else {
+        setClasses(DUMMY_FINISHED_CLASS);
+      }
+    } catch {
+      setClasses(DUMMY_FINISHED_CLASS);
+    } finally {
+      setLoading(false);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    void loadClasses();
+  }, [loadClasses]);
+
   const filteredClasses = useMemo(() => {
-    return MOCK_FINISHED_CLASSES.filter((item) => {
+    return classes.filter((item) => {
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesName = item.courseName.toLowerCase().includes(query);
@@ -144,7 +134,7 @@ export default function TrainerFinishedClassPage() {
 
       return true;
     });
-  }, [searchQuery, classTypeFilter, accountFilter, dateSessionFilter]);
+  }, [classes, searchQuery, classTypeFilter, accountFilter, dateSessionFilter]);
 
   const totalPages = Math.ceil(filteredClasses.length / pageSize) || 1;
   const paginatedClasses = filteredClasses.slice((page - 1) * pageSize, page * pageSize);
@@ -248,7 +238,7 @@ export default function TrainerFinishedClassPage() {
                         {item.accountType === "PUBLIC" ? (
                           <span>
                             <span className="text-zinc-950/60">Public (</span>
-                            <span className="text-rose-600">{item.accountCount ?? 4} Account</span>
+                            <span className="text-rose-600">{item.accountCount ?? 1} Account</span>
                             <span className="text-zinc-950/60">)</span>
                           </span>
                         ) : (
@@ -281,7 +271,7 @@ export default function TrainerFinishedClassPage() {
                           variant="ghost"
                           size="sm"
                           leftIcon="download"
-                          className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans"
+                          className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
                           onClick={() => handleDownloadRecap(item)}
                         >
                           Download Recap
@@ -307,4 +297,3 @@ export default function TrainerFinishedClassPage() {
     </AppShell>
   );
 }
-

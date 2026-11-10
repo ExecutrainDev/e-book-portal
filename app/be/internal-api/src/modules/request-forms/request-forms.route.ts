@@ -2230,18 +2230,29 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     const trainingIds: string[] = [];
     const createdTrainings: Array<{ id: string; classCode: string; expectedStudents: number; trainerId: string; roomId: string | null }> = [];
     for (const allocation of preparedAllocations) {
-      const sequenceRows = await sequelize.query<{ last_number: number | string }>(
-        `INSERT INTO training_class_code_sequence (number_year, last_number)
-         VALUES (:year, 1)
-         ON CONFLICT (number_year)
-         DO UPDATE SET last_number = training_class_code_sequence.last_number + 1
-         WHERE training_class_code_sequence.last_number < 999
-         RETURNING last_number`,
-        { replacements: { year: classCodeYear }, transaction, type: QueryTypes.SELECT },
-      );
-      if (!sequenceRows.length) throw new AppError(409, `Class Code limit E999 has been reached for ${classCodeYear}.`);
       const trainingId = randomUUID();
-      const classCode = `E${String(Number(sequenceRows[0].last_number)).padStart(3, "0")}`;
+      // Generate 6-digit random combination of text and numbers (e.g. C867B1)
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let classCode = "";
+      let isUnique = false;
+      for (let attempt = 0; attempt < 15; attempt++) {
+        let code = "";
+        for (let i = 0; i < 6; i++) {
+          code += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        const existing = await Training.findOne({
+          where: { class_code: code, class_code_year: classCodeYear },
+          transaction,
+        });
+        if (!existing) {
+          classCode = code;
+          isUnique = true;
+          break;
+        }
+      }
+      if (!isUnique) {
+        classCode = randomUUID().replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase();
+      }
       trainingIds.push(trainingId);
       createdTrainings.push({ id: trainingId, classCode, expectedStudents: allocation.expectedStudents, trainerId: allocation.trainerId, roomId: allocation.roomId });
       await Training.create({ id: trainingId, account_id: lockedForm.account_id, name: String(lockedForm.training_title ?? "").slice(0, 255), course_id: lockedCourse.course_id, syllabus_id: syllabusId, request_form_id: lockedForm.id, class_code: classCode, class_code_year: classCodeYear, pic_profile_id: lockedForm.pic_profile_id, expected_students: allocation.expectedStudents, training_type: lockedCourse.delivery_type, status: "SCHEDULED", base_fee: baseFee }, { transaction });

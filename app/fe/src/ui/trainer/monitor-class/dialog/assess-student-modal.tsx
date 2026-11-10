@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
 import { InfoBox } from "@mis/ui/info-box";
@@ -89,15 +89,58 @@ const ASSESSMENT_CRITERIA = [
 type AssessStudentModalProps = {
   open: boolean;
   onClose: () => void;
+  students?: Array<{
+    id: string;
+    name: string;
+    companyRole?: string;
+    account?: string;
+  }>;
 };
 
-export function AssessStudentModal({ open, onClose }: AssessStudentModalProps) {
+export function AssessStudentModal({ open, onClose, students }: AssessStudentModalProps) {
   const { showToast } = useToast();
 
   const [participants, setParticipants] = useState<Participant[]>(DEFAULT_PARTICIPANTS);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "assess">("list");
   const [currentScores, setCurrentScores] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (students && students.length > 0) {
+      const gradients = [
+        "from-red-400 to-orange-600",
+        "from-purple-400 to-fuchsia-600",
+        "from-blue-400 to-indigo-600",
+        "from-emerald-400 to-teal-600",
+        "from-amber-400 to-rose-600",
+        "from-cyan-400 to-sky-600",
+      ];
+      setParticipants((prev) => {
+        const prevDataMap = new Map(prev.map((p) => [p.id, p]));
+        return students.map((s, index) => {
+          const prevItem = prevDataMap.get(s.id);
+          const initials =
+            s.name
+              .split(" ")
+              .filter(Boolean)
+              .map((part) => part[0])
+              .slice(0, 2)
+              .join("")
+              .toUpperCase() || "ST";
+
+          return {
+            id: s.id,
+            name: s.name,
+            department: s.companyRole || s.account || "Participant",
+            initials,
+            gradient: gradients[index % gradients.length],
+            isAssessed: prevItem?.isAssessed ?? false,
+            scores: prevItem?.scores ?? {},
+          };
+        });
+      });
+    }
+  }, [students, open]);
 
   const selectedStudent = participants.find((p) => p.id === selectedStudentId);
 
@@ -196,14 +239,22 @@ export function AssessStudentModal({ open, onClose }: AssessStudentModalProps) {
                       <button
                         type="button"
                         onClick={() => handleOpenAssess(participant)}
-                        className="h-8 px-3 py-1.5 bg-neutral-50 rounded-[100px] outline outline-1 outline-offset-[-1px] outline-rose-50 flex items-center gap-1.5 hover:bg-neutral-100 hover:outline-rose-200 transition-colors cursor-pointer"
+                        onMouseEnter={(e) => {
+                          const icon = e.currentTarget.querySelector("lord-icon") as { play?: () => void } | null;
+                          if (icon && typeof icon.play === "function") {
+                            icon.play();
+                          }
+                        }}
+                        className="group h-8 px-3 py-1.5 bg-neutral-50 rounded-[100px] outline outline-1 outline-offset-[-1px] outline-rose-50 flex items-center gap-1.5 hover:bg-rose-50 hover:text-rose-600 hover:outline-rose-200 transition-colors cursor-pointer"
                       >
                         <LordIcon
                           src={participant.isAssessed ? "pen" : "star"}
                           size={14}
-                          colors="primary:#4b5563,secondary:#4b5563"
+                          trigger="hover"
+                          target="button"
+                          colors={participant.isAssessed ? "primary:#22c55e,secondary:#22c55e" : "primary:#de1641,secondary:#de1641"}
                         />
-                        <span className="text-gray-600 text-xs font-medium font-sans">
+                        <span className="text-gray-600 group-hover:text-rose-600 text-xs font-medium font-sans transition-colors">
                           {participant.isAssessed ? "Edit Assessment" : "Make Assessment"}
                         </span>
                       </button>

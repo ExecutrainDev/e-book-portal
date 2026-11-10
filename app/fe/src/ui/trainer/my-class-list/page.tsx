@@ -83,6 +83,9 @@ export default function TrainerMyClassListPage() {
 
   const filteredClasses = useMemo(() => {
       return classes.filter((item) => {
+        if ((item.status as string) === "Finished") {
+          return false;
+        }
         if (statusFilter !== "ALL" && item.status !== statusFilter) {
           return false;
         }
@@ -245,14 +248,30 @@ export default function TrainerMyClassListPage() {
                 </td>
                 <td className="whitespace-nowrap px-3.5 py-3">
                   {item.status === "Running" ? (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      leftIcon="monitor"
-                      onClick={() => router.push(`/trainer/monitor-class?trainingId=${item.id}`)}
-                    >
-                      Monitor Class
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSessionPlanItem(item)}
+                        title="Session Plan"
+                        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-50/60 text-rose-600 outline outline-1 outline-offset-[-1px] outline-rose-200 hover:bg-rose-100 hover:text-rose-700 hover:outline-rose-300 transition-colors cursor-pointer"
+                        aria-label="Session Plan"
+                      >
+                        <LordIcon
+                          src="clipboard"
+                          size={16}
+                          trigger="hover"
+                          colors="primary:#de1641,secondary:#de1641"
+                        />
+                      </button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon="monitor"
+                        onClick={() => router.push(`/trainer/monitor-class?trainingId=${item.id}`)}
+                      >
+                        Monitor Class
+                      </Button>
+                    </div>
                   ) : (
                     <Button
                       variant="ghost"
