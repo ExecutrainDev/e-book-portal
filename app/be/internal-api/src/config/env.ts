@@ -37,4 +37,5 @@ export const env = {
   mailFromAddress: process.env.MAIL_FROM_ADDRESS,
   mailFromName: process.env.MAIL_FROM_NAME ?? "ExecuTrain",
   developerSupportEmail: process.env.DEVELOPER_SUPPORT_EMAIL,
+  internalFrontendUrl: (process.env.INTERNAL_FRONTEND_URL || "http://localhost:3100").replace(/\/+$/, ""),
 };

@@ -1,10 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
 import { IconButton } from "@mis/ui/icon-button";
 import { useToast } from "@mis/ui/toast";
+import { useApi } from "@/hooks/use-api";
+import { formatDate } from "@/lib/date-format";
+import {
+  NotificationEditDialog,
+  type NotificationTemplateDraft,
+} from "./dialog/notification-edit-dialog";
 import {
   NotificationPreviewDialog,
   type NotificationTemplate,
@@ -105,9 +111,49 @@ const MOCK_NOTIFICATION_TEMPLATES: NotificationTemplate[] = [
   },
 ];
 
+type ApiTemplate = Omit<NotificationTemplate, "channel" | "updatedAt"> & { channel: string; updatedAt: string };
+
+function fromApi(item: ApiTemplate): NotificationTemplate {
+  return { ...item, channel: "Email", updatedAt: formatDate(item.updatedAt) };
+}
+
 export default function ManageNotificationsPage() {
   const { showToast } = useToast();
+  const api = useApi();
   const [selectedTemplate, setSelectedTemplate] = useState<NotificationTemplate | null>(null);
+  const [editingTemplate, setEditingTemplate] = useState<NotificationTemplate | null>(null);
+  const [systemTemplates, setSystemTemplates] = useState<NotificationTemplate[]>([]);
+
+  const load = useCallback(async () => {
+    try {
+      const response = await api<{ items: ApiTemplate[] }>("/api/v1/internal/notification-templates");
+      setSystemTemplates(response.items.map(fromApi));
+    } catch (cause) {
+      showToast(cause instanceof Error ? cause.message : "Could not load notification templates");
+    }
+  }, [api, showToast]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function saveTemplate(draft: NotificationTemplateDraft) {
+    if (!editingTemplate) return;
+    const response = await api<{ item: ApiTemplate }>(
+      `/api/v1/internal/notification-templates/${editingTemplate.id}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      }
+    );
+    const saved = fromApi(response.item);
+    setSystemTemplates((current) => current.map((item) => (item.id === saved.id ? saved : item)));
+    setEditingTemplate(null);
+    showToast("Notification template saved");
+  }
+
+  const templates = [...systemTemplates, ...MOCK_NOTIFICATION_TEMPLATES];
 
   return (
     <AppShell title="Document & System | Manage Notifications">
@@ -149,7 +195,7 @@ export default function ManageNotificationsPage() {
                 </tr>
               </thead>
               <tbody>
-                {MOCK_NOTIFICATION_TEMPLATES.map((tpl) => (
+                {templates.map((tpl) => (
                   <tr
                     key={tpl.id}
                     className="cursor-pointer border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50"
@@ -186,6 +232,10 @@ export default function ManageNotificationsPage() {
                           label="Edit template"
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (tpl.triggerKey) {
+                              setEditingTemplate(tpl);
+                              return;
+                            }
                             showToast(
                               `Edit template "${tpl.templateName}" modal will be configured.`
                             );
@@ -205,6 +255,13 @@ export default function ManageNotificationsPage() {
         <NotificationPreviewDialog
           template={selectedTemplate}
           onClose={() => setSelectedTemplate(null)}
+        />
+      )}
+      {editingTemplate && (
+        <NotificationEditDialog
+          template={editingTemplate}
+          onClose={() => setEditingTemplate(null)}
+          onSave={saveTemplate}
         />
       )}
     </AppShell>

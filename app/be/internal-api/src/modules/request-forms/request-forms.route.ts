@@ -47,7 +47,7 @@ import { validateBody } from "../../utils/joi-validation";
 import { trainingDates } from "./training-dates";
 import { studentPicClient } from "../../integrations/student-api/student-api.client";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
-import { sendRequestFormSubmissionEmail } from "./request-form-email.service";
+import { sendRequestFormSubmissionEmail, sendRequestFormUpdateEmail, type RequestFormUpdateEvent } from "./request-form-email.service";
 
 const SENT_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jakarta",
@@ -344,6 +344,30 @@ async function validateCourses(courses: CourseInput[], allowInactive = false) {
   });
   if (rows.length !== ids.length)
     throw new AppError(400, "One or more Courses are inactive or unavailable");
+}
+
+async function notifyRequestFormUpdate(formId: string, event: RequestFormUpdateEvent, actorUserId: string, note?: string) {
+  try {
+    const form = await RequestForm.findByPk(formId);
+    if (!form) return;
+    const [account, identity] = await Promise.all([
+      form.account_id ? Account.findByPk(form.account_id, { attributes: ["name"] }) : null,
+      keycloakAccountProvisioner.getIdentity(actorUserId).catch(() => null),
+    ]);
+    const actorName = identity ? [identity.firstName, identity.lastName].filter(Boolean).join(" ") || identity.username : "";
+    await sendRequestFormUpdateEmail({
+      requestFormId: form.id,
+      event,
+      formType: (form as any).form_type === "REGISTRATION" ? "REGISTRATION" : "REQUEST",
+      requestFormNumber: form.request_form_number,
+      accountName: account?.name ?? "",
+      trainingTitle: form.training_title ?? "",
+      updatedBy: actorName || "Sistem MIS",
+      note,
+    });
+  } catch (error) {
+    console.error("[Email Notification] Failed to prepare request form update email:", error);
+  }
 }
 
 async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: string) {
@@ -1419,6 +1443,8 @@ requestFormsRouter.post(
       }
 
       void sendRequestFormSubmissionEmail({
+        requestFormId: item.id,
+        senderUserId: req.auth!.userId,
         formType,
         requestFormNumber: item.request_form_number,
         accountName,
@@ -1489,6 +1515,7 @@ requestFormsRouter.post(
           }
         );
         await transaction.commit();
+        void notifyRequestFormUpdate(form.id, "WITHDRAWN", req.auth!.userId);
         return res.json({ item: { id: form.id, status: "DRAFT" } });
       } catch (error) {
         await transaction.rollback();
@@ -2142,6 +2169,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     await InAppNotification.update({ action_taken_at: now }, { where: { event_key: { [Op.like]: `%:${lockedForm.id}:%` }, action_taken_at: null }, transaction });
     return { trainingIds, createdTrainings, allocatedThisAction: allocatedAfter - allocatedBefore, allocatedStudents: allocatedAfter, remainingStudents: remainingAfter, status: lockedForm.status, invoiceId: invoice.id };
   });
+  void notifyRequestFormUpdate(form.item.id, "APPROVED", req.auth!.userId);
   return res.json({ item: { id: form.item.id, requestFormNumber: form.item.request_form_number, status: result.status, trainingIds: result.trainingIds, trainings: result.createdTrainings, allocatedThisAction: result.allocatedThisAction, allocatedStudents: result.allocatedStudents, remainingStudents: result.remainingStudents, invoiceId: result.invoiceId } });
 }));
 requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
@@ -2162,5 +2190,6 @@ requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM",
       }
     );
   });
+  void notifyRequestFormUpdate(form.id, "RETURNED", req.auth!.userId, req.body.note.trim());
   return res.json({ item: { id: form.id, status: "REVISION", review_note: req.body.note.trim() } });
 }));

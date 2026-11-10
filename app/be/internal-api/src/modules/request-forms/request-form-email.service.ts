@@ -1,9 +1,21 @@
 import nodemailer from "nodemailer";
-import { ROLES } from "@mis/shared-types";
+import { QueryTypes } from "sequelize";
+import { mailboxMode, replyAllMicrosoftMail, sendMicrosoftMail } from "../quotations/sales-mailbox.service";
 import { env } from "../../config/env";
-import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
+import { sequelize } from "../../database/sequelize";
+import { NotificationTemplate } from "../../database/models";
+import {
+  REQUEST_FORM_SUBMITTED_TRIGGER,
+  REQUEST_FORM_UPDATED_TRIGGER,
+  renderHtmlBody,
+  renderSubject,
+  renderText,
+  resolveRecipientEmails,
+} from "../notifications/notification-template.service";
 
 export type RequestFormEmailPayload = {
+  requestFormId: string;
+  senderUserId?: string;
   formType: "REQUEST" | "REGISTRATION";
   requestFormNumber: string;
   accountName: string;
@@ -24,31 +36,88 @@ const JAKARTA_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
+/**
+ * Sends the "Request Form submitted" notification using the template managed in
+ * Manage Notifications. Never throws: a failed email must not undo the submit.
+ */
 export async function sendRequestFormSubmissionEmail(
   payload: RequestFormEmailPayload
-): Promise<{ sent: number; recipients: string[] }> {
+): Promise<{ sent: number; recipients: string[]; cc: string[] }> {
   try {
-    const admins = await keycloakAccountProvisioner.listRoleMembers(ROLES.ADMIN);
-    const adminEmails = Array.from(
-      new Set(
-        admins
-          .map((admin) => admin.email?.trim().toLowerCase())
-          .filter((email): email is string => Boolean(email && email.includes("@")))
-      )
-    );
-
-    if (!adminEmails.length) {
-      console.warn("[Email Notification] No admin users found with valid email address in Keycloak.");
-      return { sent: 0, recipients: [] };
+    // A form that was already announced (e.g. resubmitted after revision) continues the same thread.
+    if (await findThread(payload.requestFormId)) {
+      return await sendRequestFormUpdateEmail({
+        requestFormId: payload.requestFormId,
+        event: "RESUBMITTED",
+        formType: payload.formType,
+        requestFormNumber: payload.requestFormNumber,
+        accountName: payload.accountName,
+        trainingTitle: payload.trainingTitle,
+        updatedBy: payload.submittedBy?.name || payload.submittedBy?.email || "Sales Team",
+      });
+    }
+    const template = await NotificationTemplate.findOne({
+      where: { trigger_key: REQUEST_FORM_SUBMITTED_TRIGGER, channel: "EMAIL" },
+    });
+    if (!template) {
+      console.warn("[Email Notification] Template REQUEST_FORM_SUBMITTED not found. Notification skipped.");
+      return { sent: 0, recipients: [], cc: [] };
+    }
+    if (!template.is_active) {
+      console.info("[Email Notification] Template REQUEST_FORM_SUBMITTED is inactive. Notification skipped.");
+      return { sent: 0, recipients: [], cc: [] };
     }
 
-    if (!env.mailHost || !env.mailUsername || !env.mailPassword || !env.mailFromAddress) {
+    const [toEmails, ccCandidates] = await Promise.all([
+      resolveRecipientEmails(template.to_recipients ?? []),
+      resolveRecipientEmails(template.cc_recipients ?? []),
+    ]);
+    const cc = ccCandidates.filter((email) => !toEmails.includes(email));
+
+    if (!toEmails.length) {
+      console.warn("[Email Notification] No valid recipients resolved for REQUEST_FORM_SUBMITTED.");
+      return { sent: 0, recipients: [], cc };
+    }
+
+    const viaSalesMailbox = mailboxMode() === "microsoft";
+    if (!viaSalesMailbox && (!env.mailHost || !env.mailUsername || !env.mailPassword || !env.mailFromAddress)) {
       console.warn(
-        `[Email Notification] SMTP is not fully configured. Notification email skipped for admin recipients: ${adminEmails.join(", ")}`
+        `[Email Notification] SMTP is not fully configured. Notification email skipped for: ${toEmails.join(", ")}`
       );
-      return { sent: 0, recipients: adminEmails };
+      return { sent: 0, recipients: toEmails, cc };
     }
 
+    const formTypeName = payload.formType === "REGISTRATION" ? "Registration Form" : "Request Form";
+    const submitter = payload.submittedBy?.name || payload.submittedBy?.email || "Sales Team";
+    const variables: Record<string, string> = {
+      request_form_number: payload.requestFormNumber,
+      form_type: formTypeName,
+      account_name: payload.accountName || "-",
+      training_title: payload.trainingTitle || "-",
+      submitted_by: submitter,
+      submitted_at: `${JAKARTA_FORMATTER.format(payload.submittedAt)} WIB`,
+      request_form_url: `${env.internalFrontendUrl}/admin/trainings?tab=requested&requestFormId=${encodeURIComponent(payload.requestFormId)}`,
+    };
+
+    if (viaSalesMailbox) {
+      if (!payload.senderUserId) {
+        console.warn("[Email Notification] No sender identity; notification skipped.");
+        return { sent: 0, recipients: toEmails, cc };
+      }
+      const ref = await sendMicrosoftMail(payload.senderUserId, {
+        to: toEmails,
+        cc,
+        subject: renderSubject(template.subject_email, variables),
+        html: renderHtmlBody(template.content, variables),
+      });
+      if (ref) await saveThread(payload.requestFormId, payload.senderUserId, ref.internetMessageId, ref.conversationId);
+      console.info(
+        `[Email Notification] Sent ${formTypeName} (${payload.requestFormNumber}) via sales mailbox ${payload.senderUserId}. to=[${toEmails.join(", ")}] cc=[${cc.join(", ")}]`
+      );
+      return { sent: toEmails.length, recipients: toEmails, cc };
+    }
+
+    if (!env.mailHost || !env.mailUsername || !env.mailPassword || !env.mailFromAddress) return { sent: 0, recipients: toEmails, cc };
     const transport = nodemailer.createTransport({
       host: env.mailHost,
       port: env.mailPort,
@@ -57,121 +126,152 @@ export async function sendRequestFormSubmissionEmail(
       requireTLS: env.mailEncryption === "tls",
     });
 
-    const formTypeName = payload.formType === "REGISTRATION" ? "Registration Form" : "Request Form";
-    const formattedDate = JAKARTA_FORMATTER.format(payload.submittedAt);
-    const submitter = payload.submittedBy?.name || payload.submittedBy?.email || "Sales Team";
-    const portalUrl = `${process.env.INTERNAL_FRONTEND_URL || "http://localhost:3000"}/admin/trainings?tab=requested`;
-
-    const subject = `[ExecuTrain MIS] ${formTypeName} Baru Perlu Diproses - ${payload.requestFormNumber}`;
-    
-    const textContent = [
-      `Halo Admin,`,
-      ``,
-      `Terdapat ${formTypeName} baru yang telah disubmit oleh ${submitter} dan memerlukan peninjauan / persetujuan Anda.`,
-      ``,
-      `Detail ${formTypeName}:`,
-      `- Nomor Form: ${payload.requestFormNumber}`,
-      `- Tipe Form: ${formTypeName}`,
-      `- Akun / Perusahaan: ${payload.accountName || "-"}`,
-      `- Judul Training: ${payload.trainingTitle || "-"}`,
-      `- Waktu Submit: ${formattedDate} WIB`,
-      `- Diajukan Oleh: ${submitter}`,
-      ``,
-      `Silakan buka tautan berikut untuk memproses form:`,
-      portalUrl,
-      ``,
-      `Salam,`,
-      `Sistem MIS ExecuTrain`,
-    ].join("\n");
-
-    const htmlContent = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>${subject}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 24px; color: #1f2937; }
-    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #fee2e2; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
-    .header { background: radial-gradient(circle at 50% 0%, #f87171, #e11d48); padding: 24px; text-align: center; color: #ffffff; }
-    .header h1 { margin: 0; font-size: 20px; font-weight: 600; }
-    .content { padding: 24px; }
-    .badge { display: inline-block; background-color: #ffe4e6; color: #be123c; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 9999px; margin-bottom: 12px; }
-    .table { width: 100%; border-collapse: collapse; margin-top: 16px; margin-bottom: 24px; }
-    .table td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
-    .table td.label { width: 35%; color: #6b7280; font-weight: 500; }
-    .table td.value { color: #111827; font-weight: 600; }
-    .btn-container { text-align: center; margin-top: 24px; margin-bottom: 16px; }
-    .btn { display: inline-block; background-color: #e11d48; color: #ffffff !important; font-size: 14px; font-weight: 600; text-decoration: none; padding: 12px 28px; border-radius: 9999px; }
-    .footer { padding: 16px 24px; background-color: #f9fafb; border-top: 1px solid #f3f4f6; text-align: center; font-size: 12px; color: #9ca3af; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="header">
-      <h1>ExecuTrain MIS</h1>
-    </div>
-    <div class="content">
-      <span class="badge">${formTypeName} Baru</span>
-      <h2 style="margin: 0 0 8px 0; font-size: 18px; color: #111827;">Pemberitahuan ${formTypeName} Baru</h2>
-      <p style="margin: 0 0 16px 0; font-size: 14px; color: #4b5563; line-height: 1.5;">
-        Terdapat <strong>${formTypeName}</strong> baru yang telah diajukan oleh <strong>${submitter}</strong> dan saat ini menunggu proses peninjauan / persetujuan Admin.
-      </p>
-
-      <table class="table">
-        <tr>
-          <td class="label">Nomor Form</td>
-          <td class="value">${payload.requestFormNumber}</td>
-        </tr>
-        <tr>
-          <td class="label">Tipe Form</td>
-          <td class="value">${formTypeName}</td>
-        </tr>
-        <tr>
-          <td class="label">Akun / Klien</td>
-          <td class="value">${payload.accountName || "-"}</td>
-        </tr>
-        <tr>
-          <td class="label">Judul Training</td>
-          <td class="value">${payload.trainingTitle || "-"}</td>
-        </tr>
-        <tr>
-          <td class="label">Diajukan Oleh</td>
-          <td class="value">${submitter}</td>
-        </tr>
-        <tr>
-          <td class="label">Waktu Submit</td>
-          <td class="value">${formattedDate} WIB</td>
-        </tr>
-      </table>
-
-      <div class="btn-container">
-        <a href="${portalUrl}" class="btn" target="_blank">Tinjau di Portal Admin</a>
-      </div>
-    </div>
-    <div class="footer">
-      Email ini dikirim secara otomatis oleh Sistem MIS ExecuTrain ke akun dengan role Admin.
-    </div>
-  </div>
-</body>
-</html>
-    `.trim();
-
-    await transport.sendMail({
+    const info = await transport.sendMail({
       from: { name: env.mailFromName, address: env.mailFromAddress },
-      to: adminEmails,
-      subject,
-      text: textContent,
-      html: htmlContent,
+      to: toEmails,
+      ...(cc.length ? { cc } : {}),
+      subject: renderSubject(template.subject_email, variables),
+      text: renderText(template.content, variables),
+      html: renderHtmlBody(template.content, variables),
     });
 
+    if (typeof info?.messageId === "string") await saveThread(payload.requestFormId, null, info.messageId, null);
+
     console.info(
-      `[Email Notification] Successfully sent ${formTypeName} (${payload.requestFormNumber}) submission email to ${adminEmails.length} admin(s): ${adminEmails.join(", ")}`
+      `[Email Notification] Sent ${formTypeName} (${payload.requestFormNumber}) submission email to ${toEmails.length} recipient(s), ${cc.length} cc. ` +
+        `to=[${toEmails.join(", ")}] cc=[${cc.join(", ")}] accepted=${info?.accepted?.length ?? "?"} rejected=[${(info?.rejected ?? []).join(", ")}] response="${info?.response ?? ""}"`
     );
-    return { sent: adminEmails.length, recipients: adminEmails };
+    return { sent: toEmails.length, recipients: toEmails, cc };
   } catch (error) {
-    console.error("[Email Notification] Failed to send email to admins:", error);
-    return { sent: 0, recipients: [] };
+    console.error("[Email Notification] Failed to send request form submission email:", error);
+    return { sent: 0, recipients: [], cc: [] };
   }
 }
 
+type ThreadRow = { sender_user_id: string | null; internet_message_id: string };
+
+async function findThread(requestFormId: string): Promise<ThreadRow | null> {
+  try {
+    const rows = await sequelize.query<ThreadRow>(
+      "SELECT sender_user_id, internet_message_id FROM request_form_email_thread WHERE request_form_id = :requestFormId",
+      { replacements: { requestFormId }, type: QueryTypes.SELECT }
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    console.error("[Email Notification] Could not read the email thread:", error);
+    return null;
+  }
+}
+
+async function saveThread(requestFormId: string, senderUserId: string | null, internetMessageId: string, conversationId: string | null) {
+  try {
+    await sequelize.query(
+      `INSERT INTO request_form_email_thread (request_form_id, sender_user_id, internet_message_id, conversation_id)
+       VALUES (:requestFormId, :senderUserId, :internetMessageId, :conversationId)
+       ON CONFLICT (request_form_id) DO UPDATE SET sender_user_id = EXCLUDED.sender_user_id,
+         internet_message_id = EXCLUDED.internet_message_id, conversation_id = EXCLUDED.conversation_id, updated_at = CURRENT_TIMESTAMP`,
+      { replacements: { requestFormId, senderUserId, internetMessageId, conversationId } }
+    );
+  } catch (error) {
+    console.error("[Email Notification] Could not store the email thread:", error);
+  }
+}
+
+export type RequestFormUpdateEvent = "RESUBMITTED" | "RETURNED" | "APPROVED" | "WITHDRAWN";
+
+export type RequestFormUpdatePayload = {
+  requestFormId: string;
+  event: RequestFormUpdateEvent;
+  formType: "REQUEST" | "REGISTRATION";
+  requestFormNumber: string;
+  accountName: string;
+  trainingTitle: string;
+  updatedBy: string;
+  note?: string | null;
+};
+
+const UPDATE_TEXT: Record<RequestFormUpdateEvent, { title: string; detail: string }> = {
+  RESUBMITTED: {
+    title: "dikirim ulang setelah revisi",
+    detail: "Sales telah memperbarui dan mengirim ulang form ini untuk ditinjau kembali.",
+  },
+  RETURNED: { title: "dikembalikan untuk revisi", detail: "Admin mengembalikan form ini kepada Sales untuk direvisi." },
+  APPROVED: { title: "disetujui", detail: "Form ini telah disetujui dan diproses oleh Admin." },
+  WITHDRAWN: { title: "ditarik kembali ke Draft", detail: "Sales menarik form ini kembali menjadi Draft, sehingga tidak perlu diproses sementara waktu." },
+};
+
+/**
+ * Replies on the thread of the original submission email to announce a change.
+ * Never throws: a failed email must not undo the change itself.
+ */
+export async function sendRequestFormUpdateEmail(
+  payload: RequestFormUpdatePayload
+): Promise<{ sent: number; recipients: string[]; cc: string[] }> {
+  const skipped = { sent: 0, recipients: [] as string[], cc: [] as string[] };
+  try {
+    const template = await NotificationTemplate.findOne({
+      where: { trigger_key: REQUEST_FORM_UPDATED_TRIGGER, channel: "EMAIL" },
+    });
+    if (!template?.is_active) {
+      console.info("[Email Notification] Template REQUEST_FORM_UPDATED missing or inactive. Update notification skipped.");
+      return skipped;
+    }
+    const thread = await findThread(payload.requestFormId);
+    if (!thread) {
+      console.info(`[Email Notification] No earlier email for ${payload.requestFormNumber}; update notification skipped.`);
+      return skipped;
+    }
+
+    const text = UPDATE_TEXT[payload.event];
+    const formTypeName = payload.formType === "REGISTRATION" ? "Registration Form" : "Request Form";
+    const detail = [text.detail, payload.note ? `Catatan: ${payload.note}` : ""].filter(Boolean).join("\n");
+    const variables: Record<string, string> = {
+      request_form_number: payload.requestFormNumber,
+      form_type: formTypeName,
+      account_name: payload.accountName || "-",
+      training_title: payload.trainingTitle || "-",
+      update_title: text.title,
+      update_detail: detail,
+      updated_by: payload.updatedBy,
+      updated_at: `${JAKARTA_FORMATTER.format(new Date())} WIB`,
+      request_form_url: `${env.internalFrontendUrl}/admin/trainings?tab=requested&requestFormId=${encodeURIComponent(payload.requestFormId)}`,
+    };
+    const html = renderHtmlBody(template.content, variables);
+
+    if (thread.sender_user_id) {
+      await replyAllMicrosoftMail(thread.sender_user_id, thread.internet_message_id, html);
+      console.info(`[Email Notification] Replied on thread of ${payload.requestFormNumber} (${payload.event}) as ${thread.sender_user_id}.`);
+      return { sent: 1, recipients: [], cc: [] };
+    }
+
+    if (!env.mailHost || !env.mailUsername || !env.mailPassword || !env.mailFromAddress) return skipped;
+    const [toEmails, ccCandidates] = await Promise.all([
+      resolveRecipientEmails(template.to_recipients ?? []),
+      resolveRecipientEmails(template.cc_recipients ?? []),
+    ]);
+    const cc = ccCandidates.filter((email) => !toEmails.includes(email));
+    if (!toEmails.length) return skipped;
+    const transport = nodemailer.createTransport({
+      host: env.mailHost,
+      port: env.mailPort,
+      secure: env.mailPort === 465,
+      auth: { user: env.mailUsername, pass: env.mailPassword },
+      requireTLS: env.mailEncryption === "tls",
+    });
+    await transport.sendMail({
+      from: { name: env.mailFromName, address: env.mailFromAddress },
+      to: toEmails,
+      ...(cc.length ? { cc } : {}),
+      subject: `Re: ${renderSubject(template.subject_email, variables)}`,
+      text: renderText(template.content, variables),
+      html,
+      inReplyTo: thread.internet_message_id,
+      references: [thread.internet_message_id],
+    });
+    console.info(`[Email Notification] Sent update (${payload.event}) for ${payload.requestFormNumber} to ${toEmails.length} recipient(s).`);
+    return { sent: toEmails.length, recipients: toEmails, cc };
+  } catch (error) {
+    console.error("[Email Notification] Failed to send request form update email:", error);
+    return skipped;
+  }
+}

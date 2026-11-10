@@ -4,7 +4,7 @@ import { sequelize } from "../../database/sequelize";
 import { AppError } from "../../errors/app-error";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 
-const SCOPES = "openid offline_access User.Read Mail.Send";
+const SCOPES = "openid offline_access User.Read Mail.Send Mail.ReadWrite";
 type MailboxRow = { mailbox: string; encrypted_refresh_token: string };
 type MicrosoftToken = { access_token?: unknown; refresh_token?: unknown };
 type Config = { tenant: string; clientId: string; clientSecret: string; redirectUri: string; key: Buffer };
@@ -59,7 +59,9 @@ async function tokenRequest(settings: Config, values: Record<string, string>): P
   const response = await fetch(`https://login.microsoftonline.com/${settings.tenant}/oauth2/v2.0/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: settings.clientId, client_secret: settings.clientSecret, scope: SCOPES, ...values }),
+    body: new URLSearchParams({ client_id: settings.clientId, client_secret: settings.clientSecret,
+      // Refreshes keep the scopes originally granted, so connections made before Mail.ReadWrite still work.
+      ...(values.grant_type === "authorization_code" ? { scope: SCOPES } : {}), ...values }),
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new AppError(502, `Microsoft authentication failed (HTTP ${response.status}); reconnect your mailbox`);
@@ -123,12 +125,11 @@ export async function requireMailbox(userId: string): Promise<void> {
   }
 }
 
-export async function sendMicrosoftQuotation(userId: string, to: string, code: string, pdf: Buffer): Promise<void> {
-  const settings = config();
-  const accessToken = await sequelize.transaction(async (transaction) => {
+async function refreshedAccessToken(userId: string, settings: Config, purpose: string): Promise<string> {
+  return sequelize.transaction(async (transaction) => {
     const rows = await sequelize.query<MailboxRow>("SELECT mailbox, encrypted_refresh_token FROM sales_mailbox_connection WHERE user_id = :userId FOR UPDATE", { replacements: { userId }, type: QueryTypes.SELECT, transaction });
     const row = rows[0];
-    if (!row) throw new AppError(409, "Connect your Microsoft 365 mailbox before sending quotations");
+    if (!row) throw new AppError(409, `Connect your Microsoft 365 mailbox before sending ${purpose}`);
     const tokens = await tokenRequest(settings, { grant_type: "refresh_token", refresh_token: decrypt(row.encrypted_refresh_token, userId, settings.key) });
     const mailbox = await validateMailbox(userId, tokens.accessToken);
     if (mailbox.toLowerCase() !== row.mailbox.toLowerCase()) throw new AppError(403, "Connected Microsoft mailbox no longer matches your Keycloak email");
@@ -136,6 +137,11 @@ export async function sendMicrosoftQuotation(userId: string, to: string, code: s
       { replacements: { userId, token: encrypt(tokens.refreshToken, userId, settings.key) }, transaction });
     return tokens.accessToken;
   });
+}
+
+export async function sendMicrosoftQuotation(userId: string, to: string, code: string, pdf: Buffer): Promise<void> {
+  const settings = config();
+  const accessToken = await refreshedAccessToken(userId, settings, "quotations");
   const response = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
     method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
     body: JSON.stringify({ message: { subject: `Quotation ${code} from ExecuTrain`, body: { contentType: "Text", content: "Dear client,\n\nPlease find attached your quotation.\n\nRegards,\nExecuTrain" },
@@ -143,4 +149,62 @@ export async function sendMicrosoftQuotation(userId: string, to: string, code: s
     signal: AbortSignal.timeout(30000),
   });
   if (!response.ok) throw new AppError(502, `Microsoft could not send the quotation (HTTP ${response.status})`);
+}
+
+export type SentMailRef = { internetMessageId: string; conversationId: string | null };
+
+const bearer = (token: string) => ["Bearer", token].join(" ");
+const mailRecipients = (list: string[]) => list.map((address) => ({ emailAddress: { address } }));
+
+/**
+ * Sends an HTML email from the user's own connected mailbox. Goes through a draft so the
+ * message id can be stored for later replies; connections without Mail.ReadWrite fall back to a
+ * plain send (returns null, so no thread can be continued).
+ */
+export async function sendMicrosoftMail(userId: string, message: { to: string[]; cc: string[]; subject: string; html: string }): Promise<SentMailRef | null> {
+  const settings = config();
+  const accessToken = await refreshedAccessToken(userId, settings, "notifications");
+  const headers = { authorization: bearer(accessToken), "content-type": "application/json" };
+  const graphMessage = { subject: message.subject, body: { contentType: "HTML", content: message.html },
+    toRecipients: mailRecipients(message.to), ccRecipients: mailRecipients(message.cc) };
+
+  const draft = await fetch("https://graph.microsoft.com/v1.0/me/messages", {
+    method: "POST", headers, body: JSON.stringify(graphMessage), signal: AbortSignal.timeout(30000),
+  });
+  if (draft.ok) {
+    const created = await draft.json() as { id?: unknown; internetMessageId?: unknown; conversationId?: unknown };
+    if (typeof created.id !== "string" || typeof created.internetMessageId !== "string") throw new AppError(502, "Microsoft returned an invalid draft");
+    const sent = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(created.id)}/send`, {
+      method: "POST", headers, signal: AbortSignal.timeout(30000),
+    });
+    if (!sent.ok) throw new AppError(502, `Microsoft could not send the email (HTTP ${sent.status})`);
+    return { internetMessageId: created.internetMessageId, conversationId: typeof created.conversationId === "string" ? created.conversationId : null };
+  }
+  if (draft.status !== 403) throw new AppError(502, `Microsoft could not create the email (HTTP ${draft.status})`);
+  console.warn(`[Sales Mailbox] Mailbox of ${userId} lacks Mail.ReadWrite; sent without thread tracking. Reconnect Microsoft 365 to enable replies.`);
+
+  const response = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
+    method: "POST", headers, body: JSON.stringify({ message: graphMessage, saveToSentItems: true }), signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) throw new AppError(502, `Microsoft could not send the email (HTTP ${response.status})`);
+  return null;
+}
+
+/** Replies to everyone on an earlier message sent from this user's mailbox, keeping the thread. */
+export async function replyAllMicrosoftMail(userId: string, internetMessageId: string, html: string): Promise<void> {
+  const settings = config();
+  const accessToken = await refreshedAccessToken(userId, settings, "notifications");
+  const headers = { authorization: bearer(accessToken), "content-type": "application/json" };
+  const filter = `internetMessageId eq '${internetMessageId.replace(/'/g, "''")}'`;
+  const lookup = await fetch(`https://graph.microsoft.com/v1.0/me/messages?$filter=${encodeURIComponent(filter)}&$select=id&$top=1`, {
+    headers, signal: AbortSignal.timeout(30000),
+  });
+  if (!lookup.ok) throw new AppError(502, `Microsoft could not find the original email (HTTP ${lookup.status})`);
+  const found = await lookup.json() as { value?: Array<{ id?: unknown }> };
+  const id = found.value?.[0]?.id;
+  if (typeof id !== "string") throw new AppError(404, "The original email is no longer in the sender's mailbox");
+  const response = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}/replyAll`, {
+    method: "POST", headers, body: JSON.stringify({ comment: html }), signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) throw new AppError(502, `Microsoft could not send the reply (HTTP ${response.status})`);
 }
