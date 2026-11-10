@@ -1040,7 +1040,6 @@ export default function RequestFormReviewPage() {
                 />
                 <div>
                   <h2 className="text-2xl font-medium text-gray-600">Manage Training</h2>
-                  <p className="mt-1 text-xs text-zinc-500">{trainingDetail.training.name}</p>
                 </div>
               </div>
               <div
@@ -1100,10 +1099,19 @@ export default function RequestFormReviewPage() {
                       </div>
                       <Badge variant="neutral">Type: {deliveryLabel(trainingDetail.training.training_type)}</Badge>
                     </div>
-                    <div className="border-t border-zinc-950/20" />
-                    <p className="font-medium text-gray-600">
-                      Class Code: <span className="text-rose-600">{trainingDetail.training.class_code}</span>
-                    </p>
+                    <div className="self-stretch p-3 bg-blue-500/20 rounded-xl outline outline-1 outline-offset-[-1px] outline-blue-500 inline-flex flex-col justify-start items-start gap-[3px]">
+                      <div className="self-stretch flex flex-col justify-start items-start gap-6">
+                        <div className="w-40 inline-flex justify-start items-center gap-2">
+                          <LordIcon src="qr-code" size={20} colors="primary:#3b82f6,secondary:#3b82f6" />
+                          <div className="justify-start text-blue-500 text-sm font-medium font-sans">Class Code:</div>
+                        </div>
+                      </div>
+                      <div className="self-stretch flex flex-col justify-start items-start gap-3">
+                        <div className="self-stretch justify-start text-blue-500 text-2xl font-medium font-sans">
+                          {trainingDetail.training.class_code}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </section>
                 {trainingDetailTab === "FORM" ? (
@@ -1704,29 +1712,29 @@ export default function RequestFormReviewPage() {
                   </div>
                 ))}
 
-                  {/* Room Rental (RF Only) */ }
+                {/* Room Rental (RF Only) */}
                 {
-                    detail.item.form_type !== "REGISTRATION" && detail.courses.map((requestedCourse) => (
-                      <div key={`room-${String(requestedCourse.id)}`} className="space-y-2">
-                        <h4 className="text-base font-medium text-rose-600">Room Rental</h4>
-                        <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                          {requestedCourse.room_rental === null ? (
-                            <p className="text-sm text-zinc-500">Not specified</p>
-                          ) : requestedCourse.room_rental ? (
-                        <div className="flex flex-wrap gap-x-5 gap-y-2">
-                          {choice("With PC", requestedCourse.room_pc === "WITH")}
-                          {choice("Without PC", requestedCourse.room_pc === "WITHOUT")}
-                        </div>
-                          ) : (
-                            <p className="text-sm text-zinc-500">No room rental</p>
-                          )}
-                        </div>
+                  detail.item.form_type !== "REGISTRATION" && detail.courses.map((requestedCourse) => (
+                    <div key={`room-${String(requestedCourse.id)}`} className="space-y-2">
+                      <h4 className="text-base font-medium text-rose-600">Room Rental</h4>
+                      <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                        {requestedCourse.room_rental === null ? (
+                          <p className="text-sm text-zinc-500">Not specified</p>
+                        ) : requestedCourse.room_rental ? (
+                          <div className="flex flex-wrap gap-x-5 gap-y-2">
+                            {choice("With PC", requestedCourse.room_pc === "WITH")}
+                            {choice("Without PC", requestedCourse.room_pc === "WITHOUT")}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-zinc-500">No room rental</p>
+                        )}
                       </div>
-                    ))
-                  }
+                    </div>
+                  ))
+                }
 
-                {/* Special Instructions */ }
-                  < div className = "space-y-2" >
+                {/* Special Instructions */}
+                < div className="space-y-2" >
                   <h4 className="text-base font-medium text-rose-600">Special Instructions</h4>
                   <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                     {(() => {
@@ -1754,337 +1762,337 @@ export default function RequestFormReviewPage() {
                     })()}
                   </div>
                 </div>
-          </section>
-        </div>
+              </section>
+            </div>
           </div>
 
           {
-    dialogError && !approvalOpen && !declineOpen && (
-      <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">
-        {dialogError}
-      </p>
-    )
-  }
+            dialogError && !approvalOpen && !declineOpen && (
+              <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">
+                {dialogError}
+              </p>
+            )
+          }
 
-  <div className="mt-6 flex items-center justify-end gap-3 border-t border-zinc-950/10 pt-5">
-    {detail.item.status === "WAITING" ? (
-      <>
-        <Button
-          variant="destructive"
-          rightIcon="cross-circle"
-          className="bg-red-500/10 text-red-500 hover:bg-red-500/20"
-          disabled={busy}
-          onClick={() => {
-            setDialogError("");
-            setNote("");
-            setDeclineOpen(true);
-          }}
-        >
-          Decline Request
-        </Button>
-        <Button
-          variant="primary"
-          rightIcon="check-circle"
-          disabled={busy}
-          onClick={() => void beginApproval()}
-        >
-          {busy ? "Loading…" : "Approve Request"}
-        </Button>
-      </>
-    ) : (
-      <Button variant="ghost" onClick={() => setDetail(null)}>
-        Close
-      </Button>
-    )}
-  </div>
+          <div className="mt-6 flex items-center justify-end gap-3 border-t border-zinc-950/10 pt-5">
+            {detail.item.status === "WAITING" ? (
+              <>
+                <Button
+                  variant="destructive"
+                  rightIcon="cross-circle"
+                  className="bg-red-500/10 text-red-500 hover:bg-red-500/20"
+                  disabled={busy}
+                  onClick={() => {
+                    setDialogError("");
+                    setNote("");
+                    setDeclineOpen(true);
+                  }}
+                >
+                  Decline Request
+                </Button>
+                <Button
+                  variant="primary"
+                  rightIcon="check-circle"
+                  disabled={busy}
+                  onClick={() => void beginApproval()}
+                >
+                  {busy ? "Loading…" : "Approve Request"}
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" onClick={() => setDetail(null)}>
+                Close
+              </Button>
+            )}
+          </div>
         </Modal >
       )
-}
+      }
 
-{
-  approvalOpen && detail && course && approvalOptions && (
-    <Modal
-      open
-      onClose={() => {
-        if (!busy) setApprovalOpen(false);
-      }}
-      className="max-h-[92vh] w-full max-w-md md:max-w-lg space-y-6 overflow-y-auto font-sans p-6 rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 bg-white"
-    >
-      {/* Header */}
-      <div className="self-stretch inline-flex justify-between items-start">
-        <h2 className="text-gray-600 text-2xl font-medium font-sans">Approve Request</h2>
-        <IconButton label="Close" icon="close" size="sm" onClick={() => setApprovalOpen(false)} />
-      </div>
-
-      {/* Course Summary Card */}
-      <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-center items-start gap-3">
-        <div className="self-stretch inline-flex justify-start items-center gap-3">
-          <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-full flex justify-center items-center gap-3 shrink-0 shadow-sm">
-            <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
-          </div>
-          <div className="flex-1 min-w-0 flex flex-col justify-start items-start gap-0.5">
-            <div className="self-stretch truncate text-gray-600 text-sm font-medium font-sans">
-              {String(course.course_name ?? course.proposed_course_name ?? "Course")}
+      {
+        approvalOpen && detail && course && approvalOptions && (
+          <Modal
+            open
+            onClose={() => {
+              if (!busy) setApprovalOpen(false);
+            }}
+            className="max-h-[92vh] w-full max-w-md md:max-w-lg space-y-6 overflow-y-auto font-sans p-6 rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 bg-white"
+          >
+            {/* Header */}
+            <div className="self-stretch inline-flex justify-between items-start">
+              <h2 className="text-gray-600 text-2xl font-medium font-sans">Approve Request</h2>
+              <IconButton label="Close" icon="close" size="sm" onClick={() => setApprovalOpen(false)} />
             </div>
-            <div className="self-stretch inline-flex items-center gap-1">
-              <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
-              <span className="text-rose-600 text-xs font-medium font-sans">
-                {approvalOptions.remainingStudents} Students
-              </span>
-            </div>
-          </div>
-          <div className="px-3 py-1 bg-gray-200 rounded-full outline outline-1 outline-offset-[-1px] outline-zinc-950/60 flex justify-center items-center shrink-0">
-            <span className="text-zinc-950/60 text-xs font-medium font-sans">
-              Type: {deliveryLabel(course.delivery_type)}
-            </span>
-          </div>
-        </div>
-        <div className="self-stretch h-px bg-zinc-950/20" />
-        <div className="self-stretch inline-flex items-center gap-2">
-          <LordIcon src="calendar-dots" size={18} colors="primary:#4b5563,secondary:#9ca3af" className="shrink-0" />
-          <div className="text-sm font-medium font-sans">
-            <span className="text-zinc-950/60">Date: </span>
-            <span className="text-gray-600">{dateRange(course)}</span>
-          </div>
-        </div>
-      </div>
 
-      {/* CONDITION 1: NO ROOM AVAILABLE AND CANNOT BE SPLIT -> REJECT RIGHT AWAY */}
-      {cannotFit ? (
-        <div className="space-y-4">
-          <InfoBox variant="destructive" title="No Room Available">
-            There are no active rooms or combined room capacity that can accommodate {approvalOptions.remainingStudents} students for the requested schedule ({dateRange(course)}). This Request Form cannot be approved and will be rejected.
-          </InfoBox>
-          {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600 font-sans">{dialogError}</p>}
-          <div className="flex justify-end items-center gap-3 pt-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setApprovalOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              leftIcon="close"
-              disabled={busy}
-              onClick={() => void rejectImmediately()}
-            >
-              {busy ? "Rejecting…" : "Reject Request"}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {/* CONDITION 2: SPLIT TRAINING NOTICE (NO SINGLE ROOM FITS, BUT COMBINED FITS) */}
-          {canSplitFit && (
-            <InfoBox variant="destructive" title="Room Capacity Notice">
-              No single available room can accommodate {approvalOptions.remainingStudents} students. The request has been split across multiple rooms to fit the capacity. Please assign an additional trainer and room below.
-            </InfoBox>
-          )}
-
-          {/* Training Allocations */}
-          {canSplitFit ? (
-            <div className="space-y-4">
-              {allocationPreview.map((allocation, index) => (
-                <div key={allocation.key} className="space-y-3 rounded-2xl border border-rose-50 bg-neutral-50/50 p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-gray-600 font-sans">
-                      {index === 0 ? "Course Trainer *" : "Additional Separated Training *"}
-                    </span>
-                    <span className="text-xs font-medium text-rose-600 font-sans">
-                      For {allocation.students} Students
+            {/* Course Summary Card */}
+            <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-center items-start gap-3">
+              <div className="self-stretch inline-flex justify-start items-center gap-3">
+                <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-full flex justify-center items-center gap-3 shrink-0 shadow-sm">
+                  <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
+                </div>
+                <div className="flex-1 min-w-0 flex flex-col justify-start items-start gap-0.5">
+                  <div className="self-stretch truncate text-gray-600 text-sm font-medium font-sans">
+                    {String(course.course_name ?? course.proposed_course_name ?? "Course")}
+                  </div>
+                  <div className="self-stretch inline-flex items-center gap-1">
+                    <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
+                    <span className="text-rose-600 text-xs font-medium font-sans">
+                      {approvalOptions.remainingStudents} Students
                     </span>
                   </div>
-                  <Dropdown
-                    label={index === 0 ? "Course Trainer *" : "Additional Course Trainer *"}
-                    value={allocation.trainerId}
-                    onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, trainerId: value } : row))}
-                    options={trainerOptions}
-                  />
-                  {approvalOptions.roomRequired ? (
-                    <Dropdown
-                      label={index === 0 ? `Pick a Room (For ${allocation.students} Students) *` : `Additional Room (For ${allocation.students} Students) *`}
-                      value={allocation.roomId}
-                      onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, roomId: value } : row))}
-                      options={roomOptions}
-                    />
-                  ) : (
-                    <p className="rounded-xl bg-neutral-50 p-3 text-xs text-zinc-600 font-sans">
-                      Room selection is not required for this location.
-                    </p>
-                  )}
-                  {index > 0 && (
-                    <div className="flex justify-end">
+                </div>
+                <div className="px-3 py-1 bg-gray-200 rounded-full outline outline-1 outline-offset-[-1px] outline-zinc-950/60 flex justify-center items-center shrink-0">
+                  <span className="text-zinc-950/60 text-xs font-medium font-sans">
+                    Type: {deliveryLabel(course.delivery_type)}
+                  </span>
+                </div>
+              </div>
+              <div className="self-stretch h-px bg-zinc-950/20" />
+              <div className="self-stretch inline-flex items-center gap-2">
+                <LordIcon src="calendar-dots" size={18} colors="primary:#4b5563,secondary:#9ca3af" className="shrink-0" />
+                <div className="text-sm font-medium font-sans">
+                  <span className="text-zinc-950/60">Date: </span>
+                  <span className="text-gray-600">{dateRange(course)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* CONDITION 1: NO ROOM AVAILABLE AND CANNOT BE SPLIT -> REJECT RIGHT AWAY */}
+            {cannotFit ? (
+              <div className="space-y-4">
+                <InfoBox variant="destructive" title="No Room Available">
+                  There are no active rooms or combined room capacity that can accommodate {approvalOptions.remainingStudents} students for the requested schedule ({dateRange(course)}). This Request Form cannot be approved and will be rejected.
+                </InfoBox>
+                {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600 font-sans">{dialogError}</p>}
+                <div className="flex justify-end items-center gap-3 pt-2">
+                  <Button variant="ghost" disabled={busy} onClick={() => setApprovalOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    leftIcon="close"
+                    disabled={busy}
+                    onClick={() => void rejectImmediately()}
+                  >
+                    {busy ? "Rejecting…" : "Reject Request"}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* CONDITION 2: SPLIT TRAINING NOTICE (NO SINGLE ROOM FITS, BUT COMBINED FITS) */}
+                {canSplitFit && (
+                  <InfoBox variant="destructive" title="Room Capacity Notice">
+                    No single available room can accommodate {approvalOptions.remainingStudents} students. The request has been split across multiple rooms to fit the capacity. Please assign an additional trainer and room below.
+                  </InfoBox>
+                )}
+
+                {/* Training Allocations */}
+                {canSplitFit ? (
+                  <div className="space-y-4">
+                    {allocationPreview.map((allocation, index) => (
+                      <div key={allocation.key} className="space-y-3 rounded-2xl border border-rose-50 bg-neutral-50/50 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium text-gray-600 font-sans">
+                            {index === 0 ? "Course Trainer *" : "Additional Separated Training *"}
+                          </span>
+                          <span className="text-xs font-medium text-rose-600 font-sans">
+                            For {allocation.students} Students
+                          </span>
+                        </div>
+                        <Dropdown
+                          label={index === 0 ? "Course Trainer *" : "Additional Course Trainer *"}
+                          value={allocation.trainerId}
+                          onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, trainerId: value } : row))}
+                          options={trainerOptions}
+                        />
+                        {approvalOptions.roomRequired ? (
+                          <Dropdown
+                            label={index === 0 ? `Pick a Room (For ${allocation.students} Students) *` : `Additional Room (For ${allocation.students} Students) *`}
+                            value={allocation.roomId}
+                            onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, roomId: value } : row))}
+                            options={roomOptions}
+                          />
+                        ) : (
+                          <p className="rounded-xl bg-neutral-50 p-3 text-xs text-zinc-600 font-sans">
+                            Room selection is not required for this location.
+                          </p>
+                        )}
+                        {index > 0 && (
+                          <div className="flex justify-end">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => setAllocationSelections((current) => current.filter((row) => row.key !== allocation.key))}
+                              className="!text-red-600 hover:!bg-red-50 text-xs"
+                            >
+                              Remove this Training
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {approvalOptions.roomRequired && remainingAfterSelection > 0 && (
                       <Button
                         variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => setAllocationSelections((current) => current.filter((row) => row.key !== allocation.key))}
-                        className="!text-red-600 hover:!bg-red-50 text-xs"
+                        disabled={busy || allocationSelections.some((selection) => !selection.trainerId || !selection.roomId)}
+                        onClick={() => setAllocationSelections((current) => [...current, { key: crypto.randomUUID(), trainerId: "", roomId: "" }])}
+                        className="font-sans text-xs"
                       >
-                        Remove this Training
+                        + Add separated Training
                       </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
-              {approvalOptions.roomRequired && remainingAfterSelection > 0 && (
-                <Button
-                  variant="ghost"
-                  disabled={busy || allocationSelections.some((selection) => !selection.trainerId || !selection.roomId)}
-                  onClick={() => setAllocationSelections((current) => [...current, { key: crypto.randomUUID(), trainerId: "", roomId: "" }])}
-                  className="font-sans text-xs"
-                >
-                  + Add separated Training
-                </Button>
-              )}
-            </div>
-          ) : (
-            /* SINGLE TRAINING ALLOCATION */
-            <div className="space-y-4">
-              <Dropdown
-                label="Course Trainer *"
-                value={allocationSelections[0]?.trainerId ?? ""}
-                onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, trainerId: value } : row))}
-                options={trainerOptions}
-              />
-              {approvalOptions.roomRequired ? (
-                <Dropdown
-                  label={`Pick a Room (For ${approvalOptions.remainingStudents} Students) *`}
-                  value={allocationSelections[0]?.roomId ?? ""}
-                  onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, roomId: value } : row))}
-                  options={roomOptions}
-                />
-              ) : (
-                <p className="rounded-xl bg-neutral-50 p-3 text-xs text-zinc-600 font-sans">
-                  Room selection is not required for this location.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Course-bound Syllabus & Practice File */}
-          <div className="space-y-4">
-            <div>
-              <Dropdown
-                label="Sylabus *"
-                value={syllabusId}
-                onChange={(value) => setSyllabusId(value)}
-                options={syllabusOptions}
-              />
-                {(approvalOptions.syllabuses ?? []).length === 0 && (
-                  <span className="mt-1 block text-xs text-red-600 font-sans">
-                    This Course has no Syllabus versions. Add a Syllabus to the Course before approving this Request.
-                  </span>
+                    )}
+                  </div>
+                ) : (
+                  /* SINGLE TRAINING ALLOCATION */
+                  <div className="space-y-4">
+                    <Dropdown
+                      label="Course Trainer *"
+                      value={allocationSelections[0]?.trainerId ?? ""}
+                      onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, trainerId: value } : row))}
+                      options={trainerOptions}
+                    />
+                    {approvalOptions.roomRequired ? (
+                      <Dropdown
+                        label={`Pick a Room (For ${approvalOptions.remainingStudents} Students) *`}
+                        value={allocationSelections[0]?.roomId ?? ""}
+                        onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, roomId: value } : row))}
+                        options={roomOptions}
+                      />
+                    ) : (
+                      <p className="rounded-xl bg-neutral-50 p-3 text-xs text-zinc-600 font-sans">
+                        Room selection is not required for this location.
+                      </p>
+                    )}
+                  </div>
                 )}
-            </div>
 
-            <div>
-              <Dropdown
-                label="Practice File *"
-                value={practiceFileId}
-                onChange={(value) => setPracticeFileId(value)}
-                options={practiceFileOptions}
+                {/* Course-bound Syllabus & Practice File */}
+                <div className="space-y-4">
+                  <div>
+                    <Dropdown
+                      label="Sylabus *"
+                      value={syllabusId}
+                      onChange={(value) => setSyllabusId(value)}
+                      options={syllabusOptions}
+                    />
+                    {(approvalOptions.syllabuses ?? []).length === 0 && (
+                      <span className="mt-1 block text-xs text-red-600 font-sans">
+                        This Course has no Syllabus versions. Add a Syllabus to the Course before approving this Request.
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <Dropdown
+                      label="Practice File *"
+                      value={practiceFileId}
+                      onChange={(value) => setPracticeFileId(value)}
+                      options={practiceFileOptions}
+                    />
+                    {(!approvalOptions.practiceFiles || approvalOptions.practiceFiles.length === 0) && (
+                      <span className="mt-1 block text-xs text-zinc-500 font-sans">
+                        No practice files found for this Course.
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Info Notice Box */}
+                <InfoBox title="Room Availability">
+                  Rooms are checked against Training sessions and standalone bookings for the selected session times. All conflicts block approval.
+                </InfoBox>
+
+                {/* Validation Warnings */}
+                {duplicateTrainer && (
+                  <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
+                    Each simultaneous Training needs a different Trainer.
+                  </p>
+                )}
+                {duplicateRoom && (
+                  <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
+                    Each simultaneous Training needs a different Room.
+                  </p>
+                )}
+                {hasTrainerConflict && (
+                  <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
+                    A selected Trainer has a schedule conflict or is unavailable on one of the requested dates.
+                  </p>
+                )}
+                {remainingAfterSelection > 0 && selectedAllocationStudents > 0 && !canSplitFit && (
+                  <InfoBox variant="destructive" title="Incomplete Allocation">
+                    These Room capacities allocate {selectedAllocationStudents} of {approvalOptions.remainingStudents} remaining students. {remainingAfterSelection} will stay in the inbox for a later allocation.
+                  </InfoBox>
+                )}
+
+                {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600 font-sans">{dialogError}</p>}
+
+                {/* Footer Actions */}
+                <div className="flex justify-end items-center gap-3 pt-2">
+                  <Button variant="ghost" disabled={busy} onClick={() => setApprovalOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="primary"
+                    rightIcon="check"
+                    disabled={
+                      busy ||
+                      !syllabusId ||
+                      !(approvalOptions.syllabuses ?? []).some((syllabus) => syllabus.id === syllabusId) ||
+                      !allocationSelections.length ||
+                      allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && (!selection.roomId || !approvalOptions.rooms.some((room) => room.id === selection.roomId)))) ||
+                      selectedAllocationStudents <= 0 ||
+                      duplicateTrainer ||
+                      duplicateRoom ||
+                      hasTrainerConflict
+                    }
+                    onClick={() => void approve()}
+                  >
+                    {busy ? "Saving…" : "Approve Request"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Modal>
+        )
+      }
+
+      {
+        declineOpen && detail && (
+          <Modal
+            open
+            onClose={() => {
+              if (!busy) setDeclineOpen(false);
+            }}
+            className="w-full max-w-md space-y-6"
+          >
+            <div className="flex items-start justify-between">
+              <h2 className="text-2xl font-medium text-gray-600">Decline Reason</h2>
+              <IconButton label="Close" icon="close" size="sm" onClick={() => setDeclineOpen(false)} />
+            </div>
+            <label className="block text-sm text-gray-600">
+              Give Decline Reason *
+              <textarea
+                className="mt-1 min-h-24 w-full rounded-xl border border-rose-600 bg-neutral-50 px-3 py-2.5 outline-none focus:ring-2 focus:ring-rose-100 font-sans text-sm"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Because…"
+                maxLength={4000}
               />
-              {(!approvalOptions.practiceFiles || approvalOptions.practiceFiles.length === 0) && (
-                <span className="mt-1 block text-xs text-zinc-500 font-sans">
-                  No practice files found for this Course.
-                </span>
-              )}
+            </label>
+            {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{dialogError}</p>}
+            <div className="flex justify-end gap-3">
+              <Button variant="ghost" disabled={busy} onClick={() => setDeclineOpen(false)}>
+                Cancel
+              </Button>
+              <Button disabled={busy} onClick={() => void decline()}>
+                {busy ? "Saving…" : "Confirm Decline"}
+              </Button>
             </div>
-          </div>
-
-          {/* Info Notice Box */}
-          <InfoBox title="Room Availability">
-            Rooms are checked against Training sessions and standalone bookings for the selected session times. All conflicts block approval.
-          </InfoBox>
-
-          {/* Validation Warnings */}
-          {duplicateTrainer && (
-            <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
-              Each simultaneous Training needs a different Trainer.
-            </p>
-          )}
-          {duplicateRoom && (
-            <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
-              Each simultaneous Training needs a different Room.
-            </p>
-          )}
-          {hasTrainerConflict && (
-            <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
-              A selected Trainer has a schedule conflict or is unavailable on one of the requested dates.
-            </p>
-          )}
-          {remainingAfterSelection > 0 && selectedAllocationStudents > 0 && !canSplitFit && (
-            <InfoBox variant="destructive" title="Incomplete Allocation">
-              These Room capacities allocate {selectedAllocationStudents} of {approvalOptions.remainingStudents} remaining students. {remainingAfterSelection} will stay in the inbox for a later allocation.
-            </InfoBox>
-          )}
-
-          {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600 font-sans">{dialogError}</p>}
-
-          {/* Footer Actions */}
-          <div className="flex justify-end items-center gap-3 pt-2">
-            <Button variant="ghost" disabled={busy} onClick={() => setApprovalOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              rightIcon="check"
-              disabled={
-                busy ||
-                !syllabusId ||
-                !(approvalOptions.syllabuses ?? []).some((syllabus) => syllabus.id === syllabusId) ||
-                !allocationSelections.length ||
-                allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && (!selection.roomId || !approvalOptions.rooms.some((room) => room.id === selection.roomId)))) ||
-                selectedAllocationStudents <= 0 ||
-                duplicateTrainer ||
-                duplicateRoom ||
-                hasTrainerConflict
-              }
-              onClick={() => void approve()}
-            >
-              {busy ? "Saving…" : "Approve Request"}
-            </Button>
-          </div>
-        </div>
-      )}
-    </Modal>
-  )
-}
-
-{
-  declineOpen && detail && (
-    <Modal
-      open
-      onClose={() => {
-        if (!busy) setDeclineOpen(false);
-      }}
-      className="w-full max-w-md space-y-6"
-    >
-      <div className="flex items-start justify-between">
-        <h2 className="text-2xl font-medium text-gray-600">Decline Reason</h2>
-        <IconButton label="Close" icon="close" size="sm" onClick={() => setDeclineOpen(false)} />
-      </div>
-      <label className="block text-sm text-gray-600">
-        Give Decline Reason *
-        <textarea
-          className="mt-1 min-h-24 w-full rounded-xl border border-rose-600 bg-neutral-50 px-3 py-2.5 outline-none focus:ring-2 focus:ring-rose-100 font-sans text-sm"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="Because…"
-          maxLength={4000}
-        />
-      </label>
-      {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{dialogError}</p>}
-      <div className="flex justify-end gap-3">
-        <Button variant="ghost" disabled={busy} onClick={() => setDeclineOpen(false)}>
-          Cancel
-        </Button>
-        <Button disabled={busy} onClick={() => void decline()}>
-          {busy ? "Saving…" : "Confirm Decline"}
-        </Button>
-      </div>
-    </Modal>
-  )
-}
+          </Modal>
+        )
+      }
     </AppShell >
   );
 }

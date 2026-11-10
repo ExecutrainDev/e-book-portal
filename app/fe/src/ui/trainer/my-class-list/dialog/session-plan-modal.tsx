@@ -186,9 +186,8 @@ export function SessionPlanModal({
     <div className="fixed inset-0 z-50 flex justify-end">
       {/* Backdrop */}
       <div
-        className={`fixed inset-0 bg-black/40 transition-opacity ${
-          closing ? "animate-fade-out" : "animate-fade-in"
-        }`}
+        className={`fixed inset-0 bg-black/40 transition-opacity ${closing ? "animate-fade-out" : "animate-fade-in"
+          }`}
         onClick={handleClose}
         aria-hidden="true"
       />
@@ -198,9 +197,8 @@ export function SessionPlanModal({
         role="dialog"
         aria-modal="true"
         aria-label="Sessions Plan"
-        className={`relative z-10 flex h-full w-full max-w-[500px] flex-col justify-between gap-6 border-l border-gray-200 bg-white p-6 shadow-2xl overflow-y-auto ${
-          closing ? "animate-slide-out-right" : "animate-slide-in-right"
-        }`}
+        className={`relative z-10 flex h-full w-full max-w-[500px] flex-col justify-between gap-6 border-l border-gray-200 bg-white p-6 shadow-2xl overflow-y-auto ${closing ? "animate-slide-out-right" : "animate-slide-in-right"
+          }`}
       >
         <div className="flex flex-col gap-6">
           {/* Drawer Header */}
@@ -327,239 +325,239 @@ export function SessionPlanModal({
                       </div>
                     </div>
                     <div className="self-stretch flex flex-col justify-start items-start gap-3">
-                      <div className="self-stretch justify-start text-blue-500 text-2xl font-medium font-['DM_Sans']">
-                        C867B1
+                        <div className="self-stretch justify-start text-blue-500 text-2xl font-medium font-sans">
+                          {item?.classCode || item?.courseCode || "C867B1"}
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Training Account Section (Single for Private, Multiple for Public) */}
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-medium text-rose-600 font-sans">
-                    Training Account {isPublic ? "(Public)" : "(Private)"}
-                  </span>
-                  <span className="text-xs text-zinc-400 font-sans">
-                    {accounts.length} Account{accounts.length > 1 ? "s" : ""}
-                  </span>
-                </div>
-
+                {/* Training Account Section (Single for Private, Multiple for Public) */}
                 <div className="flex flex-col gap-3">
-                  {accounts.map((acc) => {
-                    const isExpanded = expandedAccount === acc.name;
-                    return (
-                      <div
-                        key={acc.name}
-                        className="flex flex-col rounded-xl border border-rose-50 bg-neutral-50 p-3 transition-all"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-                              <LordIcon src="building" size={16} colors="primary:#de1641,secondary:#de1641" />
-                            </span>
-                            <span className="text-sm font-medium text-gray-600 font-sans">
-                              {acc.name}
-                            </span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-base font-medium text-rose-600 font-sans">
+                      Training Account {isPublic ? "(Public)" : "(Private)"}
+                    </span>
+                    <span className="text-xs text-zinc-400 font-sans">
+                      {accounts.length} Account{accounts.length > 1 ? "s" : ""}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-3">
+                    {accounts.map((acc) => {
+                      const isExpanded = expandedAccount === acc.name;
+                      return (
+                        <div
+                          key={acc.name}
+                          className="flex flex-col rounded-xl border border-rose-50 bg-neutral-50 p-3 transition-all"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                                <LordIcon src="building" size={16} colors="primary:#de1641,secondary:#de1641" />
+                              </span>
+                              <span className="text-sm font-medium text-gray-600 font-sans">
+                                {acc.name}
+                              </span>
+                            </div>
+
+                            {/* Interactive button to view participant / student names */}
+                            <button
+                              type="button"
+                              onClick={() => toggleAccountExpand(acc.name)}
+                              className="flex items-center gap-1.5 rounded-full bg-rose-50/60 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-100 transition-colors"
+                              title="Click to view participant list"
+                            >
+                              <span>
+                                {acc.participants.length} Participant
+                                {acc.participants.length > 1 ? "s" : ""}
+                              </span>
+                              <LordIcon
+                                src={isExpanded ? "chevron-up" : "chevron-down"}
+                                size={14}
+                                colors="primary:#de1641,secondary:#de1641"
+                              />
+                            </button>
                           </div>
 
-                          {/* Interactive button to view participant / student names */}
-                          <button
-                            type="button"
-                            onClick={() => toggleAccountExpand(acc.name)}
-                            className="flex items-center gap-1.5 rounded-full bg-rose-50/60 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-100 transition-colors"
-                            title="Click to view participant list"
-                          >
-                            <span>
-                              {acc.participants.length} Participant
-                              {acc.participants.length > 1 ? "s" : ""}
-                            </span>
-                            <LordIcon
-                              src={isExpanded ? "chevron-up" : "chevron-down"}
-                              size={14}
-                              colors="primary:#de1641,secondary:#de1641"
-                            />
-                          </button>
-                        </div>
-
-                        {/* Expandable student list */}
-                        {isExpanded && (
-                          <div className="mt-3 flex flex-col gap-2 border-t border-rose-100 pt-2.5 animate-in fade-in duration-200">
-                            <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 font-sans">
-                              Enrolled Students
-                            </span>
-                            <div className="flex max-h-48 flex-col gap-1.5 overflow-y-auto pr-1">
-                              {acc.participants.map((student, idx) => (
-                                <div
-                                  key={idx}
-                                  className="flex items-center justify-between rounded-lg border border-rose-50 bg-white p-2.5"
-                                >
-                                  <div className="flex items-center gap-2.5 min-w-0">
-                                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-xs font-medium text-white">
-                                      {student.name
-                                        .split(" ")
-                                        .map((n) => n[0])
-                                        .slice(0, 2)
-                                        .join("")}
-                                    </span>
-                                    <div className="flex flex-col min-w-0">
-                                      <span className="truncate text-sm font-medium text-gray-700 font-sans">
-                                        {student.name}
+                          {/* Expandable student list */}
+                          {isExpanded && (
+                            <div className="mt-3 flex flex-col gap-2 border-t border-rose-100 pt-2.5 animate-in fade-in duration-200">
+                              <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 font-sans">
+                                Enrolled Students
+                              </span>
+                              <div className="flex max-h-48 flex-col gap-1.5 overflow-y-auto pr-1">
+                                {acc.participants.map((student, idx) => (
+                                  <div
+                                    key={idx}
+                                    className="flex items-center justify-between rounded-lg border border-rose-50 bg-white p-2.5"
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-xs font-medium text-white">
+                                        {student.name
+                                          .split(" ")
+                                          .map((n) => n[0])
+                                          .slice(0, 2)
+                                          .join("")}
                                       </span>
-                                      <span className="truncate text-xs text-zinc-500 font-sans">
-                                        {student.email}
-                                      </span>
+                                      <div className="flex flex-col min-w-0">
+                                        <span className="truncate text-sm font-medium text-gray-700 font-sans">
+                                          {student.name}
+                                        </span>
+                                        <span className="truncate text-xs text-zinc-500 font-sans">
+                                          {student.email}
+                                        </span>
+                                      </div>
                                     </div>
+                                    <span className="shrink-0 rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-500 font-sans">
+                                      Student
+                                    </span>
                                   </div>
-                                  <span className="shrink-0 rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-500 font-sans">
-                                    Student
-                                  </span>
-                                </div>
-                              ))}
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+          )}
+
+              {/* Tab Content 2: Class Resource */}
+              {activeTab === "resource" && (
+                <div className="flex flex-col gap-6">
+                  {/* Upload Additional Resource using DropBox Component */}
+                  <div className="flex flex-col gap-3">
+                    <span className="text-base font-medium text-rose-600 font-sans">
+                      Upload Additional Resource
+                    </span>
+
+                    <DropBox
+                      label={null}
+                      multiple
+                      showFilePreview={false}
+                      accept=".pdf,.ppt,.pptx,.doc,.docx"
+                      dropzoneClassName="!border-dashed !border-2 !border-rose-200 !bg-neutral-50 hover:!bg-neutral-100 !rounded-2xl !p-6"
+                      onFilesChange={handleFilesAdded}
+                      dropMessage={
+                        <div className="text-center font-sans">
+                          <p className="text-xs font-medium text-gray-600">
+                            Drag &amp; Drop or <span className="text-rose-600 underline">Choose File</span> to upload
+                          </p>
+                          <p className="text-[10px] text-zinc-400">PDF, PPT, DOCX up to 10MB</p>
+                        </div>
+                      }
+                    />
+
+                    {/* Uploaded Resources List */}
+                    <div className="flex flex-col gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                      <div className="flex flex-col gap-2">
+                        {resources.map((res, index) => (
+                          <div key={index} className="flex items-center justify-between gap-3">
+                            <span className="truncate text-sm font-medium text-zinc-950/60 font-sans">
+                              {res}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <IconButton
+                                label="Download"
+                                icon="download"
+                                size="sm"
+                                variant="default"
+                                onClick={() => showToast(`Downloading ${res}...`)}
+                              />
+                              <IconButton
+                                label="Delete"
+                                icon="trash"
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => handleDeleteResource(index)}
+                              />
                             </div>
                           </div>
-                        )}
+                        ))}
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
 
-          {/* Tab Content 2: Class Resource */}
-          {activeTab === "resource" && (
-            <div className="flex flex-col gap-6">
-              {/* Upload Additional Resource using DropBox Component */}
-              <div className="flex flex-col gap-3">
-                <span className="text-base font-medium text-rose-600 font-sans">
-                  Upload Additional Resource
-                </span>
+                      {/* Share Resource to Student */}
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        fullWidth
+                        rightIcon="send"
+                        onClick={handleShareResource}
+                      >
+                        Share Resource to Student
+                      </Button>
 
-                <DropBox
-                  label={null}
-                  multiple
-                  showFilePreview={false}
-                  accept=".pdf,.ppt,.pptx,.doc,.docx"
-                  dropzoneClassName="!border-dashed !border-2 !border-rose-200 !bg-neutral-50 hover:!bg-neutral-100 !rounded-2xl !p-6"
-                  onFilesChange={handleFilesAdded}
-                  dropMessage={
-                    <div className="text-center font-sans">
-                      <p className="text-xs font-medium text-gray-600">
-                        Drag &amp; Drop or <span className="text-rose-600 underline">Choose File</span> to upload
-                      </p>
-                      <p className="text-[10px] text-zinc-400">PDF, PPT, DOCX up to 10MB</p>
+                      {/* Line on info box stripped 10px */}
+                      <div className="my-1 flex w-full items-center py-1">
+                        <svg className="h-[1px] w-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+                          <line
+                            x1="0"
+                            y1="0"
+                            x2="100%"
+                            y2="0"
+                            stroke="rgba(9, 9, 11, 0.2)"
+                            strokeWidth="1"
+                            strokeDasharray="10 5"
+                          />
+                        </svg>
+                      </div>
+
+                      {/* Info Notice Box using InfoBox component */}
+                      <InfoBox title="Class Resource">
+                        Class resources will be available on the E-Courseware page for students, and you can share them at
+                        least one day before the training begins.
+                      </InfoBox>
                     </div>
-                  }
-                />
-
-                {/* Uploaded Resources List */}
-                <div className="flex flex-col gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                  <div className="flex flex-col gap-2">
-                    {resources.map((res, index) => (
-                      <div key={index} className="flex items-center justify-between gap-3">
-                        <span className="truncate text-sm font-medium text-zinc-950/60 font-sans">
-                          {res}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <IconButton
-                            label="Download"
-                            icon="download"
-                            size="sm"
-                            variant="default"
-                            onClick={() => showToast(`Downloading ${res}...`)}
-                          />
-                          <IconButton
-                            label="Delete"
-                            icon="trash"
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleDeleteResource(index)}
-                          />
-                        </div>
-                      </div>
-                    ))}
                   </div>
 
-                  {/* Share Resource to Student */}
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    fullWidth
-                    rightIcon="send"
-                    onClick={handleShareResource}
-                  >
-                    Share Resource to Student
-                  </Button>
-
-                  {/* Line on info box stripped 10px */}
-                  <div className="my-1 flex w-full items-center py-1">
-                    <svg className="h-[1px] w-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
-                      <line
-                        x1="0"
-                        y1="0"
-                        x2="100%"
-                        y2="0"
-                        stroke="rgba(9, 9, 11, 0.2)"
-                        strokeWidth="1"
-                        strokeDasharray="10 5"
+                  {/* Remote Lab Section */}
+                  <div className="flex flex-col gap-3">
+                    <span className="text-base font-medium text-rose-600 font-sans">Remote Lab</span>
+                    <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                      <Input
+                        label="Remote Lab URL"
+                        leftIcon="link"
+                        value={remoteLabUrl}
+                        onChange={(e) => setRemoteLabUrl(e.target.value)}
+                        placeholder="www.remotelab.com"
                       />
-                    </svg>
+                    </div>
                   </div>
 
-                  {/* Info Notice Box using InfoBox component */}
-                  <InfoBox title="Class Resource">
-                    Class resources will be available on the E-Courseware page for students, and you can share them at
-                    least one day before the training begins.
-                  </InfoBox>
+                  {/* Pre & Post Test Section with leftIcon="pen" */}
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-base font-medium text-rose-600 font-sans">Pre &amp; Post Test</span>
+                      <Badge variant="success" showDot>
+                        Question Is Set
+                      </Badge>
+                    </div>
+                    <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        fullWidth
+                        leftIcon="pen"
+                        onClick={onManageTests}
+                      >
+                        Manage Pre &amp; Post Test
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-
-              {/* Remote Lab Section */}
-              <div className="flex flex-col gap-3">
-                <span className="text-base font-medium text-rose-600 font-sans">Remote Lab</span>
-                <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                  <Input
-                    label="Remote Lab URL"
-                    leftIcon="link"
-                    value={remoteLabUrl}
-                    onChange={(e) => setRemoteLabUrl(e.target.value)}
-                    placeholder="www.remotelab.com"
-                  />
-                </div>
-              </div>
-
-              {/* Pre & Post Test Section with leftIcon="pen" */}
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-medium text-rose-600 font-sans">Pre &amp; Post Test</span>
-                  <Badge variant="success" showDot>
-                    Question Is Set
-                  </Badge>
-                </div>
-                <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    fullWidth
-                    leftIcon="pen"
-                    onClick={onManageTests}
-                  >
-                    Manage Pre &amp; Post Test
-                  </Button>
-                </div>
-              </div>
+              )}
             </div>
-          )}
-        </div>
 
         {/* Footer Action */}
-        <div className="pt-4 mt-auto">
-          <Button variant="primary" fullWidth rightIcon="floppy-disk" onClick={handleSave}>
-            Save Session Plan
-          </Button>
-        </div>
+          <div className="pt-4 mt-auto">
+            <Button variant="primary" fullWidth rightIcon="floppy-disk" onClick={handleSave}>
+              Save Session Plan
+            </Button>
+          </div>
       </aside>
     </div>
   );
