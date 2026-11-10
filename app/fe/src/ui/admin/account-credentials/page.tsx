@@ -10,6 +10,7 @@ import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Pagination } from "@mis/ui/pagination";
+import { Modal } from "@mis/ui/modal";
 import { useToast } from "@mis/ui/toast";
 import { useAdminApi } from "@/hooks/use-admin-api";
 import { useAuth } from "@/providers/keycloak-provider";
@@ -80,6 +81,14 @@ export default function AccountCredentialsPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [newUsername, setNewUsername] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newFirstName, setNewFirstName] = useState("");
+  const [newLastName, setNewLastName] = useState("");
+  const [newRole, setNewRole] = useState("trainer");
 
   const pageSize = 8;
 
@@ -159,6 +168,38 @@ export default function AccountCredentialsPage() {
     setPage(1);
   };
 
+  const createAccount = async () => {
+    setCreateBusy(true);
+    setCreateError(null);
+    try {
+      const response = await adminRequest("/api/v1/admin/accounts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          username: newUsername.trim(),
+          ...(newEmail.trim() ? { email: newEmail.trim() } : {}),
+          ...(newFirstName.trim() ? { firstName: newFirstName.trim() } : {}),
+          ...(newLastName.trim() ? { lastName: newLastName.trim() } : {}),
+          role: newRole,
+        }),
+      });
+      const body = await response.json().catch(() => ({})) as { message?: string };
+      if (!response.ok) throw new Error(body.message || `Failed to create account (${response.status})`);
+      setCreateOpen(false);
+      setNewUsername("");
+      setNewEmail("");
+      setNewFirstName("");
+      setNewLastName("");
+      setNewRole("trainer");
+      showToast("Account created with Manual source.");
+      await load();
+    } catch (cause) {
+      setCreateError(cause instanceof Error ? cause.message : "Could not create account");
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
   return (
     <AppShell title="Document & System | Account & Credentials">
       <div className="flex flex-col gap-6">
@@ -173,7 +214,7 @@ export default function AccountCredentialsPage() {
           <Button
             variant="primary"
             leftIcon="plus"
-            onClick={() => showToast("Add Account modal will be configured.")}
+            onClick={() => { setCreateError(null); setCreateOpen(true); }}
           >
             Add Account
           </Button>
@@ -203,6 +244,8 @@ export default function AccountCredentialsPage() {
                   { label: "Trainer", value: "trainer" },
                   { label: "Sales", value: "sales" },
                   { label: "Finance", value: "finance" },
+                  { label: "Management", value: "management" },
+                  { label: "PIC", value: "pic" },
                   { label: "Student", value: "student" },
                 ]}
                 containerClassName="w-full sm:w-44"
@@ -233,13 +276,13 @@ export default function AccountCredentialsPage() {
                   ? "Keycloak administration privilege (mis-user-provisioner) is required to view employee accounts."
                   : "No Accounts Found"
               }
-              onAdd={() => showToast("Add Account modal will be configured.")}
+              onAdd={() => { setCreateError(null); setCreateOpen(true); }}
               addLabel="Add Account"
             />
           ) : (
             <>
               <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
-                <table className="w-full min-w-[960px] text-left text-sm">
+                <table className="w-full min-w-[1080px] text-left text-sm">
                   <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
                     <tr>
                       <th scope="col" className="w-36 px-3 py-3 font-normal uppercase text-zinc-950/40">
@@ -256,6 +299,9 @@ export default function AccountCredentialsPage() {
                       </th>
                       <th scope="col" className="w-36 px-3 py-3 font-normal uppercase text-zinc-950/40">
                         STATUS
+                      </th>
+                      <th scope="col" className="w-36 px-3 py-3 font-normal uppercase text-zinc-950/40">
+                        SOURCE
                       </th>
                       <th scope="col" className="w-64 px-3 py-3 font-normal uppercase text-zinc-950/40">
                         ACTION
@@ -287,6 +333,11 @@ export default function AccountCredentialsPage() {
                           <td className="px-3 py-2.5">
                             <Badge variant={account.enabled ? "success" : "danger"} showDot>
                               {account.enabled ? "Active" : "Inactive"}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <Badge variant={account.source === "AUTOMATIC" ? "neutral" : "info"}>
+                              {account.source === "AUTOMATIC" ? "Automatic" : account.source === "MANUAL" ? "Manual" : "Not recorded"}
                             </Badge>
                           </td>
                           <td className="px-3 py-2.5">
@@ -334,7 +385,7 @@ export default function AccountCredentialsPage() {
                     })}
                     {loading && (
                       <tr>
-                        <td colSpan={6} className="px-3 py-10 text-center text-zinc-500">
+                        <td colSpan={7} className="px-3 py-10 text-center text-zinc-500">
                           Loading accounts…
                         </td>
                       </tr>
@@ -356,6 +407,40 @@ export default function AccountCredentialsPage() {
           )}
         </section>
       </div>
+      <Modal open={createOpen} onClose={() => { if (!createBusy) setCreateOpen(false); }} className="max-h-[92vh] max-w-lg space-y-5 overflow-y-auto">
+        <div className="flex items-start justify-between">
+          <div>
+            <h2 className="text-2xl font-medium text-gray-600">Add Internal Account</h2>
+            <p className="mt-1 text-sm text-zinc-500">New accounts are marked as Manual.</p>
+          </div>
+          <IconButton label="Close" icon="close" size="sm" disabled={createBusy} onClick={() => setCreateOpen(false)} />
+        </div>
+        <Input label="Username *" value={newUsername} onChange={(event) => setNewUsername(event.target.value)} required />
+        <Input label="Email" type="email" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input label="First Name" value={newFirstName} onChange={(event) => setNewFirstName(event.target.value)} />
+          <Input label="Last Name" value={newLastName} onChange={(event) => setNewLastName(event.target.value)} />
+        </div>
+        <Dropdown
+          label="System Role *"
+          value={newRole}
+          onChange={setNewRole}
+          options={[
+            { label: "Trainer", value: "trainer" },
+            { label: "Sales", value: "sales" },
+            { label: "Admin", value: "admin" },
+            { label: "Finance", value: "finance" },
+            { label: "Management", value: "management" },
+          ]}
+        />
+        {createError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{createError}</p>}
+        <div className="flex justify-end gap-3">
+          <Button variant="ghost" disabled={createBusy} onClick={() => setCreateOpen(false)}>Cancel</Button>
+          <Button disabled={createBusy || !newUsername.trim() || !newRole} onClick={() => void createAccount()}>
+            {createBusy ? "Creating…" : "Create Account"}
+          </Button>
+        </div>
+      </Modal>
     </AppShell>
   );
 }

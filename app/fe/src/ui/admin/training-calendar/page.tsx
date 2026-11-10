@@ -54,6 +54,7 @@ type TrainingDetail = {
     name: string;
     course_name: string;
     training_type: string;
+    class_code: string | null;
     expected_students: number | null;
     account_name: string;
     industry_name: string | null;
@@ -616,12 +617,7 @@ export default function TrainingCalendarPage() {
                       </div>
                       <div className="border-t border-zinc-950/20" />
                       <p className="font-medium text-gray-600">
-                        Base Fee:{" "}
-                        <span className="text-rose-600">
-                          {trainingDetail.training.base_fee == null
-                            ? "-"
-                            : `Rp ${Number(trainingDetail.training.base_fee).toLocaleString("id-ID")}`}
-                        </span>
+                        Class Code: <span className="text-rose-600">{trainingDetail.training.class_code || "-"}</span>
                       </p>
                     </div>
                   </section>

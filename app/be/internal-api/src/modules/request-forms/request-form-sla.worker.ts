@@ -5,8 +5,7 @@ import { sequelize } from "../../database/sequelize";
 import { Account, InAppNotification, RequestForm } from "../../database/models";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { backgroundFailure } from "../monitoring/background-failure";
-// Calendar-time SLA: one elapsed day after the form is submitted to Admin.
-// const SLA_DURATION_MS = 24 * 60 * 60 * 1000;
+// Notify Admin when a waiting Request Form has been untouched for one minute.
 const SLA_DURATION_MS = 60 * 1000;
 const INTERVAL_MS = 60 * 1000;
 const SENT_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {

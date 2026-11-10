@@ -40,6 +40,13 @@ $realmUrl = "$baseUrl/admin/realms/mis-student-portal"
 $frontendClientId = 'mis-student-portal-frontend'
 $studentFrontendClientId = 'student-portal-frontend'
 $roleReaderClientId = 'mis-role-reader'
+$accountProvisionerClientId = 'mis-account-provisioner'
+$realmDefinitionPath = Join-Path $repositoryRoot 'keycloak\realm\mis-student-portal.json'
+$realmDefinition = Get-Content -LiteralPath $realmDefinitionPath -Raw | ConvertFrom-Json
+$provisionerDefinition = $realmDefinition.clients | Where-Object { $_.clientId -eq $accountProvisionerClientId } | Select-Object -First 1
+if (!$provisionerDefinition -or [string]::IsNullOrWhiteSpace($provisionerDefinition.secret)) {
+    throw 'The mis-account-provisioner client or its secret is missing from keycloak/realm/mis-student-portal.json.'
+}
 
 try {
     $tokenReply = Invoke-RestMethod -Method Post `
@@ -65,6 +72,10 @@ try {
     $roleReaderClientMatches = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients?clientId=$roleReaderClientId" -Headers $headers
     if ($roleReaderClientMatches -and $roleReaderClientMatches.Count -gt 1) {
         throw 'More than one MIS role-reader client was found in the MIS realm.'
+    }
+    $provisionerClientMatches = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients?clientId=$accountProvisionerClientId" -Headers $headers
+    if (!$provisionerClientMatches -or $provisionerClientMatches.Count -ne 1) {
+        throw 'The MIS account-provisioner client could not be resolved in the MIS realm.'
     }
 } catch {
     throw 'Could not read the MIS realm or frontend client from the local Keycloak Admin API. Check that Keycloak is running and the bootstrap admin credentials in .env are valid.'
@@ -249,12 +260,50 @@ try {
         $roleBody = ConvertTo-Json -InputObject @($viewUsersRole) -Depth 20 -Compress
         Invoke-RestMethod -Method Post -Uri "$realmUrl/users/$($serviceAccount.id)/role-mappings/clients/$($realmManagementMatches[0].id)" -Headers $headers -ContentType 'application/json' -Body $roleBody | Out-Null
     }
+
+    $configurationStep = 'updating the MIS account-provisioner client'
+    $provisionerClient = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients/$($provisionerClientMatches[0].id)" -Headers $headers
+    $provisionerClient.enabled = $true
+    $provisionerClient.publicClient = $false
+    $provisionerClient.clientAuthenticatorType = 'client-secret'
+    $provisionerClient.secret = $provisionerDefinition.secret
+    $provisionerClient.serviceAccountsEnabled = $true
+    $provisionerClient.standardFlowEnabled = $false
+    $provisionerClient.directAccessGrantsEnabled = $false
+    $provisionerClient.implicitFlowEnabled = $false
+    $provisionerClientBody = $provisionerClient | ConvertTo-Json -Depth 100 -Compress
+    Invoke-RestMethod -Method Put -Uri "$realmUrl/clients/$($provisionerClientMatches[0].id)" -Headers $headers -ContentType 'application/json' -Body $provisionerClientBody | Out-Null
+
+    $configurationStep = 'synchronizing the internal API provisioner secret'
+    $internalApiEnvPath = Join-Path $repositoryRoot 'app\be\internal-api\.env'
+    if (!(Test-Path -LiteralPath $internalApiEnvPath)) {
+        throw 'app/be/internal-api/.env is missing; copy its example before configuring the local API.'
+    }
+    $internalApiEnvText = [System.IO.File]::ReadAllText($internalApiEnvPath)
+    if ($internalApiEnvText -match '(?m)^KEYCLOAK_PROVISIONER_CLIENT_SECRET=') {
+        $internalApiEnvText = [regex]::Replace($internalApiEnvText, '(?m)^KEYCLOAK_PROVISIONER_CLIENT_SECRET=.*$', ('KEYCLOAK_PROVISIONER_CLIENT_SECRET=' + $provisionerDefinition.secret))
+    } else {
+        $internalApiEnvText = $internalApiEnvText.TrimEnd("`r", "`n") + "`r`nKEYCLOAK_PROVISIONER_CLIENT_SECRET=$($provisionerDefinition.secret)`r`n"
+    }
+    [System.IO.File]::WriteAllText($internalApiEnvPath, $internalApiEnvText, [System.Text.UTF8Encoding]::new($false))
+
+    $configurationStep = 'resolving the MIS account-provisioner service account'
+    $provisionerServiceAccount = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients/$($provisionerClientMatches[0].id)/service-account-user" -Headers $headers
+    $configurationStep = 'granting MIS account-provisioner permissions'
+    foreach ($roleName in @('query-users', 'view-users', 'manage-users')) {
+        $provisionerRole = Invoke-RestMethod -Method Get -Uri "$realmUrl/clients/$($realmManagementMatches[0].id)/roles/$roleName" -Headers $headers
+        $provisionerRoles = Invoke-RestMethod -Method Get -Uri "$realmUrl/users/$($provisionerServiceAccount.id)/role-mappings/clients/$($realmManagementMatches[0].id)" -Headers $headers
+        if (!($provisionerRoles | Where-Object { $_.id -eq $provisionerRole.id })) {
+            $provisionerRoleBody = ConvertTo-Json -InputObject @($provisionerRole) -Depth 20 -Compress
+            Invoke-RestMethod -Method Post -Uri "$realmUrl/users/$($provisionerServiceAccount.id)/role-mappings/clients/$($realmManagementMatches[0].id)" -Headers $headers -ContentType 'application/json' -Body $provisionerRoleBody | Out-Null
+        }
+    }
 } catch {
     throw "Keycloak configuration failed while $configurationStep. No credentials or server response details were printed."
 }
 
 if ($configureSmtp) {
-    Write-Output 'Local Keycloak configuration saved. Browser clients use PKCE S256 and include local redirect addresses. The MIS role-reader client and realm-management view-users permission are configured. Reset link lifetime: 15 minutes; login accepts username or email; accounts lock for 5 minutes after 10 consecutive failures. SMTP configured from keycloak/.env.'
+    Write-Output 'Local Keycloak configuration saved. Browser clients use PKCE S256 and include local redirect addresses. The MIS role-reader and account-provisioner clients and their realm-management permissions are configured. Reset link lifetime: 15 minutes; login accepts username or email; accounts lock for 5 minutes after 10 consecutive failures. SMTP configured from keycloak/.env.'
 } else {
-    Write-Output 'Local Keycloak configuration saved. Browser clients use PKCE S256 and include local redirect addresses. The MIS role-reader client and realm-management view-users permission are configured. SMTP settings were left unchanged because keycloak/.env does not contain all MAIL_* values.'
+    Write-Output 'Local Keycloak configuration saved. Browser clients use PKCE S256 and include local redirect addresses. The MIS role-reader and account-provisioner clients and their realm-management permissions are configured. SMTP settings were left unchanged because keycloak/.env does not contain all MAIL_* values.'
 }

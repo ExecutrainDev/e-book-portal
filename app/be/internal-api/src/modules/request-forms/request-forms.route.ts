@@ -1309,7 +1309,6 @@ requestFormsRouter.post(
         );
       const before = item.status;
       const now = new Date();
-      // const slaDueAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
       const slaDueAt = new Date(now.getTime() + 60 * 1000);
       await sequelize.transaction(async (transaction) => {
         const proposedCourses = await RequestFormCourse.findAll({
@@ -1973,7 +1972,8 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
     }
     const allocatedStudents = Number(firstCourse?.allocated_student ?? 0);
     const requestedStudents = Number(firstCourse?.amount_student ?? 0);
-    return { id: row.id, request_form_number: row.request_form_number, form_type: row.form_type, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_id: account.id, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, training_count: trainings.filter((training) => training.request_form_id === row.id).length, course_count: courses.length, requested_course: course?.name ?? firstCourse?.proposed_course_name ?? null, delivery_type: firstCourse?.delivery_type ?? null, students: requestedStudents || null, allocated_students: allocatedStudents, remaining_students: Math.max(0, requestedStudents - allocatedStudents), requested_dates: dates.join(",") || null };
+    const slaDueAt = row.sla_due_at ? new Date(row.sla_due_at).toISOString() : null;
+    return { id: row.id, request_form_number: row.request_form_number, form_type: row.form_type, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, sla_due_at: slaDueAt, is_overdue: row.status === "WAITING" && Boolean(slaDueAt) && new Date(slaDueAt!).getTime() <= Date.now(), account_id: account.id, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, training_count: trainings.filter((training) => training.request_form_id === row.id).length, course_count: courses.length, requested_course: course?.name ?? firstCourse?.proposed_course_name ?? null, delivery_type: firstCourse?.delivery_type ?? null, students: requestedStudents || null, allocated_students: allocatedStudents, remaining_students: Math.max(0, requestedStudents - allocatedStudents), requested_dates: dates.join(",") || null };
   });
   return res.json({ items, accounts, page, pageSize, total: count });
 }));
@@ -2089,6 +2089,9 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     if (!lockedForm || lockedForm.status !== "WAITING") throw new AppError(409, "The Request Form is no longer waiting for allocation");
     const lockedCourse = await RequestFormCourse.findOne({ where: { request_form_id: lockedForm.id }, transaction, lock: transaction.LOCK.UPDATE });
     if (!lockedCourse) throw new AppError(409, "The Request Form no longer has a Course to allocate");
+    const existingTrainingRows = await Training.findAll({ where: { request_form_id: lockedForm.id }, attributes: ["id"], order: [["created_at", "ASC"]], raw: true, transaction });
+    const existingInvoice = await Invoice.findOne({ where: { request_form_id: lockedForm.id }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE });
+    const trainingIdsBefore = existingTrainingRows.map((training) => String(training.id));
     const requestedStudents = Number(lockedCourse.amount_student);
     const allocatedBefore = Number(lockedCourse.allocated_student ?? 0);
     const remainingBefore = requestedStudents - allocatedBefore;
@@ -2179,7 +2182,26 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       await InvoiceDetail.create({ id: randomUUID(), invoice_id: invoice.id, request_form_id: lockedForm.id, training_id: null, participant_id: null, description: `${lockedForm.request_form_number} - ${String(course.course_name ?? course.proposed_course_name ?? "Course")}`, quantity: invoiceQuantity, unit_price: unitPrice, amount: invoiceTotal }, { transaction });
     }
 
-    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: lockedForm.id, before: { status: "WAITING", allocated_students: allocatedBefore, remaining_students: remainingBefore }, after: { status: lockedForm.status, allocated_students: allocatedAfter, remaining_students: remainingAfter, training_ids: trainingIds, invoice_id: invoice.id }, processName: "request-form-allocate-training" }, transaction);
+    await appendRequestAuditTrail(req, {
+      action: "UPDATE",
+      objectType: "REQUEST_FORM",
+      objectId: lockedForm.id,
+      before: {
+        status: "WAITING",
+        allocated_students: allocatedBefore,
+        remaining_students: remainingBefore,
+        training_ids: trainingIdsBefore,
+        invoice_id: existingInvoice?.id ?? null,
+      },
+      after: {
+        status: lockedForm.status,
+        allocated_students: allocatedAfter,
+        remaining_students: remainingAfter,
+        training_ids: [...trainingIdsBefore, ...trainingIds],
+        invoice_id: invoice.id,
+      },
+      processName: "request-form-allocate-training",
+    }, transaction);
     await InAppNotification.update({ action_taken_at: now }, { where: { event_key: { [Op.like]: `%:${lockedForm.id}:%` }, action_taken_at: null }, transaction });
     return { trainingIds, createdTrainings, allocatedThisAction: allocatedAfter - allocatedBefore, allocatedStudents: allocatedAfter, remainingStudents: remainingAfter, status: lockedForm.status, invoiceId: invoice.id };
   });

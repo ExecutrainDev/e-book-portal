@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
@@ -38,6 +39,8 @@ type Item = {
   allocated_students?: number;
   remaining_students?: number;
   training_count?: number;
+  sla_due_at?: string | null;
+  is_overdue?: boolean;
   requested_dates: string | null;
   created_at: string;
   updated_at: string;
@@ -313,15 +316,12 @@ export default function RequestFormReviewPage() {
   const [trainingStatus, setTrainingStatus] = useState("ALL");
   const [trainingSessionDate, setTrainingSessionDate] = useState("");
   const [activeTab, setActiveTab] = useState<"TRAININGS" | "REQUESTED">("TRAININGS");
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get("tab") === "requested";
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("tab") === "requested") {
-        setActiveTab("REQUESTED");
-      }
-    }
-  }, []);
+    setActiveTab(requestedTab ? "REQUESTED" : "TRAININGS");
+  }, [requestedTab]);
 
   const [accounts, setAccounts] = useState<Array<{ id: string; name: string }>>([]);
   const [page, setPage] = useState(1);
@@ -953,7 +953,7 @@ export default function RequestFormReviewPage() {
                         {items.map((item) => (
                           <tr
                             key={item.id}
-                            className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50"
+                            className={`border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50 ${item.is_overdue ? "bg-red-50/70" : ""}`}
                           >
                             <td className="whitespace-nowrap px-3 py-3 font-medium text-gray-800">
                               {item.request_form_number}
@@ -970,9 +970,14 @@ export default function RequestFormReviewPage() {
                             </td>
                             <td className="px-3 py-3">{formatDates(datesFromItem(item))}</td>
                             <td className="px-3 py-3">
-                              <Badge variant={statusVariant(item.status)} showDot>
-                                {statusLabel(item.status)}
-                              </Badge>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant={statusVariant(item.status)} showDot>
+                                  {statusLabel(item.status)}
+                                </Badge>
+                                {item.is_overdue && item.status === "WAITING" && (
+                                  <Badge variant="danger" showDot>Overdue SLA</Badge>
+                                )}
+                              </div>
                             </td>
                             <td className="px-3 py-3">
                               <div className="flex items-center gap-2">
