@@ -31,7 +31,7 @@ type Line = {
   location: string;
   courseDays?: number;
 };
-type AccountOption = { id: string; account_code: string; name: string };
+type AccountOption = { id: string; account_code: string; name: string; status: "ACTIVE" | "INACTIVE" };
 type CourseOption = { id: string; name: string; duration_minutes: number };
 type PicOption = { id: string; name: string; email: string };
 type Quote = QuotationListItem;
@@ -617,7 +617,7 @@ export default function QuotationPage() {
               value={form.accountId}
               placeholder="Pick an active Account"
               onChange={(val) => setForm((v) => ({ ...v, accountId: val, picId: "" }))}
-              options={accounts.map((a) => ({ label: a.name, value: a.id }))}
+              options={accounts.map((a) => ({ label: a.status === "ACTIVE" ? a.name : `${a.name} · Inactive`, value: a.id, disabled: a.status !== "ACTIVE" }))}
             />
             <Dropdown
               label="Person in Charge"
