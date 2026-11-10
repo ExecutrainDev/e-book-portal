@@ -23,6 +23,7 @@ async function main() {
     console.log(`\nDispatching test ${testFormType === "REGISTRATION" ? "Registration Form" : "Request Form"} notification email...`);
 
     const result = await sendRequestFormSubmissionEmail({
+      requestFormId: "00000000-0000-0000-0000-000000000000",
       formType: testFormType,
       requestFormNumber: testFormType === "REGISTRATION" ? "REG/TEST/001" : "RF/TEST/001",
       accountName: "PT Global Tech Solutions (Test)",

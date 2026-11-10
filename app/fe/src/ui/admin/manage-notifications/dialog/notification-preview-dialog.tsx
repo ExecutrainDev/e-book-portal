@@ -8,6 +8,12 @@ import { LordIcon } from "@mis/ui/lord-icon";
 export type NotificationChannel = "Email" | "Email + Whatsapp" | "Whatsapp";
 export type NotificationStatus = "ACTIVE" | "INACTIVE";
 
+export type NotificationRecipient = {
+  type: "ROLE" | "EMAIL" | "GROUP";
+  value: string;
+  label?: string;
+};
+
 export type NotificationTemplate = {
   id: string;
   trigger: string;
@@ -19,7 +25,18 @@ export type NotificationTemplate = {
   bodyPreview: string;
   variables: string[];
   updatedAt: string;
+  /** Present only for templates backed by the system (editable, with recipients). */
+  triggerKey?: string;
+  toRecipients?: NotificationRecipient[];
+  ccRecipients?: NotificationRecipient[];
 };
+
+export function describeRecipient(recipient: NotificationRecipient): string {
+  if (recipient.type === "ROLE") return `Role: ${recipient.value}`;
+  if (recipient.type === "GROUP") return `Group: ${recipient.label || recipient.value} (${recipient.value})`;
+  return recipient.value;
+}
+
 
 export function NotificationPreviewDialog({
   template,
@@ -109,6 +126,35 @@ export function NotificationPreviewDialog({
                 <dd className="mt-1 font-medium text-zinc-800">{template.updatedAt}</dd>
               </div>
             </div>
+
+            {template.toRecipients && (
+              <div className="flex flex-col gap-3 rounded-2xl bg-neutral-50 p-4 text-sm">
+                {(
+                  [
+                    ["To", template.toRecipients],
+                    ["CC", template.ccRecipients ?? []],
+                  ] as const
+                ).map(([label, list]) => (
+                  <div key={label}>
+                    <dt className="text-xs font-normal uppercase tracking-wider text-zinc-500">{label}</dt>
+                    <dd className="mt-1 flex flex-wrap gap-1.5">
+                      {list.length ? (
+                        list.map((recipient) => (
+                          <span
+                            key={`${recipient.type}:${recipient.value}`}
+                            className="inline-flex rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700"
+                          >
+                            {describeRecipient(recipient)}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-zinc-500">-</span>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Subject */}
             <div className="flex flex-col gap-1.5">

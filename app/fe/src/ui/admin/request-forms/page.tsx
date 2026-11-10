@@ -530,8 +530,16 @@ useEffect(() => {
   }
 }, [activeTab, loadTrainings]);
 
-async function open(id: string) {
-  try {
+  // Deep link from notification emails: /admin/trainings?tab=requested&requestFormId=<id>
+  useEffect(() => {
+    const requestFormId = new URLSearchParams(window.location.search).get("requestFormId");
+    if (requestFormId) void open(requestFormId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function beginApproval() {
+    if (!detail) return;
+    setBusy(true);
     setDialogError("");
     setDetail(await api<Detail>(`/api/v1/internal/request-form-review/${id}`));
   } catch (cause) {
