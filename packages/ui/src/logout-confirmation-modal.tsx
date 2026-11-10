@@ -1,7 +1,5 @@
 "use client";
 
-import { LogOut, X } from "lucide-react";
-
 import { Button } from "./button";
 import { IconButton } from "./icon-button";
 import { Modal } from "./modal";
@@ -36,17 +34,17 @@ export function LogoutConfirmationModal({
         </div>
 
         <div className="flex items-center gap-3">
-          <Button onClick={onClose} className="min-w-0 flex-1">
-            No, Cancel
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={onConfirm}
-            rightIcon={<LogOut size={18} strokeWidth={1.7} />}
-            className="min-w-0 flex-1"
-          >
-            Yes, Logout
-          </Button>
+            <Button variant="ghost" onClick={onClose} className="min-w-0 flex-1">
+              No, Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={onConfirm}
+              leftIcon="person-exit"
+              className="min-w-0 flex-1"
+            >
+              Yes, Logout
+            </Button>
         </div>
       </div>
     </Modal>
