@@ -1,351 +1,64 @@
 "use client";
-
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
-import { LordIcon } from "@mis/ui/lord-icon";
+import { Input } from "@mis/ui/input";
 import { Modal } from "@mis/ui/modal";
-import { useToast } from "@mis/ui/toast";
+import { Textarea } from "@mis/ui/textarea";
+import { useApi } from "@/hooks/use-api";
 
-export type ManageTestModalProps = {
-  open: boolean;
-  onClose: () => void;
-};
+type QuestionItem = { id: string; prompt: string; choices: string[] };
+type Assessment = { id: string | null; kind: "PRE_TEST" | "POST_TEST"; title: string; questions: QuestionItem[] };
+const newQuestion = (): QuestionItem => ({ id: crypto.randomUUID(), prompt: "", choices: ["", ""] });
+const emptyAssessments = (): Assessment[] => [
+  { id: null, kind: "PRE_TEST", title: "Pre-Test", questions: [newQuestion()] },
+  { id: null, kind: "POST_TEST", title: "Post-Test", questions: [newQuestion()] },
+];
 
-type QuestionItem = {
-  id: string;
-  question: string;
-  pictureName?: string;
-  answers: string[];
-};
-
-export function ManageTestModal({ open, onClose }: ManageTestModalProps) {
-  const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<"pre" | "post">("pre");
-
-  // Pre-test questions
-  const [preQuestions, setPreQuestions] = useState<QuestionItem[]>([
-    {
-      id: "pre-1",
-      question: "What is the primary function of Power BI?",
-      answers: [
-        "Data visualization and business intelligence reporting",
-        "Operating system administration and terminal commands",
-        "Video editing and vector graphics animation",
-      ],
-    },
-  ]);
-
-  // Post-test questions
-  const [postQuestions, setPostQuestions] = useState<QuestionItem[]>([
-    {
-      id: "post-1",
-      question: "Which DAX function calculates total sales over a specified filter?",
-      answers: [
-        "CALCULATE(SUM(Sales[Amount]), ...)",
-        "COUNTROWS(Table)",
-        "LOOKUPVALUE(Column)",
-      ],
-    },
-  ]);
-
-  const currentQuestions = activeTab === "pre" ? preQuestions : postQuestions;
-  const setCurrentQuestions = (updater: (prev: QuestionItem[]) => QuestionItem[]) => {
-    if (activeTab === "pre") {
-      setPreQuestions(updater);
-    } else {
-      setPostQuestions(updater);
+export function ManageTestModal({ open, trainingId, onClose }: { open: boolean; trainingId: string | undefined; onClose: () => void }) {
+  const api = useApi();
+  const [assessments, setAssessments] = useState<Assessment[]>([]);
+  const [active, setActive] = useState<"PRE_TEST" | "POST_TEST">("PRE_TEST");
+  const [loading, setLoading] = useState(false); const [saving, setSaving] = useState(false); const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    if (!trainingId) return;
+    setLoading(true); setError("");
+    try { const result = await api<{ assessments: Assessment[] }>(`/api/v1/internal/assessments/trainings/${trainingId}`); setAssessments(result.assessments); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load test questions"); }
+    finally { setLoading(false); }
+  }, [api, trainingId]);
+  useEffect(() => { if (open) void load(); }, [open, load]);
+  if (!open) return null;
+  const current = assessments.find(a => a.kind === active) ?? emptyAssessments()[active === "PRE_TEST" ? 0 : 1];
+  const update = (kind: Assessment["kind"], fn: (value: Assessment) => Assessment) => setAssessments(previous => previous.map(item => item.kind === kind ? fn(item) : item));
+  const save = async () => {
+    if (!trainingId || saving) return;
+    if (assessments.some(a => !a.title.trim() || !a.questions.length || a.questions.some(q => !q.prompt.trim() || q.choices.length < 2 || q.choices.some(c => !c.trim())))) {
+      setError("Each test needs a title, at least one question and two complete answer choices per question."); return;
     }
+    setSaving(true); setError("");
+    try {
+      const result = await api<{ assessments: Assessment[] }>(`/api/v1/internal/assessments/trainings/${trainingId}`, { method: "PUT", body: JSON.stringify({ assessments }) });
+      setAssessments(result.assessments); onClose();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save tests"); }
+    finally { setSaving(false); }
   };
-
-  const handleQuestionTextChange = (questionId: string, text: string) => {
-    setCurrentQuestions((prev) =>
-      prev.map((q) => (q.id === questionId ? { ...q, question: text } : q))
-    );
-  };
-
-  const handleAttachPicture = (questionId: string) => {
-    setCurrentQuestions((prev) =>
-      prev.map((q) => {
-        if (q.id !== questionId) return q;
-        const nextPic = q.pictureName ? undefined : "diagram_sample.png";
-        return { ...q, pictureName: nextPic };
-      })
-    );
-    showToast("Picture attachment updated.");
-  };
-
-  const handleDeleteQuestion = (questionId: string) => {
-    if (currentQuestions.length <= 1) {
-      showToast("Each test must have at least one question.");
-      return;
-    }
-    setCurrentQuestions((prev) => prev.filter((q) => q.id !== questionId));
-    showToast("Question deleted.");
-  };
-
-  const handleAnswerChange = (questionId: string, answerIndex: number, text: string) => {
-    setCurrentQuestions((prev) =>
-      prev.map((q) => {
-        if (q.id !== questionId) return q;
-        const updatedAnswers = [...q.answers];
-        updatedAnswers[answerIndex] = text;
-        return { ...q, answers: updatedAnswers };
-      })
-    );
-  };
-
-  const handleDeleteAnswer = (questionId: string, answerIndex: number) => {
-    setCurrentQuestions((prev) =>
-      prev.map((q) => {
-        if (q.id !== questionId) return q;
-        if (q.answers.length <= 1) {
-          showToast("A question must have at least one answer option.");
-          return q;
-        }
-        return {
-          ...q,
-          answers: q.answers.filter((_, idx) => idx !== answerIndex),
-        };
-      })
-    );
-  };
-
-  const handleAddAnswer = (questionId: string) => {
-    setCurrentQuestions((prev) =>
-      prev.map((q) => (q.id === questionId ? { ...q, answers: [...q.answers, ""] } : q))
-    );
-  };
-
-  const handleAddQuestion = () => {
-    const newId = `${activeTab}-${Date.now()}`;
-    setCurrentQuestions((prev) => [
-      ...prev,
-      {
-        id: newId,
-        question: "",
-        answers: ["", "", ""],
-      },
-    ]);
-    showToast("New question added.");
-  };
-
-  const handleSave = () => {
-    showToast("Pre / Post Test questions saved successfully.");
-    onClose();
-  };
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      className="max-h-[90vh] w-full max-w-[902px] flex flex-col gap-6 overflow-y-auto p-5"
-    >
-      {/* Header */}
-      <div className="flex w-full items-start justify-between">
-        <div className="flex max-w-[635px] flex-col gap-2">
-          <h2 className="text-2xl font-medium text-gray-600 font-sans">
-            Manage Pre / Post Test
-          </h2>
-          <p className="text-sm font-normal text-zinc-950/60 font-sans leading-relaxed">
-            Manage pre- and post-tests for students to measure their understanding before and after class.
-          </p>
-        </div>
-        <IconButton label="Close" icon="close" size="sm" onClick={onClose} />
-      </div>
-
-      {/* Test Type Tabs */}
-      <div className="inline-flex self-start items-center gap-1.5 rounded-full border border-rose-600 bg-neutral-50 p-1">
-        <button
-          type="button"
-          onClick={() => setActiveTab("pre")}
-          className={[
-            "w-28 h-8 rounded-full text-xs font-medium font-sans flex items-center justify-center transition-all",
-            activeTab === "pre"
-              ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-              : "text-rose-600 hover:bg-rose-50",
-          ].join(" ")}
-        >
-          Pre-Test
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("post")}
-          className={[
-            "w-28 h-8 rounded-full text-xs font-medium font-sans flex items-center justify-center transition-all",
-            activeTab === "post"
-              ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-              : "text-rose-600 hover:bg-rose-50",
-          ].join(" ")}
-        >
-          Post-Test
-        </button>
-      </div>
-
-      {/* Questions List */}
-      <div className="flex w-full flex-col gap-6">
-        {currentQuestions.map((q, qIndex) => (
-          <div
-            key={q.id}
-            className="relative flex w-full flex-col gap-4 border-b border-zinc-950/20 pb-6 pl-4 before:absolute before:left-0 before:top-0 before:h-72 before:w-[3px] before:rounded-full before:bg-rose-600"
-          >
-            {/* Question title & actions */}
-            <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end sm:gap-6">
-              <div className="flex flex-1 flex-col gap-[3px]">
-                <label className="text-sm font-normal text-gray-600 font-sans">
-                  Question #{qIndex + 1}
-                </label>
-                <div className="h-9 px-3 py-2 bg-neutral-50 rounded-full border border-rose-600 flex items-center">
-                  <input
-                    type="text"
-                    value={q.question}
-                    onChange={(e) => handleQuestionTextChange(q.id, e.target.value)}
-                    placeholder="Your question here"
-                    className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-900/40 focus:outline-none font-sans"
-                  />
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleAttachPicture(q.id)}
-                  className={[
-                    "h-8 px-3 py-2 rounded-full border border-rose-50 flex items-center gap-2 text-xs font-medium font-sans transition-colors",
-                    q.pictureName
-                      ? "bg-rose-50 text-rose-600"
-                      : "bg-neutral-50 text-gray-600 hover:bg-neutral-100",
-                  ].join(" ")}
-                >
-                  <LordIcon
-                    src="image"
-                    size={16}
-                    colors={
-                      q.pictureName
-                        ? "primary:#de1641,secondary:#de1641"
-                        : "primary:#4b5563,secondary:#4b5563"
-                    }
-                  />
-                  <span>{q.pictureName ? "Picture Attached" : "Attach Picture"}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDeleteQuestion(q.id)}
-                  className="h-8 px-3 py-2 bg-red-500/10 rounded-full flex items-center gap-2 text-xs font-medium text-red-500 hover:bg-red-500/20 transition-colors font-sans"
-                >
-                  <LordIcon src="trash" size={16} colors="primary:#ef4444,secondary:#ef4444" />
-                  <span>Delete Question</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Attached Picture Indicator if any */}
-            {q.pictureName && (
-              <div className="flex items-center gap-2 text-xs text-rose-600 font-sans pl-1">
-                <LordIcon src="image" size={14} colors="primary:#de1641,secondary:#de1641" />
-                <span>Attached: {q.pictureName}</span>
-              </div>
-            )}
-
-            {/* Answer Options */}
-            <div className="flex flex-col gap-3">
-              {q.answers.map((answer, aIndex) => (
-                <div
-                  key={`${q.id}-ans-${aIndex}`}
-                  className="flex w-full max-w-[530px] items-center gap-3"
-                >
-                  {/* 6-dot grip handle */}
-                  <div
-                    className="grid grid-cols-2 gap-0.5 py-1 text-zinc-950/60 shrink-0 cursor-grab"
-                    title="Drag handle"
-                  >
-                    <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                    <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                    <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                    <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                    <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                    <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                  </div>
-
-                  {/* Answer Input */}
-                  <div className="flex-1 h-9 px-3 py-2 bg-neutral-50 rounded-full border border-rose-600 flex items-center">
-                    <input
-                      type="text"
-                      value={answer}
-                      onChange={(e) => handleAnswerChange(q.id, aIndex, e.target.value)}
-                      placeholder="Type answer here"
-                      className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-900/40 focus:outline-none font-sans"
-                    />
-                  </div>
-
-                  {/* Delete Answer Button */}
-                  <IconButton
-                    label="Delete answer"
-                    icon="trash"
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => handleDeleteAnswer(q.id, aIndex)}
-                  />
-                </div>
-              ))}
-
-              {/* Add Another Answer Button */}
-              <div className="inline-flex items-center gap-3">
-                <div className="grid grid-cols-2 gap-0.5 py-1 text-zinc-950/60 shrink-0 opacity-40">
-                  <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                  <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                  <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                  <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                  <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                  <span className="size-0.5 rounded-full bg-zinc-950/60" />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleAddAnswer(q.id)}
-                  className="h-8 px-3 py-2 bg-neutral-50 rounded-full border border-rose-50 flex items-center gap-2 text-xs font-medium text-gray-600 hover:bg-neutral-100 transition-colors font-sans"
-                >
-                  <LordIcon src="plus" size={14} colors="primary:#4b5563,secondary:#4b5563" />
-                  <span>Add Another Answer</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-
-        {/* Add Question Button */}
-        <div>
-          <button
-            type="button"
-            onClick={handleAddQuestion}
-            className="h-9 px-4 py-2 bg-neutral-50 rounded-full border border-rose-100 flex items-center gap-2 text-xs font-medium text-gray-600 hover:bg-neutral-100 transition-colors font-sans"
-          >
-            <LordIcon src="plus" size={16} colors="primary:#de1641,secondary:#de1641" />
-            <span>Add Question</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Footer */}
-      <div className="flex w-full items-center justify-end gap-3 pt-2">
-        <Button
-          variant="ghost"
-          onClick={onClose}
-          className="!text-rose-600 hover:!bg-rose-50 text-base font-medium rounded-full px-4 py-2.5 font-sans"
-        >
-          Cancel
-        </Button>
-        <Button
-          variant="primary"
-          rightIcon="floppy-disk"
-          onClick={handleSave}
-          className="text-base font-medium rounded-full px-4 py-2.5 font-sans"
-        >
-          Save Question
-        </Button>
-      </div>
-    </Modal>
-  );
+  return <Modal open onClose={() => { if (!saving) onClose(); }} className="max-h-[90vh] w-full max-w-[902px] overflow-y-auto p-5">
+    <div className="flex flex-col gap-5">
+      <header className="flex items-start justify-between"><div><h2 className="text-2xl font-medium text-gray-600">Manage Pre / Post Test</h2><p className="text-sm text-zinc-500">Students submit each test from their Student Portal. Submitted tests cannot be edited.</p></div><IconButton label="Close" icon="cross" onClick={onClose} disabled={saving} /></header>
+      <div className="flex gap-2">{(["PRE_TEST", "POST_TEST"] as const).map(kind => <Button key={kind} variant={active === kind ? "primary" : "ghost"} onClick={() => setActive(kind)}>{kind === "PRE_TEST" ? "Pre-Test" : "Post-Test"}</Button>)}</div>
+      {loading ? <p role="status">Loading tests...</p> : <>
+        {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+        <Input label="Test Title" value={current.title} onChange={e => update(active, a => ({ ...a, title: e.target.value }))} maxLength={255} disabled={saving} />
+        {current.questions.map((question, qIndex) => <section key={question.id} className="flex flex-col gap-3 border-b border-rose-50 pb-5">
+          <div className="flex items-start justify-between gap-3"><h3 className="font-medium text-gray-600">Question {qIndex + 1}</h3>{current.questions.length > 1 && <IconButton label="Delete Question" icon="trash" size="sm" onClick={() => update(active, a => ({ ...a, questions: a.questions.filter(q => q.id !== question.id) }))} disabled={saving} />}</div>
+          <Textarea label="Question" value={question.prompt} onChange={e => update(active, a => ({ ...a, questions: a.questions.map(q => q.id === question.id ? { ...q, prompt: e.target.value } : q) }))} maxLength={1000} disabled={saving} />
+          {question.choices.map((choice, index) => <div className="flex items-center gap-2" key={`${question.id}-${index}`}><Input label={`Answer choice ${index + 1}`} value={choice} onChange={e => update(active, a => ({ ...a, questions: a.questions.map(q => q.id === question.id ? { ...q, choices: q.choices.map((item, i) => i === index ? e.target.value : item) } : q) }))} maxLength={500} disabled={saving} />{question.choices.length > 2 && <IconButton label="Remove answer choice" icon="trash" size="sm" onClick={() => update(active, a => ({ ...a, questions: a.questions.map(q => q.id === question.id ? { ...q, choices: q.choices.filter((_, i) => i !== index) } : q) }))} disabled={saving} />}</div>)}
+          {question.choices.length < 8 && <Button variant="ghost" onClick={() => update(active, a => ({ ...a, questions: a.questions.map(q => q.id === question.id ? { ...q, choices: [...q.choices, ""] } : q) }))} disabled={saving}>Add Answer Choice</Button>}
+        </section>)}
+        {current.questions.length < 50 && <Button variant="ghost" onClick={() => update(active, a => ({ ...a, questions: [...a.questions, newQuestion()] }))} disabled={saving}>Add Question</Button>}
+        <footer className="flex justify-end gap-3"><Button variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button><Button onClick={() => void save()} disabled={saving || loading || Boolean(error && !assessments.length)}>{saving ? "Saving..." : "Save Tests"}</Button></footer>
+      </>}
+    </div>
+  </Modal>;
 }
-

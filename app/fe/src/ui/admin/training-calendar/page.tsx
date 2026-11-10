@@ -44,7 +44,19 @@ type TrainerBooking = {
   detailBooking: string;
 };
 type TrainerUnavailableDate = { id: string; date: string; trainerId: string; trainerName: string; reason: string };
-type CalendarResponse = { items: CalendarClass[]; trainerBookings: TrainerBooking[]; unavailableDates: TrainerUnavailableDate[] };
+type RoomBooking = {
+  id: string;
+  date: string;
+  roomId: string;
+  roomCode: string;
+  roomName: string;
+  roomCapacity: number;
+  startTime: string;
+  endTime: string;
+  reason: string;
+  detailBooking: string;
+};
+type CalendarResponse = { items: CalendarClass[]; trainerBookings: TrainerBooking[]; unavailableDates: TrainerUnavailableDate[]; roomBookings: RoomBooking[] };
 type RoomOption = { id: string; name: string; capacity: number };
 type TrainerOption = { id: string; name: string; specialization: string };
 type Participant = { id: string; name: string; email: string | null; account_name: string | null };
@@ -124,7 +136,7 @@ export default function TrainingCalendarPage() {
   const api = useApi();
   const router = useRouter();
   const [month, setMonth] = useState(() => new Date());
-  const [calendar, setCalendar] = useState<CalendarResponse>({ items: [], trainerBookings: [], unavailableDates: [] });
+  const [calendar, setCalendar] = useState<CalendarResponse>({ items: [], trainerBookings: [], unavailableDates: [], roomBookings: [] });
   const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [trainers, setTrainers] = useState<TrainerOption[]>([]);
   const [search, setSearch] = useState("");
@@ -156,7 +168,7 @@ export default function TrainingCalendarPage() {
       setCalendar(await api<CalendarResponse>(`/api/v1/internal/request-form-review/trainings/calendar?${query}`));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load the Training Calendar.");
-      setCalendar({ items: [], trainerBookings: [], unavailableDates: [] });
+      setCalendar({ items: [], trainerBookings: [], unavailableDates: [], roomBookings: [] });
     } finally {
       setLoading(false);
     }
@@ -164,6 +176,8 @@ export default function TrainingCalendarPage() {
 
   useEffect(() => {
     void loadCalendar();
+    const timer = setInterval(() => { if (document.visibilityState === "visible") void loadCalendar(); }, 30_000);
+    return () => clearInterval(timer);
   }, [loadCalendar]);
 
   useEffect(() => {
@@ -242,6 +256,16 @@ export default function TrainingCalendarPage() {
     );
   }, [calendar.unavailableDates, roomId, search, trainerId, trainingType]);
 
+  const filteredRoomBookings = useMemo(() => {
+    if (trainerId !== "ALL" || trainingType !== "ALL") return [];
+    const normalizedSearch = search.trim().toLocaleLowerCase();
+    return calendar.roomBookings.filter(
+      (booking) =>
+        (roomId === "ALL" || booking.roomId === roomId) &&
+        (!normalizedSearch || `${booking.roomCode} ${booking.roomName} ${booking.reason} ${booking.detailBooking}`.toLocaleLowerCase().includes(normalizedSearch))
+    );
+  }, [calendar.roomBookings, roomId, search, trainerId, trainingType]);
+
   const classesByDate = useMemo(() => {
     const grouped = new Map<string, CalendarClass[]>();
     for (const item of filteredClasses) {
@@ -263,6 +287,12 @@ export default function TrainingCalendarPage() {
       grouped.set(item.date, [...(grouped.get(item.date) ?? []), item]);
     return grouped;
   }, [filteredTrainerUnavailableDates]);
+
+  const roomBookingsByDate = useMemo(() => {
+    const grouped = new Map<string, RoomBooking[]>();
+    for (const booking of filteredRoomBookings) grouped.set(booking.date, [...(grouped.get(booking.date) ?? []), booking]);
+    return grouped;
+  }, [filteredRoomBookings]);
 
   function changeMonth(offset: number) {
     setActivePopover("");
@@ -411,6 +441,36 @@ export default function TrainingCalendarPage() {
     );
   }
 
+  function renderRoomBooking(item: RoomBooking) {
+    const popoverKey = `room:${item.id}`;
+    return (
+      <div key={item.id} className="group/event relative w-full">
+        <button
+          type="button"
+          aria-expanded={activePopover === popoverKey}
+          onClick={() => setActivePopover((current) => (current === popoverKey ? "" : popoverKey))}
+          className="flex w-full items-center gap-1 truncate rounded-full border border-blue-500 bg-blue-500/10 px-2.5 py-1 text-left text-xs text-blue-700"
+          title={`Room booked: ${item.roomName}`}
+        >
+          <LordIcon src="calendar-dots" size={14} colors="primary:#2563eb,secondary:#2563eb" className="shrink-0" />
+          <span className="truncate">Room Booked: {item.roomName}</span>
+        </button>
+        <div
+          className={`invisible absolute left-0 top-full z-30 mt-1 w-64 translate-y-1 opacity-0 transition-all group-hover/event:visible group-hover/event:translate-y-0 group-hover/event:opacity-100 group-focus-within/event:visible group-focus-within/event:translate-y-0 group-focus-within/event:opacity-100 ${
+            activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""
+          }`}
+        >
+          <div className="flex flex-col gap-2 rounded-xl border border-blue-200 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
+            <p className="text-sm font-medium text-gray-600">{item.roomCode} · {item.roomName}</p>
+            <p className="text-xs text-zinc-600">{item.startTime}–{item.endTime} · Capacity {item.roomCapacity}</p>
+            <p className="text-xs font-medium text-blue-700">{item.reason}</p>
+            <p className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-zinc-600">{item.detailBooking}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const roomOptions = [
     { value: "ALL", label: "All Rooms" },
     ...rooms.map((item) => ({ value: item.id, label: item.name })),
@@ -504,6 +564,7 @@ export default function TrainingCalendarPage() {
                   const classes = classesByDate.get(key) ?? [];
                   const bookings = trainerBookingsByDate.get(key) ?? [];
                   const unavailableDates = trainerUnavailableDatesByDate.get(key) ?? [];
+                  const roomBookings = roomBookingsByDate.get(key) ?? [];
                   return (
                     <div
                       key={key}
@@ -521,6 +582,7 @@ export default function TrainingCalendarPage() {
                         {classes.map(renderClassEvent)}
                         {bookings.map(renderTrainerBooking)}
                         {unavailableDates.map(renderTrainerUnavailableDate)}
+                        {roomBookings.map(renderRoomBooking)}
                       </div>
                     </div>
                   );

@@ -423,35 +423,7 @@ export default function RequestFormReviewPage() {
     }, 250);
   };
 
-  const [cancelBusy, setCancelBusy] = useState(false);
 
-  const handleCancelTraining = async () => {
-    if (!trainingDetail?.training?.id) return;
-    if (!window.confirm("Are you sure you want to cancel this training?")) return;
-    setCancelBusy(true);
-    try {
-      await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/cancel`, {
-        method: "PATCH",
-      });
-      showToast("Training cancelled successfully.");
-      setTrainingDetail((prev) =>
-        prev
-          ? {
-              ...prev,
-              training: {
-                ...prev.training,
-                status: "CANCELLED",
-              },
-            }
-          : null
-      );
-      void loadTrainings();
-    } catch (cause) {
-      showToast(cause instanceof Error ? cause.message : "Failed to cancel training");
-    } finally {
-      setCancelBusy(false);
-    }
-  };
 
   useEffect(() => {
     const trainingId = new URLSearchParams(window.location.search).get("trainingId");
@@ -1344,19 +1316,7 @@ return (
             >
               {participantBusy ? "Loading Students…" : "Manage Participant"}
             </Button>
-            <Button
-              className="w-full"
-              variant="destructive"
-              leftIcon="cross-circle"
-              disabled={cancelBusy || trainingDetail.training.status === "CANCELLED"}
-              onClick={() => void handleCancelTraining()}
-            >
-              {cancelBusy
-                ? "Cancelling…"
-                : trainingDetail.training.status === "CANCELLED"
-                  ? "Training Cancelled"
-                  : "Cancel Training"}
-            </Button>
+
           </div>
         </aside>
       </div>

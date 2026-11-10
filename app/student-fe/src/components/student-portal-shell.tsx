@@ -20,7 +20,7 @@ const studentNavigation: PortalNavigation = {
       { key: "e-learning", label: "E-Learning", icon: <Monitor size={20} strokeWidth={1.7} />, disabled: true },
       { key: "remote-lab", label: "Remote Lab", icon: <FlaskConical size={20} strokeWidth={1.7} />, disabled: true },
       { key: "my-profile", label: "My Profile", icon: <UserRound size={20} strokeWidth={1.7} />, disabled: true },
-      { key: "pre-post-test", label: "Pre / Post Test", icon: <ClipboardList size={20} strokeWidth={1.7} />, disabled: true },
+      { key: "pre-post-test", label: "Pre / Post Test", icon: <ClipboardList size={20} strokeWidth={1.7} />, href: "/pre-post-test" },
       { key: "learning-path", label: "Learning Path", icon: <Network size={20} strokeWidth={1.7} />, disabled: true },
     ] },
     { title: "PIC Portal", items: [

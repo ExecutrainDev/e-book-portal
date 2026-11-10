@@ -312,6 +312,7 @@ export default function TrainerMyClassListPage() {
   {/* Manage Pre / Post Test Modal */ }
   <ManageTestModal
     open={manageTestOpen}
+    trainingId={sessionPlanItem?.id}
     onClose={() => setManageTestOpen(false)}
   />
       </div >

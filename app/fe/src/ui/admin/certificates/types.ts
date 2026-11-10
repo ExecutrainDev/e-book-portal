@@ -1,0 +1,17 @@
+export type CourseAlias = { id: string; courseId: string; courseName: string; aliasName: string; usedSince: string };
+export type CertificateTemplate = { id: string; name: string; serialFormat: string; signee: string };
+export type TrainingOption = { id: string; classCode: string; year: number; courseName: string };
+export type IssuedCertificateRecord = TrainingOption & { courseId: string; generatedDate: string; accountIds: string[]; accounts: string; count: number };
+export type CertificateData = {
+  templates: CertificateTemplate[]; criteria: string; aliases: CourseAlias[];
+  courses: { id: string; name: string }[]; accounts: { id: string; name: string }[];
+  trainings: TrainingOption[]; issued: IssuedCertificateRecord[];
+};
+export type TrainingEligibility = {
+  training: TrainingOption & { status: string }; ready: boolean; requestFormNumber: string;
+  batches: { id: string; classCode: string; year: number; status: string }[];
+  participants: { id: string; name: string; accountId: string | null; accountName: string | null; certificateId: string | null; serialNumber: string | null;
+    eligible: boolean; reasons: string[]; attendanceCount: number; sessionCount: number; submittedCount: number; assessmentCount: number }[];
+};
+export const CERTIFICATES_API = "/api/v1/internal/certificates";
+export const errorMessage = (error: unknown) => error instanceof Error ? error.message : "Could not complete the certificate request";

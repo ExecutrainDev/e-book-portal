@@ -35,6 +35,7 @@ import {
   StudentMasterProfile,
   Training,
   TrainingSession,
+  TrainingAssessmentSubmission,
   TrainingTrainerAssignment,
   TrainerBooking,
   TrainerProfile,
@@ -1577,7 +1578,7 @@ requestFormReviewRouter.get(
         throw new AppError(400, "Choose a valid calendar date range no longer than 42 days.");
       }
 
-      const [sessionRows, trainerBookings, unavailableDates] = await Promise.all([
+      const [sessionRows, trainerBookings, unavailableDates, roomReservations] = await Promise.all([
         TrainingSession.findAll({
           where: { starts_at: { [Op.gte]: start, [Op.lt]: end } },
           order: [
@@ -1647,6 +1648,11 @@ requestFormReviewRouter.get(
           where: { unavailable_date: { [Op.between]: [startDate, endDate] } },
           order: [["unavailable_date", "ASC"]],
           raw: true,
+        }),
+        RoomReservation.findAll({
+          where: { booking_date: { [Op.between]: [startDate, endDate] }, status: "BOOKED" },
+          order: [["booking_date", "ASC"], ["start_time", "ASC"]],
+          include: [{ model: Room, as: "room", attributes: ["id", "room_code", "name", "capacity"], required: true }],
         }),
       ]);
 
@@ -1782,10 +1788,26 @@ requestFormReviewRouter.get(
           reason: item.reason,
         };
       });
+      const standaloneRoomBookings = roomReservations.map((booking) => {
+        const room = booking.get("room") as Room;
+        return {
+          id: booking.id,
+          date: String(booking.booking_date).slice(0, 10),
+          roomId: booking.room_id,
+          roomCode: room.room_code,
+          roomName: room.name,
+          roomCapacity: room.capacity,
+          startTime: booking.start_time.slice(0, 5),
+          endTime: booking.end_time.slice(0, 5),
+          reason: booking.reason === "OTHERS" ? booking.reason_detail ?? "Other booking" : booking.reason,
+          detailBooking: booking.detail_booking,
+        };
+      });
       return res.json({
         items,
         trainerBookings: standaloneTrainerBookings,
         unavailableDates: standaloneUnavailableDates,
+        roomBookings: standaloneRoomBookings,
       });
     }
   )
@@ -1888,11 +1910,12 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
     const current = await Participant.findAll({ where: { training_id: req.params.id }, attributes: ["id", "student_subject", "student_id"], transaction, lock: transaction.LOCK.UPDATE });
     const removals = current.filter((participant) => participant.student_subject && !subjects.has(participant.student_subject));
     for (const participant of removals) {
-      const [attendance, evaluations, certificates, invoiceDetails] = await Promise.all([
+      const [attendance, evaluations, certificates, invoiceDetails, testSubmissions] = await Promise.all([
         Attendance.count({ where: { participant_id: participant.id }, transaction }), Evaluation.count({ where: { participant_id: participant.id }, transaction }),
         Certificate.count({ where: { participant_id: participant.id }, transaction }), InvoiceDetail.count({ where: { participant_id: participant.id }, transaction }),
+        TrainingAssessmentSubmission.count({ where: { participant_id: participant.id }, transaction }),
       ]);
-      if (attendance + evaluations + certificates + invoiceDetails > 0) throw new AppError(409, "A participant with training records cannot be removed");
+      if (attendance + evaluations + certificates + invoiceDetails + testSubmissions > 0) throw new AppError(409, "A participant with training records cannot be removed");
       await Participant.destroy({ where: { id: participant.id }, transaction });
     }
     const currentSubjects = new Set(current.map((participant) => participant.student_subject).filter(Boolean));
@@ -1905,102 +1928,12 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
   const items = participants.map((participant) => { const profile = participantProfiles.find((candidate) => candidate.keycloak_subject === participant.student_subject); return { id: participant.id, student_id: profile?.id ?? participant.student_id, student_subject: participant.student_subject, name: participant.full_name, email: profile?.email ?? null, company_role: profile?.company_role ?? null, account_name: (profile?.get("account") as Account | undefined)?.name ?? null }; });
   return res.json({ items });
 }));
-requestFormReviewRouter.patch("/trainings/:id/cancel", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+// Keep a defensive response for old clients. Approved Training cannot be cancelled.
+// The separate pre-approval RF return/cancellation flow is intentionally unchanged.
+requestFormReviewRouter.patch("/trainings/:id/cancel", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (_auth, req) => {
   const training = await Training.findByPk(req.params.id);
   if (!training) throw new AppError(404, "Training not found");
-  if (training.status === "CANCELLED") throw new AppError(409, "Training is already cancelled");
-  if (training.status === "COMPLETED") throw new AppError(409, "Completed training cannot be cancelled");
-
-  const previousStatus = training.status;
-  await sequelize.transaction(async (transaction) => {
-    // 1. Update Training status to CANCELLED
-    await training.update({ status: "CANCELLED" }, { transaction });
-
-    // 2. End active Trainer Assignments
-    await TrainingTrainerAssignment.update(
-      { ended_at: new Date(), ended_by_subject: req.auth!.userId },
-      { where: { training_id: training.id, ended_at: null }, transaction }
-    );
-
-    // 3. Release Room Bookings for this training's sessions
-    const sessions = await TrainingSession.findAll({ where: { training_id: training.id }, attributes: ["id"], transaction });
-    const sessionIds = sessions.map((s) => s.id);
-    if (sessionIds.length) {
-      await BookingRoom.destroy({ where: { session_id: { [Op.in]: sessionIds } }, transaction });
-    }
-
-    // 4. Log Training Audit Trail
-    await appendRequestAuditTrail(
-      req,
-      {
-        action: "UPDATE",
-        objectType: "TRAINING",
-        objectId: training.id,
-        before: { status: previousStatus },
-        after: { status: "CANCELLED" },
-        processName: "training-cancel",
-      },
-      transaction
-    );
-
-    // 5. Update status of all connected Request Forms (revert from APPROVED to WAITING & reduce allocated student count)
-    const linkedInvoiceDetails = await InvoiceDetail.findAll({
-      where: { training_id: training.id },
-      attributes: ["request_form_id"],
-      transaction,
-    });
-    const extraRfIds = linkedInvoiceDetails.map((d) => d.request_form_id).filter((id): id is string => Boolean(id));
-    const connectedRfIds = [...new Set([training.request_form_id, ...extraRfIds].filter((id): id is string => Boolean(id)))];
-
-    for (const rfId of connectedRfIds) {
-      const form = await RequestForm.findByPk(rfId, { transaction, lock: transaction.LOCK.UPDATE });
-      if (form) {
-        const rfCourse = await RequestFormCourse.findOne({
-          where: { request_form_id: form.id, course_id: training.course_id },
-          transaction,
-          lock: transaction.LOCK.UPDATE,
-        });
-
-        const allocatedBefore = rfCourse?.allocated_student ?? 0;
-        const expectedToDeduct = training.expected_students || 0;
-        const allocatedAfter = Math.max(0, allocatedBefore - expectedToDeduct);
-
-        if (rfCourse) {
-          await rfCourse.update({ allocated_student: allocatedAfter }, { transaction });
-        }
-
-        const formStatusBefore = form.status;
-        await form.update(
-          {
-            status: "WAITING",
-            approved_at: null,
-          },
-          { transaction }
-        );
-
-        await appendRequestAuditTrail(
-          req,
-          {
-            action: "UPDATE",
-            objectType: "REQUEST_FORM",
-            objectId: form.id,
-            before: {
-              status: formStatusBefore,
-              allocated_students: allocatedBefore,
-            },
-            after: {
-              status: "WAITING",
-              allocated_students: allocatedAfter,
-            },
-            processName: "training-cancel-revert-request-form",
-          },
-          transaction
-        );
-      }
-    }
-  });
-
-  return res.json({ message: "Training cancelled successfully", training });
+  throw new AppError(409, "Approved Training cannot be cancelled. Cancellation is only available before Request Form approval.");
 }));
 requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
@@ -2279,21 +2212,14 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     const completed = remainingAfter === 0;
     await lockedForm.update({ status: completed ? "APPROVED" : "WAITING", review_note: null, reviewed_by_subject: req.auth!.userId, approved_at: completed ? now : null, ...(completed ? { sla_due_at: null, sla_notified_at: null } : {}) }, { transaction });
 
-    let invoice = await Invoice.findOne({ where: { request_form_id: lockedForm.id }, transaction, lock: transaction.LOCK.UPDATE });
-    if (!invoice) {
-      if (!lockedForm.account_id) throw new AppError(409, "The Request Form has no Account for invoicing");
-      const account = await Account.findByPk(lockedForm.account_id, { transaction });
-      if (!account) throw new AppError(409, "The Request Form Account is no longer available");
+    // Capture the approved price now; the worker creates ONE invoice only when
+    // every allocated Training in this RF has completed.
+    if (lockedCourse.invoice_unit_price == null) {
       const quote = lockedForm.quotation_id ? await Quotation.findByPk(lockedForm.quotation_id, { transaction }) : null;
-      const quotationOrder = lockedForm.quotation_id ? await QuotationOrder.findOne({ where: { quotation_id: lockedForm.quotation_id, course_id: lockedCourse.course_id }, transaction }) : null;
-      if (lockedForm.quotation_id && !quotationOrder) throw new AppError(409, "The Request Form Course is missing from its Quotation");
-      const invoiceQuantity = quote && ["PUBLIC", "ONLINE_PUBLIC"].includes(quote.class_type) ? 1 : requestedStudents;
-      const unitPrice = Number(quotationOrder?.price ?? 0);
-      const invoiceTotal = invoiceQuantity * unitPrice;
-      invoice = await Invoice.create({ id: randomUUID(), account_id: account.id, request_form_id: lockedForm.id, created_by_subject: req.auth!.userId, sales_subject: lockedForm.created_by_subject, bill_to_name: account.name.slice(0, 150), bill_to_address: account.address?.slice(0, 255) ?? null, description: `Request Form ${lockedForm.request_form_number}`, subtotal: invoiceTotal, grand_total: invoiceTotal, status: "DRAFT", due_date: null, publish_date: null }, { transaction });
-      await InvoiceDetail.create({ id: randomUUID(), invoice_id: invoice.id, request_form_id: lockedForm.id, training_id: null, participant_id: null, description: `${lockedForm.request_form_number} - ${String(course.course_name ?? course.proposed_course_name ?? "Course")}`, quantity: invoiceQuantity, unit_price: unitPrice, amount: invoiceTotal }, { transaction });
+      const order = lockedForm.quotation_id ? await QuotationOrder.findOne({ where: { quotation_id: lockedForm.quotation_id, course_id: lockedCourse.course_id }, transaction }) : null;
+      if (lockedForm.quotation_id && !order) throw new AppError(409, "The Request Form Course is missing from its Quotation");
+      if (order) await lockedCourse.update({ invoice_unit_price: order.price, invoice_quantity: quote && ["PUBLIC", "ONLINE_PUBLIC"].includes(quote.class_type) ? 1 : requestedStudents }, { transaction });
     }
-
     await appendRequestAuditTrail(req, {
       action: "UPDATE",
       objectType: "REQUEST_FORM",
@@ -2310,12 +2236,12 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
         allocated_students: allocatedAfter,
         remaining_students: remainingAfter,
         training_ids: [...trainingIdsBefore, ...trainingIds],
-        invoice_id: invoice.id,
+        invoice_id: existingInvoice?.id ?? null,
       },
       processName: "request-form-allocate-training",
     }, transaction);
     await InAppNotification.update({ action_taken_at: now }, { where: { event_key: { [Op.like]: `%:${lockedForm.id}:%` }, action_taken_at: null }, transaction });
-    return { trainingIds, createdTrainings, allocatedThisAction: allocatedAfter - allocatedBefore, allocatedStudents: allocatedAfter, remainingStudents: remainingAfter, status: lockedForm.status, invoiceId: invoice.id };
+    return { trainingIds, createdTrainings, allocatedThisAction: allocatedAfter - allocatedBefore, allocatedStudents: allocatedAfter, remainingStudents: remainingAfter, status: lockedForm.status, invoiceId: existingInvoice?.id ?? null };
   });
   return res.json({ item: { id: form.item.id, requestFormNumber: form.item.request_form_number, status: result.status, trainingIds: result.trainingIds, trainings: result.createdTrainings, allocatedThisAction: result.allocatedThisAction, allocatedStudents: result.allocatedStudents, remainingStudents: result.remainingStudents, invoiceId: result.invoiceId } });
 }));
