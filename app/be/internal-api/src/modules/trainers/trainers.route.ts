@@ -421,7 +421,7 @@ trainersRouter.get("/me/classes", authorizeActiveRole(ROLES.TRAINER), authorized
       training.training_type === "ONLINE_PUBLIC" ||
       requestForm?.form_type === "REGISTRATION";
 
-    const participantCount = participantCountMap.get(training.id) || training.expected_students || 0;
+    const participantCount = participantCountMap.get(training.id) ?? 0;
     const status: "Running" | "Incoming" | "Finished" =
       training.status === "ONGOING"
         ? "Running"
