@@ -141,7 +141,10 @@ quotationsRouter.delete("/mailbox", authorizedBusinessHandler({ roles: [ROLES.SA
 }));
 quotationsRouter.get("/options", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {
   const [accounts, courses] = await Promise.all([
-    Account.findAll({ where: { status: "ACTIVE", account_type: "CORPORATE" }, attributes: ["id", "account_code", "name"], order: [["name", "ASC"]], raw: true }),
+    // Sales can browse every corporate account in the quotation picker. Keep
+    // inactive accounts in the response so the list is not silently scoped;
+    // the UI marks them unavailable and creation still validates ACTIVE.
+    Account.findAll({ where: { account_type: "CORPORATE" }, attributes: ["id", "account_code", "name", "status"], order: [["name", "ASC"]], raw: true }),
     Course.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "name", "duration_minutes"], order: [["name", "ASC"]], raw: true }),
   ]);
   return res.json({ accounts, courses });
