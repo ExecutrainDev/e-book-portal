@@ -13,6 +13,7 @@ import { Pagination } from "@mis/ui/pagination";
 import { useApi } from "@/hooks/use-api";
 import { SessionPlanModal } from "./dialog/session-plan-modal";
 import { ManageTestModal } from "./dialog/manage-test-modal";
+import { ParticipantsModal } from "./dialog/participants-modal";
 
 export type AssignedClass = {
   id: string;
@@ -49,6 +50,7 @@ export default function TrainerMyClassListPage() {
   const pageSize = 5;
 
   const [sessionPlanItem, setSessionPlanItem] = useState<AssignedClass | null>(null);
+  const [participantsItem, setParticipantsItem] = useState<AssignedClass | null>(null);
   const [manageTestOpen, setManageTestOpen] = useState(false);
 
   const loadClasses = useCallback(async () => {
@@ -216,17 +218,32 @@ export default function TrainerMyClassListPage() {
                 </td>
                 <td className="px-3.5 py-3 font-medium text-sm">
                   {item.accountType === "PUBLIC" ? (
-                    <span>
-                      <span className="text-zinc-950/60">Public (</span>
-                      <span className="text-rose-600">{item.accountCount ?? 1} Account</span>
-                      <span className="text-zinc-950/60">)</span>
-                    </span>
+                    <div className="flex flex-col items-start gap-0.5">
+                      <span>
+                        <span className="text-zinc-950/60">Public (</span>
+                        <span className="text-rose-600">{item.accountCount ?? 1} Account</span>
+                        <span className="text-zinc-950/60">)</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setParticipantsItem(item)}
+                        className="text-left text-xs font-medium text-rose-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                        aria-label={`View ${item.participantCount ?? 0} students in ${item.courseName}`}
+                      >
+                        {item.participantCount ?? 0} Participant{item.participantCount === 1 ? "" : "s"}
+                      </button>
+                    </div>
                   ) : (
                     <div className="flex flex-col gap-0.5">
                       <span className="text-zinc-950/60">{item.accountName}</span>
-                      <span className="text-xs font-medium text-rose-600">
-                        {item.participantCount} Participant
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setParticipantsItem(item)}
+                        className="text-left text-xs font-medium text-rose-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                        aria-label={`View ${item.participantCount ?? 0} students in ${item.courseName}`}
+                      >
+                        {item.participantCount ?? 0} Participant{item.participantCount === 1 ? "" : "s"}
+                      </button>
                     </div>
                   )}
                 </td>
@@ -307,6 +324,12 @@ export default function TrainerMyClassListPage() {
     item={sessionPlanItem}
     onClose={() => setSessionPlanItem(null)}
     onManageTests={() => setManageTestOpen(true)}
+  />
+
+  <ParticipantsModal
+    open={Boolean(participantsItem)}
+    item={participantsItem}
+    onClose={() => setParticipantsItem(null)}
   />
 
   {/* Manage Pre / Post Test Modal */ }
