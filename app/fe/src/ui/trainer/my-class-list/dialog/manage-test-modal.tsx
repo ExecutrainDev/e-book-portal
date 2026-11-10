@@ -23,7 +23,14 @@ export function ManageTestModal({ open, trainingId, onClose }: { open: boolean; 
   const load = useCallback(async () => {
     if (!trainingId) return;
     setLoading(true); setError("");
-    try { const result = await api<{ assessments: Assessment[] }>(`/api/v1/internal/assessments/trainings/${trainingId}`); setAssessments(result.assessments); }
+    try {
+      const result = await api<{ assessments: Assessment[] }>(`/api/v1/internal/assessments/trainings/${trainingId}`);
+      const normalized = (result.assessments || []).map(a => ({
+        ...a,
+        questions: a.questions && a.questions.length > 0 ? a.questions : [newQuestion()],
+      }));
+      setAssessments(normalized.length ? normalized : emptyAssessments());
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load test questions"); }
     finally { setLoading(false); }
   }, [api, trainingId]);

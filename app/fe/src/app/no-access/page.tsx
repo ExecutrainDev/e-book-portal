@@ -1,6 +1,5 @@
 "use client";
 
-import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -34,8 +33,8 @@ export default function NoAccessPage() {
         )}
         <Button
           className="mt-6"
-          variant="danger"
-          leftIcon={<LogOut size={16} strokeWidth={1.7} />}
+          variant="destructive"
+          leftIcon="person-exit"
           onClick={() => setLogoutConfirmationOpen(true)}
         >
           Logout

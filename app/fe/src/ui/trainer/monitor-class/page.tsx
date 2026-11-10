@@ -13,6 +13,7 @@ import { useApi } from "@/hooks/use-api";
 import { AttachDocumentationModal } from "./dialog/attach-documentation-modal";
 import { AssessStudentModal } from "./dialog/assess-student-modal";
 import { SessionPlanModal } from "../my-class-list/dialog/session-plan-modal";
+import { ManageTestModal } from "../my-class-list/dialog/manage-test-modal";
 import type { AssignedClass } from "../my-class-list/page";
 
 type ParticipantRow = {
@@ -100,6 +101,7 @@ export default function TrainerMonitorClassPage() {
   const [attachDocOpen, setAttachDocOpen] = useState(false);
   const [assessStudentOpen, setAssessStudentOpen] = useState(false);
   const [sessionPlanOpen, setSessionPlanOpen] = useState(false);
+  const [manageTestOpen, setManageTestOpen] = useState(false);
 
   // 1. Fetch all assigned classes for this trainer (only running classes for monitoring)
   const loadClasses = useCallback(async () => {
@@ -605,8 +607,8 @@ export default function TrainerMonitorClassPage() {
                                 status === "Present"
                                   ? "success"
                                   : status === "Absent"
-                                  ? "orange"
-                                  : "neutral"
+                                    ? "orange"
+                                    : "neutral"
                               }
                               showDot={false}
                             >
@@ -716,7 +718,14 @@ export default function TrainerMonitorClassPage() {
           open={sessionPlanOpen}
           item={currentAssignedClass}
           onClose={() => setSessionPlanOpen(false)}
-          onManageTests={() => {}}
+          onManageTests={() => setManageTestOpen(true)}
+        />
+
+        {/* Manage Pre / Post Test Modal */}
+        <ManageTestModal
+          open={manageTestOpen}
+          trainingId={currentAssignedClass?.id}
+          onClose={() => setManageTestOpen(false)}
         />
       </div>
     </AppShell>
