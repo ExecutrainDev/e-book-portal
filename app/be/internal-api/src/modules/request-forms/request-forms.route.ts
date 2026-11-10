@@ -1826,14 +1826,18 @@ requestFormReviewRouter.get("/trainings/:id/participants", authorizeCapability("
 requestFormReviewRouter.get("/trainings/:id/student-options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
   if (search.length > 150) throw new AppError(400, "Student search is too long");
+  const accountName = typeof req.query.accountName === "string" ? req.query.accountName.trim() : "";
   const where: Record<string, unknown> = { portal_enabled: true };
+  if (accountName && accountName !== "ALL") {
+    where["$account.name$"] = accountName;
+  }
   if (search) Object.assign(where, {
     [Op.or]: [
       { name: { [Op.iLike]: escapeLike(search) } }, { email: { [Op.iLike]: escapeLike(search) } },
       { company_role: { [Op.iLike]: escapeLike(search) } }, { "$account.name$": { [Op.iLike]: escapeLike(search) } },
     ]
   });
-  const profiles = await StudentMasterProfile.findAll({ where, include: [{ model: Account, as: "account", attributes: ["name"], required: true }], attributes: ["id", "name", "email", "company_role"], order: [["name", "ASC"], ["id", "ASC"]], limit: 20 });
+  const profiles = await StudentMasterProfile.findAll({ where, include: [{ model: Account, as: "account", attributes: ["name"], required: true }], attributes: ["id", "name", "email", "company_role"], order: [["name", "ASC"], ["id", "ASC"]], limit: 100 });
   const items = profiles.map((profile) => ({ id: profile.id, name: profile.name, email: profile.email, company_role: profile.company_role, account_name: (profile.get("account") as Account).name }));
   return res.json({ items });
 }));
