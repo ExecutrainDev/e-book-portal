@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { DropBox } from "@mis/ui/drop-box";
@@ -83,6 +83,9 @@ export function SessionPlanModal({
       .then((res) => {
         if (!isCancelled) {
           setDetail(res);
+          if (res.accounts && res.accounts.length > 0) {
+            setExpandedAccount(res.accounts[0].name);
+          }
         }
       })
       .catch((err) => {
@@ -124,12 +127,12 @@ export function SessionPlanModal({
     }
   }, [open, mounted]);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setClosing(true);
     setTimeout(() => {
       onClose();
     }, 250);
-  };
+  }, [onClose]);
 
   // Close on Escape key
   useEffect(() => {
@@ -139,7 +142,7 @@ export function SessionPlanModal({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open]);
+  }, [open, handleClose]);
 
   // Lock body scroll when drawer is open
   useEffect(() => {
@@ -152,6 +155,34 @@ export function SessionPlanModal({
       document.body.style.overflow = "";
     };
   }, [open]);
+
+  const canShareResource = useMemo(() => {
+    if (!detail && !item) return false;
+    let earliestDate: Date | null = null;
+    if (detail?.sessions && detail.sessions.length > 0) {
+      const dates = detail.sessions
+        .map((s) => new Date(s.startsAt).getTime())
+        .filter((t) => !isNaN(t));
+      if (dates.length > 0) earliestDate = new Date(Math.min(...dates));
+    } else if (item?.dateSession && item.dateSession.length > 0) {
+      const dates = item.dateSession
+        .map((d) => new Date(d).getTime())
+        .filter((t) => !isNaN(t));
+      if (dates.length > 0) earliestDate = new Date(Math.min(...dates));
+    }
+    if (!earliestDate || isNaN(earliestDate.getTime())) return false;
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfTraining = new Date(
+      earliestDate.getFullYear(),
+      earliestDate.getMonth(),
+      earliestDate.getDate()
+    ).getTime();
+    const hMinus1 = startOfTraining - 24 * 60 * 60 * 1000;
+
+    return startOfToday >= hMinus1;
+  }, [detail, item]);
 
   if (!open && !mounted) return null;
 
@@ -174,11 +205,16 @@ export function SessionPlanModal({
   };
 
   const handleShareResource = () => {
-    if (resources.length === 0) {
-      showToast("Please upload at least one resource before sharing.");
+    if (!canShareResource) {
+      showToast("Class resources can only be shared starting at least one day before the training begins (H-1).");
       return;
     }
-    showToast("Resource shared to students successfully.");
+    const practiceName = detail?.practiceFile?.name ? `practice file "${detail.practiceFile.name}"` : "practice file";
+    if (resources.length > 0) {
+      showToast(`Shared ${practiceName} and ${resources.length} additional resource(s) to students.`);
+    } else {
+      showToast(`Shared ${practiceName} to students.`);
+    }
   };
 
   const handleDeleteResource = (index: number) => {
@@ -342,7 +378,7 @@ export function SessionPlanModal({
                       {/* Syllabus (Assigned on Approval - Trainer Can Only Download) */}
                       <div className="flex items-center justify-between gap-6">
                         <div className="flex w-40 items-center gap-2 text-sm font-medium text-zinc-950/60 font-sans">
-                          <LordIcon src="file-text" size={18} colors="primary:#475569,secondary:#64748b" />
+                          <LordIcon src="bookmark" size={18} colors="primary:#475569,secondary:#64748b" />
                           <span>Syllabus</span>
                         </div>
                         <div className="flex flex-1 items-center justify-between gap-2 overflow-hidden">
@@ -359,31 +395,6 @@ export function SessionPlanModal({
                               size="sm"
                               variant="default"
                               onClick={() => handleDownload(detail.syllabus!.url, detail.syllabus!.name)}
-                            />
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Practice File (Assigned on Approval - Trainer Can Only Download) */}
-                      <div className="flex items-center justify-between gap-6">
-                        <div className="flex w-40 items-center gap-2 text-sm font-medium text-zinc-950/60 font-sans">
-                          <LordIcon src="folder" size={18} colors="primary:#475569,secondary:#64748b" />
-                          <span>Practice File</span>
-                        </div>
-                        <div className="flex flex-1 items-center justify-between gap-2 overflow-hidden">
-                          <span
-                            className="truncate text-sm font-medium text-gray-600 font-sans"
-                            title={detail?.practiceFile?.name || "No practice file assigned"}
-                          >
-                            {detail?.practiceFile?.name || "No practice file assigned"}
-                          </span>
-                          {detail?.practiceFile?.url && (
-                            <IconButton
-                              label="Download Practice File"
-                              icon="download"
-                              size="sm"
-                              variant="default"
-                              onClick={() => handleDownload(detail.practiceFile!.url, detail.practiceFile!.name)}
                             />
                           )}
                         </div>
@@ -510,6 +521,37 @@ export function SessionPlanModal({
               {/* Tab Content 2: Class Resource */}
               {activeTab === "resource" && (
                 <div className="flex flex-col gap-6">
+                  {/* Practice File Section (Assigned by Admin - Read-Only / Download Only) */}
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-base font-medium text-rose-600 font-sans">Practice File</span>
+                      <Badge variant="neutral">Assigned by Admin</Badge>
+                    </div>
+                    <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                      {detail?.practiceFile ? (
+                        <div className="flex items-center justify-between gap-3">
+                          <span
+                            className="truncate text-sm font-medium text-gray-700 font-sans"
+                            title={detail.practiceFile.name}
+                          >
+                            {detail.practiceFile.name}
+                          </span>
+                          <IconButton
+                            label="Download Practice File"
+                            icon="download"
+                            size="sm"
+                            variant="default"
+                            onClick={() => handleDownload(detail.practiceFile!.url, detail.practiceFile!.name)}
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center py-2 text-xs text-zinc-400 font-sans">
+                          No practice file assigned for this training.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   {/* Upload Additional Resource using DropBox Component */}
                   <div className="flex flex-col gap-3">
                     <span className="text-base font-medium text-rose-600 font-sans">
@@ -534,19 +576,19 @@ export function SessionPlanModal({
                     />
 
                     {/* Uploaded Resources List */}
-                    <div className="flex flex-col gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                    <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
                       {resources.length === 0 ? (
-                        <p className="text-center text-xs text-zinc-400 py-2 font-sans">
+                        <p className="text-center text-xs text-zinc-400 py-1 font-sans">
                           No additional resources uploaded yet.
                         </p>
                       ) : (
                         <div className="flex flex-col gap-2">
                           {resources.map((res, index) => (
-                            <div key={index} className="flex items-center justify-between gap-3">
-                              <span className="truncate text-sm font-medium text-zinc-950/60 font-sans">
+                            <div key={index} className="flex items-center justify-between gap-3 border-b border-rose-100/50 pb-2 last:border-b-0 last:pb-0">
+                              <span className="truncate text-sm font-medium text-zinc-950/70 font-sans" title={res}>
                                 {res}
                               </span>
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-1 shrink-0">
                                 <IconButton
                                   label="Download"
                                   icon="download"
@@ -573,10 +615,17 @@ export function SessionPlanModal({
                         size="sm"
                         fullWidth
                         rightIcon="send"
+                        disabled={!canShareResource}
                         onClick={handleShareResource}
                       >
                         Share Resource to Student
                       </Button>
+
+                      {!canShareResource && (
+                        <p className="text-center text-xs font-medium text-rose-600 font-sans">
+                          Sharing available starting H-1 before training begins.
+                        </p>
+                      )}
 
                       {/* Line on info box stripped 10px */}
                       <div className="my-1 flex w-full items-center py-1">

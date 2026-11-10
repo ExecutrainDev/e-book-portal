@@ -316,18 +316,8 @@ trainersRouter.get("/me/classes", authorizeActiveRole(ROLES.TRAINER), authorized
   }
   if (!profile) throw new AppError(404, "Trainer profile not found.");
 
-  let trainingIds: string[] = [];
-  if (isDevTestUser) {
-    const allTrainings = await Training.findAll({
-      where: { status: { [Op.in]: ["SCHEDULED", "ONGOING", "COMPLETED"] } },
-      attributes: ["id"],
-      raw: true,
-    });
-    trainingIds = allTrainings.map((t) => t.id);
-  } else {
-    const scopedTrainings = await findTrainingsInTrainerScope(profile.id);
-    trainingIds = scopedTrainings.map((t) => t.id);
-  }
+  const scopedTrainings = await findTrainingsInTrainerScope(profile.id);
+  const trainingIds = scopedTrainings.map((t) => t.id);
 
   if (!trainingIds.length) {
     return res.json({
@@ -506,11 +496,9 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
   if (!profile && isDevTestUser) {
     profile = await TrainerProfile.findOne({ where: { email: "test@mail.com" } });
   }
-  if (!isDevTestUser) {
-    if (!profile) throw new AppError(404, "Trainer profile not found.");
-    const scopedTrainings = await findTrainingsInTrainerScope(profile.id);
-    if (!scopedTrainings.some((training) => training.id === req.params.id)) throw new AppError(404, "Assigned Training not found.");
-  }
+  if (!profile) throw new AppError(404, "Trainer profile not found.");
+  const scopedTrainings = await findTrainingsInTrainerScope(profile.id);
+  if (!scopedTrainings.some((training) => training.id === req.params.id)) throw new AppError(404, "Assigned Training not found.");
 
   const training = await Training.findByPk(req.params.id, {
     include: [

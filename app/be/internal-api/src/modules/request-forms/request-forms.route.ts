@@ -1905,6 +1905,103 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
   const items = participants.map((participant) => { const profile = participantProfiles.find((candidate) => candidate.keycloak_subject === participant.student_subject); return { id: participant.id, student_id: profile?.id ?? participant.student_id, student_subject: participant.student_subject, name: participant.full_name, email: profile?.email ?? null, company_role: profile?.company_role ?? null, account_name: (profile?.get("account") as Account | undefined)?.name ?? null }; });
   return res.json({ items });
 }));
+requestFormReviewRouter.patch("/trainings/:id/cancel", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const training = await Training.findByPk(req.params.id);
+  if (!training) throw new AppError(404, "Training not found");
+  if (training.status === "CANCELLED") throw new AppError(409, "Training is already cancelled");
+  if (training.status === "COMPLETED") throw new AppError(409, "Completed training cannot be cancelled");
+
+  const previousStatus = training.status;
+  await sequelize.transaction(async (transaction) => {
+    // 1. Update Training status to CANCELLED
+    await training.update({ status: "CANCELLED" }, { transaction });
+
+    // 2. End active Trainer Assignments
+    await TrainingTrainerAssignment.update(
+      { ended_at: new Date(), ended_by_subject: req.auth!.userId },
+      { where: { training_id: training.id, ended_at: null }, transaction }
+    );
+
+    // 3. Release Room Bookings for this training's sessions
+    const sessions = await TrainingSession.findAll({ where: { training_id: training.id }, attributes: ["id"], transaction });
+    const sessionIds = sessions.map((s) => s.id);
+    if (sessionIds.length) {
+      await BookingRoom.destroy({ where: { session_id: { [Op.in]: sessionIds } }, transaction });
+    }
+
+    // 4. Log Training Audit Trail
+    await appendRequestAuditTrail(
+      req,
+      {
+        action: "UPDATE",
+        objectType: "TRAINING",
+        objectId: training.id,
+        before: { status: previousStatus },
+        after: { status: "CANCELLED" },
+        processName: "training-cancel",
+      },
+      transaction
+    );
+
+    // 5. Update status of all connected Request Forms (revert from APPROVED to WAITING & reduce allocated student count)
+    const linkedInvoiceDetails = await InvoiceDetail.findAll({
+      where: { training_id: training.id },
+      attributes: ["request_form_id"],
+      transaction,
+    });
+    const extraRfIds = linkedInvoiceDetails.map((d) => d.request_form_id).filter((id): id is string => Boolean(id));
+    const connectedRfIds = [...new Set([training.request_form_id, ...extraRfIds].filter((id): id is string => Boolean(id)))];
+
+    for (const rfId of connectedRfIds) {
+      const form = await RequestForm.findByPk(rfId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (form) {
+        const rfCourse = await RequestFormCourse.findOne({
+          where: { request_form_id: form.id, course_id: training.course_id },
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        });
+
+        const allocatedBefore = rfCourse?.allocated_student ?? 0;
+        const expectedToDeduct = training.expected_students || 0;
+        const allocatedAfter = Math.max(0, allocatedBefore - expectedToDeduct);
+
+        if (rfCourse) {
+          await rfCourse.update({ allocated_student: allocatedAfter }, { transaction });
+        }
+
+        const formStatusBefore = form.status;
+        await form.update(
+          {
+            status: "WAITING",
+            approved_at: null,
+          },
+          { transaction }
+        );
+
+        await appendRequestAuditTrail(
+          req,
+          {
+            action: "UPDATE",
+            objectType: "REQUEST_FORM",
+            objectId: form.id,
+            before: {
+              status: formStatusBefore,
+              allocated_students: allocatedBefore,
+            },
+            after: {
+              status: "WAITING",
+              allocated_students: allocatedAfter,
+            },
+            processName: "training-cancel-revert-request-form",
+          },
+          transaction
+        );
+      }
+    }
+  });
+
+  return res.json({ message: "Training cancelled successfully", training });
+}));
 requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
   if (!page || !pageSize) throw new AppError(400, "Invalid pagination");

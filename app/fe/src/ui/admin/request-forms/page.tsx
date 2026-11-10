@@ -423,6 +423,36 @@ export default function RequestFormReviewPage() {
     }, 250);
   };
 
+  const [cancelBusy, setCancelBusy] = useState(false);
+
+  const handleCancelTraining = async () => {
+    if (!trainingDetail?.training?.id) return;
+    if (!window.confirm("Are you sure you want to cancel this training?")) return;
+    setCancelBusy(true);
+    try {
+      await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/cancel`, {
+        method: "PATCH",
+      });
+      showToast("Training cancelled successfully.");
+      setTrainingDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              training: {
+                ...prev.training,
+                status: "CANCELLED",
+              },
+            }
+          : null
+      );
+      void loadTrainings();
+    } catch (cause) {
+      showToast(cause instanceof Error ? cause.message : "Failed to cancel training");
+    } finally {
+      setCancelBusy(false);
+    }
+  };
+
   useEffect(() => {
     const trainingId = new URLSearchParams(window.location.search).get("trainingId");
     if (trainingId) void openTraining(trainingId);
@@ -1305,7 +1335,7 @@ return (
               )}
             </div>
           </div>
-          <div className="pt-4">
+          <div className="pt-4 flex flex-col gap-2">
             <Button
               className="w-full"
               leftIcon="users"
@@ -1313,6 +1343,19 @@ return (
               onClick={() => void beginManageParticipants()}
             >
               {participantBusy ? "Loading Students…" : "Manage Participant"}
+            </Button>
+            <Button
+              className="w-full"
+              variant="destructive"
+              leftIcon="cross-circle"
+              disabled={cancelBusy || trainingDetail.training.status === "CANCELLED"}
+              onClick={() => void handleCancelTraining()}
+            >
+              {cancelBusy
+                ? "Cancelling…"
+                : trainingDetail.training.status === "CANCELLED"
+                  ? "Training Cancelled"
+                  : "Cancel Training"}
             </Button>
           </div>
         </aside>
@@ -1374,7 +1417,6 @@ return (
                             .toLowerCase()
                             .includes(participantSearch.toLowerCase()))
                     )
-                    .slice(0, 20)
                     .slice(0, 50)
                     .map((student) => (
                       <button
@@ -1393,31 +1435,30 @@ return (
                         </span>
                       </button>
                     ))}
-                  {participantOptions.filter((student) => !participantIds.includes(student.id)).length === 0 && (
-                    {
-                      participantOptions.filter(
-                        (student) =>
-                          !participantIds.includes(student.id) &&
-                          (participantAccountFilter === "ALL" || student.account_name === participantAccountFilter)
-                      ).length === 0 && (
-                          <p className="px-3 py-2 text-sm text-zinc-500">No Students found.</p>
-                        )
-                    }
-                  </div>
+                  {participantOptions.filter(
+                    (student) =>
+                      !participantIds.includes(student.id) &&
+                      (participantAccountFilter === "ALL" || student.account_name === participantAccountFilter) &&
+                      (!participantSearch.trim() ||
+                        `${student.name} ${student.email} ${student.account_name}`
+                          .toLowerCase()
+                          .includes(participantSearch.toLowerCase()))
+                  ).length === 0 && (
+                    <p className="px-3 py-2 text-sm text-zinc-500">No students found.</p>
+                  )}
+                </div>
               </div>
             )}
           </div>
-          <button
-            type="button"
+          <Button
+            size="icon"
+            variant="primary"
+            leftIcon="plus"
             aria-label={participantDropdownOpen ? "Close Student options" : "Open Student options"}
             aria-expanded={participantDropdownOpen}
             onClick={() => setParticipantDropdownOpen((open) => !open)}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-            className="group flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm transition-all hover:from-red-500 hover:to-rose-700 hover:shadow-md active:scale-95"
-          >
-            <LordIcon src="users" size={18} colors="primary:#ffffff,secondary:#ffffff" />
-            <LordIcon src="plus" size={18} colors="primary:#ffffff,secondary:#ffffff" />
-          </button>
+            className="!size-10 shrink-0"
+          />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <p className="mb-2 text-sm text-gray-600">Student Preview</p>
@@ -1443,8 +1484,6 @@ return (
                   <span className="break-words">{student.company_role || "-"}</span>
                   <IconButton
                     label={`Remove ${student.name}`}
-                    icon="close"
-                    variant="danger"
                     icon="trash"
                     variant="destructive"
                     size="sm"
