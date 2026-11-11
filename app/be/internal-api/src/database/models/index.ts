@@ -15,6 +15,7 @@ export { TrainingTrainerAssignment } from "./training-trainer-assignment.model";
 export { Training } from "./training.model";
 export { TrainingSession } from "./training-session.model";
 export { TrainingAssessment, TrainingAssessmentSubmission, CertificateCourseAlias } from "./training-assessment.model";
+export { TrainerParticipantAssessment } from "./trainer-participant-assessment.model";
 export { SecurityAccessLog } from "./security-access-log.model";
 export { SecurityAccessLogArchive } from "./security-access-log-archive.model";
 export { KeycloakEventSyncCheckpoint } from "./keycloak-event-sync-checkpoint.model";

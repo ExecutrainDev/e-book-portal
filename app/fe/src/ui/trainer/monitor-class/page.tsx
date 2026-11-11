@@ -711,6 +711,8 @@ export default function TrainerMonitorClassPage() {
           open={assessStudentOpen}
           onClose={() => setAssessStudentOpen(false)}
           students={participantRows}
+          trainingId={selectedClassId}
+          isPrivate={Boolean(detail?.training.trainingType && !detail.training.trainingType.includes("PUBLIC"))}
         />
 
         {/* Session Plan Modal */}

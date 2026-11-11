@@ -16,6 +16,7 @@ export class Training extends Model {
   declare expected_students: number | null;
   declare training_type: "PUBLIC" | "PRIVATE" | "INHOUSE" | "ONLINE_PUBLIC" | "ONLINE_PRIVATE";
   declare base_fee: number | null;
+  declare trainer_report_note: string | null;
   declare status: "DRAFT" | "SCHEDULED" | "ONGOING" | "COMPLETED" | "CANCELLED";
   declare created_at: Date;
   declare updated_at: Date;
@@ -35,6 +36,7 @@ Training.init(
     expected_students: { type: DataTypes.INTEGER, allowNull: true, validate: { min: 1 } },
     training_type: { type: DataTypes.STRING(20), allowNull: false, validate: { isIn: [["PUBLIC", "PRIVATE", "INHOUSE", "ONLINE_PUBLIC", "ONLINE_PRIVATE"]] } },
     base_fee: { type: DataTypes.DECIMAL(19, 4), allowNull: true },
+    trainer_report_note: { type: DataTypes.TEXT, allowNull: true },
     status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "DRAFT", validate: { isIn: [["DRAFT", "SCHEDULED", "ONGOING", "COMPLETED", "CANCELLED"]] } },
   },
   { sequelize, tableName: "training", timestamps: true, createdAt: "created_at", updatedAt: "updated_at" },

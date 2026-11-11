@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { DropBox } from "@mis/ui/drop-box";
@@ -48,6 +48,38 @@ type TrainingDetailResponse = {
   }>;
 };
 
+type TrainingMaterial = {
+  id: string;
+  name: string;
+  downloadUrl: string;
+  sharedAt: string | null;
+  uploadedByTrainer: boolean;
+  createdAt: string;
+};
+
+type TrainingMaterialsResponse = {
+  items: TrainingMaterial[];
+  shareAvailable: boolean;
+  shareAvailableDate: string;
+};
+
+const MAX_PRACTICE_FILE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_PRACTICE_FILE_EXTENSIONS = [".pdf", ".ppt", ".pptx", ".doc", ".docx"];
+
+function fileToBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+    reader.onload = () => {
+      const result = String(reader.result ?? "");
+      const separator = result.indexOf(",");
+      if (separator < 0) reject(new Error(`Could not encode ${file.name}`));
+      else resolve(result.slice(separator + 1));
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function SessionPlanModal({
   open,
   item,
@@ -61,8 +93,12 @@ export function SessionPlanModal({
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<TrainingDetailResponse | null>(null);
 
-  // State for Resource tab (starts empty without mock data)
-  const [resources, setResources] = useState<string[]>([]);
+  const [resources, setResources] = useState<TrainingMaterial[]>([]);
+  const [resourcesLoading, setResourcesLoading] = useState(false);
+  const [resourcesBusy, setResourcesBusy] = useState(false);
+  const [resourcesError, setResourcesError] = useState("");
+  const [shareAvailable, setShareAvailable] = useState(false);
+  const [shareAvailableDate, setShareAvailableDate] = useState("");
   const [remoteLabUrl, setRemoteLabUrl] = useState("");
 
   // Expanded account accordion to view participant/student names
@@ -102,12 +138,34 @@ export function SessionPlanModal({
     };
   }, [open, item?.id, api]);
 
+  const loadResources = useCallback(async () => {
+    if (!item?.id) return;
+    setResourcesLoading(true);
+    setResourcesError("");
+    try {
+      const result = await api<TrainingMaterialsResponse>(`/api/v1/internal/training-materials/trainings/${item.id}`);
+      setResources(result.items ?? []);
+      setShareAvailable(result.shareAvailable);
+      setShareAvailableDate(result.shareAvailableDate);
+    } catch (cause) {
+      setResourcesError(cause instanceof Error ? cause.message : "Could not load Practice Files.");
+    } finally {
+      setResourcesLoading(false);
+    }
+  }, [api, item?.id]);
+
+  useEffect(() => {
+    if (open && item?.id) void loadResources();
+  }, [open, item?.id, loadResources]);
+
   const isPublic =
     detail?.training.trainingType === "PUBLIC" ||
     item?.accountType === "PUBLIC" ||
     item?.classType === "Public";
 
   const accounts = detail?.accounts ?? [];
+  const trainerUploadedResources = resources.filter((resource) => resource.uploadedByTrainer);
+  const assignedCourseMaterial = resources.find((resource) => !resource.uploadedByTrainer);
 
   // Animated slide-in / slide-out state
   const [mounted, setMounted] = useState(false);
@@ -156,33 +214,7 @@ export function SessionPlanModal({
     };
   }, [open]);
 
-  const canShareResource = useMemo(() => {
-    if (!detail && !item) return false;
-    let earliestDate: Date | null = null;
-    if (detail?.sessions && detail.sessions.length > 0) {
-      const dates = detail.sessions
-        .map((s) => new Date(s.startsAt).getTime())
-        .filter((t) => !isNaN(t));
-      if (dates.length > 0) earliestDate = new Date(Math.min(...dates));
-    } else if (item?.dateSession && item.dateSession.length > 0) {
-      const dates = item.dateSession
-        .map((d) => new Date(d).getTime())
-        .filter((t) => !isNaN(t));
-      if (dates.length > 0) earliestDate = new Date(Math.min(...dates));
-    }
-    if (!earliestDate || isNaN(earliestDate.getTime())) return false;
-
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const startOfTraining = new Date(
-      earliestDate.getFullYear(),
-      earliestDate.getMonth(),
-      earliestDate.getDate()
-    ).getTime();
-    const hMinus1 = startOfTraining - 24 * 60 * 60 * 1000;
-
-    return startOfToday >= hMinus1;
-  }, [detail, item]);
+  const canShareResource = shareAvailable && resources.some((resource) => !resource.sharedAt);
 
   if (!open && !mounted) return null;
 
@@ -204,29 +236,80 @@ export function SessionPlanModal({
     handleClose();
   };
 
-  const handleShareResource = () => {
-    if (!canShareResource) {
-      showToast("Class resources can only be shared starting at least one day before the training begins (H-1).");
-      return;
-    }
-    const practiceName = detail?.practiceFile?.name ? `practice file "${detail.practiceFile.name}"` : "practice file";
-    if (resources.length > 0) {
-      showToast(`Shared ${practiceName} and ${resources.length} additional resource(s) to students.`);
-    } else {
-      showToast(`Shared ${practiceName} to students.`);
+  const handleShareResource = async () => {
+    if (!item?.id || !canShareResource || resourcesBusy) return;
+    setResourcesBusy(true);
+    setResourcesError("");
+    try {
+      const result = await api<{ sharedCount: number }>(`/api/v1/internal/training-materials/trainings/${item.id}/share`, { method: "POST" });
+      await loadResources();
+      showToast(`Shared ${result.sharedCount} Practice File(s) with the enrolled Students.`);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Could not share Practice Files.";
+      setResourcesError(message);
+      showToast(message);
+    } finally {
+      setResourcesBusy(false);
     }
   };
 
-  const handleDeleteResource = (index: number) => {
-    setResources((prev) => prev.filter((_, i) => i !== index));
-    showToast("Resource removed.");
+  const handleDeleteResource = async (resource: TrainingMaterial) => {
+    if (!item?.id || !resource.uploadedByTrainer || resourcesBusy) return;
+    setResourcesBusy(true);
+    setResourcesError("");
+    try {
+      await api(`/api/v1/internal/training-materials/trainings/${item.id}/${resource.id}`, { method: "DELETE" });
+      await loadResources();
+      showToast("Practice File removed.");
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Could not remove the Practice File.";
+      setResourcesError(message);
+      showToast(message);
+    } finally {
+      setResourcesBusy(false);
+    }
   };
 
-  const handleFilesAdded = (files: File[]) => {
-    if (!files.length) return;
-    const names = files.map((f) => f.name);
-    setResources((prev) => [...prev, ...names]);
-    showToast(`Uploaded ${names.length} file(s)`);
+  const handleFilesAdded = async (files: File[]) => {
+    if (!files.length || !item?.id || resourcesBusy) return;
+    const validFiles: File[] = [];
+    const rejectedFiles: string[] = [];
+    for (const file of files) {
+      const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+      if (!ALLOWED_PRACTICE_FILE_EXTENSIONS.includes(extension)) {
+        rejectedFiles.push(`${file.name}: unsupported file type`);
+      } else if (!file.size || file.size > MAX_PRACTICE_FILE_BYTES) {
+        rejectedFiles.push(`${file.name}: maximum size is 10 MB`);
+      } else {
+        validFiles.push(file);
+      }
+    }
+    if (rejectedFiles.length) setResourcesError(rejectedFiles.join(". "));
+    if (!validFiles.length) return;
+
+    setResourcesBusy(true);
+    setResourcesError(rejectedFiles.join(". "));
+    let uploadedCount = 0;
+    try {
+      for (const file of validFiles) {
+        await api(`/api/v1/internal/training-materials/trainings/${item.id}/upload`, {
+          method: "POST",
+          body: JSON.stringify({ fileName: file.name, contentBase64: await fileToBase64(file) }),
+        });
+        uploadedCount += 1;
+      }
+      await loadResources();
+      if (rejectedFiles.length) setResourcesError(rejectedFiles.join(". "));
+      if (uploadedCount) showToast(`Uploaded ${uploadedCount} Practice File(s).`);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Could not upload Practice Files.";
+      await loadResources();
+      setResourcesError([rejectedFiles.join(". "), message].filter(Boolean).join(". "));
+      if (uploadedCount) showToast(`${uploadedCount} file(s) uploaded; the remaining upload failed.`);
+      else showToast(message);
+    } finally {
+      setResourcesBusy(false);
+    }
   };
 
   return (
@@ -525,7 +608,9 @@ export function SessionPlanModal({
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <span className="text-base font-medium text-rose-600 font-sans">Practice File</span>
-                      <Badge variant="neutral">Assigned by Admin</Badge>
+                      <Badge variant={assignedCourseMaterial?.sharedAt ? "success" : "neutral"}>
+                        {assignedCourseMaterial?.sharedAt ? "Shared with Students" : "Assigned by Admin"}
+                      </Badge>
                     </div>
                     <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
                       {detail?.practiceFile ? (
@@ -570,39 +655,46 @@ export function SessionPlanModal({
                           <p className="text-xs font-medium text-gray-600">
                             Drag &amp; Drop or <span className="text-rose-600 underline">Choose File</span> to upload
                           </p>
-                          <p className="text-[10px] text-zinc-400">PDF, PPT, DOCX up to 10MB</p>
+                          <p className="text-[10px] text-zinc-400">PDF, PPT, PPTX, DOC, DOCX up to 10 MB per file</p>
                         </div>
                       }
                     />
 
                     {/* Uploaded Resources List */}
                     <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                      {resources.length === 0 ? (
+                      {resourcesError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-600">{resourcesError}</p>}
+                      {resourcesLoading ? (
+                        <p role="status" className="py-1 text-center text-xs text-zinc-500">Loading Practice Files...</p>
+                      ) : trainerUploadedResources.length === 0 ? (
                         <p className="text-center text-xs text-zinc-400 py-1 font-sans">
-                          No additional resources uploaded yet.
+                          No additional Practice Files have been uploaded yet.
                         </p>
                       ) : (
                         <div className="flex flex-col gap-2">
-                          {resources.map((res, index) => (
-                            <div key={index} className="flex items-center justify-between gap-3 border-b border-rose-100/50 pb-2 last:border-b-0 last:pb-0">
-                              <span className="truncate text-sm font-medium text-zinc-950/70 font-sans" title={res}>
-                                {res}
-                              </span>
+                          {trainerUploadedResources.map((res) => (
+                            <div key={res.id} className="flex items-center justify-between gap-3 border-b border-rose-100/50 pb-2 last:border-b-0 last:pb-0">
+                              <div className="flex min-w-0 flex-col">
+                                <span className="truncate text-sm font-medium text-zinc-950/70 font-sans" title={res.name}>
+                                  {res.name}
+                                </span>
+                                <span className="text-[10px] text-zinc-500">{res.sharedAt ? "Shared with enrolled Students" : "Not shared"}</span>
+                              </div>
                               <div className="flex items-center gap-1 shrink-0">
                                 <IconButton
                                   label="Download"
                                   icon="download"
                                   size="sm"
                                   variant="default"
-                                  onClick={() => showToast(`Downloading ${res}...`)}
+                                  onClick={() => handleDownload(res.downloadUrl, res.name)}
                                 />
-                                <IconButton
+                                {res.uploadedByTrainer && <IconButton
                                   label="Delete"
                                   icon="trash"
                                   size="sm"
                                   variant="destructive"
-                                  onClick={() => handleDeleteResource(index)}
-                                />
+                                  onClick={() => void handleDeleteResource(res)}
+                                  disabled={resourcesBusy}
+                                />}
                               </div>
                             </div>
                           ))}
@@ -615,15 +707,19 @@ export function SessionPlanModal({
                         size="sm"
                         fullWidth
                         rightIcon="send"
-                        disabled={!canShareResource}
-                        onClick={handleShareResource}
+                        disabled={!canShareResource || resourcesBusy || resourcesLoading}
+                        onClick={() => void handleShareResource()}
                       >
-                        Share Resource to Student
+                        {resourcesBusy ? "Processing..." : "Share Practice File"}
                       </Button>
 
                       {!canShareResource && (
                         <p className="text-center text-xs font-medium text-rose-600 font-sans">
-                          Sharing available starting H-1 before training begins.
+                          {shareAvailable
+                            ? "Upload an unshared file to enable sharing."
+                            : shareAvailableDate
+                              ? `Sharing available starting H-1 (${shareAvailableDate}, Asia/Jakarta).`
+                              : "Sharing will be available after a Training session is scheduled."}
                         </p>
                       )}
 
@@ -644,8 +740,7 @@ export function SessionPlanModal({
 
                       {/* Info Notice Box using InfoBox component */}
                       <InfoBox title="Class Resource">
-                        Class resources will be available on the E-Courseware page for students, and you can share them at
-                        least one day before the training begins.
+                        Shared Practice Files are available only to Students enrolled in this Training. Sharing opens at H-1 before its first session.
                       </InfoBox>
                     </div>
                   </div>

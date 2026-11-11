@@ -7,6 +7,7 @@ import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { useToast } from "@mis/ui/toast";
+import { useApi } from "@/hooks/use-api";
 
 type Participant = {
   id: string;
@@ -17,63 +18,6 @@ type Participant = {
   isAssessed: boolean;
   scores: Record<string, number>;
 };
-
-const DEFAULT_PARTICIPANTS: Participant[] = [
-  {
-    id: "p1",
-    name: "Damian Surya",
-    department: "Finance",
-    initials: "DS",
-    gradient: "from-red-400 to-orange-600",
-    isAssessed: true,
-    scores: {
-      participation: 4,
-      comprehension: 5,
-      diligence: 4,
-      attendance: 5,
-      computer_proficiency: 4,
-      independence: 3,
-      detail_oriented: 4,
-      work_efficiency: 4,
-    },
-  },
-  {
-    id: "p2",
-    name: "Rizky Ananda",
-    department: "Operations",
-    initials: "RA",
-    gradient: "from-purple-400 to-fuchsia-600",
-    isAssessed: false,
-    scores: {},
-  },
-  {
-    id: "p3",
-    name: "Ahmad Syahputra",
-    department: "IT Support",
-    initials: "AS",
-    gradient: "from-green-400 to-green-600",
-    isAssessed: false,
-    scores: {},
-  },
-  {
-    id: "p4",
-    name: "Bella Safitri",
-    department: "Marketing",
-    initials: "BS",
-    gradient: "from-indigo-400 to-indigo-700",
-    isAssessed: false,
-    scores: {},
-  },
-  {
-    id: "p5",
-    name: "Fajar Nugraha",
-    department: "Accounting",
-    initials: "FN",
-    gradient: "from-cyan-300 to-sky-500",
-    isAssessed: false,
-    scores: {},
-  },
-];
 
 const ASSESSMENT_CRITERIA = [
   { id: "participation", label: "Active Participation" },
@@ -89,6 +33,8 @@ const ASSESSMENT_CRITERIA = [
 type AssessStudentModalProps = {
   open: boolean;
   onClose: () => void;
+  trainingId?: string;
+  isPrivate?: boolean;
   students?: Array<{
     id: string;
     name: string;
@@ -97,50 +43,53 @@ type AssessStudentModalProps = {
   }>;
 };
 
-export function AssessStudentModal({ open, onClose, students }: AssessStudentModalProps) {
+export function AssessStudentModal({ open, onClose, students, trainingId, isPrivate }: AssessStudentModalProps) {
   const { showToast } = useToast();
-
-  const [participants, setParticipants] = useState<Participant[]>(DEFAULT_PARTICIPANTS);
+  const api = useApi();
+  const [participants, setParticipants] = useState<Participant[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "assess">("list");
   const [currentScores, setCurrentScores] = useState<Record<string, number>>({});
+  const [trainerReportNote, setTrainerReportNote] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (students && students.length > 0) {
-      const gradients = [
-        "from-red-400 to-orange-600",
-        "from-purple-400 to-fuchsia-600",
-        "from-blue-400 to-indigo-600",
-        "from-emerald-400 to-teal-600",
-        "from-amber-400 to-rose-600",
-        "from-cyan-400 to-sky-600",
-      ];
-      setParticipants((prev) => {
-        const prevDataMap = new Map(prev.map((p) => [p.id, p]));
-        return students.map((s, index) => {
-          const prevItem = prevDataMap.get(s.id);
-          const initials =
-            s.name
-              .split(" ")
-              .filter(Boolean)
-              .map((part) => part[0])
-              .slice(0, 2)
-              .join("")
-              .toUpperCase() || "ST";
-
+    if (!open || !trainingId) return;
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const result = await api<{ assessments: Array<{ participantId: string; scores: Record<string, number> }>; trainerReportNote: string | null }>(`/api/v1/internal/trainer-assessments/trainings/${trainingId}`);
+        if (cancelled) return;
+        const saved = new Map(result.assessments.map(item => [item.participantId, item.scores]));
+        const gradients = ["from-red-400 to-orange-600", "from-purple-400 to-fuchsia-600", "from-blue-400 to-indigo-600", "from-emerald-400 to-teal-600", "from-amber-400 to-rose-600", "from-cyan-300 to-sky-500"];
+        setParticipants((students ?? []).map((student, index) => {
+          const scores = saved.get(student.id) ?? {};
           return {
-            id: s.id,
-            name: s.name,
-            department: s.companyRole || s.account || "Participant",
-            initials,
+            id: student.id,
+            name: student.name,
+            department: student.companyRole || student.account || "Participant",
+            initials: student.name.split(" ").filter(Boolean).map(part => part[0]).slice(0, 2).join("").toUpperCase() || "ST",
             gradient: gradients[index % gradients.length],
-            isAssessed: prevItem?.isAssessed ?? false,
-            scores: prevItem?.scores ?? {},
+            isAssessed: Object.keys(scores).length === ASSESSMENT_CRITERIA.length,
+            scores,
           };
-        });
-      });
-    }
-  }, [students, open]);
+        }));
+        setTrainerReportNote(result.trainerReportNote ?? "");
+      } catch (loadError) {
+        if (cancelled) return;
+        console.error("Could not load trainer assessments", loadError);
+        setError("Could not load saved assessments. Try again.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [api, open, trainingId, students]);
 
   const selectedStudent = participants.find((p) => p.id === selectedStudentId);
 
@@ -162,24 +111,43 @@ export function AssessStudentModal({ open, onClose, students }: AssessStudentMod
     }));
   };
 
-  const handleSaveAssessment = () => {
-    if (!selectedStudent) return;
+  const handleSaveAssessment = async () => {
+    if (!selectedStudent || !trainingId) return;
+    setSaving(true);
+    setError("");
+    try {
+      await api(`/api/v1/internal/trainer-assessments/trainings/${trainingId}`, {
+        method: "PUT",
+        body: JSON.stringify({ assessments: [{ participantId: selectedStudent.id, scores: currentScores }] }),
+      });
+      setParticipants(prev => prev.map(p => p.id === selectedStudent.id ? { ...p, isAssessed: true, scores: { ...currentScores } } : p));
+      showToast(`Assessment saved for ${selectedStudent.name}!`);
+      setView("list");
+    } catch (saveError) {
+      console.error("Could not save trainer assessment", saveError);
+      setError("Could not save this assessment. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-    setParticipants((prev) =>
-      prev.map((p) =>
-        p.id === selectedStudent.id
-          ? {
-              ...p,
-              isAssessed: true,
-              scores: { ...currentScores },
-            }
-          : p,
-      ),
-    );
-
-    showToast(`Assessment saved for ${selectedStudent.name}!`);
-    // User instruction: when clicked on save assessment it goes back to assess student modal
-    setView("list");
+  const handleSaveReportNote = async () => {
+    if (!trainingId) return;
+    setSaving(true);
+    setError("");
+    try {
+      await api(`/api/v1/internal/trainer-assessments/trainings/${trainingId}`, {
+        method: "PUT",
+        body: JSON.stringify({ trainerReportNote }),
+      });
+      showToast("Training report note saved.");
+      handleCloseAll();
+    } catch (saveError) {
+      console.error("Could not save trainer report note", saveError);
+      setError("Could not save the Training Report note. Try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleCloseAll = () => {
@@ -202,6 +170,9 @@ export function AssessStudentModal({ open, onClose, students }: AssessStudentMod
           {/* Participant List */}
           <div className="flex flex-col gap-3">
             <span className="text-base font-medium text-rose-600 font-sans">All Participant</span>
+
+            {loading ? <div className="py-5 text-center text-sm text-zinc-500">Loading saved assessments...</div> : null}
+            {!loading && participants.length === 0 ? <div className="py-5 text-center text-sm text-zinc-500">No participants are registered in this Training.</div> : null}
 
             <div className="flex flex-col gap-3 max-h-80 overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:#e5e7eb_transparent]">
               {participants.map((participant, index) => (
@@ -238,6 +209,7 @@ export function AssessStudentModal({ open, onClose, students }: AssessStudentMod
                       )}
                       <button
                         type="button"
+                        disabled={loading || saving}
                         onClick={() => handleOpenAssess(participant)}
                         onMouseEnter={(e) => {
                           const icon = e.currentTarget.querySelector("lord-icon") as { play?: () => void } | null;
@@ -270,6 +242,21 @@ export function AssessStudentModal({ open, onClose, students }: AssessStudentMod
             </div>
           </div>
 
+          {isPrivate && (
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-600">
+              Training Report Note
+              <textarea
+                value={trainerReportNote}
+                onChange={event => setTrainerReportNote(event.target.value)}
+                maxLength={10000}
+                rows={4}
+                placeholder="Add a general note about this Private Training"
+                className="w-full resize-y rounded-2xl border border-rose-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-rose-400"
+              />
+            </label>
+          )}
+          {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+
           {/* Stripped 10px dashed separator line */}
           <div className="flex w-full items-center py-1">
             <svg className="h-[1px] w-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
@@ -291,19 +278,18 @@ export function AssessStudentModal({ open, onClose, students }: AssessStudentMod
               variant="ghost"
               className="!text-rose-600 hover:!bg-rose-50 font-sans"
               onClick={handleCloseAll}
+              disabled={saving}
             >
               Close
             </Button>
             <Button
               variant="primary"
-              rightIcon="floppy-disk"
-              onClick={() => {
-                showToast("All student assessments saved!");
-                handleCloseAll();
-              }}
+              rightIcon={isPrivate ? "floppy-disk" : undefined}
+              onClick={isPrivate ? () => void handleSaveReportNote() : handleCloseAll}
+              disabled={saving || loading}
               className="font-sans"
             >
-              Save
+              {saving ? "Saving..." : isPrivate ? "Save Training Report Note" : "Close"}
             </Button>
           </div>
         </div>
@@ -383,16 +369,18 @@ export function AssessStudentModal({ open, onClose, students }: AssessStudentMod
               variant="ghost"
               className="!text-rose-600 hover:!bg-rose-50 font-sans"
               onClick={() => setView("list")}
+              disabled={saving}
             >
               Cancel
             </Button>
             <Button
               variant="primary"
               rightIcon="floppy-disk"
-              onClick={handleSaveAssessment}
+              onClick={() => void handleSaveAssessment()}
+              disabled={saving || loading}
               className="font-sans"
             >
-              Save Assessment
+              {saving ? "Saving..." : "Save Assessment"}
             </Button>
           </div>
         </div>

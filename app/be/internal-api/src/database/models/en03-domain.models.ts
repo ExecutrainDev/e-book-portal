@@ -72,8 +72,30 @@ Room.init({ id, room_code: { type: DataTypes.STRING(20), allowNull: false }, nam
 export class BookingRoom extends Model { declare id: string; declare session_id: string; declare room_id: string; declare booking_name: string | null; declare detail_booking: string | null; declare start_time: string; declare end_time: string; declare created_at: Date; declare updated_at: Date; }
 BookingRoom.init({ id, session_id: { type: DataTypes.UUID, allowNull: false }, room_id: { type: DataTypes.UUID, allowNull: false }, booking_name: { type: DataTypes.STRING(150), allowNull: true }, detail_booking: { type: DataTypes.STRING(255), allowNull: true }, start_time: { type: DataTypes.TIME, allowNull: false }, end_time: { type: DataTypes.TIME, allowNull: false } }, { sequelize, tableName: "booking_room", ...timestamps, indexes: [{ name: "ix_booking_room_session_id", fields: ["session_id"] }, { name: "ix_booking_room_room_id", fields: ["room_id"] }] });
 
-export class ClassMaterial extends Model { declare id: string; declare training_id: string; declare material_url: string; declare created_at: Date; declare updated_at: Date; }
-ClassMaterial.init({ id, training_id: { type: DataTypes.UUID, allowNull: false }, material_url: { type: DataTypes.STRING(255), allowNull: false } }, { sequelize, tableName: "class_material", ...timestamps, indexes: [{ name: "ix_class_material_training_id", fields: ["training_id"] }] });
+export class ClassMaterial extends Model {
+  declare id: string;
+  declare training_id: string;
+  declare material_url: string;
+  declare file_name: string | null;
+  declare cloudinary_public_id: string | null;
+  declare cloudinary_resource_type: string | null;
+  declare cloudinary_format: string | null;
+  declare uploaded_by_subject: string | null;
+  declare shared_at: Date | null;
+  declare created_at: Date;
+  declare updated_at: Date;
+}
+ClassMaterial.init({
+  id,
+  training_id: { type: DataTypes.UUID, allowNull: false },
+  material_url: { type: DataTypes.STRING(2048), allowNull: false },
+  file_name: { type: DataTypes.STRING(255), allowNull: true },
+  cloudinary_public_id: { type: DataTypes.STRING(255), allowNull: true },
+  cloudinary_resource_type: { type: DataTypes.STRING(20), allowNull: true },
+  cloudinary_format: { type: DataTypes.STRING(20), allowNull: true },
+  uploaded_by_subject: { type: DataTypes.STRING(255), allowNull: true },
+  shared_at: { type: DataTypes.DATE, allowNull: true },
+}, { sequelize, tableName: "class_material", ...timestamps, indexes: [{ name: "ix_class_material_training_id", fields: ["training_id"] }, { name: "ix_class_material_training_shared", fields: ["training_id", "shared_at"] }] });
 
 export type InvoiceStatus = "DRAFT" | "PUBLISHED" | "PAID" | "CANCELLED";
 export class Invoice extends Model { declare id: string; declare account_id: string; declare request_form_id: string | null; declare created_by_subject: string | null; declare sales_subject: string | null; declare bill_to_name: string; declare bill_to_address: string | null; declare description: string | null; declare subtotal: string; declare grand_total: string; declare status: InvoiceStatus; declare due_date: Date | null; declare publish_date: Date | null; declare created_at: Date; declare updated_at: Date; }

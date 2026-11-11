@@ -32,6 +32,7 @@ const studentNavigation: PortalNavigation = {
     href: "/dashboard",
   },
   sections: [
+<<<<<<< Updated upstream
     {
       title: "Student Portal",
       items: [
@@ -108,6 +109,23 @@ const studentNavigation: PortalNavigation = {
         },
       ],
     },
+=======
+    { title: "Student Portal", items: [
+      { key: "attendance", label: "Attendance", icon: <CalendarDays size={20} strokeWidth={1.7} />, disabled: true },
+      { key: "evaluation-form", label: "Evaluation Form", icon: <CheckSquare size={20} strokeWidth={1.7} />, disabled: true },
+      { key: "course-history", label: "Course History", icon: <BookOpen size={20} strokeWidth={1.7} />, disabled: true },
+      { key: "e-learning", label: "E-Learning", icon: <Monitor size={20} strokeWidth={1.7} />, disabled: true },
+      { key: "remote-lab", label: "Remote Lab", icon: <FlaskConical size={20} strokeWidth={1.7} />, disabled: true },
+      { key: "my-profile", label: "My Profile", icon: <UserRound size={20} strokeWidth={1.7} />, disabled: true },
+      { key: "pre-post-test", label: "Pre / Post Test", icon: <ClipboardList size={20} strokeWidth={1.7} />, href: "/pre-post-test" },
+      { key: "learning-path", label: "Learning Path", icon: <Network size={20} strokeWidth={1.7} />, disabled: true },
+    ] },
+    { title: "PIC Portal", items: [
+      { key: "training-account", label: "Training Account", icon: <UsersRound size={20} strokeWidth={1.7} />, disabled: true },
+      { key: "training-report", label: "Training Report", icon: <ClipboardList size={20} strokeWidth={1.7} />, href: "/training-report" },
+      { key: "skill-matrix", label: "Skill Matrix", icon: <ChartNoAxesColumn size={20} strokeWidth={1.7} />, disabled: true },
+    ] },
+>>>>>>> Stashed changes
   ],
 };
 
