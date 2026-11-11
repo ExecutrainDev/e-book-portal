@@ -537,24 +537,24 @@ async function saveParticipants() {
   } finally {
     setParticipantBusy(false);
   }
+}
 
-  async function assignTrainingSyllabus() {
-    if (!trainingDetail || !syllabusAssignmentId || syllabusAssignmentBusy) return;
-    setSyllabusAssignmentBusy(true);
-    setSyllabusAssignmentError("");
-    try {
-      await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/syllabus`, {
-        method: "PATCH",
-        body: JSON.stringify({ syllabusId: syllabusAssignmentId }),
-      });
-      showToast("Syllabus assigned to Training.");
-      await openTraining(trainingDetail.training.id);
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Could not assign Syllabus";
-      setSyllabusAssignmentError(message);
-    } finally {
-      setSyllabusAssignmentBusy(false);
-    }
+async function assignTrainingSyllabus() {
+  if (!trainingDetail || !syllabusAssignmentId || syllabusAssignmentBusy) return;
+  setSyllabusAssignmentBusy(true);
+  setSyllabusAssignmentError("");
+  try {
+    await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/syllabus`, {
+      method: "PATCH",
+      body: JSON.stringify({ syllabusId: syllabusAssignmentId }),
+    });
+    showToast("Syllabus assigned to Training.");
+    await openTraining(trainingDetail.training.id);
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : "Could not assign Syllabus";
+    setSyllabusAssignmentError(message);
+  } finally {
+    setSyllabusAssignmentBusy(false);
   }
 }
 
@@ -2166,7 +2166,7 @@ return (
                   disabled={
                     busy ||
                     (Boolean(approvalOptions.syllabuses?.length) && (!syllabusId || !approvalOptions.syllabuses.some((syllabus) => syllabus.id === syllabusId))) ||
-                    (Boolean(approvalOptions.practiceFiles?.length) && (!practiceFileId || !approvalOptions.practiceFiles.some((file) => file.id === practiceFileId))) ||
+                    (Boolean(approvalOptions.practiceFiles?.length) && (!practiceFileId || !(approvalOptions.practiceFiles ?? []).some((file) => file.id === practiceFileId))) ||
                     !allocationSelections.length ||
                     allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && (!selection.roomId || !approvalOptions.rooms.some((room) => room.id === selection.roomId)))) ||
                     selectedAllocationStudents <= 0 ||
