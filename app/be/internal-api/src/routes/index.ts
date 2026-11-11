@@ -42,11 +42,8 @@ routes.use("/api/v1/internal/request-form-review", requestFormReviewRouter);
 routes.use("/api/v1/internal/notifications", inAppNotificationsRouter);
 routes.use("/api/v1/internal/certificates", certificatesRouter);
 routes.use("/api/v1/internal/assessments", trainingAssessmentsRouter);
-<<<<<<< Updated upstream
 routes.use("/api/v1/internal/notification-templates", notificationTemplatesRouter);
-=======
 routes.use("/api/v1/internal/trainer-assessments", trainerAssessmentsRouter);
->>>>>>> Stashed changes
 routes.use("/api/v1/internal-service", internalServiceRoutes);
 routes.use("/api/v1/admin/accounts", adminContext, accountProvisioningRouter);
 routes.use("/api/v1/admin/access-logs", adminContext, accessLogsRouter);
