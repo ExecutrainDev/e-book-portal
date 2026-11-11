@@ -66,7 +66,7 @@ export default function PresentCodePage() {
   }, [codeParam, trainingId, api]);
 
   // Dynamic code from URL param -> fetched from training detail -> fallback
-  const rawCode = (codeParam || fetchedCode || "C867B1").trim().toUpperCase();
+  const rawCode = (codeParam || fetchedCode || "").trim().toUpperCase();
   const classCodeCharacters = rawCode.split("");
 
   return (
@@ -124,18 +124,20 @@ export default function PresentCodePage() {
                 <div className="text-left md:text-center justify-start text-gray-600 text-lg md:text-xl font-medium font-sans">
                   Your class code:
                 </div>
-                <div className="self-stretch inline-flex flex-wrap justify-start items-start gap-3">
-                  {classCodeCharacters.map((char, index) => (
-                    <div
-                      key={index}
-                      className="w-14 p-3 bg-blue-500/20 rounded-xl outline outline-1 outline-offset-[-1px] outline-blue-500 inline-flex flex-col justify-center items-center gap-2.5"
-                    >
-                      <div className="justify-start text-blue-500 text-2xl font-medium font-sans">
-                        {char}
+                {classCodeCharacters.length ? (
+                  <div className="self-stretch inline-flex flex-wrap justify-start items-start gap-3">
+                    {classCodeCharacters.map((char, index) => (
+                      <div
+                        key={index}
+                        className="w-14 p-3 bg-blue-500/20 rounded-xl outline outline-1 outline-offset-[-1px] outline-blue-500 inline-flex flex-col justify-center items-center gap-2.5"
+                      >
+                        <div className="justify-start text-blue-500 text-2xl font-medium font-sans">
+                          {char}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                ) : <p className="text-sm text-zinc-500">Class Code is not available for this Training.</p>}
               </div>
             </div>
           </div>

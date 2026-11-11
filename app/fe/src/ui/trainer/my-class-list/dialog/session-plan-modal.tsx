@@ -495,7 +495,7 @@ export function SessionPlanModal({
                         </div>
                         <div className="w-full flex flex-col justify-start items-start gap-3">
                           <div className="w-full justify-start text-blue-500 text-2xl font-medium font-sans">
-                            {detail?.training.classCode || item?.classCode || item?.courseCode || "C867B1"}
+                            {detail?.training.classCode || item?.classCode || "Class Code unavailable"}
                           </div>
                         </div>
                       </div>

@@ -36,7 +36,7 @@ export function participantEligibility(
   const testsConfigured = assessments.some((a) => a.kind === "PRE_TEST" && (a.questions?.length ?? 0) > 0) && assessments.some((a) => a.kind === "POST_TEST" && (a.questions?.length ?? 0) > 0);
   const reasons: string[] = [];
   if (!rfReady) reasons.push("All Training batches in this Request Form must be fully allocated and completed.");
-  if (!sessionIds.length || attendanceCount !== sessionIds.length) reasons.push("100% session attendance is required.");
+  if (!sessionIds.length || attendanceCount * 2 < sessionIds.length) reasons.push("At least 50% session attendance is required.");
   if (!testsConfigured) reasons.push("Pre-test and post-test records are not available for this Training.");
   else if (submittedCount !== assessments.length) reasons.push("Complete every pre-test and post-test.");
   return { eligible: reasons.length === 0, reasons, attendanceCount, sessionCount: sessionIds.length, submittedCount, assessmentCount: assessments.length, testsConfigured };

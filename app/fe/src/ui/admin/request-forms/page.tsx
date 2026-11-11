@@ -537,15 +537,14 @@ useEffect(() => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function beginApproval() {
-    if (!detail) return;
-    setBusy(true);
-    setDialogError("");
-    setDetail(await api<Detail>(`/api/v1/internal/request-form-review/${id}`));
-  } catch (cause) {
-    setError(cause instanceof Error ? cause.message : "Could not load request details");
+  async function open(id: string) {
+    try {
+      setDialogError("");
+      setDetail(await api<Detail>(`/api/v1/internal/request-form-review/${id}`));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load request details");
+    }
   }
-}
 
 async function beginApproval() {
   if (!detail) return;

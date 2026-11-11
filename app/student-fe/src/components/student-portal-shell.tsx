@@ -39,7 +39,7 @@ const studentNavigation: PortalNavigation = {
           key: "attendance",
           label: "Attendance",
           icon: renderNavLordIcon("calendar-check"),
-          disabled: true,
+          href: "/attendance",
         },
         {
           key: "evaluation-form",

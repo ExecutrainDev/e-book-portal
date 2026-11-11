@@ -76,7 +76,7 @@ trainingAssessmentsRouter.get("/me", authorizeActiveRole(ROLES.STUDENT), authori
   const submittedIds = new Set(submitted.map(s => s.assessment_id));
   return res.json({ items: assessments.map(a => {
     const training = trainings.find(t => t.id === a.training_id)!;
-    return { id: a.id, trainingId: training.id, classCode: training.class_code, year: training.class_code_year,
+    return { id: a.id, trainingId: training.id, year: training.class_code_year,
       courseName: courses.find(c => c.id === training.course_id)?.name ?? "", status: training.status, kind: a.kind, title: a.title,
       questions: a.questions, submitted: submittedIds.has(a.id) };
   }) });

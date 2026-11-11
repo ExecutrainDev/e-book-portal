@@ -19,12 +19,18 @@ export function authContext(req: Request, res: Response, next: NextFunction) {
 
   const roles = forwardedRoles as Role[];
   const activeRole = req.header("x-auth-active-role");
-  // Trainer login sync is the only external-role operation intentionally
-  // routed through this API. Keep the exception bound to its exact method/path.
+  // External-role access is limited to exact portal operations implemented here.
   const isTrainerLoginSync = req.method === "POST"
     && req.originalUrl?.split("?")[0] === "/api/v1/internal/trainers/portal-login";
+  const requestPath = req.originalUrl?.split("?")[0] ?? "";
+  const isStudentAttendanceRequest = (req.method === "GET" && requestPath === "/api/v1/internal/attendance/me")
+    || (req.method === "POST" && /^\/api\/v1\/internal\/attendance\/me\/sessions\/[0-9a-f-]+\/check-in$/i.test(requestPath));
+  const isStudentAssessmentRequest = (req.method === "GET" && requestPath === "/api/v1/internal/assessments/me")
+    || (req.method === "POST" && /^\/api\/v1\/internal\/assessments\/me\/[0-9a-f-]+\/submission$/i.test(requestPath));
+  const isStudentPortalRequest = (activeRole === ROLES.STUDENT && (isStudentAttendanceRequest || isStudentAssessmentRequest));
   const activeRoleAllowed = isInternalRole(activeRole)
-    || (isTrainerLoginSync && activeRole === ROLES.TRAINER);
+    || (isTrainerLoginSync && activeRole === ROLES.TRAINER)
+    || isStudentPortalRequest;
   if (!activeRoleAllowed || !roles.includes(activeRole as Role)) {
     return res.status(403).json({ message: "Active role is not allowed for the internal API" });
   }

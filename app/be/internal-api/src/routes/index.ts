@@ -22,6 +22,7 @@ import { monitoringAlertRouter } from "../modules/monitoring/monitoring-alert.ro
 import { certificatesRouter } from "../modules/certificates/certificates.route";
 import { trainingAssessmentsRouter } from "../modules/trainings/training-assessments.route";
 import { trainerAssessmentsRouter } from "../modules/trainers/trainer-assessments.route";
+import { attendanceRouter } from "../modules/trainings/attendance.route";
 export const routes = Router();
 routes.use(healthRouter);
 routes.use("/api/v1/monitoring/alerts", monitoringAlertRouter);
@@ -42,6 +43,7 @@ routes.use("/api/v1/internal/request-form-review", requestFormReviewRouter);
 routes.use("/api/v1/internal/notifications", inAppNotificationsRouter);
 routes.use("/api/v1/internal/certificates", certificatesRouter);
 routes.use("/api/v1/internal/assessments", trainingAssessmentsRouter);
+routes.use("/api/v1/internal/attendance", attendanceRouter);
 routes.use("/api/v1/internal/notification-templates", notificationTemplatesRouter);
 routes.use("/api/v1/internal/trainer-assessments", trainerAssessmentsRouter);
 routes.use("/api/v1/internal-service", internalServiceRoutes);

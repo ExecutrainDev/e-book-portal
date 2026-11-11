@@ -10,7 +10,7 @@ import { requestId } from "./middlewares/request-id.middleware";
 import { apiRateLimit } from "./middlewares/rate-limit.middleware";
 import { authenticate } from "./middlewares/authenticate.middleware";
 import { authenticateUserProvisioner } from "./middlewares/authenticate-user-provisioner.middleware";
-import { authorizeBoundary } from "./middlewares/authorize-boundary.middleware";
+import { authorizeBoundary, authorizeInternalBoundary } from "./middlewares/authorize-boundary.middleware";
 
 import { EXTERNAL_ROLES, INTERNAL_ROLES } from "./auth/roles";
 
@@ -108,7 +108,7 @@ app.use(`${API_PREFIX}/admin/access-logs`, authenticateUserProvisioner, accessLo
 
 app.use(API_BOUNDARIES.EXTERNAL, authenticate, authorizeBoundary(EXTERNAL_ROLES), externalProxy);
 
-app.use(API_BOUNDARIES.INTERNAL, authenticate, authorizeBoundary(INTERNAL_ROLES), internalProxy);
+app.use(API_BOUNDARIES.INTERNAL, authenticate, authorizeInternalBoundary, internalProxy);
 
 /*
  * =====================================================

@@ -144,25 +144,28 @@ export default function TrainerMonitorClassPage() {
       return;
     }
     let isCancelled = false;
-    setDetailLoading(true);
-    api<TrainingDetailResponse>(`/api/v1/internal/trainers/me/trainings/${selectedClassId}/detail`)
-      .then((res) => {
-        if (!isCancelled) {
-          setDetail(res);
-        }
-      })
-      .catch((err) => {
+    let initialLoad = true;
+    const loadDetail = async () => {
+      if (initialLoad) setDetailLoading(true);
+      try {
+        const res = await api<TrainingDetailResponse>(`/api/v1/internal/trainers/me/trainings/${selectedClassId}/detail`);
+        if (!isCancelled) setDetail(res);
+      } catch (err) {
         if (!isCancelled) {
           console.error("Failed to load training details:", err);
-          showToast("Failed to load training monitor data");
+          if (initialLoad) showToast("Failed to load training monitor data");
         }
-      })
-      .finally(() => {
-        if (!isCancelled) setDetailLoading(false);
-      });
+      } finally {
+        if (!isCancelled && initialLoad) setDetailLoading(false);
+        initialLoad = false;
+      }
+    };
+    void loadDetail();
+    const refreshTimer = window.setInterval(() => void loadDetail(), 15_000);
 
     return () => {
       isCancelled = true;
+      window.clearInterval(refreshTimer);
     };
   }, [selectedClassId, api, showToast]);
 
