@@ -1878,12 +1878,33 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
   const form = await readForm(training.request_form_id, req.auth!);
   const account = training.get("account") as Account; const industry = account.get("industry") as Industry | null;
   const course = training.get("course") as Course;
+  const syllabusRows = await Syllabus.findAll({ where: { course_id: course.id }, attributes: ["id", "created_at"], order: [["created_at", "DESC"], ["id", "DESC"]], raw: true });
+  const syllabusOptions = syllabusRows.map((syllabus) => {
+    const createdAt = syllabus.created_at instanceof Date ? syllabus.created_at : new Date(String(syllabus.created_at));
+    const label = Number.isNaN(createdAt.getTime()) ? "Syllabus" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
+    return { id: syllabus.id, label };
+  });
   const trainerAssignment = (training.get("trainerAssignments") as TrainingTrainerAssignment[])[0];
   const trainer = trainerAssignment?.get("trainerProfile") as TrainerProfile | undefined;
   const sessionRows = training.get("sessions") as TrainingSession[];
   const booking = sessionRows.flatMap((session) => session.get("roomBookings") as BookingRoom[]).map((row) => row.get("room") as Room | null).find(Boolean);
   const sessions = sessionRows.sort((a, b) => a.session_number - b.session_number).map(({ id, session_number, starts_at, ends_at, class_location }) => ({ id, session_number, starts_at, ends_at, class_location }));
-  return res.json({ training: { ...training.toJSON(), training_dates: trainingDates(sessions.map((session) => session.starts_at)), course_name: course.name, account_name: account.name, industry_id: account.industry_id, industry_name: industry?.name ?? null, pic_name: form.item.pic_name, pic_email: form.item.pic_email, trainer_name: trainer?.name ?? null, room_id: booking?.id ?? null, room_name: booking?.name ?? null, room_capacity: booking?.capacity ?? null }, form, sessions });
+  return res.json({ training: { ...training.toJSON(), training_dates: trainingDates(sessions.map((session) => session.starts_at)), course_name: course.name, account_name: account.name, industry_id: account.industry_id, industry_name: industry?.name ?? null, pic_name: form.item.pic_name, pic_email: form.item.pic_email, trainer_name: trainer?.name ?? null, room_id: booking?.id ?? null, room_name: booking?.name ?? null, room_capacity: booking?.capacity ?? null, syllabus_options: syllabusOptions, syllabus_label: syllabusOptions.find((item) => item.id === training.syllabus_id)?.label ?? null }, form, sessions });
+}));
+requestFormReviewRouter.patch("/trainings/:id/syllabus", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const syllabusId = req.body?.syllabusId;
+  if (!isUuid(syllabusId)) throw new AppError(400, "Choose a valid Syllabus");
+  await sequelize.transaction(async (transaction) => {
+    const training = await Training.findByPk(req.params.id, { attributes: ["id", "course_id", "syllabus_id", "status"], transaction, lock: transaction.LOCK.UPDATE });
+    if (!training) throw new AppError(404, "Training not found");
+    if (training.status !== "SCHEDULED") throw new AppError(409, "Syllabus can only be added before the Training starts");
+    if (training.syllabus_id) throw new AppError(409, "A Syllabus is already assigned to this Training");
+    const syllabus = await Syllabus.findOne({ where: { id: syllabusId, course_id: training.course_id }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE });
+    if (!syllabus) throw new AppError(409, "Choose a Syllabus belonging to this Training Course");
+    await training.update({ syllabus_id: syllabus.id }, { transaction });
+    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "TRAINING", objectId: training.id, before: { syllabus_id: null }, after: { syllabus_id: syllabus.id }, processName: "training-assign-syllabus" }, transaction);
+  });
+  return res.json({ item: { syllabus_id: syllabusId } });
 }));
 requestFormReviewRouter.get("/trainings/:id/participants", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const exists = await Training.findByPk(req.params.id, { attributes: ["id"] });
@@ -1897,11 +1918,14 @@ requestFormReviewRouter.get("/trainings/:id/participants", authorizeCapability("
   return res.json({ items });
 }));
 requestFormReviewRouter.get("/trainings/:id/student-options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+  const training = await Training.findByPk(req.params.id, { attributes: ["id", "account_id", "training_type"] });
+  if (!training) throw new AppError(404, "Training not found");
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
   if (search.length > 150) throw new AppError(400, "Student search is too long");
   const accountName = typeof req.query.accountName === "string" ? req.query.accountName.trim() : "";
-  const where: Record<string, unknown> = { portal_enabled: true };
-  if (accountName && accountName !== "ALL") {
+  const isPublic = ["PUBLIC", "ONLINE_PUBLIC"].includes(training.training_type);
+  const where: Record<string, unknown> = { portal_enabled: true, ...(!isPublic ? { account_id: training.account_id } : {}) };
+  if (isPublic && accountName && accountName !== "ALL") {
     where["$account.name$"] = accountName;
   }
   if (search) Object.assign(where, {
@@ -1919,11 +1943,15 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
   if (!Array.isArray(ids) || ids.some((id: unknown) => typeof id !== "string" || !isUuid(id)) || new Set(ids).size !== ids.length) throw new AppError(400, "Select a valid, unique list of Students");
   const transaction = await sequelize.transaction();
   try {
-    const training = await Training.findByPk(req.params.id, { attributes: ["id", "name", "request_form_id", "expected_students", "status"], transaction, lock: transaction.LOCK.UPDATE });
+    const training = await Training.findByPk(req.params.id, { attributes: ["id", "account_id", "training_type", "name", "request_form_id", "expected_students", "status"], transaction, lock: transaction.LOCK.UPDATE });
     if (!training) throw new AppError(404, "Training not found");
     if (training.expected_students != null && ids.length > training.expected_students) throw new AppError(409, "Participant count cannot exceed the expected student count");
-    const profiles = ids.length ? await StudentMasterProfile.findAll({ where: { portal_enabled: true, id: { [Op.in]: ids } }, attributes: ["id", "keycloak_subject", "name"], transaction }) : [];
+    const isPublic = ["PUBLIC", "ONLINE_PUBLIC"].includes(training.training_type);
+    const profiles = ids.length ? await StudentMasterProfile.findAll({ where: { portal_enabled: true, id: { [Op.in]: ids } }, attributes: ["id", "account_id", "keycloak_subject", "name"], transaction }) : [];
     if (profiles.length !== ids.length) throw new AppError(400, "One or more Students are inactive or unavailable");
+    if (!isPublic && profiles.some((profile) => profile.account_id !== training.account_id)) {
+      throw new AppError(409, "Students from another Account cannot be added to a Private Training");
+    }
     const targetSessions = await TrainingSession.findAll({ where: { training_id: training.id }, attributes: ["id", "starts_at", "ends_at"], include: [{ model: BookingRoom, as: "roomBookings", attributes: ["room_id"], include: [{ model: Room, as: "room", attributes: ["id", "name", "capacity"], required: false }], required: false }], transaction });
     const roomBooking = targetSessions.flatMap((session) => session.get("roomBookings") as BookingRoom[]).find(Boolean);
     const room = roomBooking?.get("room") as Room | null | undefined;
@@ -2132,13 +2160,13 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
   return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates, syllabuses, practiceFiles, requestedStudents, allocatedStudents, remainingStudents, existingTrainings });
 }));
 requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
-  const syllabusId = req.body?.syllabusId;
+  const syllabusId = req.body?.syllabusId || null;
   const practiceFileId = req.body?.practiceFileId || null;
   const rawAllocations = req.body?.allocations;
   const baseFee = req.body?.baseFee === undefined || req.body?.baseFee === null || req.body?.baseFee === ""
     ? null
     : Number(req.body.baseFee);
-  if (!isUuid(syllabusId) || (practiceFileId && !isUuid(practiceFileId)) || !Array.isArray(rawAllocations) || rawAllocations.length < 1 || rawAllocations.length > 50 || (baseFee !== null && (!Number.isFinite(baseFee) || baseFee < 0))) throw new AppError(400, "Choose a Syllabus and at least one Trainer/Room allocation");
+  if ((syllabusId !== null && !isUuid(syllabusId)) || (practiceFileId && !isUuid(practiceFileId)) || !Array.isArray(rawAllocations) || rawAllocations.length < 1 || rawAllocations.length > 50 || (baseFee !== null && (!Number.isFinite(baseFee) || baseFee < 0))) throw new AppError(400, "Choose at least one Trainer/Room allocation and valid optional materials");
   const allocations = rawAllocations.map((row: unknown) => {
     if (!row || typeof row !== "object") throw new AppError(400, "Invalid Training allocation");
     const value = row as Record<string, unknown>;
@@ -2153,8 +2181,14 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
   const trainingTimeRange = requestedTrainingTimeRange(course.special_instruction);
   if (!trainingTimeRange) throw new AppError(409, "This Request Form has no valid Training Hours. Update the Request Form before approving it.");
   const { startTime, endTime } = trainingTimeRange;
-  const selectedSyllabus = await Syllabus.findOne({ where: { id: syllabusId, course_id: course.course_id }, attributes: ["id"] });
-  if (!selectedSyllabus) throw new AppError(409, "Choose a Syllabus belonging to the Request Form Course");
+  const selectedSyllabus = syllabusId
+    ? await Syllabus.findOne({ where: { id: syllabusId, course_id: course.course_id }, attributes: ["id"] })
+    : null;
+  if (syllabusId && !selectedSyllabus) throw new AppError(409, "Choose a Syllabus belonging to the Request Form Course");
+  const availablePracticeFileCount = course.course_id
+    ? await CoursePracticeFile.count({ where: { course_id: course.course_id } })
+    : 0;
+  if (availablePracticeFileCount > 0 && !practiceFileId) throw new AppError(400, "Choose one Practice File for this Course");
   const selectedPracticeFile = practiceFileId
     ? await CoursePracticeFile.findOne({ where: { id: practiceFileId, course_id: course.course_id }, attributes: ["id", "file_url"] })
     : null;
@@ -2182,8 +2216,10 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     const remainingBefore = requestedStudents - allocatedBefore;
     if (remainingBefore <= 0) throw new AppError(409, "All requested participants have already been allocated");
 
-    const lockedSyllabus = await Syllabus.findOne({ where: { id: syllabusId, course_id: lockedCourse.course_id }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE });
-    if (!lockedSyllabus) throw new AppError(409, "The selected Syllabus is no longer available for this Course.");
+    const lockedSyllabus = syllabusId
+      ? await Syllabus.findOne({ where: { id: syllabusId, course_id: lockedCourse.course_id }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE })
+      : null;
+    if (syllabusId && !lockedSyllabus) throw new AppError(409, "The selected Syllabus is no longer available for this Course.");
     const preparedAllocations: Array<{ trainerId: string; roomId: string | null; expectedStudents: number }> = [];
     let remainingToAllocate = remainingBefore;
     for (const allocation of allocations) {

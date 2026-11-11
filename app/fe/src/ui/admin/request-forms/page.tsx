@@ -103,12 +103,16 @@ type TrainingItem = {
 
 type TrainingDetail = {
   training: TrainingItem & {
+    account_id: string;
     request_form_id: string;
     course_id: string;
     class_code: string;
     room_capacity: number | null;
     industry_name: string | null;
     pic_email: string | null;
+    syllabus_id: string | null;
+    syllabus_label: string | null;
+    syllabus_options: Array<{ id: string; label: string }>;
   };
   form: Detail;
   sessions: Array<{ id: string; session_number: number; starts_at: string; ends_at: string; class_location: string | null }>;
@@ -301,6 +305,9 @@ export default function RequestFormReviewPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [trainings, setTrainings] = useState<TrainingItem[]>([]);
   const [trainingDetail, setTrainingDetail] = useState<TrainingDetail | null>(null);
+  const [syllabusAssignmentId, setSyllabusAssignmentId] = useState("");
+  const [syllabusAssignmentBusy, setSyllabusAssignmentBusy] = useState(false);
+  const [syllabusAssignmentError, setSyllabusAssignmentError] = useState("");
   const [isTrainingDetailClosing, setIsTrainingDetailClosing] = useState(false);
   const [trainingDetailTab, setTrainingDetailTab] = useState<"FORM" | "PARTICIPANT">("FORM");
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -400,6 +407,8 @@ export default function RequestFormReviewPage() {
   const openTraining = useCallback(
     async (id: string) => {
       setError("");
+      setSyllabusAssignmentId("");
+      setSyllabusAssignmentError("");
       setTrainingDetailTab("FORM");
       try {
         const [nextDetail, participantResult] = await Promise.all([
@@ -450,7 +459,11 @@ export default function RequestFormReviewPage() {
           }))
       );
       setParticipantSearch("");
-      setParticipantAccountFilter("ALL");
+      setParticipantAccountFilter(
+        ["PUBLIC", "ONLINE_PUBLIC"].includes(trainingDetail.training.training_type)
+          ? "ALL"
+          : trainingDetail.training.account_name
+      );
       setParticipantDropdownOpen(false);
       setParticipantModalOpen(true);
     } catch (cause) {
@@ -460,7 +473,11 @@ export default function RequestFormReviewPage() {
     }
   }
 
+  const isPublicTraining = ["PUBLIC", "ONLINE_PUBLIC"].includes(trainingDetail?.training.training_type ?? "");
   const participantAccountOptions = useMemo(() => {
+    if (!isPublicTraining) {
+      return [{ label: trainingDetail?.training.account_name ?? "Training Account", value: trainingDetail?.training.account_name ?? "" }];
+    }
     const list = Array.from(
       new Set(
         [
@@ -474,7 +491,7 @@ export default function RequestFormReviewPage() {
       { label: "All Account", value: "ALL" },
       ...list.map((name) => ({ label: name, value: name })),
     ];
-  }, [trainingDetail?.training.account_name, participantOptions, accounts]);
+  }, [isPublicTraining, trainingDetail?.training.account_name, participantOptions, accounts]);
 
   useEffect(() => {
     if (!participantModalOpen || !trainingDetail) return;
@@ -519,6 +536,25 @@ async function saveParticipants() {
     setParticipantError(cause instanceof Error ? cause.message : "Could not save participants");
   } finally {
     setParticipantBusy(false);
+  }
+
+  async function assignTrainingSyllabus() {
+    if (!trainingDetail || !syllabusAssignmentId || syllabusAssignmentBusy) return;
+    setSyllabusAssignmentBusy(true);
+    setSyllabusAssignmentError("");
+    try {
+      await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/syllabus`, {
+        method: "PATCH",
+        body: JSON.stringify({ syllabusId: syllabusAssignmentId }),
+      });
+      showToast("Syllabus assigned to Training.");
+      await openTraining(trainingDetail.training.id);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Could not assign Syllabus";
+      setSyllabusAssignmentError(message);
+    } finally {
+      setSyllabusAssignmentBusy(false);
+    }
   }
 }
 
@@ -569,8 +605,8 @@ async function beginApproval() {
       setAllocationSelections([{ key: crypto.randomUUID(), trainerId: "", roomId: "" }]);
     }
 
-    setSyllabusId(options.syllabuses?.[0]?.id ?? "");
-    setPracticeFileId(options.practiceFiles?.[0]?.id ?? "");
+    setSyllabusId("");
+    setPracticeFileId("");
     setApprovalOpen(true);
   } catch (cause) {
     setDialogError(cause instanceof Error ? cause.message : "Could not load approval options");
@@ -583,7 +619,7 @@ async function approve() {
   if (
     !detail ||
     !approvalOptions ||
-    !syllabusId ||
+    (Boolean(approvalOptions?.syllabuses?.length) && !syllabusId) ||
     !allocationSelections.length ||
     allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && !selection.roomId))
   )
@@ -598,7 +634,7 @@ async function approve() {
           trainerId: selection.trainerId,
           roomId: approvalOptions.roomRequired ? selection.roomId : null,
         })),
-        syllabusId,
+        syllabusId: syllabusId || null,
         practiceFileId: practiceFileId || null,
       }),
     });
@@ -1235,6 +1271,41 @@ return (
                       </div>
                     </div>
                   </section>
+              <section className="space-y-3">
+                <h3 className="font-medium text-rose-600">Syllabus</h3>
+                {trainingDetail.training.syllabus_id ? (
+                  <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
+                    {trainingDetail.training.syllabus_label ?? "Syllabus assigned"}
+                  </p>
+                ) : trainingDetail.training.status === "SCHEDULED" ? (
+                  <div className="space-y-3">
+                    {trainingDetail.training.syllabus_options.length ? (
+                      <>
+                        <Dropdown
+                          label="Add a Syllabus from this Course"
+                          value={syllabusAssignmentId}
+                          onChange={setSyllabusAssignmentId}
+                          options={[{ value: "", label: "Pick a Syllabus" }, ...trainingDetail.training.syllabus_options.map((option) => ({ value: option.id, label: option.label }))]}
+                        />
+                        <Button
+                          variant="primary"
+                          disabled={syllabusAssignmentBusy || !syllabusAssignmentId}
+                          onClick={() => void assignTrainingSyllabus()}
+                        >
+                          {syllabusAssignmentBusy ? "Saving…" : "Assign Syllabus"}
+                        </Button>
+                      </>
+                    ) : (
+                      <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">
+                        No Syllabus is attached to this Course yet. Add it to the Course, then reopen this Training to assign it before the class starts.
+                      </p>
+                    )}
+                    {syllabusAssignmentError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-600">{syllabusAssignmentError}</p>}
+                  </div>
+                ) : (
+                  <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">No Syllabus was assigned before this Training started.</p>
+                )}
+              </section>
                   <section className="space-y-2">
                     <h3 className="font-medium text-rose-600">Class Type</h3>
                     <div className="flex flex-wrap gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
@@ -1347,7 +1418,7 @@ return (
           />
         </div>
         <div className="flex items-end gap-3">
-          <div className="w-48 shrink-0">
+          {isPublicTraining ? <div className="w-48 shrink-0">
             <Dropdown
               label="Account Filter"
               value={participantAccountFilter}
@@ -1357,7 +1428,7 @@ return (
               }}
               options={participantAccountOptions}
             />
-          </div>
+          </div> : <p className="w-48 shrink-0 rounded-xl bg-neutral-50 px-3 py-2.5 text-sm text-gray-600">Account: {trainingDetail.training.account_name}</p>}
           <div className="flex-1">
             <Input
               label="Participant From Student Master Data"
@@ -2028,28 +2099,28 @@ return (
               <div className="space-y-4">
                 <div>
                   <Dropdown
-                    label="Sylabus *"
+                    label="Syllabus (optional)"
                     value={syllabusId}
                     onChange={(value) => setSyllabusId(value)}
                     options={syllabusOptions}
                   />
                   {(approvalOptions.syllabuses ?? []).length === 0 && (
                     <span className="mt-1 block text-xs text-red-600 font-sans">
-                      This Course has no Syllabus versions. Add a Syllabus to the Course before approving this Request.
+                      No syllabus is attached to this Course. You can add one to the scheduled Training later.
                     </span>
                   )}
                 </div>
 
                 <div>
                   <Dropdown
-                    label="Practice File *"
+                    label={approvalOptions.practiceFiles?.length ? "Practice File *" : "Practice File"}
                     value={practiceFileId}
                     onChange={(value) => setPracticeFileId(value)}
                     options={practiceFileOptions}
                   />
                   {(!approvalOptions.practiceFiles || approvalOptions.practiceFiles.length === 0) && (
                     <span className="mt-1 block text-xs text-zinc-500 font-sans">
-                      No practice files found for this Course.
+                      No practice files are attached to this Course.
                     </span>
                   )}
                 </div>
@@ -2094,8 +2165,8 @@ return (
                   rightIcon="check"
                   disabled={
                     busy ||
-                    !syllabusId ||
-                    !(approvalOptions.syllabuses ?? []).some((syllabus) => syllabus.id === syllabusId) ||
+                    (Boolean(approvalOptions.syllabuses?.length) && (!syllabusId || !approvalOptions.syllabuses.some((syllabus) => syllabus.id === syllabusId))) ||
+                    (Boolean(approvalOptions.practiceFiles?.length) && (!practiceFileId || !approvalOptions.practiceFiles.some((file) => file.id === practiceFileId))) ||
                     !allocationSelections.length ||
                     allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && (!selection.roomId || !approvalOptions.rooms.some((room) => room.id === selection.roomId)))) ||
                     selectedAllocationStudents <= 0 ||

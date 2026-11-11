@@ -13,26 +13,131 @@ type TrainingDetailResponse = {
   };
 };
 
-/**
- * Authentic, scannable QR Code SVG for https://student-portal.executrain.co.id
- * Resolution-independent, zero network latency, 100% offline-ready.
- */
-function StudentPortalQRCode() {
-  return (
-    <svg
-      viewBox="0 0 29 29"
-      className="size-full"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-label="QR Code to https://student-portal.executrain.co.id"
-      shapeRendering="crispEdges"
-    >
-      <rect width="29" height="29" fill="white" />
-      <path
-        fill="#1e293b"
-        d="M 0,0 l 1,0 0,1 -1,0 z M 1,0 l 1,0 0,1 -1,0 z M 2,0 l 1,0 0,1 -1,0 z M 3,0 l 1,0 0,1 -1,0 z M 4,0 l 1,0 0,1 -1,0 z M 5,0 l 1,0 0,1 -1,0 z M 6,0 l 1,0 0,1 -1,0 z M 9,0 l 1,0 0,1 -1,0 z M 13,0 l 1,0 0,1 -1,0 z M 17,0 l 1,0 0,1 -1,0 z M 18,0 l 1,0 0,1 -1,0 z M 19,0 l 1,0 0,1 -1,0 z M 22,0 l 1,0 0,1 -1,0 z M 23,0 l 1,0 0,1 -1,0 z M 24,0 l 1,0 0,1 -1,0 z M 25,0 l 1,0 0,1 -1,0 z M 26,0 l 1,0 0,1 -1,0 z M 27,0 l 1,0 0,1 -1,0 z M 28,0 l 1,0 0,1 -1,0 z M 0,1 l 1,0 0,1 -1,0 z M 6,1 l 1,0 0,1 -1,0 z M 8,1 l 1,0 0,1 -1,0 z M 9,1 l 1,0 0,1 -1,0 z M 11,1 l 1,0 0,1 -1,0 z M 12,1 l 1,0 0,1 -1,0 z M 13,1 l 1,0 0,1 -1,0 z M 14,1 l 1,0 0,1 -1,0 z M 15,1 l 1,0 0,1 -1,0 z M 16,1 l 1,0 0,1 -1,0 z M 17,1 l 1,0 0,1 -1,0 z M 22,1 l 1,0 0,1 -1,0 z M 28,1 l 1,0 0,1 -1,0 z M 0,2 l 1,0 0,1 -1,0 z M 2,2 l 1,0 0,1 -1,0 z M 3,2 l 1,0 0,1 -1,0 z M 4,2 l 1,0 0,1 -1,0 z M 6,2 l 1,0 0,1 -1,0 z M 9,2 l 1,0 0,1 -1,0 z M 10,2 l 1,0 0,1 -1,0 z M 11,2 l 1,0 0,1 -1,0 z M 16,2 l 1,0 0,1 -1,0 z M 18,2 l 1,0 0,1 -1,0 z M 20,2 l 1,0 0,1 -1,0 z M 22,2 l 1,0 0,1 -1,0 z M 24,2 l 1,0 0,1 -1,0 z M 25,2 l 1,0 0,1 -1,0 z M 26,2 l 1,0 0,1 -1,0 z M 28,2 l 1,0 0,1 -1,0 z M 0,3 l 1,0 0,1 -1,0 z M 2,3 l 1,0 0,1 -1,0 z M 3,3 l 1,0 0,1 -1,0 z M 4,3 l 1,0 0,1 -1,0 z M 6,3 l 1,0 0,1 -1,0 z M 8,3 l 1,0 0,1 -1,0 z M 9,3 l 1,0 0,1 -1,0 z M 11,3 l 1,0 0,1 -1,0 z M 13,3 l 1,0 0,1 -1,0 z M 14,3 l 1,0 0,1 -1,0 z M 17,3 l 1,0 0,1 -1,0 z M 19,3 l 1,0 0,1 -1,0 z M 22,3 l 1,0 0,1 -1,0 z M 24,3 l 1,0 0,1 -1,0 z M 25,3 l 1,0 0,1 -1,0 z M 26,3 l 1,0 0,1 -1,0 z M 28,3 l 1,0 0,1 -1,0 z M 0,4 l 1,0 0,1 -1,0 z M 2,4 l 1,0 0,1 -1,0 z M 3,4 l 1,0 0,1 -1,0 z M 4,4 l 1,0 0,1 -1,0 z M 6,4 l 1,0 0,1 -1,0 z M 10,4 l 1,0 0,1 -1,0 z M 12,4 l 1,0 0,1 -1,0 z M 13,4 l 1,0 0,1 -1,0 z M 16,4 l 1,0 0,1 -1,0 z M 18,4 l 1,0 0,1 -1,0 z M 19,4 l 1,0 0,1 -1,0 z M 20,4 l 1,0 0,1 -1,0 z M 22,4 l 1,0 0,1 -1,0 z M 24,4 l 1,0 0,1 -1,0 z M 25,4 l 1,0 0,1 -1,0 z M 26,4 l 1,0 0,1 -1,0 z M 28,4 l 1,0 0,1 -1,0 z M 0,5 l 1,0 0,1 -1,0 z M 6,5 l 1,0 0,1 -1,0 z M 8,5 l 1,0 0,1 -1,0 z M 10,5 l 1,0 0,1 -1,0 z M 15,5 l 1,0 0,1 -1,0 z M 16,5 l 1,0 0,1 -1,0 z M 20,5 l 1,0 0,1 -1,0 z M 22,5 l 1,0 0,1 -1,0 z M 28,5 l 1,0 0,1 -1,0 z M 0,6 l 1,0 0,1 -1,0 z M 1,6 l 1,0 0,1 -1,0 z M 2,6 l 1,0 0,1 -1,0 z M 3,6 l 1,0 0,1 -1,0 z M 4,6 l 1,0 0,1 -1,0 z M 5,6 l 1,0 0,1 -1,0 z M 6,6 l 1,0 0,1 -1,0 z M 8,6 l 1,0 0,1 -1,0 z M 10,6 l 1,0 0,1 -1,0 z M 12,6 l 1,0 0,1 -1,0 z M 14,6 l 1,0 0,1 -1,0 z M 16,6 l 1,0 0,1 -1,0 z M 18,6 l 1,0 0,1 -1,0 z M 20,6 l 1,0 0,1 -1,0 z M 22,6 l 1,0 0,1 -1,0 z M 23,6 l 1,0 0,1 -1,0 z M 24,6 l 1,0 0,1 -1,0 z M 25,6 l 1,0 0,1 -1,0 z M 26,6 l 1,0 0,1 -1,0 z M 27,6 l 1,0 0,1 -1,0 z M 28,6 l 1,0 0,1 -1,0 z M 12,7 l 1,0 0,1 -1,0 z M 14,7 l 1,0 0,1 -1,0 z M 0,8 l 1,0 0,1 -1,0 z M 1,8 l 1,0 0,1 -1,0 z M 2,8 l 1,0 0,1 -1,0 z M 3,8 l 1,0 0,1 -1,0 z M 4,8 l 1,0 0,1 -1,0 z M 6,8 l 1,0 0,1 -1,0 z M 7,8 l 1,0 0,1 -1,0 z M 8,8 l 1,0 0,1 -1,0 z M 9,8 l 1,0 0,1 -1,0 z M 10,8 l 1,0 0,1 -1,0 z M 12,8 l 1,0 0,1 -1,0 z M 13,8 l 1,0 0,1 -1,0 z M 14,8 l 1,0 0,1 -1,0 z M 15,8 l 1,0 0,1 -1,0 z M 17,8 l 1,0 0,1 -1,0 z M 21,8 l 1,0 0,1 -1,0 z M 23,8 l 1,0 0,1 -1,0 z M 25,8 l 1,0 0,1 -1,0 z M 27,8 l 1,0 0,1 -1,0 z M 0,9 l 1,0 0,1 -1,0 z M 4,9 l 1,0 0,1 -1,0 z M 7,9 l 1,0 0,1 -1,0 z M 8,9 l 1,0 0,1 -1,0 z M 9,9 l 1,0 0,1 -1,0 z M 16,9 l 1,0 0,1 -1,0 z M 17,9 l 1,0 0,1 -1,0 z M 19,9 l 1,0 0,1 -1,0 z M 20,9 l 1,0 0,1 -1,0 z M 21,9 l 1,0 0,1 -1,0 z M 22,9 l 1,0 0,1 -1,0 z M 23,9 l 1,0 0,1 -1,0 z M 24,9 l 1,0 0,1 -1,0 z M 28,9 l 1,0 0,1 -1,0 z M 0,10 l 1,0 0,1 -1,0 z M 1,10 l 1,0 0,1 -1,0 z M 3,10 l 1,0 0,1 -1,0 z M 4,10 l 1,0 0,1 -1,0 z M 6,10 l 1,0 0,1 -1,0 z M 8,10 l 1,0 0,1 -1,0 z M 9,10 l 1,0 0,1 -1,0 z M 11,10 l 1,0 0,1 -1,0 z M 12,10 l 1,0 0,1 -1,0 z M 14,10 l 1,0 0,1 -1,0 z M 15,10 l 1,0 0,1 -1,0 z M 18,10 l 1,0 0,1 -1,0 z M 24,10 l 1,0 0,1 -1,0 z M 4,11 l 1,0 0,1 -1,0 z M 7,11 l 1,0 0,1 -1,0 z M 8,11 l 1,0 0,1 -1,0 z M 9,11 l 1,0 0,1 -1,0 z M 10,11 l 1,0 0,1 -1,0 z M 11,11 l 1,0 0,1 -1,0 z M 16,11 l 1,0 0,1 -1,0 z M 18,11 l 1,0 0,1 -1,0 z M 20,11 l 1,0 0,1 -1,0 z M 23,11 l 1,0 0,1 -1,0 z M 24,11 l 1,0 0,1 -1,0 z M 25,11 l 1,0 0,1 -1,0 z M 27,11 l 1,0 0,1 -1,0 z M 2,12 l 1,0 0,1 -1,0 z M 4,12 l 1,0 0,1 -1,0 z M 6,12 l 1,0 0,1 -1,0 z M 9,12 l 1,0 0,1 -1,0 z M 11,12 l 1,0 0,1 -1,0 z M 17,12 l 1,0 0,1 -1,0 z M 20,12 l 1,0 0,1 -1,0 z M 25,12 l 1,0 0,1 -1,0 z M 26,12 l 1,0 0,1 -1,0 z M 1,13 l 1,0 0,1 -1,0 z M 2,13 l 1,0 0,1 -1,0 z M 5,13 l 1,0 0,1 -1,0 z M 7,13 l 1,0 0,1 -1,0 z M 10,13 l 1,0 0,1 -1,0 z M 11,13 l 1,0 0,1 -1,0 z M 12,13 l 1,0 0,1 -1,0 z M 13,13 l 1,0 0,1 -1,0 z M 17,13 l 1,0 0,1 -1,0 z M 18,13 l 1,0 0,1 -1,0 z M 19,13 l 1,0 0,1 -1,0 z M 20,13 l 1,0 0,1 -1,0 z M 22,13 l 1,0 0,1 -1,0 z M 23,13 l 1,0 0,1 -1,0 z M 24,13 l 1,0 0,1 -1,0 z M 25,13 l 1,0 0,1 -1,0 z M 26,13 l 1,0 0,1 -1,0 z M 0,14 l 1,0 0,1 -1,0 z M 1,14 l 1,0 0,1 -1,0 z M 2,14 l 1,0 0,1 -1,0 z M 3,14 l 1,0 0,1 -1,0 z M 4,14 l 1,0 0,1 -1,0 z M 5,14 l 1,0 0,1 -1,0 z M 6,14 l 1,0 0,1 -1,0 z M 8,14 l 1,0 0,1 -1,0 z M 10,14 l 1,0 0,1 -1,0 z M 14,14 l 1,0 0,1 -1,0 z M 15,14 l 1,0 0,1 -1,0 z M 16,14 l 1,0 0,1 -1,0 z M 17,14 l 1,0 0,1 -1,0 z M 18,14 l 1,0 0,1 -1,0 z M 20,14 l 1,0 0,1 -1,0 z M 23,14 l 1,0 0,1 -1,0 z M 28,14 l 1,0 0,1 -1,0 z M 0,15 l 1,0 0,1 -1,0 z M 3,15 l 1,0 0,1 -1,0 z M 4,15 l 1,0 0,1 -1,0 z M 5,15 l 1,0 0,1 -1,0 z M 7,15 l 1,0 0,1 -1,0 z M 8,15 l 1,0 0,1 -1,0 z M 10,15 l 1,0 0,1 -1,0 z M 12,15 l 1,0 0,1 -1,0 z M 13,15 l 1,0 0,1 -1,0 z M 16,15 l 1,0 0,1 -1,0 z M 19,15 l 1,0 0,1 -1,0 z M 21,15 l 1,0 0,1 -1,0 z M 22,15 l 1,0 0,1 -1,0 z M 23,15 l 1,0 0,1 -1,0 z M 24,15 l 1,0 0,1 -1,0 z M 27,15 l 1,0 0,1 -1,0 z M 1,16 l 1,0 0,1 -1,0 z M 3,16 l 1,0 0,1 -1,0 z M 4,16 l 1,0 0,1 -1,0 z M 5,16 l 1,0 0,1 -1,0 z M 6,16 l 1,0 0,1 -1,0 z M 10,16 l 1,0 0,1 -1,0 z M 12,16 l 1,0 0,1 -1,0 z M 14,16 l 1,0 0,1 -1,0 z M 17,16 l 1,0 0,1 -1,0 z M 20,16 l 1,0 0,1 -1,0 z M 23,16 l 1,0 0,1 -1,0 z M 25,16 l 1,0 0,1 -1,0 z M 26,16 l 1,0 0,1 -1,0 z M 0,17 l 1,0 0,1 -1,0 z M 16,17 l 1,0 0,1 -1,0 z M 18,17 l 1,0 0,1 -1,0 z M 19,17 l 1,0 0,1 -1,0 z M 20,17 l 1,0 0,1 -1,0 z M 22,17 l 1,0 0,1 -1,0 z M 23,17 l 1,0 0,1 -1,0 z M 24,17 l 1,0 0,1 -1,0 z M 26,17 l 1,0 0,1 -1,0 z M 28,17 l 1,0 0,1 -1,0 z M 0,18 l 1,0 0,1 -1,0 z M 4,18 l 1,0 0,1 -1,0 z M 6,18 l 1,0 0,1 -1,0 z M 7,18 l 1,0 0,1 -1,0 z M 8,18 l 1,0 0,1 -1,0 z M 9,18 l 1,0 0,1 -1,0 z M 10,18 l 1,0 0,1 -1,0 z M 11,18 l 1,0 0,1 -1,0 z M 12,18 l 1,0 0,1 -1,0 z M 15,18 l 1,0 0,1 -1,0 z M 16,18 l 1,0 0,1 -1,0 z M 17,18 l 1,0 0,1 -1,0 z M 18,18 l 1,0 0,1 -1,0 z M 20,18 l 1,0 0,1 -1,0 z M 24,18 l 1,0 0,1 -1,0 z M 26,18 l 1,0 0,1 -1,0 z M 0,19 l 1,0 0,1 -1,0 z M 3,19 l 1,0 0,1 -1,0 z M 4,19 l 1,0 0,1 -1,0 z M 8,19 l 1,0 0,1 -1,0 z M 10,19 l 1,0 0,1 -1,0 z M 11,19 l 1,0 0,1 -1,0 z M 14,19 l 1,0 0,1 -1,0 z M 15,19 l 1,0 0,1 -1,0 z M 19,19 l 1,0 0,1 -1,0 z M 20,19 l 1,0 0,1 -1,0 z M 21,19 l 1,0 0,1 -1,0 z M 23,19 l 1,0 0,1 -1,0 z M 24,19 l 1,0 0,1 -1,0 z M 27,19 l 1,0 0,1 -1,0 z M 0,20 l 1,0 0,1 -1,0 z M 3,20 l 1,0 0,1 -1,0 z M 5,20 l 1,0 0,1 -1,0 z M 6,20 l 1,0 0,1 -1,0 z M 8,20 l 1,0 0,1 -1,0 z M 11,20 l 1,0 0,1 -1,0 z M 17,20 l 1,0 0,1 -1,0 z M 19,20 l 1,0 0,1 -1,0 z M 20,20 l 1,0 0,1 -1,0 z M 21,20 l 1,0 0,1 -1,0 z M 22,20 l 1,0 0,1 -1,0 z M 23,20 l 1,0 0,1 -1,0 z M 24,20 l 1,0 0,1 -1,0 z M 26,20 l 1,0 0,1 -1,0 z M 27,20 l 1,0 0,1 -1,0 z M 28,20 l 1,0 0,1 -1,0 z M 8,21 l 1,0 0,1 -1,0 z M 9,21 l 1,0 0,1 -1,0 z M 12,21 l 1,0 0,1 -1,0 z M 13,21 l 1,0 0,1 -1,0 z M 14,21 l 1,0 0,1 -1,0 z M 16,21 l 1,0 0,1 -1,0 z M 20,21 l 1,0 0,1 -1,0 z M 24,21 l 1,0 0,1 -1,0 z M 25,21 l 1,0 0,1 -1,0 z M 26,21 l 1,0 0,1 -1,0 z M 27,21 l 1,0 0,1 -1,0 z M 28,21 l 1,0 0,1 -1,0 z M 0,22 l 1,0 0,1 -1,0 z M 1,22 l 1,0 0,1 -1,0 z M 2,22 l 1,0 0,1 -1,0 z M 3,22 l 1,0 0,1 -1,0 z M 4,22 l 1,0 0,1 -1,0 z M 5,22 l 1,0 0,1 -1,0 z M 6,22 l 1,0 0,1 -1,0 z M 8,22 l 1,0 0,1 -1,0 z M 9,22 l 1,0 0,1 -1,0 z M 10,22 l 1,0 0,1 -1,0 z M 13,22 l 1,0 0,1 -1,0 z M 14,22 l 1,0 0,1 -1,0 z M 15,22 l 1,0 0,1 -1,0 z M 16,22 l 1,0 0,1 -1,0 z M 19,22 l 1,0 0,1 -1,0 z M 20,22 l 1,0 0,1 -1,0 z M 22,22 l 1,0 0,1 -1,0 z M 24,22 l 1,0 0,1 -1,0 z M 25,22 l 1,0 0,1 -1,0 z M 26,22 l 1,0 0,1 -1,0 z M 0,23 l 1,0 0,1 -1,0 z M 6,23 l 1,0 0,1 -1,0 z M 12,23 l 1,0 0,1 -1,0 z M 13,23 l 1,0 0,1 -1,0 z M 15,23 l 1,0 0,1 -1,0 z M 19,23 l 1,0 0,1 -1,0 z M 20,23 l 1,0 0,1 -1,0 z M 24,23 l 1,0 0,1 -1,0 z M 28,23 l 1,0 0,1 -1,0 z M 0,24 l 1,0 0,1 -1,0 z M 2,24 l 1,0 0,1 -1,0 z M 3,24 l 1,0 0,1 -1,0 z M 4,24 l 1,0 0,1 -1,0 z M 6,24 l 1,0 0,1 -1,0 z M 8,24 l 1,0 0,1 -1,0 z M 10,24 l 1,0 0,1 -1,0 z M 12,24 l 1,0 0,1 -1,0 z M 14,24 l 1,0 0,1 -1,0 z M 15,24 l 1,0 0,1 -1,0 z M 17,24 l 1,0 0,1 -1,0 z M 20,24 l 1,0 0,1 -1,0 z M 21,24 l 1,0 0,1 -1,0 z M 22,24 l 1,0 0,1 -1,0 z M 23,24 l 1,0 0,1 -1,0 z M 24,24 l 1,0 0,1 -1,0 z M 26,24 l 1,0 0,1 -1,0 z M 0,25 l 1,0 0,1 -1,0 z M 2,25 l 1,0 0,1 -1,0 z M 3,25 l 1,0 0,1 -1,0 z M 4,25 l 1,0 0,1 -1,0 z M 6,25 l 1,0 0,1 -1,0 z M 8,25 l 1,0 0,1 -1,0 z M 9,25 l 1,0 0,1 -1,0 z M 10,25 l 1,0 0,1 -1,0 z M 16,25 l 1,0 0,1 -1,0 z M 21,25 l 1,0 0,1 -1,0 z M 23,25 l 1,0 0,1 -1,0 z M 25,25 l 1,0 0,1 -1,0 z M 26,25 l 1,0 0,1 -1,0 z M 27,25 l 1,0 0,1 -1,0 z M 28,25 l 1,0 0,1 -1,0 z M 0,26 l 1,0 0,1 -1,0 z M 2,26 l 1,0 0,1 -1,0 z M 3,26 l 1,0 0,1 -1,0 z M 4,26 l 1,0 0,1 -1,0 z M 6,26 l 1,0 0,1 -1,0 z M 8,26 l 1,0 0,1 -1,0 z M 11,26 l 1,0 0,1 -1,0 z M 12,26 l 1,0 0,1 -1,0 z M 15,26 l 1,0 0,1 -1,0 z M 21,26 l 1,0 0,1 -1,0 z M 22,26 l 1,0 0,1 -1,0 z M 23,26 l 1,0 0,1 -1,0 z M 24,26 l 1,0 0,1 -1,0 z M 25,26 l 1,0 0,1 -1,0 z M 26,26 l 1,0 0,1 -1,0 z M 27,26 l 1,0 0,1 -1,0 z M 0,27 l 1,0 0,1 -1,0 z M 6,27 l 1,0 0,1 -1,0 z M 8,27 l 1,0 0,1 -1,0 z M 11,27 l 1,0 0,1 -1,0 z M 14,27 l 1,0 0,1 -1,0 z M 18,27 l 1,0 0,1 -1,0 z M 19,27 l 1,0 0,1 -1,0 z M 20,27 l 1,0 0,1 -1,0 z M 22,27 l 1,0 0,1 -1,0 z M 23,27 l 1,0 0,1 -1,0 z M 25,27 l 1,0 0,1 -1,0 z M 27,27 l 1,0 0,1 -1,0 z M 0,28 l 1,0 0,1 -1,0 z M 1,28 l 1,0 0,1 -1,0 z M 2,28 l 1,0 0,1 -1,0 z M 3,28 l 1,0 0,1 -1,0 z M 4,28 l 1,0 0,1 -1,0 z M 5,28 l 1,0 0,1 -1,0 z M 6,28 l 1,0 0,1 -1,0 z M 8,28 l 1,0 0,1 -1,0 z M 9,28 l 1,0 0,1 -1,0 z M 11,28 l 1,0 0,1 -1,0 z M 15,28 l 1,0 0,1 -1,0 z M 16,28 l 1,0 0,1 -1,0 z M 17,28 l 1,0 0,1 -1,0 z M 19,28 l 1,0 0,1 -1,0 z M 24,28 l 1,0 0,1 -1,0 z M 25,28 l 1,0 0,1 -1,0 z M 26,28 l 1,0 0,1 -1,0 z "
-      />
-    </svg>
-  );
+const STUDENT_ATTENDANCE_URL = "https://student-portal.executrain.co.id/attendance";
+
+// This page only needs one short, fixed URL. Generate a standards-compliant QR
+// locally so scanning does not depend on a third-party image service.
+function makeAttendanceQrMatrix(text: string): boolean[][] {
+  const size = 29; // QR version 3, error correction level L
+  const dataCapacity = 55;
+  const eccLength = 15;
+  const bytes = Array.from(new TextEncoder().encode(text));
+  if (bytes.length > 53) throw new Error("Student attendance URL is too long for the configured QR code");
+  const bits: number[] = [];
+  const appendBits = (value: number, length: number) => {
+    for (let index = length - 1; index >= 0; index -= 1) bits.push((value >>> index) & 1);
+  };
+  appendBits(0b0100, 4);
+  appendBits(bytes.length, 8);
+  bytes.forEach((byte) => appendBits(byte, 8));
+  for (let index = 0; index < Math.min(4, dataCapacity * 8 - bits.length); index += 1) bits.push(0);
+  while (bits.length % 8) bits.push(0);
+  const data: number[] = [];
+  for (let index = 0; index < bits.length; index += 8) {
+    data.push(bits.slice(index, index + 8).reduce((value, bit) => (value << 1) | bit, 0));
+  }
+  for (let pad = 0; data.length < dataCapacity; pad += 1) data.push(pad % 2 === 0 ? 0xec : 0x11);
+
+  const multiply = (left: number, right: number) => {
+    let result = 0;
+    for (let bit = 7; bit >= 0; bit -= 1) {
+      result = (result << 1) ^ ((result >>> 7) * 0x11d);
+      result ^= ((right >>> bit) & 1) * left;
+    }
+    return result;
+  };
+  let generator = [1];
+  let root = 1;
+  for (let index = 0; index < eccLength; index += 1) {
+    const next = Array(generator.length + 1).fill(0) as number[];
+    generator.forEach((coefficient, position) => {
+      next[position] ^= coefficient;
+      next[position + 1] ^= multiply(coefficient, root);
+    });
+    generator = next;
+    root = multiply(root, 2);
+  }
+  const remainder = Array(eccLength).fill(0) as number[];
+  data.forEach((byte) => {
+    const factor = byte ^ remainder[0];
+    remainder.shift();
+    remainder.push(0);
+    for (let index = 0; index < eccLength; index += 1) remainder[index] ^= multiply(generator[index + 1], factor);
+  });
+  const allBits = [...data, ...remainder].flatMap((byte) => Array.from({ length: 8 }, (_, index) => (byte >>> (7 - index)) & 1));
+  const matrix = Array.from({ length: size }, () => Array(size).fill(false) as boolean[]);
+  const reserved = Array.from({ length: size }, () => Array(size).fill(false) as boolean[]);
+  const setFunction = (x: number, y: number, dark: boolean) => {
+    if (x >= 0 && x < size && y >= 0 && y < size) {
+      matrix[y][x] = dark;
+      reserved[y][x] = true;
+    }
+  };
+  const finder = (left: number, top: number) => {
+    for (let dy = -1; dy <= 7; dy += 1) for (let dx = -1; dx <= 7; dx += 1) {
+      const x = left + dx;
+      const y = top + dy;
+      const inside = dx >= 0 && dx <= 6 && dy >= 0 && dy <= 6;
+      const dark = inside && (dx === 0 || dx === 6 || dy === 0 || dy === 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4));
+      setFunction(x, y, dark);
+    }
+  };
+  finder(0, 0);
+  finder(size - 7, 0);
+  finder(0, size - 7);
+  for (let index = 8; index < size - 8; index += 1) {
+    setFunction(index, 6, index % 2 === 0);
+    setFunction(6, index, index % 2 === 0);
+  }
+  for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) {
+    setFunction(22 + dx, 22 + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  }
+  // Reserve both copies of the format information before placing data bits.
+  for (let index = 0; index < 6; index += 1) setFunction(8, index, false);
+  setFunction(8, 7, false); setFunction(8, 8, false); setFunction(7, 8, false);
+  for (let index = 9; index < 15; index += 1) setFunction(14 - index, 8, false);
+  for (let index = 0; index < 8; index += 1) setFunction(size - 1 - index, 8, false);
+  for (let index = 8; index < 15; index += 1) setFunction(8, size - 15 + index, false);
+  setFunction(8, size - 8, true);
+
+  let bitIndex = 0;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right -= 1;
+    for (let vertical = 0; vertical < size; vertical += 1) {
+      const y = ((right + 1) & 2) === 0 ? size - 1 - vertical : vertical;
+      for (let offset = 0; offset < 2; offset += 1) {
+        const x = right - offset;
+        if (!reserved[y][x]) {
+          const bit = allBits[bitIndex++] ?? 0;
+          matrix[y][x] = Boolean(bit ^ ((x + y) % 2 === 0 ? 1 : 0));
+        }
+      }
+    }
+  }
+  let format = (0b01 << 3); // Error correction L, mask pattern 0
+  let remainderBits = format << 10;
+  for (let value = remainderBits; value >= 0x400; value = remainderBits) {
+    const degree = Math.floor(Math.log2(value));
+    remainderBits ^= 0x537 << (degree - 10);
+  }
+  format = ((format << 10) | remainderBits) ^ 0x5412;
+  for (let index = 0; index < 6; index += 1) setFunction(8, index, ((format >>> index) & 1) !== 0);
+  setFunction(8, 7, ((format >>> 6) & 1) !== 0);
+  setFunction(8, 8, ((format >>> 7) & 1) !== 0);
+  setFunction(7, 8, ((format >>> 8) & 1) !== 0);
+  for (let index = 9; index < 15; index += 1) setFunction(14 - index, 8, ((format >>> index) & 1) !== 0);
+  for (let index = 0; index < 8; index += 1) setFunction(size - 1 - index, 8, ((format >>> index) & 1) !== 0);
+  for (let index = 8; index < 15; index += 1) setFunction(8, size - 15 + index, ((format >>> index) & 1) !== 0);
+  return matrix;
+}
+
+function AttendanceQRCode() {
+  const matrix = makeAttendanceQrMatrix(STUDENT_ATTENDANCE_URL);
+  const path = matrix.flatMap((row, y) => row.flatMap((dark, x) => dark ? [`M${x + 4} ${y + 4}h1v1h-1z`] : [])).join("");
+  return <svg viewBox="0 0 37 37" className="size-full" xmlns="http://www.w3.org/2000/svg" aria-label={`QR Code to ${STUDENT_ATTENDANCE_URL}`} shapeRendering="crispEdges">
+    <rect width="37" height="37" fill="white" />
+    <path d={path} fill="#1e293b" />
+  </svg>;
 }
 
 export default function PresentCodePage() {
@@ -87,7 +192,7 @@ export default function PresentCodePage() {
             {/* Left Card: Red Radial with QR Code */}
             <div className="self-stretch px-8 py-10 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-t-[40px] md:rounded-tr-none md:rounded-l-[40px] flex flex-col justify-center items-center gap-4 shrink-0">
               <div className="size-52 p-5 bg-white rounded-3xl outline outline-2 outline-offset-[-2px] outline-gray-200 flex justify-center items-center">
-                <StudentPortalQRCode />
+                <AttendanceQRCode />
               </div>
               <div className="text-center justify-start text-white text-xl font-medium font-sans">
                 Point your phone camera <br />
@@ -114,7 +219,7 @@ export default function PresentCodePage() {
                 </div>
                 <div className="px-6 py-3 bg-blue-500/20 rounded-[100px] outline outline-1 outline-offset-[-1px] outline-blue-500 inline-flex justify-center items-center gap-2.5">
                   <div className="text-center justify-start text-blue-500 text-xl md:text-2xl font-medium font-sans select-all">
-                    student-portal.executrain.co.id
+                    student-portal.executrain.co.id/attendance
                   </div>
                 </div>
               </div>

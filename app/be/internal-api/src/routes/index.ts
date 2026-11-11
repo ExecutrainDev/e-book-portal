@@ -14,6 +14,7 @@ import { studentManagementRouter } from "../modules/students/student-management.
 import { courseCategoriesRouter } from "../modules/course-categories/course-categories.route";
 import { roomsRouter } from "../modules/rooms/rooms.route";
 import { trainersRouter } from "../modules/trainers/trainers.route";
+import { trainingMaterialsRouter } from "../modules/trainers/training-materials.route";
 import { coursesRouter } from "../modules/courses/courses.route";
 import { requestFormsRouter, requestFormReviewRouter } from "../modules/request-forms/request-forms.route";
 import { inAppNotificationsRouter } from "../modules/notifications/in-app-notifications.route";
@@ -37,6 +38,7 @@ routes.use("/api/v1/internal/students", studentManagementRouter);
 routes.use("/api/v1/internal/course-categories", courseCategoriesRouter);
 routes.use("/api/v1/internal/rooms", roomsRouter);
 routes.use("/api/v1/internal/trainers", trainersRouter);
+routes.use("/api/v1/internal/training-materials", trainingMaterialsRouter);
 routes.use("/api/v1/internal/courses", coursesRouter);
 routes.use("/api/v1/internal/request-forms", requestFormsRouter);
 routes.use("/api/v1/internal/request-form-review", requestFormReviewRouter);
