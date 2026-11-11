@@ -200,16 +200,17 @@ trainersRouter.get(
   authorizeCapability("TRAINER", ACCESS_ACTIONS.VIEW),
   authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
     res.set("Cache-Control", "no-store");
-    const date = req.query.date;
-    if (typeof date !== "string" || !isDate(date)) return res.status(400).json({ message: "Choose a valid booking date." });
-    const [busyInTraining, busyInBooking, unavailableProfiles] = await Promise.all([
-      scheduledTrainerIds([date]),
-      TrainerBooking.findAll({ where: { booking_date: date, status: "BOOKED" }, attributes: ["trainer_profile_id"] }),
-      TrainerUnavailableDate.findAll({ where: { unavailable_date: date }, attributes: ["trainer_profile_id"] }),
+    const rawDates = typeof req.query.dates === "string" ? req.query.dates.split(",") : typeof req.query.date === "string" ? [req.query.date] : [];
+    const dates = [...new Set(rawDates.map((date) => date.trim()))].sort();
+    if (!dates.length || dates.length > 60 || dates.some((date) => !isDate(date))) return res.status(400).json({ message: "Choose between 1 and 60 valid booking dates." });
+    const [busyInTraining, busyInBooking, unavailableProfiles, profiles] = await Promise.all([
+      scheduledTrainerIds(dates),
+      TrainerBooking.findAll({ where: { booking_date: { [Op.in]: dates }, status: "BOOKED" }, attributes: ["trainer_profile_id"] }),
+      TrainerUnavailableDate.findAll({ where: { unavailable_date: { [Op.in]: dates } }, attributes: ["trainer_profile_id"] }),
+      TrainerProfile.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "name", "specialization", "email", "status", "rating"], order: [["name", "ASC"]], raw: true }),
     ]);
     const unavailable = new Set([...busyInTraining, ...busyInBooking.map((booking) => booking.trainer_profile_id), ...unavailableProfiles.map((item) => item.trainer_profile_id)]);
-    const profiles = await TrainerProfile.findAll({ where: { status: "ACTIVE", id: { [Op.notIn]: [...unavailable] } }, attributes: ["id", "name", "specialization", "email", "status", "rating"], order: [["name", "ASC"]], raw: true });
-    return res.json({ items: profiles.map((trainer) => ({ ...trainer, name: trainer.name ?? trainer.email, availability: "AVAILABLE" })) });
+    return res.json({ items: profiles.map((trainer) => ({ ...trainer, name: trainer.name ?? trainer.email, availability: unavailable.has(trainer.id) ? "UNAVAILABLE" : "AVAILABLE" })) });
   })
 );
 
@@ -220,29 +221,38 @@ trainersRouter.post(
   authorizedBusinessHandler({ resourceGroup: "TRAINER", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
     const schema = Joi.object({
       trainerId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).required(),
-      date: Joi.string().custom((value, helpers) => isDate(value) ? value : helpers.error("date.format")).required(),
+      dates: Joi.array().items(Joi.string().custom((value, helpers) => isDate(value) ? value : helpers.error("date.format"))).min(1).max(60).unique().required(),
+      date: Joi.string().custom((value, helpers) => isDate(value) ? value : helpers.error("date.format")),
       reason: Joi.string().valid("MEETING", "EVENTS", "WORKSHOP", "OTHERS").required(),
       reasonDetail: Joi.when("reason", { is: "OTHERS", then: Joi.string().trim().min(1).max(2000).required(), otherwise: Joi.any().forbidden() }),
       detailBooking: Joi.string().trim().min(1).max(4000).required(),
-    }).unknown(false);
+    }).xor("dates", "date").unknown(false);
     const { error: validationError, value } = schema.validate(req.body, { abortEarly: false, convert: false });
-    if (validationError) return res.status(400).json({ message: "Choose a Trainer, date, Reason, and booking detail. Specify the Reason when you choose Others." });
-    const bookingId = randomUUID();
+    if (validationError) return res.status(400).json({ message: "Choose a Trainer, one or more dates, Reason, and booking detail. Specify the Reason when you choose Others." });
+    const dates: string[] = value.dates ?? [value.date];
     await sequelize.transaction(async (transaction) => {
       const trainer = await TrainerProfile.findByPk(value.trainerId, { transaction, lock: transaction.LOCK.UPDATE });
       if (!trainer || trainer.status !== "ACTIVE") throw new AppError(409, "Choose an active Trainer.");
-      const [busyInTraining, existingBooking, unavailableDate] = await Promise.all([
-        scheduledTrainerIds([value.date], transaction),
-        TrainerBooking.findOne({ where: { trainer_profile_id: value.trainerId, booking_date: value.date, status: "BOOKED" }, transaction, lock: transaction.LOCK.UPDATE }),
-        TrainerUnavailableDate.findOne({ where: { trainer_profile_id: value.trainerId, unavailable_date: value.date }, transaction, lock: transaction.LOCK.UPDATE }),
+      const [busyInTraining, existingBookings, unavailableDates] = await Promise.all([
+        scheduledTrainerIds(dates, transaction),
+        TrainerBooking.findAll({ where: { trainer_profile_id: value.trainerId, booking_date: { [Op.in]: dates }, status: "BOOKED" }, transaction, lock: transaction.LOCK.UPDATE }),
+        TrainerUnavailableDate.findAll({ where: { trainer_profile_id: value.trainerId, unavailable_date: { [Op.in]: dates } }, transaction, lock: transaction.LOCK.UPDATE }),
       ]);
-      if (unavailableDate) throw new AppError(409, `This Trainer is marked unavailable on ${displayDate(value.date)}: ${unavailableDate.reason}`);
-      if (busyInTraining.has(value.trainerId) || existingBooking) throw new AppError(409, "This Trainer is already booked or assigned to a Training on that date.");
+      const unavailableDate = unavailableDates.sort((a, b) => String(a.unavailable_date).localeCompare(String(b.unavailable_date)))[0];
+      if (unavailableDate) throw new AppError(409, `This Trainer is marked unavailable on ${displayDate(String(unavailableDate.unavailable_date).slice(0, 10))}: ${unavailableDate.reason}`);
+      if (busyInTraining.has(value.trainerId) || existingBookings.length) {
+        const conflictingBooking = existingBookings[0];
+        const date = conflictingBooking ? ` ${displayDate(String(conflictingBooking.booking_date).slice(0, 10))}` : " one or more selected dates";
+        throw new AppError(409, `This Trainer is already booked or assigned to a Training on${date}.`);
+      }
       const reasonDetail = value.reason === "OTHERS" ? value.reasonDetail.trim() : null;
-      await TrainerBooking.create({ id: bookingId, trainer_profile_id: value.trainerId, booking_date: value.date, reason: value.reason, reason_detail: reasonDetail, detail_booking: value.detailBooking.trim(), status: "BOOKED", created_by_subject: req.auth!.userId, replaced_by_training_id: null }, { transaction });
-      await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINER_BOOKING", objectId: bookingId, after: { trainer_profile_id: value.trainerId, booking_date: value.date, reason: value.reason, reason_detail: reasonDetail, detail_booking: value.detailBooking.trim(), status: "BOOKED" }, processName: "trainer-booking-create" }, transaction);
+      for (const date of dates) {
+        const bookingId = randomUUID();
+        await TrainerBooking.create({ id: bookingId, trainer_profile_id: value.trainerId, booking_date: date, reason: value.reason, reason_detail: reasonDetail, detail_booking: value.detailBooking.trim(), status: "BOOKED", created_by_subject: req.auth!.userId, replaced_by_training_id: null }, { transaction });
+        await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINER_BOOKING", objectId: bookingId, after: { trainer_profile_id: value.trainerId, booking_date: date, reason: value.reason, reason_detail: reasonDetail, detail_booking: value.detailBooking.trim(), status: "BOOKED" }, processName: "trainer-booking-create" }, transaction);
+      }
     });
-    return res.status(201).json({ item: { id: bookingId, trainerId: value.trainerId, date: value.date, status: "BOOKED" } });
+    return res.status(201).json({ item: { trainerId: value.trainerId, dates, status: "BOOKED" } });
   })
 );
 
