@@ -5,13 +5,23 @@ import { apiRequest } from "../src/lib/api/client";
 
 test("validation feedback omits technical reference IDs", async () => {
   const originalFetch = globalThis.fetch;
-  const message = "Upload at least one RF Attachment before submitting to Admin (QPD)";
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    error: { code: "VALIDATION_ERROR", message, requestId: "52a39c36-fb7f-4164-9a50-378da912930d" },
-  }), { status: 400 });
+  const message = "Upload at least one RF Attachment before submitting to Admin";
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        error: {
+          code: "VALIDATION_ERROR",
+          message,
+          requestId: "52a39c36-fb7f-4164-9a50-378da912930d",
+        },
+      }),
+      { status: 400 }
+    );
   try {
     await assert.rejects(apiRequest("/test", "test-token", "sales"), { message });
-  } finally { globalThis.fetch = originalFetch; }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("non-JSON service errors show a plain-language message", async () => {
@@ -21,7 +31,9 @@ test("non-JSON service errors show a plain-language message", async () => {
     await assert.rejects(apiRequest("/test", "test-token", "sales"), {
       message: "We couldn't complete your request. Please try again.",
     });
-  } finally { globalThis.fetch = originalFetch; }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("central API client sends bearer token and active role headers", async () => {
@@ -54,7 +66,7 @@ test("central API client accepts successful 204 responses without a JSON body", 
       "/api/v1/internal/industries/test-id",
       "test-token",
       "sales",
-      { method: "DELETE" },
+      { method: "DELETE" }
     );
     assert.equal(result, undefined);
   } finally {
@@ -64,14 +76,18 @@ test("central API client accepts successful 204 responses without a JSON body", 
 
 test("central API client surfaces server validation messages for Account feedback", async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ message: "Choose an active Industry" }), {
-    status: 400,
-    headers: { "Content-Type": "application/json" },
-  });
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ message: "Choose an active Industry" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
   try {
     await assert.rejects(
-      apiRequest("/api/v1/internal/accounts", "test-token", "sales", { method: "POST", body: "{}" }),
-      { message: "Choose an active Industry" },
+      apiRequest("/api/v1/internal/accounts", "test-token", "sales", {
+        method: "POST",
+        body: "{}",
+      }),
+      { message: "Choose an active Industry" }
     );
   } finally {
     globalThis.fetch = originalFetch;

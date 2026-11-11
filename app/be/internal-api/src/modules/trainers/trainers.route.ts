@@ -883,29 +883,63 @@ trainersRouter.post(
     const existingCode = await TrainerProfile.findOne({ attributes: ["id"], where: { trainer_code: trainerCode } });
     if (existingCode)
       return res.status(409).json({ message: "Trainer code is already in use." });
-    if ((await keycloakAccountProvisioner.findUsersByEmail(email)).length)
-      return res.status(409).json({ message: "An account with this email address already exists" });
+    const matchingIdentities = await keycloakAccountProvisioner.findUsersByEmail(email);
+    if (matchingIdentities.length > 1)
+      return res.status(409).json({ message: "Multiple Keycloak accounts use this email address; resolve the duplicate accounts first." });
+    const existingIdentity = matchingIdentities[0] ?? null;
+    if (existingIdentity && !existingIdentity.enabled)
+      return res.status(409).json({ message: "The existing Keycloak account is disabled. Enable it before linking it as a Trainer." });
+    if (existingIdentity) {
+      const existingProfile = await TrainerProfile.findOne({
+        attributes: ["id"],
+        where: { [Op.or]: [{ keycloak_subject: existingIdentity.userId }, { email }] },
+      });
+      if (existingProfile)
+        return res.status(409).json({ message: "A Trainer profile is already linked to this account or email." });
+    }
     const { firstName, lastName } = nameParts(name);
     let subject: string | null = null;
+    let createdKeycloakAccount = false;
+    let addedTrainerRole = false;
     try {
-      const identity = await keycloakAccountProvisioner.createAccount({
-        username: email,
-        email,
-        firstName,
-        lastName,
-        role: ROLES.TRAINER,
-        source: ACCOUNT_SOURCES.AUTOMATIC,
-      });
-      subject = identity.userId;
-      await keycloakAccountProvisioner.updateIdentity(subject, {
-        username: email,
-        email,
-        firstName,
-        lastName,
-      });
-      await keycloakAccountProvisioner.setRequiredActions(subject, ["UPDATE_PASSWORD"]);
-      await activateRequiredActionsEmail(subject);
-      const expiresAt = new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000);
+      let status: TrainerProfile["status"];
+      let firstLoginAt: Date | null;
+      let expiresAt: Date | null;
+      if (existingIdentity) {
+        subject = existingIdentity.userId;
+        const roles = await keycloakAccountProvisioner.getBusinessRoles(subject);
+        if (!roles.includes(ROLES.TRAINER)) {
+          await keycloakAccountProvisioner.setBusinessRole(subject, ROLES.TRAINER, true);
+          addedTrainerRole = true;
+        }
+        // Reuse the existing login as-is: do not reset its password or send a
+        // new activation email when an Admin links a pre-existing account.
+        status = "ACTIVE";
+        firstLoginAt = new Date();
+        expiresAt = null;
+      } else {
+        const identity = await keycloakAccountProvisioner.createAccount({
+          username: email,
+          email,
+          firstName,
+          lastName,
+          role: ROLES.TRAINER,
+          source: ACCOUNT_SOURCES.AUTOMATIC,
+        });
+        subject = identity.userId;
+        createdKeycloakAccount = true;
+        await keycloakAccountProvisioner.updateIdentity(subject, {
+          username: email,
+          email,
+          firstName,
+          lastName,
+        });
+        await keycloakAccountProvisioner.setRequiredActions(subject, ["UPDATE_PASSWORD"]);
+        await activateRequiredActionsEmail(subject);
+        status = "PENDING";
+        firstLoginAt = null;
+        expiresAt = new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000);
+      }
       const transaction = await sequelize.transaction();
       try {
         const profile = await TrainerProfile.create(
@@ -918,8 +952,8 @@ trainersRouter.post(
             specialization,
             rating,
             certification_expired: null,
-            status: "PENDING",
-            first_login_at: null,
+            status,
+            first_login_at: firstLoginAt,
             activation_expires_at: expiresAt,
           },
           { transaction }
@@ -942,7 +976,7 @@ trainersRouter.post(
               email,
               specialization,
               rating,
-              status: "PENDING",
+              status,
               certifications,
             },
             processName: "trainer-create",
@@ -960,8 +994,8 @@ trainersRouter.post(
               email,
               specialization,
               rating,
-              status: "PENDING",
-              first_login_at: null,
+              status,
+              first_login_at: firstLoginAt,
               activation_expires_at: expiresAt,
               certifications,
             },
@@ -971,11 +1005,13 @@ trainersRouter.post(
         throw error;
       }
     } catch (error) {
-      if (subject) {
+      if (subject && createdKeycloakAccount) {
         await keycloakAccountProvisioner
           .setBusinessRole(subject, ROLES.TRAINER, false)
           .catch(() => undefined);
         await keycloakAccountProvisioner.deleteAccount(subject).catch(() => undefined);
+      } else if (subject && addedTrainerRole) {
+        await keycloakAccountProvisioner.setBusinessRole(subject, ROLES.TRAINER, false).catch(() => undefined);
       }
       if ((error as { name?: string }).name === "SequelizeUniqueConstraintError")
         return res.status(409).json({ message: "Trainer code or email is already in use." });

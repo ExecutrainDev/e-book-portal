@@ -959,13 +959,37 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
     const matchingCourses = await RequestFormCourse.findAll({ where: { delivery_type: deliveryType }, attributes: ["request_form_id"], raw: true });
     where.id = { [Op.in]: [...new Set(matchingCourses.map((course) => course.request_form_id))] };
   }
-  if (search) Object.assign(where, {
-    [Op.or]: [
-      { po_reference: { [Op.iLike]: escapeLike(search) } }, { "$quotation.quotation_code$": { [Op.iLike]: escapeLike(search) } },
-      { "$account.name$": { [Op.iLike]: escapeLike(search) } }, { "$courses.course.name$": { [Op.iLike]: escapeLike(search) } },
-      { "$courses.proposed_course_name$": { [Op.iLike]: escapeLike(search) } },
-    ]
-  });
+  if (search) {
+    // Resolve association matches before the paginated query. Sequelize puts
+    // joined aliases outside its pagination subquery, so referring to those
+    // aliases in the inner WHERE produces PostgreSQL's missing-FROM error.
+    const matchingForms = await sequelize.query<{ id: string }>(
+      `SELECT rf.id
+       FROM request_form AS rf
+       WHERE rf.po_reference ILIKE :pattern
+          OR EXISTS (
+            SELECT 1 FROM quotation AS q
+            WHERE q.id = rf.quotation_id AND q.quotation_code ILIKE :pattern
+          )
+          OR EXISTS (
+            SELECT 1 FROM account AS a
+            WHERE a.id = rf.account_id AND a.name ILIKE :pattern
+          )
+          OR EXISTS (
+            SELECT 1
+            FROM request_form_course AS rfc
+            LEFT JOIN course AS c ON c.id = rfc.course_id
+            WHERE rfc.request_form_id = rf.id
+              AND (c.name ILIKE :pattern OR rfc.proposed_course_name ILIKE :pattern)
+          )`,
+      { replacements: { pattern: escapeLike(search) }, type: QueryTypes.SELECT },
+    );
+    const whereSymbols = where as Record<PropertyKey, unknown>;
+    whereSymbols[Op.and] = [
+      ...((whereSymbols[Op.and] as unknown[] | undefined) ?? []),
+      { id: { [Op.in]: [...new Set(matchingForms.map((form) => form.id))] } },
+    ];
+  }
   const include: any[] = [
     { model: Account, as: "account", attributes: ["name"], required: true },
     { model: Quotation, as: "quotation", attributes: ["quotation_code"], required: false },

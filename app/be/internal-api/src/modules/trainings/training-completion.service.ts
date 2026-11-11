@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Op, type Transaction } from "sequelize";
 import { sequelize } from "../../database/sequelize";
-import { Account, Course, Invoice, InvoiceDetail, RequestForm, RequestFormCourse, Training, TrainingSession } from "../../database/models";
+import { Account, Course, Invoice, InvoiceDetail, Quotation, QuotationOrder, RequestForm, RequestFormCourse, Training, TrainingSession } from "../../database/models";
 import { appendAuditTrail } from "../audit-trail/audit-trail.service";
 import { backgroundFailure } from "../monitoring/background-failure";
 import { multiplyPrice, rfCompletionReady, scheduledStatus } from "./training-completion.policy";
@@ -32,13 +32,26 @@ export async function createCompletionInvoice(group: NonNullable<Awaited<ReturnT
   const { form, courses } = group;
   const account = form.account_id ? await Account.findByPk(form.account_id, { transaction }) : null;
   if (!account) throw new Error(`RF ${form.request_form_number}: Account required before creating its invoice`);
+  const quotation = form.quotation_id ? await Quotation.findByPk(form.quotation_id, { transaction }) : null;
   const lines = [];
   for (const course of courses) {
-    if (course.invoice_unit_price == null || course.invoice_quantity == null) throw new Error(`RF ${form.request_form_number}: approved quotation price is unavailable; invoice was not created`);
+    let unitPrice = course.invoice_unit_price;
+    let quantity = course.invoice_quantity;
+    if (unitPrice == null || quantity == null) {
+      const order = quotation && course.course_id
+        ? await QuotationOrder.findOne({ where: { quotation_id: quotation.id, course_id: course.course_id }, transaction })
+        : null;
+      if (!quotation || quotation.status !== "APPROVED" || !order) {
+        throw new Error(`RF ${form.request_form_number}: approved quotation price is unavailable for ${course.proposed_course_name ?? course.course_id ?? "a course"}; invoice was not created`);
+      }
+      unitPrice ??= order.price;
+      quantity ??= ["PUBLIC", "ONLINE_PUBLIC"].includes(quotation.class_type) ? 1 : course.amount_student;
+      await course.update({ invoice_unit_price: unitPrice, invoice_quantity: quantity }, { transaction });
+    }
     const master = course.course_id ? await Course.findByPk(course.course_id, { transaction }) : null;
     lines.push({ id: randomUUID(), request_form_id: form.id, training_id: null, participant_id: null,
       description: `${form.request_form_number} - ${master?.name ?? course.proposed_course_name ?? form.training_title}`.slice(0, 255),
-      quantity: course.invoice_quantity, unit_price: course.invoice_unit_price, amount: multiplyPrice(course.invoice_unit_price, course.invoice_quantity) });
+      quantity, unit_price: unitPrice, amount: multiplyPrice(unitPrice, quantity) });
   }
   const totalScaled = lines.reduce((sum, line) => sum + BigInt(line.amount.replace(".", "")), 0n);
   const total = multiplyPrice(`${totalScaled / 10000n}.${String(totalScaled % 10000n).padStart(4, "0")}`, 1);
