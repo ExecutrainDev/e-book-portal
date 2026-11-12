@@ -267,7 +267,7 @@ export function QuotationDetailsDialog({
         </div>
 
         <div className="mt-4 flex shrink-0 flex-col gap-3 pt-2">
-          {(quotation.item.status === "SEND_FAILED" || quotation.item.status === "REVISION") && (
+          {quotation.item.status === "SEND_FAILED" && (
             <Button variant="soft" disabled={busy} onClick={() => onResend(quotation.item)}>
               Resend Quotation
             </Button>
