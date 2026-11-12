@@ -208,6 +208,20 @@ test("Keycloak account deletion is idempotent when the identity is already absen
   assert.ok(calls.at(-1).url.endsWith("/users/pic-user-1"));
 });
 
+test("suspending sessions uses Keycloak's per-user logout endpoint", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith("/protocol/openid-connect/token")) return mockResponse(200, { access_token: "service-token" });
+    if (String(url).endsWith("/users/user-123/logout")) return mockResponse(204);
+    throw new Error(`Unexpected Keycloak call: ${url}`);
+  };
+  const provisioner = new KeycloakAccountProvisioner({ baseUrl: "http://keycloak:8080", realm: "mis-student-portal", clientId: "client", clientSecret: "secret" }, fetchImpl);
+  await provisioner.suspendSessions("user-123");
+  assert.equal(calls.at(-1).options.method, "POST");
+  assert.equal(calls.at(-1).options.headers.authorization, "Bearer service-token");
+});
+
 test("Keycloak business-role lookup excludes infrastructure roles", async () => {
   const fetchImpl = async (url) => {
     if (String(url).endsWith("/protocol/openid-connect/token")) return mockResponse(200, { access_token: "service-token" });

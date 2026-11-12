@@ -8,6 +8,7 @@ import { isKeycloakAdminRole, ROLES } from "@mis/shared-types";
 import {
   getSelectableActiveRole,
   resolveActiveRole,
+  watchAccountSession,
 } from "@mis/auth";
 
 import { ACTIVE_ROLE_STORAGE_KEY, getAvailableBusinessRoles } from "@/lib/auth/active-role";
@@ -138,6 +139,26 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
       keycloak.onTokenExpired = undefined;
     };
 }, [isPublicAuthRoute, refreshAvailableRoles]);
+
+useEffect(() => {
+  if (!authenticated || isPublicAuthRoute) return;
+  const redirectUri = `${window.location.origin}/login`;
+  return watchAccountSession({
+    apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000",
+    getAccessToken: async () => {
+      await keycloak.updateToken(10);
+      return keycloak.token;
+    },
+    onSessionEnded: () => {
+      setAuthenticated(false);
+      setRolesReady(false);
+      void keycloak.logout({ redirectUri }).catch(() => {
+        keycloak.clearToken();
+        window.location.replace(redirectUri);
+      });
+    },
+  });
+}, [authenticated, isPublicAuthRoute]);
 
 const setActiveRole = useCallback((role: MisPortalRole) => {
   const selectedRole = getSelectableActiveRole(availableRoles, role);

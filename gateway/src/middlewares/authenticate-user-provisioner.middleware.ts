@@ -1,10 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
-import { jwtVerify } from "jose";
 import { KEYCLOAK_ADMIN_ROLES, isKeycloakAdminRole } from "@mis/shared-types";
 import { env } from "../config/env";
-import { keycloakJwks } from "../auth/jwks";
-import type { KeycloakJwtPayload } from "../auth/auth.types";
 import { getCurrentRealmRoles } from "../auth/current-roles";
+import { verifyIdentity } from "./verify-identity.middleware";
 
 export function getUserProvisionerRole(roles: readonly string[]): string | null {
   return roles.find((role) => isKeycloakAdminRole(role) && role === KEYCLOAK_ADMIN_ROLES.USER_PROVISIONER) ?? null;
@@ -27,21 +25,8 @@ export function overwriteTrustedAdminHeaders(
 
 /** Administrative identity is separate from business activeRole and is only used on the account provisioning route. */
 export async function authenticateUserProvisioner(req: Request, res: Response, next: NextFunction) {
-  const authorization = req.header("authorization");
-  if (!authorization?.startsWith("Bearer ")) return res.status(401).json({ message: "Unauthorized" });
-
-  let typed: KeycloakJwtPayload;
-  try {
-    const { payload } = await jwtVerify(authorization.slice("Bearer ".length), keycloakJwks, {
-      issuer: env.keycloakIssuer,
-      audience: env.keycloakAudiences,
-    });
-    typed = payload as KeycloakJwtPayload;
-  } catch {
-    return res.status(401).json({ message: "Invalid or expired access token" });
-  }
-
-  if (!typed.sub) return res.status(401).json({ message: "Authenticated user identity is missing" });
+  const typed = await verifyIdentity(req, res);
+  if (!typed?.sub) return;
   let currentRoles: string[];
   try {
     currentRoles = await getCurrentRealmRoles(typed.sub);

@@ -84,6 +84,9 @@ export default function AccountCredentialsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [suspendTarget, setSuspendTarget] = useState<KeycloakAccountItem | null>(null);
+  const [suspendBusy, setSuspendBusy] = useState(false);
+  const [suspendError, setSuspendError] = useState<string | null>(null);
   const [newUsername, setNewUsername] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [newFirstName, setNewFirstName] = useState("");
@@ -197,6 +200,25 @@ export default function AccountCredentialsPage() {
       setCreateError(cause instanceof Error ? cause.message : "Could not create account");
     } finally {
       setCreateBusy(false);
+    }
+  };
+
+  const suspendSessions = async () => {
+    if (!suspendTarget) return;
+    setSuspendBusy(true);
+    setSuspendError(null);
+    try {
+      const response = await adminRequest(`/api/v1/admin/accounts/${encodeURIComponent(suspendTarget.userId)}/suspend-sessions`, { method: "POST" });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { message?: string; error?: { message?: string } };
+        throw new Error(body.error?.message ?? body.message ?? `Could not suspend sessions (${response.status})`);
+      }
+      showToast(`All sessions for ${suspendTarget.username} have been ended.`);
+      setSuspendTarget(null);
+    } catch (cause) {
+      setSuspendError(cause instanceof Error ? cause.message : "Could not suspend account sessions");
+    } finally {
+      setSuspendBusy(false);
     }
   };
 
@@ -361,6 +383,13 @@ export default function AccountCredentialsPage() {
                                 />
                                 <span>Reset Password</span>
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => { setSuspendError(null); setSuspendTarget(account); }}
+                                className="inline-flex h-8 items-center rounded-full border border-rose-200 px-3 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                              >
+                                Suspend Sessions
+                              </button>
                               <IconButton
                                 size="sm"
                                 icon="pencil-line"
@@ -439,6 +468,15 @@ export default function AccountCredentialsPage() {
           <Button disabled={createBusy || !newUsername.trim() || !newRole} onClick={() => void createAccount()}>
             {createBusy ? "Creating…" : "Create Account"}
           </Button>
+        </div>
+      </Modal>
+      <Modal open={Boolean(suspendTarget)} onClose={() => { if (!suspendBusy) setSuspendTarget(null); }} className="max-w-md space-y-5">
+        <h2 className="text-xl font-medium text-gray-700">Suspend all sessions?</h2>
+        <p className="text-sm text-gray-600">All devices signed in as {suspendTarget?.username} will be logged out. An enabled account can sign in again.</p>
+        {suspendError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{suspendError}</p>}
+        <div className="flex justify-end gap-3">
+          <Button variant="ghost" disabled={suspendBusy} onClick={() => setSuspendTarget(null)}>Cancel</Button>
+          <Button disabled={suspendBusy} onClick={() => void suspendSessions()}>{suspendBusy ? "Suspending…" : "Suspend Sessions"}</Button>
         </div>
       </Modal>
     </AppShell>

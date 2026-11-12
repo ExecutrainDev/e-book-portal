@@ -13,6 +13,8 @@ let keycloakServer;
 let privateKey;
 let issuer;
 const audience = "mis-frontend-test";
+let userEnabled = true;
+let activeSession = true;
 
 test.before(async () => {
   const pair = await generateKeyPair("RS256");
@@ -28,8 +30,12 @@ test.before(async () => {
       res.end(JSON.stringify({ keys: [publicJwk] }));
     } else if (req.url === "/realms/mis-test/protocol/openid-connect/token") {
       res.end(JSON.stringify({ access_token: "role-reader-test-token", expires_in: 300 }));
-    } else if (req.url?.startsWith("/admin/realms/mis-test/users/")) {
+    } else if (req.url?.endsWith("/sessions")) {
+      res.end(JSON.stringify(activeSession ? [{ id: "session-123" }] : []));
+    } else if (req.url?.endsWith("/role-mappings/realm/composite")) {
       res.end(JSON.stringify([{ name: "management" }, { name: "sales" }]));
+    } else if (req.url?.startsWith("/admin/realms/mis-test/users/")) {
+      res.end(JSON.stringify({ enabled: userEnabled }));
     } else {
       res.statusCode = 404;
       res.end(JSON.stringify({ error: "not_found" }));
@@ -46,6 +52,7 @@ test.before(async () => {
   process.env.KEYCLOAK_ISSUER = issuer;
   process.env.KEYCLOAK_JWKS_INTERNAL_URL = `${issuer}/protocol/openid-connect/certs`;
   process.env.KEYCLOAK_AUDIENCE = audience;
+  process.env.KEYCLOAK_AUDIENCES = audience;
   process.env.KEYCLOAK_REALM = "mis-test";
   process.env.KEYCLOAK_ROLE_READER_CLIENT_ID = "mis-role-reader-test";
   process.env.KEYCLOAK_ROLE_READER_CLIENT_SECRET = "role-reader-test-secret";
@@ -65,6 +72,7 @@ async function makeToken(roles, subject = "user-123") {
   return new SignJWT({
     email: "person@example.test",
     realm_access: { roles },
+    sid: "session-123",
   })
     .setProtectedHeader({ alg: "RS256", kid: "mis-test-key" })
     .setIssuer(issuer)
@@ -154,4 +162,28 @@ test("Gateway rejects an invalid JWT", async () => {
   const result = await runAuthenticate("not-a-jwt", "sales");
   assert.equal(result.res.statusCode, 401);
   assert.equal(result.nextCalled, false);
+});
+
+test("Gateway rejects an existing JWT immediately after the Keycloak account is disabled", async () => {
+  userEnabled = false;
+  try {
+    const result = await runAuthenticate(await makeToken(["sales"]), "sales");
+    assert.equal(result.res.statusCode, 401);
+    assert.equal(result.res.body.code, "ACCOUNT_DISABLED");
+    assert.equal(result.nextCalled, false);
+  } finally {
+    userEnabled = true;
+  }
+});
+
+test("Gateway rejects an existing JWT after its Keycloak session is suspended", async () => {
+  activeSession = false;
+  try {
+    const result = await runAuthenticate(await makeToken(["sales"]), "sales");
+    assert.equal(result.res.statusCode, 401);
+    assert.equal(result.res.body.code, "SESSION_REVOKED");
+    assert.equal(result.nextCalled, false);
+  } finally {
+    activeSession = true;
+  }
 });

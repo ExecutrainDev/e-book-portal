@@ -372,6 +372,16 @@ export class KeycloakAccountProvisioner {
     if (!response.ok) throw new KeycloakProvisioningError("Unable to send the Keycloak account activation email", 502, response.status);
   }
 
+  async suspendSessions(userId: string): Promise<void> {
+    const token = await this.accessToken();
+    const response = await this.fetchImpl(`${this.realmAdminBase}/users/${encodeURIComponent(userId)}/logout`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (response.status === 404) throw new KeycloakProvisioningError("Keycloak account not found", 404);
+    if (!response.ok) throw new KeycloakProvisioningError("Unable to suspend Keycloak account sessions", 502, response.status);
+  }
+
   async setBusinessRole(userId: string, role: BusinessRole, enabled: boolean): Promise<void> {
     const token = await this.accessToken();
     const roleResponse = await this.fetchImpl(`${this.realmAdminBase}/roles/${encodeURIComponent(role)}`, { headers: { authorization: `Bearer ${token}` } });

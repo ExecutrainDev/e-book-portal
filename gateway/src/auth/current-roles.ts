@@ -3,6 +3,8 @@ import { env } from "../config/env";
 
 type TokenResponse = { access_token?: unknown; expires_in?: unknown };
 type RoleRepresentation = { name?: unknown };
+type UserRepresentation = { enabled?: unknown };
+type SessionRepresentation = { id?: unknown };
 
 export class RoleDirectoryUnavailableError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -48,6 +50,40 @@ async function getServiceToken(): Promise<string> {
     pendingTokenRequest = fetchServiceToken().finally(() => { pendingTokenRequest = null; });
   }
   return pendingTokenRequest;
+}
+
+/** The user flag and server-side session list are authoritative even while a JWT is unexpired. */
+export async function getCurrentAccountState(userId: string, sessionId: string): Promise<"ACTIVE" | "DISABLED" | "SESSION_REVOKED"> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const token = await getServiceToken();
+    const headers = { authorization: `Bearer ${token}` };
+    const userPath = `${keycloakBase}${realmPath}/users/${encodeURIComponent(userId)}`;
+    let userResponse: Response;
+    let sessionsResponse: Response;
+    try {
+      [userResponse, sessionsResponse] = await Promise.all([
+        fetch(userPath, { headers, signal: AbortSignal.timeout(5_000) }),
+        fetch(`${userPath}/sessions`, { headers, signal: AbortSignal.timeout(5_000) }),
+      ]);
+    } catch (error) {
+      throw new RoleDirectoryUnavailableError("Could not reach Keycloak to verify account and session status", { cause: error });
+    }
+
+    if ((userResponse.status === 401 || sessionsResponse.status === 401) && attempt === 0) {
+      serviceToken = null;
+      continue;
+    }
+    if (userResponse.status === 404) return "DISABLED";
+    if (!userResponse.ok) throw new RoleDirectoryUnavailableError(`Keycloak account status lookup failed with HTTP ${userResponse.status}`);
+    const user = await userResponse.json() as UserRepresentation;
+    if (typeof user.enabled !== "boolean") throw new RoleDirectoryUnavailableError("Keycloak returned an invalid account status");
+    if (!user.enabled) return "DISABLED";
+    if (!sessionsResponse.ok) throw new RoleDirectoryUnavailableError(`Keycloak session lookup failed with HTTP ${sessionsResponse.status}`);
+    const sessions = await sessionsResponse.json() as SessionRepresentation[];
+    if (!Array.isArray(sessions)) throw new RoleDirectoryUnavailableError("Keycloak returned an invalid session list");
+    return sessions.some((session) => session?.id === sessionId) ? "ACTIVE" : "SESSION_REVOKED";
+  }
+  throw new RoleDirectoryUnavailableError("Keycloak rejected the role-reader service token");
 }
 
 /** Fetches current Keycloak realm roles on every protected request; only the M2M token is cached. */
