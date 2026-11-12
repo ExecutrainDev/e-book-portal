@@ -74,7 +74,6 @@ type ApprovalOptions = {
   }>;
   rooms: Array<{ id: string; room_code: string; name: string; capacity: number; facilities: string | null; is_available?: boolean }>;
   syllabuses: Array<{ id: string; version: string }>;
-  practiceFiles?: Array<{ id: string; name: string; url: string; sourceType: string }>;
   roomRequired: boolean;
   sessions: string[];
   requestedStudents: number;
@@ -341,7 +340,6 @@ export default function RequestFormReviewPage() {
   const [approvalOptions, setApprovalOptions] = useState<ApprovalOptions | null>(null);
   const [allocationSelections, setAllocationSelections] = useState<AllocationSelection[]>([]);
   const [syllabusId, setSyllabusId] = useState("");
-  const [practiceFileId, setPracticeFileId] = useState("");
   const [note, setNote] = useState("");
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [declineOpen, setDeclineOpen] = useState(false);
@@ -606,7 +604,6 @@ async function beginApproval() {
     }
 
     setSyllabusId("");
-    setPracticeFileId("");
     setApprovalOpen(true);
   } catch (cause) {
     setDialogError(cause instanceof Error ? cause.message : "Could not load approval options");
@@ -619,7 +616,6 @@ async function approve() {
   if (
     !detail ||
     !approvalOptions ||
-    (Boolean(approvalOptions?.syllabuses?.length) && !syllabusId) ||
     !allocationSelections.length ||
     allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && !selection.roomId))
   )
@@ -635,7 +631,6 @@ async function approve() {
           roomId: approvalOptions.roomRequired ? selection.roomId : null,
         })),
         syllabusId: syllabusId || null,
-        practiceFileId: practiceFileId || null,
       }),
     });
     const remainingStudents = result.item.remainingStudents;
@@ -766,14 +761,6 @@ const syllabusOptions = [
   ...(approvalOptions?.syllabuses ?? []).map((syllabus) => ({
     value: syllabus.id,
     label: syllabus.version,
-  })),
-];
-
-const practiceFileOptions = [
-  { value: "", label: "Pick a Practice File" },
-  ...(approvalOptions?.practiceFiles ?? []).map((file) => ({
-    value: file.id,
-    label: file.name,
   })),
 ];
 
@@ -2095,7 +2082,7 @@ return (
                 </div>
               )}
 
-              {/* Course-bound Syllabus & Practice File */}
+              {/* Course-bound Syllabus */}
               <div className="space-y-4">
                 <div>
                   <Dropdown
@@ -2110,20 +2097,9 @@ return (
                     </span>
                   )}
                 </div>
-
-                <div>
-                  <Dropdown
-                    label={approvalOptions.practiceFiles?.length ? "Practice File *" : "Practice File"}
-                    value={practiceFileId}
-                    onChange={(value) => setPracticeFileId(value)}
-                    options={practiceFileOptions}
-                  />
-                  {(!approvalOptions.practiceFiles || approvalOptions.practiceFiles.length === 0) && (
-                    <span className="mt-1 block text-xs text-zinc-500 font-sans">
-                      No practice files are attached to this Course.
-                    </span>
-                  )}
-                </div>
+                <p className="text-xs text-zinc-500 font-sans">
+                  All Practice Files attached to this Course will be added to each Training created from this Request Form.
+                </p>
               </div>
 
               {/* Info Notice Box */}
@@ -2165,8 +2141,7 @@ return (
                   rightIcon="check"
                   disabled={
                     busy ||
-                    (Boolean(approvalOptions.syllabuses?.length) && (!syllabusId || !approvalOptions.syllabuses.some((syllabus) => syllabus.id === syllabusId))) ||
-                    (Boolean(approvalOptions.practiceFiles?.length) && (!practiceFileId || !(approvalOptions.practiceFiles ?? []).some((file) => file.id === practiceFileId))) ||
+                    (Boolean(syllabusId) && !approvalOptions.syllabuses.some((syllabus) => syllabus.id === syllabusId)) ||
                     !allocationSelections.length ||
                     allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && (!selection.roomId || !approvalOptions.rooms.some((room) => room.id === selection.roomId)))) ||
                     selectedAllocationStudents <= 0 ||

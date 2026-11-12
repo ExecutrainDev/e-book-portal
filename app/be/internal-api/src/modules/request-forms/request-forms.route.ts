@@ -2144,29 +2144,16 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
     const version = Number.isNaN(createdAt.getTime()) ? "Syllabus" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
     return { id: syllabus.id, version };
   });
-  const practiceFileRows = course.course_id ? await CoursePracticeFile.findAll({
-    where: { course_id: course.course_id },
-    attributes: ["id", "file_name", "file_url", "source_type"],
-    order: [["created_at", "DESC"], ["id", "DESC"]],
-    raw: true,
-  }) : [];
-  const practiceFiles = practiceFileRows.map((file) => ({
-    id: file.id,
-    name: file.file_name,
-    url: file.file_url,
-    sourceType: file.source_type,
-  }));
   const existingTrainings = await Training.findAll({ where: { request_form_id: form.item.id }, attributes: ["id", "class_code", "expected_students"], order: [["created_at", "ASC"]], raw: true });
-  return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates, syllabuses, practiceFiles, requestedStudents, allocatedStudents, remainingStudents, existingTrainings });
+  return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates, syllabuses, requestedStudents, allocatedStudents, remainingStudents, existingTrainings });
 }));
 requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const syllabusId = req.body?.syllabusId || null;
-  const practiceFileId = req.body?.practiceFileId || null;
   const rawAllocations = req.body?.allocations;
   const baseFee = req.body?.baseFee === undefined || req.body?.baseFee === null || req.body?.baseFee === ""
     ? null
     : Number(req.body.baseFee);
-  if ((syllabusId !== null && !isUuid(syllabusId)) || (practiceFileId && !isUuid(practiceFileId)) || !Array.isArray(rawAllocations) || rawAllocations.length < 1 || rawAllocations.length > 50 || (baseFee !== null && (!Number.isFinite(baseFee) || baseFee < 0))) throw new AppError(400, "Choose at least one Trainer/Room allocation and valid optional materials");
+  if ((syllabusId !== null && !isUuid(syllabusId)) || !Array.isArray(rawAllocations) || rawAllocations.length < 1 || rawAllocations.length > 50 || (baseFee !== null && (!Number.isFinite(baseFee) || baseFee < 0))) throw new AppError(400, "Choose at least one Trainer/Room allocation and valid optional materials");
   const allocations = rawAllocations.map((row: unknown) => {
     if (!row || typeof row !== "object") throw new AppError(400, "Invalid Training allocation");
     const value = row as Record<string, unknown>;
@@ -2185,14 +2172,6 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     ? await Syllabus.findOne({ where: { id: syllabusId, course_id: course.course_id }, attributes: ["id"] })
     : null;
   if (syllabusId && !selectedSyllabus) throw new AppError(409, "Choose a Syllabus belonging to the Request Form Course");
-  const availablePracticeFileCount = course.course_id
-    ? await CoursePracticeFile.count({ where: { course_id: course.course_id } })
-    : 0;
-  if (availablePracticeFileCount > 0 && !practiceFileId) throw new AppError(400, "Choose one Practice File for this Course");
-  const selectedPracticeFile = practiceFileId
-    ? await CoursePracticeFile.findOne({ where: { id: practiceFileId, course_id: course.course_id }, attributes: ["id", "file_url"] })
-    : null;
-  if (practiceFileId && !selectedPracticeFile) throw new AppError(409, "Choose a Practice File belonging to the Request Form Course");
   const dates = (course.sessions as Array<{ date: string }>).map((session) => String(session.date).slice(0, 10));
   if (!dates.length) throw new AppError(409, "The Request Form has no requested session dates");
   const needsRoom = course.location_type === "INTERNAL";
@@ -2208,6 +2187,15 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     if (!lockedForm || lockedForm.status !== "WAITING") throw new AppError(409, "The Request Form is no longer waiting for allocation");
     const lockedCourse = await RequestFormCourse.findOne({ where: { request_form_id: lockedForm.id }, transaction, lock: transaction.LOCK.UPDATE });
     if (!lockedCourse) throw new AppError(409, "The Request Form no longer has a Course to allocate");
+    const coursePracticeFiles = lockedCourse.course_id
+      ? await CoursePracticeFile.findAll({
+        where: { course_id: lockedCourse.course_id },
+        attributes: ["id", "file_name", "file_url"],
+        order: [["created_at", "ASC"], ["id", "ASC"]],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      })
+      : [];
     const existingTrainingRows = await Training.findAll({ where: { request_form_id: lockedForm.id }, attributes: ["id"], order: [["created_at", "ASC"]], raw: true, transaction });
     const existingInvoice = await Invoice.findOne({ where: { request_form_id: lockedForm.id }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE });
     const trainingIdsBefore = existingTrainingRows.map((training) => String(training.id));
@@ -2275,10 +2263,20 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       await TrainingSession.bulkCreate(sessionRows, { transaction });
       if (roomRows.length) await BookingRoom.bulkCreate(roomRows, { transaction });
       await TrainingTrainerAssignment.create({ id: randomUUID(), training_id: trainingId, trainer_profile_id: allocation.trainerId, assignment_type: "PRIMARY", assigned_at: now, ended_at: null, assigned_by_subject: req.auth!.userId, ended_by_subject: null }, { transaction });
-      if (selectedPracticeFile) {
-        await ClassMaterial.create({ id: randomUUID(), training_id: trainingId, material_url: selectedPracticeFile.file_url }, { transaction });
+      if (coursePracticeFiles.length) {
+        await ClassMaterial.bulkCreate(coursePracticeFiles.map((file) => ({
+          id: randomUUID(),
+          training_id: trainingId,
+          material_url: file.file_url,
+          file_name: file.file_name,
+          cloudinary_public_id: null,
+          cloudinary_resource_type: null,
+          cloudinary_format: null,
+          uploaded_by_subject: null,
+          shared_at: null,
+        })), { transaction });
       }
-      await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINING", objectId: trainingId, after: { request_form_id: lockedForm.id, request_form_number: lockedForm.request_form_number, class_code: classCode, class_code_year: classCodeYear, account_id: lockedForm.account_id, pic_profile_id: lockedForm.pic_profile_id, course_id: lockedCourse.course_id, syllabus_id: syllabusId, practice_file_id: selectedPracticeFile?.id ?? null, expected_students: allocation.expectedStudents, status: "SCHEDULED", training_type: lockedCourse.delivery_type, trainer_id: allocation.trainerId, room_id: allocation.roomId, base_fee: baseFee, session_dates: dates }, processName: "request-form-approve-create-training" }, transaction);
+      await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINING", objectId: trainingId, after: { request_form_id: lockedForm.id, request_form_number: lockedForm.request_form_number, class_code: classCode, class_code_year: classCodeYear, account_id: lockedForm.account_id, pic_profile_id: lockedForm.pic_profile_id, course_id: lockedCourse.course_id, syllabus_id: syllabusId, practice_file_ids: coursePracticeFiles.map((file) => file.id), expected_students: allocation.expectedStudents, status: "SCHEDULED", training_type: lockedCourse.delivery_type, trainer_id: allocation.trainerId, room_id: allocation.roomId, base_fee: baseFee, session_dates: dates }, processName: "request-form-approve-create-training" }, transaction);
     }
 
     const allocatedAfter = allocatedBefore + createdTrainings.reduce((sum, allocation) => sum + allocation.expectedStudents, 0);
