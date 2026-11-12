@@ -304,7 +304,16 @@ export default function QuotationPage() {
         });
       if (created) {
         await api("/api/v1/internal/quotations", { method: "POST", body });
+      } else if (editor && editor.item.status !== "REVISION" && editAction === "REVISION") {
+        if (!contentUnchanged) throw new Error("Mark the quotation as Revision first. Edit its details after the status changes.");
+        await api(`/api/v1/internal/quotations/${editor.item.id}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: "REVISION" }),
+        });
       } else if (editAction === "REVISION") {
+        if (editor?.item.status === "REVISION" && contentUnchanged) {
+          throw new Error("Change the quotation details before sending a revised version.");
+        }
         await api(`/api/v1/internal/quotations/${editor!.item.id}`, { method: "PUT", body });
       } else if (editAction === "APPROVED" || editAction === "CANCELLED") {
         if (!contentUnchanged) throw new Error("Choose Revision to save changes to quotation details and send a new PDF.");
@@ -317,7 +326,9 @@ export default function QuotationPage() {
       }
       showToast(created
         ? "Quotation created successfully."
-        : editAction === "REVISION"
+        : editor && editor.item.status !== "REVISION" && editAction === "REVISION"
+          ? "Quotation marked as Revision. No email was sent."
+          : editAction === "REVISION"
           ? "Revised quotation sent to PIC. Status is Waiting."
           : `Quotation status changed to ${editAction === "APPROVED" ? "Approved" : "Cancelled"} successfully.`);
       setEditor(undefined);
@@ -851,7 +862,15 @@ export default function QuotationPage() {
                 disabled={busy || !form.lines.length}
                 leftIcon={editor ? "pencil-line" : "plus"}
               >
-                {busy ? "Sending..." : editor ? "Update Quotation" : "Add Quotation"}
+                {busy
+                  ? "Processing..."
+                  : editor && editor.item.status !== "REVISION" && editAction === "REVISION"
+                    ? "Mark as Revision"
+                    : editor?.item.status === "REVISION" && editAction === "REVISION"
+                      ? "Send Revised Quotation"
+                      : editor
+                        ? "Update Quotation"
+                        : "Add Quotation"}
               </Button>
             </div>
           </form>
