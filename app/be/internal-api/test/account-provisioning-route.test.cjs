@@ -66,6 +66,28 @@ test("MIS account endpoint validates role before calling Keycloak", async () => 
   }
 });
 
+test("only a trusted Master Admin can suspend all sessions for a Keycloak user", async () => {
+  const originalSuspend = keycloakAccountProvisioner.suspendSessions;
+  const calls = [];
+  keycloakAccountProvisioner.suspendSessions = async (userId) => { calls.push(userId); };
+  const userId = "11111111-1111-4111-8111-111111111111";
+  try {
+    await withAccountApp(async (baseUrl) => {
+      const path = `${baseUrl}/api/v1/admin/accounts/${userId}/suspend-sessions`;
+      const forged = await fetch(path, { method: "POST", headers: { "x-auth-admin-role": "mis-user-provisioner" } });
+      assert.equal(forged.status, 401);
+      const headers = { "x-gateway-secret": "gateway-test-secret", "x-auth-admin-user-id": "operator-1", "x-auth-admin-role": "mis-user-provisioner" };
+      const invalid = await fetch(`${baseUrl}/api/v1/admin/accounts/not-a-uuid/suspend-sessions`, { method: "POST", headers });
+      assert.equal(invalid.status, 400);
+      const response = await fetch(path, { method: "POST", headers });
+      assert.equal(response.status, 204);
+    });
+    assert.deepEqual(calls, [userId]);
+  } finally {
+    keycloakAccountProvisioner.suspendSessions = originalSuspend;
+  }
+});
+
 test("MIS account endpoint accepts valid role/status filters and pagination for the account list", async () => {
   const oldList = keycloakAccountProvisioner.listAccounts;
   let input;

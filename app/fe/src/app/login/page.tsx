@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Button } from "@mis/ui/button";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
-import keycloak from "@/lib/auth/keycloak";
+import { initializeKeycloak } from "@/lib/auth/keycloak";
 
 const PROMO_SLIDES = [
   {
@@ -38,6 +38,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
+  const [loginError, setLoginError] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -50,7 +51,11 @@ export default function LoginPage() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    void keycloak.login();
+    setLoginError(false);
+    void initializeKeycloak().catch((error: unknown) => {
+      console.error("Could not start Keycloak login", error);
+      setLoginError(true);
+    });
   };
 
   return (
@@ -129,6 +134,11 @@ export default function LoginPage() {
           </h2>
 
           <form onSubmit={handleLogin} className="flex flex-col gap-4">
+            {loginError && (
+              <p role="alert" className="text-sm text-rose-600">
+                Login tidak dapat dimulai. Silakan muat ulang halaman dan coba lagi.
+              </p>
+            )}
             <Input
               label="Username or email"
               required

@@ -1,33 +1,16 @@
 import type { NextFunction, Request, Response } from "express";
-import { jwtVerify } from "jose";
 import { env } from "../config/env";
-import { keycloakJwks } from "../auth/jwks";
-import type { KeycloakJwtPayload } from "../auth/auth.types";
 import { isBusinessRole } from "@mis/shared-types";
 import { getCurrentRealmRoles } from "../auth/current-roles";
+import { verifyIdentity } from "./verify-identity.middleware";
 import {
   overwriteTrustedAuthHeaders,
   validateActiveRole,
 } from "../auth/active-role";
 
 export async function authenticate(req: Request, res: Response, next: NextFunction) {
-  const authorization = req.header("authorization");
-  if (!authorization?.startsWith("Bearer ")) {
-    return res.status(401).json({ message: "Unauthorized" });
-  }
-
-  let typed: KeycloakJwtPayload;
-  try {
-    const { payload } = await jwtVerify(authorization.slice("Bearer ".length), keycloakJwks, {
-      issuer: env.keycloakIssuer,
-      audience: env.keycloakAudiences,
-    });
-    typed = payload as KeycloakJwtPayload;
-  } catch {
-    return res.status(401).json({ message: "Invalid or expired access token" });
-  }
-
-  if (!typed.sub) return res.status(401).json({ message: "Authenticated user identity is missing" });
+  const typed = await verifyIdentity(req, res);
+  if (!typed?.sub) return;
 
   let currentRealmRoles: string[];
   try {

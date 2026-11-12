@@ -9,6 +9,6 @@
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "default": "./dist/index.js" },
     "./active-role": { "types": "./dist/active-role.d.ts", "import": "./dist/active-role.js", "default": "./dist/active-role.js" }
   },
-  "scripts": { "build": "tsc" },
+  "scripts": { "build": "tsc", "test": "npm run build && node --test test/*.test.mjs" },
   "devDependencies": { "typescript": "^5.9.0" }
 }

@@ -72,3 +72,11 @@ accountProvisioningRouter.post("/", authorizedAdminBusinessHandler(async (auth, 
 
   return res.status(201).json({ account: result });
 }));
+
+accountProvisioningRouter.post("/:userId/suspend-sessions", authorizedAdminBusinessHandler(async (_auth, req, res) => {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.userId)) {
+    return res.status(400).json({ message: "Invalid Keycloak user ID" });
+  }
+  await keycloakAccountProvisioner.suspendSessions(req.params.userId);
+  return res.status(204).end();
+}));

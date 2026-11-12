@@ -3,7 +3,7 @@
 import Keycloak, { type KeycloakInstance } from "keycloak-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createApiClient } from "@mis/api-client";
-import { getAvailableRoles, getSelectableActiveRole, resolveActiveRole } from "@mis/auth";
+import { getAvailableRoles, getSelectableActiveRole, resolveActiveRole, watchAccountSession } from "@mis/auth";
 import { ROLES } from "@mis/shared-types";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -82,6 +82,26 @@ export function StudentPortalAuthProvider({ children }: { children: ReactNode })
       keycloak.onTokenExpired = undefined;
     };
   }, [updateRoles]);
+
+  useEffect(() => {
+    if (!authenticated || !ready) return;
+    const redirectUri = `${window.location.origin}/dashboard`;
+    return watchAccountSession({
+      apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000",
+      getAccessToken: async () => {
+        await keycloak.updateToken(10);
+        return keycloak.token;
+      },
+      onSessionEnded: () => {
+        setAuthenticated(false);
+        setReady(false);
+        void keycloak.logout({ redirectUri }).catch(() => {
+          keycloak.clearToken();
+          window.location.replace(redirectUri);
+        });
+      },
+    });
+  }, [authenticated, ready]);
 
   useEffect(() => {
     if (!authenticated || !ready) return;

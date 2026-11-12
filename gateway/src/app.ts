@@ -10,6 +10,7 @@ import { requestId } from "./middlewares/request-id.middleware";
 import { apiRateLimit } from "./middlewares/rate-limit.middleware";
 import { authenticate } from "./middlewares/authenticate.middleware";
 import { authenticateUserProvisioner } from "./middlewares/authenticate-user-provisioner.middleware";
+import { verifyIdentity } from "./middlewares/verify-identity.middleware";
 import { authorizeBoundary, authorizeInternalBoundary } from "./middlewares/authorize-boundary.middleware";
 
 import { EXTERNAL_ROLES, INTERNAL_ROLES } from "./auth/roles";
@@ -96,6 +97,13 @@ app.use(routes);
 
 app.use(API_PREFIX, apiRateLimit);
 app.use(createHttp5xxMonitor({ service: "api-gateway", logger, report: createCentralAlertReporter("api-gateway", env.internalApiUrl, env.gatewaySharedSecret) }));
+
+// Browser heartbeat works for business users and admin-only identities without selecting a role.
+app.get(`${API_PREFIX}/auth/session`, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const identity = await verifyIdentity(req, res);
+  if (identity) res.status(204).end();
+});
 
 // Machine-to-machine routes from trusted backend services; they do not use a browser access token.
 app.use("/api/v1/internal-service", authenticateGatewayService, internalServiceProxy);
