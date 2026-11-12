@@ -388,8 +388,23 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
     const raw = session.date;
     return raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
   })))].sort();
-  const roomServices = [...new Set(courses.flatMap((course) => course.room_services ?? []))] as string[];
-  const notes = instructions.filter((line) => !/^(?:Has (?:Souvenir|Hardcopy Certificate|Hardcopy Manual Book|Training Report):|Training Hours:|Pre-Training Assessment|Pre & Post Test|Amount Observer:|(?:Field )?PIC (?:Name|Number):)/i.test(line));
+  const notes = instructions.filter((line) => !/^(?:Has (?:Souvenir|Hardcopy Certificate|Hardcopy Manual Book|Training Report):|Training Hours:|(?:Ada )?Pre-Training Assessment|(?:Pre & Post Test|Ada Pre dan Post Test)|Amount Observer:|(?:Field )?PIC (?:Name|Number):)/i.test(line));
+  const checklistItems: string[] = [];
+  if (firstCourse?.room_rental) {
+    const pcOption = firstCourse.room_pc === "WITH" ? "With PC" : firstCourse.room_pc === "WITHOUT" ? "Without PC" : "";
+    checklistItems.push(pcOption ? `Room Rental: ${pcOption}` : "Room Rental: Yes");
+  }
+  const checklistLabels: Array<[RegExp, string]> = [
+    [/^Has Souvenir:\s*Yes$/i, "Has Souvenir: Yes"],
+    [/^Has Hardcopy Certificate:\s*Yes$/i, "Has Hardcopy Certificate: Yes"],
+    [/^Has Hardcopy Manual Book:\s*Yes$/i, "Has Hardcopy Manual Book: Yes"],
+    [/^Has Training Report:\s*Yes$/i, "Has Training Report: Yes"],
+    [/^(?:Pre-Training Assessment \(Level 1 Evaluation\)|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*Yes$/i, "Pre-Training Assessment (Level 1 Evaluation): Yes"],
+    [/^(?:Pre & Post Test \(Level 2 Evaluation\)|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*Yes$/i, "Pre & Post Test (Level 2 Evaluation): Yes"],
+  ];
+  for (const [pattern, label] of checklistLabels) {
+    if (instructions.some((line) => pattern.test(line))) checklistItems.push(label);
+  }
   const pdf = await generateRequestFormPdf({
     requestFormNumber: item.request_form_number,
     submittedAt: item.created_at,
@@ -404,14 +419,9 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
     classFormat,
     serviceType: firstCourse?.service_type || "STANDARD",
     language: firstCourse?.language || item.language || "",
-    roomRental: firstCourse?.room_rental ?? item.room_rental ?? null,
-    roomPc: firstCourse?.room_pc ?? null,
-    roomServices,
     trainingHours: valueAfter(/^Training Hours:\s*(.+)$/i),
     amountObserver: firstCourse?.amount_observer != null && Number(firstCourse.amount_observer) > 0 ? Number(firstCourse.amount_observer) : null,
-    preTest: instructions.some((line) => /^Pre-Training Assessment/i.test(line) || /^Pre & Post Test/i.test(line)),
-    postTest: instructions.some((line) => /^Pre & Post Test/i.test(line)),
-    trainingReport: instructions.some((line) => /^Has Training Report:\s*Yes/i.test(line)),
+    checklistItems,
     notes: notes.join("\n"),
   });
   const attachments: MailAttachment[] = [{ filename: `${item.request_form_number}.pdf`, content: pdf, contentType: "application/pdf" }];

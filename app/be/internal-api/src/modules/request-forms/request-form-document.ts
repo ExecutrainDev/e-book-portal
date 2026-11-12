@@ -14,14 +14,9 @@ export type RequestFormPdfInput = {
   classFormat: "ONLINE" | "OFFLINE" | "HYBRID";
   serviceType: string;
   language: string;
-  roomRental: boolean | null;
-  roomPc: string | null;
-  roomServices: string[];
   trainingHours: string;
   amountObserver: number | null;
-  preTest: boolean;
-  postTest: boolean;
-  trainingReport: boolean;
+  checklistItems: string[];
   notes: string;
 };
 
@@ -41,19 +36,11 @@ const check = (selected: boolean) => `<span class="check ${selected ? "checked" 
 
 function buildHtml(input: RequestFormPdfInput) {
   const service = input.serviceType.toUpperCase();
-  const roomServices = new Set(input.roomServices.map((item) => item.toUpperCase()));
   const classes = ["STANDARD", "CUSTOMIZED", "CEO"];
-  const services = [
-    ["With PC", input.roomPc === "WITH"],
-    ["With Internet Connection", roomServices.has("INTERNET")],
-    ["Snacks", roomServices.has("SNACKS")],
-    ["Without PC", input.roomPc === "WITHOUT"],
-    ["With LAN", roomServices.has("LAN")],
-    ["Lunch", roomServices.has("LUNCH")],
-  ];
   const specialInstructions = [
     input.trainingHours.trim() ? `Training Hours: ${input.trainingHours.trim()}` : "",
     input.amountObserver !== null && input.amountObserver > 0 ? `Amount Observer: ${input.amountObserver}` : "",
+    ...input.checklistItems.map((item) => `• ${item}`),
     input.notes.trim(),
   ].filter(Boolean).join("\n");
   const dateList = input.sessionDates.length ? input.sessionDates.join(", ") : "-";
@@ -115,16 +102,6 @@ function buildHtml(input: RequestFormPdfInput) {
       <div class="checks"><span class="label">Class Category:</span>${classes.map((name) => `<span class="check-item">${check(service === name)} ${name[0]}${name.slice(1).toLowerCase()}</span>`).join("")}</div>
     </div>
     <div class="info-cell full"><span class="label">Language:</span> ${escapeHtml(input.language || "-")}</div>
-    <div class="info-cell full"><span class="label">Room Rental:</span>
-      <span class="checks">${services.map(([name, active]) => `<span class="check-item">${check(Boolean(active))} ${name}</span>`).join("")}</span>
-    </div>
-    <div class="info-cell full"><span class="label">Assessments / Reports:</span>
-      <span class="checks">
-        <span class="check-item">${check(input.preTest)} Pre-Test</span>
-        <span class="check-item">${check(input.postTest)} Post-Test</span>
-        <span class="check-item">${check(input.trainingReport)} Training Report</span>
-      </span>
-    </div>
   </div>
   <div class="section-title">Special Instructions / Other Notes</div>
   <div class="notes">${escapeHtml(specialInstructions)}</div>
