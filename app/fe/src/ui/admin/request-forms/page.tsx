@@ -1255,6 +1255,9 @@ return (
                         <p className="mt-2 text-xs text-zinc-600">
                           Request Form: {trainingDetail.form.item.request_form_number}
                         </p>
+                        <p className="text-xs text-zinc-600">
+                          Quotation: {trainingDetail.form.item.quotation_code || (trainingDetail.form.item.quotation_id ? "Code unavailable" : "Without quotation")}
+                        </p>
                       </div>
                     </div>
                   </section>
