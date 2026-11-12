@@ -104,6 +104,7 @@ type Details = {
     industry_name?: string | null;
     field_pic_name?: string | null;
     field_pic_number?: string | null;
+    field_pic_is_same_as_pic?: boolean;
   };
   courses: Array<Record<string, unknown>>;
   attachments: Array<{ id: string; file_name: string; file_size: number; download_url: string }>;
@@ -510,8 +511,8 @@ export default function RequestFormPage({
       let loadedReport = false;
       let loadedTrainingHours = "08:30 - 17:00 WIB";
       let loadedAmountObserver: number | null = null;
-      let loadedPicName = "";
-      let loadedPicNumber = "";
+      let loadedPicName = value.item.field_pic_is_same_as_pic ? "" : value.item.field_pic_name ?? "";
+      let loadedPicNumber = value.item.field_pic_is_same_as_pic ? "" : value.item.field_pic_number ?? "";
       let loadedPre = false;
       let loadedPrePost = false;
       const loadedCustomNotes: string[] = [];
@@ -539,10 +540,10 @@ export default function RequestFormPage({
           if (/Yes/i.test(line)) loadedTrainingHours = "08:30 - 17:00 WIB";
         } else if (/^(?:Field )?PIC Name:\s*(.+)$/i.test(line)) {
           const match = line.match(/^(?:Field )?PIC Name:\s*(.+)$/i);
-          if (match) loadedPicName = match[1].trim();
+          if (!loadedPicName && match) loadedPicName = match[1].trim();
         } else if (/^(?:Field )?PIC Number:\s*(.+)$/i.test(line)) {
           const match = line.match(/^(?:Field )?PIC Number:\s*(.+)$/i);
-          if (match) loadedPicNumber = match[1].trim();
+          if (!loadedPicNumber && match) loadedPicNumber = match[1].trim();
         } else if (
           /^(Pre-Training Assessment \(Level 1 Evaluation\)|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*(Yes|No)/i.test(
             line
@@ -706,8 +707,8 @@ export default function RequestFormPage({
         quotationId: sourceTab === "QUOTATION" ? quotationId || null : null,
         accountId,
         picId,
-        customPicName: sourceTab === "MANUAL" && !sameAsPicField ? customPicName.trim() : undefined,
-        customPicNumber:
+        fieldPicName: sourceTab === "MANUAL" && !sameAsPicField ? customPicName.trim() : undefined,
+        fieldPicNumber:
           sourceTab === "MANUAL" && !sameAsPicField ? customPicNumber.trim() : undefined,
         trainingTitle,
         courses: lines.map((line) => {
@@ -746,23 +747,11 @@ export default function RequestFormPage({
                       Number(line.amountObserver) > 0
                         ? `Amount Observer: ${line.amountObserver}`
                         : null,
-                      sourceTab === "MANUAL" && !sameAsPicField && customPicName
-                        ? `Field PIC Name: ${customPicName.trim()}`
-                        : null,
-                      sourceTab === "MANUAL" && !sameAsPicField && customPicNumber
-                        ? `Field PIC Number: ${customPicNumber.trim()}`
-                        : null,
                       hasPreAssessment ? "Pre-Training Assessment (Level 1 Evaluation): Yes" : null,
                       hasPrePostTest ? "Pre & Post Test (Level 2 Evaluation): Yes" : null,
                     ].filter(Boolean) as string[])
                   : ([
                       line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
-                      sourceTab === "MANUAL" && !sameAsPicField && customPicName
-                        ? `Field PIC Name: ${customPicName.trim()}`
-                        : null,
-                      sourceTab === "MANUAL" && !sameAsPicField && customPicNumber
-                        ? `Field PIC Number: ${customPicNumber.trim()}`
-                        : null,
                     ].filter(Boolean) as string[]);
               const allNotes = [...checklistLines, ...notes.filter((note) => note.trim())];
               return allNotes.length ? { specialInstruction: allNotes.join("\n") } : {};
@@ -2070,12 +2059,12 @@ export default function RequestFormPage({
                         selected.item.field_pic_name ??
                         (customPicMatch
                           ? customPicMatch.replace(/^(?:Field )?PIC Name:\s*/i, "").trim()
-                          : null);
+                          : selected.item.pic_name ?? null);
                       const fieldNum =
                         selected.item.field_pic_number ??
                         (customPicNumMatch
                           ? customPicNumMatch.replace(/^(?:Field )?PIC Number:\s*/i, "").trim()
-                          : null);
+                          : selected.item.pic_phone_number ?? null);
                       if (!fieldName && !fieldNum) return null;
                       return (
                         <>

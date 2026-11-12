@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import { QueryTypes } from "sequelize";
-import { mailboxMode, replyAllMicrosoftMail, sendMicrosoftMail } from "../quotations/sales-mailbox.service";
+import { mailboxMode, replyAllMicrosoftMail, sendMicrosoftMail, type MailAttachment } from "../quotations/sales-mailbox.service";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
 import { NotificationTemplate } from "../../database/models";
@@ -25,6 +25,7 @@ export type RequestFormEmailPayload = {
     name?: string | null;
     email?: string | null;
   };
+  attachments?: MailAttachment[];
 };
 
 const JAKARTA_FORMATTER = new Intl.DateTimeFormat("en-GB", {
@@ -54,6 +55,7 @@ export async function sendRequestFormSubmissionEmail(
         accountName: payload.accountName,
         trainingTitle: payload.trainingTitle,
         updatedBy: payload.submittedBy?.name || payload.submittedBy?.email || "Sales Team",
+        attachments: payload.attachments,
       });
     }
     const template = await NotificationTemplate.findOne({
@@ -109,6 +111,7 @@ export async function sendRequestFormSubmissionEmail(
         cc,
         subject: renderSubject(template.subject_email, variables),
         html: renderHtmlBody(template.content, variables),
+        attachments: payload.attachments,
       });
       if (ref) await saveThread(payload.requestFormId, payload.senderUserId, ref.internetMessageId, ref.conversationId);
       console.info(
@@ -133,6 +136,7 @@ export async function sendRequestFormSubmissionEmail(
       subject: renderSubject(template.subject_email, variables),
       text: renderText(template.content, variables),
       html: renderHtmlBody(template.content, variables),
+      attachments: payload.attachments,
     });
 
     if (typeof info?.messageId === "string") await saveThread(payload.requestFormId, null, info.messageId, null);
@@ -188,6 +192,7 @@ export type RequestFormUpdatePayload = {
   trainingTitle: string;
   updatedBy: string;
   note?: string | null;
+  attachments?: MailAttachment[];
 };
 
 const UPDATE_TEXT: Record<RequestFormUpdateEvent, { title: string; detail: string }> = {
@@ -239,7 +244,7 @@ export async function sendRequestFormUpdateEmail(
     const html = renderHtmlBody(template.content, variables);
 
     if (thread.sender_user_id) {
-      await replyAllMicrosoftMail(thread.sender_user_id, thread.internet_message_id, html);
+      await replyAllMicrosoftMail(thread.sender_user_id, thread.internet_message_id, html, payload.attachments);
       console.info(`[Email Notification] Replied on thread of ${payload.requestFormNumber} (${payload.event}) as ${thread.sender_user_id}.`);
       return { sent: 1, recipients: [], cc: [] };
     }
@@ -265,6 +270,7 @@ export async function sendRequestFormUpdateEmail(
       subject: `Re: ${renderSubject(template.subject_email, variables)}`,
       text: renderText(template.content, variables),
       html,
+      attachments: payload.attachments,
       inReplyTo: thread.internet_message_id,
       references: [thread.internet_message_id],
     });

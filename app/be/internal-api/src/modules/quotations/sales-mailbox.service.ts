@@ -152,6 +152,7 @@ export async function sendMicrosoftQuotation(userId: string, to: string, code: s
 }
 
 export type SentMailRef = { internetMessageId: string; conversationId: string | null };
+export type MailAttachment = { filename: string; content: Buffer; contentType: string };
 
 const bearer = (token: string) => ["Bearer", token].join(" ");
 const mailRecipients = (list: string[]) => list.map((address) => ({ emailAddress: { address } }));
@@ -161,7 +162,40 @@ const mailRecipients = (list: string[]) => list.map((address) => ({ emailAddress
  * message id can be stored for later replies; connections without Mail.ReadWrite fall back to a
  * plain send (returns null, so no thread can be continued).
  */
-export async function sendMicrosoftMail(userId: string, message: { to: string[]; cc: string[]; subject: string; html: string }): Promise<SentMailRef | null> {
+async function attachMicrosoftFile(accessToken: string, messageId: string, attachment: MailAttachment): Promise<void> {
+  const headers = { authorization: bearer(accessToken), "content-type": "application/json" };
+  if (attachment.content.byteLength <= 3 * 1024 * 1024) {
+    const response = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(messageId)}/attachments`, {
+      method: "POST", headers,
+      body: JSON.stringify({ "@odata.type": "#microsoft.graph.fileAttachment", name: attachment.filename,
+        contentType: attachment.contentType, contentBytes: attachment.content.toString("base64") }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!response.ok) throw new AppError(502, `Microsoft could not attach ${attachment.filename} (HTTP ${response.status})`);
+    return;
+  }
+
+  const session = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(messageId)}/attachments/createUploadSession`, {
+    method: "POST", headers,
+    body: JSON.stringify({ AttachmentItem: { attachmentType: "file", name: attachment.filename,
+      size: attachment.content.byteLength, contentType: attachment.contentType } }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!session.ok) throw new AppError(502, `Microsoft could not prepare ${attachment.filename} (HTTP ${session.status})`);
+  const upload = await session.json() as { uploadUrl?: unknown };
+  if (typeof upload.uploadUrl !== "string") throw new AppError(502, "Microsoft returned an invalid attachment upload session");
+  const chunkSize = 320 * 1024;
+  for (let start = 0; start < attachment.content.byteLength; start += chunkSize) {
+    const end = Math.min(start + chunkSize, attachment.content.byteLength) - 1;
+    const chunk = attachment.content.subarray(start, end + 1);
+    const response = await fetch(upload.uploadUrl, { method: "PUT", headers: {
+      "content-length": String(chunk.byteLength), "content-range": `bytes ${start}-${end}/${attachment.content.byteLength}`,
+    }, body: chunk as unknown as BodyInit, signal: AbortSignal.timeout(30000) });
+    if (!response.ok && response.status !== 202) throw new AppError(502, `Microsoft could not upload ${attachment.filename} (HTTP ${response.status})`);
+  }
+}
+
+export async function sendMicrosoftMail(userId: string, message: { to: string[]; cc: string[]; subject: string; html: string; attachments?: MailAttachment[] }): Promise<SentMailRef | null> {
   const settings = config();
   const accessToken = await refreshedAccessToken(userId, settings, "notifications");
   const headers = { authorization: bearer(accessToken), "content-type": "application/json" };
@@ -174,6 +208,7 @@ export async function sendMicrosoftMail(userId: string, message: { to: string[];
   if (draft.ok) {
     const created = await draft.json() as { id?: unknown; internetMessageId?: unknown; conversationId?: unknown };
     if (typeof created.id !== "string" || typeof created.internetMessageId !== "string") throw new AppError(502, "Microsoft returned an invalid draft");
+    for (const attachment of message.attachments ?? []) await attachMicrosoftFile(accessToken, created.id, attachment);
     const sent = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(created.id)}/send`, {
       method: "POST", headers, signal: AbortSignal.timeout(30000),
     });
@@ -181,17 +216,23 @@ export async function sendMicrosoftMail(userId: string, message: { to: string[];
     return { internetMessageId: created.internetMessageId, conversationId: typeof created.conversationId === "string" ? created.conversationId : null };
   }
   if (draft.status !== 403) throw new AppError(502, `Microsoft could not create the email (HTTP ${draft.status})`);
+  if ((message.attachments ?? []).some((attachment) => attachment.content.byteLength > 3 * 1024 * 1024)) {
+    throw new AppError(502, "Reconnect Microsoft 365 with Mail.ReadWrite permission to send attachments larger than 3 MB");
+  }
   console.warn(`[Sales Mailbox] Mailbox of ${userId} lacks Mail.ReadWrite; sent without thread tracking. Reconnect Microsoft 365 to enable replies.`);
 
   const response = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
-    method: "POST", headers, body: JSON.stringify({ message: graphMessage, saveToSentItems: true }), signal: AbortSignal.timeout(30000),
+    method: "POST", headers, body: JSON.stringify({ message: { ...graphMessage, attachments: (message.attachments ?? []).map((attachment) => ({
+      "@odata.type": "#microsoft.graph.fileAttachment", name: attachment.filename, contentType: attachment.contentType,
+      contentBytes: attachment.content.toString("base64"),
+    })) }, saveToSentItems: true }), signal: AbortSignal.timeout(30000),
   });
   if (!response.ok) throw new AppError(502, `Microsoft could not send the email (HTTP ${response.status})`);
   return null;
 }
 
 /** Replies to everyone on an earlier message sent from this user's mailbox, keeping the thread. */
-export async function replyAllMicrosoftMail(userId: string, internetMessageId: string, html: string): Promise<void> {
+export async function replyAllMicrosoftMail(userId: string, internetMessageId: string, html: string, attachments: MailAttachment[] = []): Promise<void> {
   const settings = config();
   const accessToken = await refreshedAccessToken(userId, settings, "notifications");
   const headers = { authorization: bearer(accessToken), "content-type": "application/json" };
@@ -203,8 +244,15 @@ export async function replyAllMicrosoftMail(userId: string, internetMessageId: s
   const found = await lookup.json() as { value?: Array<{ id?: unknown }> };
   const id = found.value?.[0]?.id;
   if (typeof id !== "string") throw new AppError(404, "The original email is no longer in the sender's mailbox");
-  const response = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}/replyAll`, {
+  const response = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}/createReplyAll`, {
     method: "POST", headers, body: JSON.stringify({ comment: html }), signal: AbortSignal.timeout(30000),
   });
-  if (!response.ok) throw new AppError(502, `Microsoft could not send the reply (HTTP ${response.status})`);
+  if (!response.ok) throw new AppError(502, `Microsoft could not create the reply (HTTP ${response.status})`);
+  const draft = await response.json() as { id?: unknown };
+  if (typeof draft.id !== "string") throw new AppError(502, "Microsoft returned an invalid reply draft");
+  for (const attachment of attachments) await attachMicrosoftFile(accessToken, draft.id, attachment);
+  const sent = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(draft.id)}/send`, {
+    method: "POST", headers, signal: AbortSignal.timeout(30000),
+  });
+  if (!sent.ok) throw new AppError(502, `Microsoft could not send the reply (HTTP ${sent.status})`);
 }

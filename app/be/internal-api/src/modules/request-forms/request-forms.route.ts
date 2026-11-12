@@ -51,6 +51,8 @@ import { trainingDates } from "./training-dates";
 import { studentPicClient } from "../../integrations/student-api/student-api.client";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { sendRequestFormSubmissionEmail, sendRequestFormUpdateEmail, type RequestFormUpdateEvent } from "./request-form-email.service";
+import { generateRequestFormPdf } from "./request-form-document";
+import type { MailAttachment } from "../quotations/sales-mailbox.service";
 
 const SENT_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jakarta",
@@ -95,7 +97,7 @@ type CourseInput = {
   sessions: SessionInput[];
 };
 type AttachmentInput = { fileName: string; contentBase64: string };
-type FormInput = { formType: "REQUEST" | "REGISTRATION"; quotationId: string | null; accountId: string; picId: string; customPicName?: string; customPicNumber?: string; poReference: string; trainingTitle: string; courses: CourseInput[] };
+type FormInput = { formType: "REQUEST" | "REGISTRATION"; quotationId: string | null; accountId: string; picId: string; fieldPicName: string; fieldPicNumber: string; poReference: string; trainingTitle: string; courses: CourseInput[] };
 type QuoteLine = { course_id: string; amount_student: number; class_type: DeliveryType; course_name: string; duration_minutes: number };
 type RequestFormRow = { id: string; request_form_number: string; quotation_id: string | null; account_id: string; pic_profile_id: string; created_by_subject: string; status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED"; review_note: string | null; po_reference: string | null; training_title: string | null; training_id?: string | null; account_name?: string; pic_name?: string; quotation_code?: string; created_at: Date; updated_at: Date };
 const pageNumber = (value: unknown, fallback: number, max: number) => value === undefined ? fallback : typeof value === "string" && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max ? Number(value) : null;
@@ -131,6 +133,10 @@ function parseInput(body: unknown): FormInput {
     quotationId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(null, "")).optional(),
     accountId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid("")).optional(),
     picId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(null, "")).optional(),
+    fieldPicName: Joi.string().allow("").max(255).optional(),
+    fieldPicNumber: Joi.string().allow("").max(50).optional(),
+    // Accept the previous client payload during rolling deployments; these values
+    // are normalized into Request Form fields and removed from special instructions.
     customPicName: Joi.string().allow("").max(255).optional(),
     customPicNumber: Joi.string().allow("").max(50).optional(),
     poReference: Joi.string().max(150).optional(),
@@ -159,9 +165,9 @@ function parseInput(body: unknown): FormInput {
   const quotationId = raw.quotationId === null || raw.quotationId === undefined || raw.quotationId === "" ? null : raw.quotationId;
   if (quotationId !== null && !isUuid(quotationId)) throw new AppError(400, "Select a valid approved Quotation");
   const hasPicId = isUuid(raw.picId);
-  const customPicName = typeof raw.customPicName === "string" ? raw.customPicName.trim() : "";
-  const customPicNumber = typeof raw.customPicNumber === "string" ? raw.customPicNumber.trim() : "";
-  if ((!quotationId && (!isUuid(raw.accountId) || (!hasPicId && !customPicName))) || (quotationId && ((raw.accountId !== undefined && raw.accountId !== "" && !isUuid(raw.accountId)) || (raw.picId !== undefined && raw.picId !== "" && !isUuid(raw.picId)))) || !Array.isArray(raw.courses) || raw.courses.length !== 1) throw new AppError(400, "Select an Account, PIC, and exactly one Course");
+  let fieldPicName = String(raw.fieldPicName ?? raw.customPicName ?? "").trim();
+  let fieldPicNumber = String(raw.fieldPicNumber ?? raw.customPicNumber ?? "").trim();
+  if ((!quotationId && (!isUuid(raw.accountId) || !hasPicId)) || (quotationId && ((raw.accountId !== undefined && raw.accountId !== "" && !isUuid(raw.accountId)) || (raw.picId !== undefined && raw.picId !== "" && !isUuid(raw.picId)))) || !Array.isArray(raw.courses) || raw.courses.length !== 1) throw new AppError(400, "Select an Account, PIC, and exactly one Course");
   if (raw.poReference !== undefined && (typeof raw.poReference !== "string" || raw.poReference.length > 150)) throw new AppError(400, "PO/SPK reference must be 150 characters or fewer");
   const courses = raw.courses.map((entry): CourseInput => {
     if (!entry || typeof entry !== "object") throw new AppError(400, "Invalid Course detail");
@@ -237,8 +243,24 @@ function parseInput(body: unknown): FormInput {
       amountObserver: course.amountObserver !== undefined && course.amountObserver !== null ? Number(course.amountObserver) : null,
     };
   });
+  if (!quotationId) {
+    const legacyInstructions = courses[0].specialInstruction.split("\n");
+    for (const line of legacyInstructions) {
+      const nameMatch = line.match(/^(?:Field )?PIC Name:\s*(.+)$/i);
+      const numberMatch = line.match(/^(?:Field )?PIC Number:\s*(.+)$/i);
+      if (!fieldPicName && nameMatch) fieldPicName = nameMatch[1].trim();
+      if (!fieldPicNumber && numberMatch) fieldPicNumber = numberMatch[1].trim();
+    }
+    courses[0].specialInstruction = legacyInstructions
+      .filter((line) => !/^(?:Field )?PIC (?:Name|Number):/i.test(line.trim()))
+      .join("\n")
+      .trim();
+    if (Boolean(fieldPicName) !== Boolean(fieldPicNumber)) {
+      throw new AppError(400, "Enter both the Field PIC name and phone number, or use the selected PIC");
+    }
+  }
   if (new Set(courses.map((course) => course.courseId ?? course.proposedCourseName?.toLowerCase())).size !== courses.length) throw new AppError(400, "A Course may only be added once to a Request Form");
-  return { formType, quotationId: quotationId as string | null, accountId: typeof raw.accountId === "string" ? raw.accountId : "", picId: typeof raw.picId === "string" ? raw.picId : "", customPicName, customPicNumber, poReference: typeof raw.poReference === "string" ? raw.poReference.trim() : "", trainingTitle: typeof raw.trainingTitle === "string" ? raw.trainingTitle.trim() : "", courses };
+  return { formType, quotationId: quotationId as string | null, accountId: typeof raw.accountId === "string" ? raw.accountId : "", picId: typeof raw.picId === "string" ? raw.picId : "", fieldPicName: quotationId ? "" : fieldPicName, fieldPicNumber: quotationId ? "" : fieldPicNumber, poReference: typeof raw.poReference === "string" ? raw.poReference.trim() : "", trainingTitle: typeof raw.trainingTitle === "string" ? raw.trainingTitle.trim() : "", courses };
 }
 
 async function deriveTrainingTitle(courses: CourseInput[]) {
@@ -349,13 +371,72 @@ async function validateCourses(courses: CourseInput[], allowInactive = false) {
     throw new AppError(400, "One or more Courses are inactive or unavailable");
 }
 
-async function notifyRequestFormUpdate(formId: string, event: RequestFormUpdateEvent, actorUserId: string, note?: string) {
+async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof readForm>>): Promise<MailAttachment[]> {
+  const item = detail.item as RequestFormRow & Record<string, any>;
+  const courses = detail.courses as Array<Record<string, any>>;
+  const firstCourse = courses[0];
+  const instructions = courses.flatMap((course) => String(course.special_instruction ?? "").split("\n")).map((line) => line.trim()).filter(Boolean);
+  const valueAfter = (pattern: RegExp) => instructions.find((line) => pattern.test(line))?.match(pattern)?.[1]?.trim() ?? "";
+  let salesRep = "Sales Team";
+  if (item.created_by_subject) {
+    const identity = await keycloakAccountProvisioner.getIdentity(item.created_by_subject).catch(() => null);
+    if (identity) salesRep = [identity.firstName, identity.lastName].filter(Boolean).join(" ") || identity.username || salesRep;
+  }
+  const sessionDates = [...new Set(courses.flatMap((course) => (course.sessions ?? []).map((session: any) => {
+    const raw = session.date;
+    return raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
+  })))].sort();
+  const roomServices = [...new Set(courses.flatMap((course) => course.room_services ?? []))] as string[];
+  const notes = instructions.filter((line) => !/^(?:Has (?:Souvenir|Hardcopy Certificate|Hardcopy Manual Book|Training Report):|Training Hours:|Pre-Training Assessment|Pre & Post Test|Amount Observer:|(?:Field )?PIC (?:Name|Number):)/i.test(line));
+  const pdf = await generateRequestFormPdf({
+    requestFormNumber: item.request_form_number,
+    submittedAt: item.created_at,
+    salesRep,
+    trainingTitle: item.training_title || courses.map((course) => course.course_name).filter(Boolean).join(", "),
+    sessionDates,
+    studentCount: courses.reduce((sum, course) => sum + Number(course.amount_student || 0), 0),
+    companyName: item.account_name || "",
+    companyAddress: item.account_address || "",
+    fieldPicName: item.field_pic_name || item.pic_name || "",
+    fieldPicPhone: item.field_pic_number || item.pic_phone_number || "",
+    location: firstCourse?.location_name || firstCourse?.location_address || (firstCourse?.location_type === "ONLINE" ? "Online" : firstCourse?.location_type) || "",
+    serviceType: firstCourse?.service_type || "STANDARD",
+    language: firstCourse?.language || item.language || "",
+    roomRental: firstCourse?.room_rental ?? item.room_rental ?? null,
+    roomPc: firstCourse?.room_pc ?? null,
+    roomServices,
+    trainingHours: valueAfter(/^Training Hours:\s*(.+)$/i),
+    preTest: instructions.some((line) => /^Pre-Training Assessment/i.test(line) || /^Pre & Post Test/i.test(line)),
+    postTest: instructions.some((line) => /^Pre & Post Test/i.test(line)),
+    trainingReport: instructions.some((line) => /^Has Training Report:\s*Yes/i.test(line)),
+    notes: notes.join("\n"),
+  });
+  const attachments: MailAttachment[] = [{ filename: `${item.request_form_number}.pdf`, content: pdf, contentType: "application/pdf" }];
+  for (const attachment of detail.attachments) {
+    const response = await fetch(attachment.download_url, { signal: AbortSignal.timeout(30000) });
+    if (!response.ok) throw new Error(`Could not retrieve Request Form attachment ${attachment.file_name} (HTTP ${response.status})`);
+    const advertisedSize = Number(response.headers.get("content-length") ?? 0);
+    if (advertisedSize > 10 * 1024 * 1024) throw new Error(`Request Form attachment ${attachment.file_name} exceeds 10 MB`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (!bytes.byteLength || bytes.byteLength > 10 * 1024 * 1024) throw new Error(`Request Form attachment ${attachment.file_name} is empty or exceeds 10 MB`);
+    const extension = String(attachment.file_format).toLowerCase();
+    attachments.push({
+      filename: String(attachment.file_name).replace(/[\\/\\:*?"<>|]/g, "_").slice(0, 255),
+      content: bytes,
+      contentType: ALLOWED_FILE_TYPES[extension] ?? "application/octet-stream",
+    });
+  }
+  return attachments;
+}
+
+async function notifyRequestFormUpdate(formId: string, event: RequestFormUpdateEvent, actor: ActiveRoleAuthContext, note?: string) {
   try {
-    const form = await RequestForm.findByPk(formId);
-    if (!form) return;
+    const detail = await readForm(formId, actor);
+    const form = detail.item as RequestFormRow & Record<string, any>;
+    const attachments = await requestFormMailAttachments(detail);
     const [account, identity] = await Promise.all([
       form.account_id ? Account.findByPk(form.account_id, { attributes: ["name"] }) : null,
-      keycloakAccountProvisioner.getIdentity(actorUserId).catch(() => null),
+      keycloakAccountProvisioner.getIdentity(actor.userId).catch(() => null),
     ]);
     const actorName = identity ? [identity.firstName, identity.lastName].filter(Boolean).join(" ") || identity.username : "";
     await sendRequestFormUpdateEmail({
@@ -367,6 +448,7 @@ async function notifyRequestFormUpdate(formId: string, event: RequestFormUpdateE
       trainingTitle: form.training_title ?? "",
       updatedBy: actorName || "Sistem MIS",
       note,
+      attachments,
     });
   } catch (error) {
     console.error("[Email Notification] Failed to prepare request form update email:", error);
@@ -410,16 +492,19 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
   const quotation = form.get("quotation") as Quotation | null;
   const accountIndustry = account?.get("industry") as Industry | null;
   const rawCourses = form.get("courses") as RequestFormCourse[] | undefined;
-  let customPicName: string | null = null;
-  let customPicNumber: string | null = null;
+  let customPicName: string | null = form.field_pic_name?.trim() || null;
+  let customPicNumber: string | null = form.field_pic_number?.trim() || null;
   const courseInstructions = String(rawCourses?.[0]?.special_instruction ?? form.special_instruction ?? "");
-  for (const instrLine of courseInstructions.split("\n")) {
-    const nameMatch = instrLine.match(/^(?:Field )?PIC Name:\s*(.+)$/i);
-    if (nameMatch) customPicName = nameMatch[1].trim();
-    const numMatch = instrLine.match(/^(?:Field )?PIC Number:\s*(.+)$/i);
-    if (numMatch) customPicNumber = numMatch[1].trim();
+  if (!customPicName || !customPicNumber) {
+    for (const instrLine of courseInstructions.split("\n")) {
+      const nameMatch = instrLine.match(/^(?:Field )?PIC Name:\s*(.+)$/i);
+      if (!customPicName && nameMatch) customPicName = nameMatch[1].trim();
+      const numMatch = instrLine.match(/^(?:Field )?PIC Number:\s*(.+)$/i);
+      if (!customPicNumber && numMatch) customPicNumber = numMatch[1].trim();
+    }
   }
-  const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? customPicName ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? customPicNumber ?? null, field_pic_name: customPicName ?? null, field_pic_number: customPicNumber ?? null, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
+  const hasCustomFieldPic = Boolean(customPicName || customPicNumber);
+  const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? null, field_pic_name: customPicName ?? pic?.name ?? null, field_pic_number: customPicNumber ?? pic?.phone_number ?? null, field_pic_is_same_as_pic: !hasCustomFieldPic, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
   const courses = (form.get("courses") as RequestFormCourse[]).map((entry) => {
     const course = entry.get("course") as Course | null;
     const sessions = entry.get("sessions") as RequestFormSession[];
@@ -1120,6 +1205,8 @@ requestFormsRouter.post(
             approved_at: null,
             account_id: accountId,
             pic_profile_id: isUuid(picId) ? picId : null,
+            field_pic_name: input.quotationId ? null : input.fieldPicName || null,
+            field_pic_number: input.quotationId ? null : input.fieldPicNumber || null,
             status: "DRAFT",
             po_reference: input.poReference || null,
             review_note: null,
@@ -1138,6 +1225,8 @@ requestFormsRouter.post(
               quotation_id: input.quotationId,
               account_id: accountId,
               pic_profile_id: isUuid(picId) ? picId : null,
+              field_pic_name: input.quotationId ? null : input.fieldPicName || null,
+              field_pic_number: input.quotationId ? null : input.fieldPicNumber || null,
               course_count: courseInputs.length,
             },
             processName: "request-form-create",
@@ -1227,6 +1316,8 @@ requestFormsRouter.put(
             quotation_id: old.quotation_id,
             account_id: accountId,
             pic_profile_id: isUuid(picId) ? picId : null,
+            field_pic_name: old.quotation_id ? old.field_pic_name : input.fieldPicName || null,
+            field_pic_number: old.quotation_id ? old.field_pic_number : input.fieldPicNumber || null,
             po_reference: input.poReference || null,
             training_title: trainingTitle,
           },
@@ -1234,6 +1325,16 @@ requestFormsRouter.put(
         );
         const before: Record<string, unknown> = {};
         const after: Record<string, unknown> = {};
+        const nextFieldPicName = old.quotation_id ? old.field_pic_name : input.fieldPicName || null;
+        const nextFieldPicNumber = old.quotation_id ? old.field_pic_number : input.fieldPicNumber || null;
+        if ((old.field_pic_name ?? null) !== (nextFieldPicName ?? null)) {
+          before.field_pic_name = old.field_pic_name;
+          after.field_pic_name = nextFieldPicName;
+        }
+        if ((old.field_pic_number ?? null) !== (nextFieldPicNumber ?? null)) {
+          before.field_pic_number = old.field_pic_number;
+          after.field_pic_number = nextFieldPicNumber;
+        }
         if ((old.po_reference ?? null) !== (input.poReference || null)) {
           before.po_reference = old.po_reference;
           after.po_reference = input.poReference || null;
@@ -1468,19 +1569,19 @@ requestFormsRouter.post(
         // Fallback if sales identity is not reachable
       }
 
-      void sendRequestFormSubmissionEmail({
-        requestFormId: item.id,
-        senderUserId: req.auth!.userId,
-        formType,
-        requestFormNumber: item.request_form_number,
-        accountName,
-        trainingTitle,
-        submittedAt: now,
-        submittedBy: {
-          name: submitterName,
-          email: submitterEmail,
-        },
-      });
+      void requestFormMailAttachments(detail)
+        .then((attachments) => sendRequestFormSubmissionEmail({
+          requestFormId: item.id,
+          senderUserId: req.auth!.userId,
+          formType,
+          requestFormNumber: item.request_form_number,
+          accountName,
+          trainingTitle,
+          submittedAt: now,
+          attachments,
+          submittedBy: { name: submitterName, email: submitterEmail },
+        }))
+        .catch((error) => console.error("[Email Notification] Failed to prepare Request Form email attachments:", error));
 
       return res.json({ item: { id: item.id, status: "WAITING" } });
     }
@@ -1541,7 +1642,7 @@ requestFormsRouter.post(
           }
         );
         await transaction.commit();
-        void notifyRequestFormUpdate(form.id, "WITHDRAWN", req.auth!.userId);
+        void notifyRequestFormUpdate(form.id, "WITHDRAWN", req.auth!);
         return res.json({ item: { id: form.id, status: "DRAFT" } });
       } catch (error) {
         await transaction.rollback();
@@ -2317,7 +2418,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     await InAppNotification.update({ action_taken_at: now }, { where: { event_key: { [Op.like]: `%:${lockedForm.id}:%` }, action_taken_at: null }, transaction });
     return { trainingIds, createdTrainings, allocatedThisAction: allocatedAfter - allocatedBefore, allocatedStudents: allocatedAfter, remainingStudents: remainingAfter, status: lockedForm.status, invoiceId: existingInvoice?.id ?? null };
   });
-  void notifyRequestFormUpdate(form.item.id, "APPROVED", req.auth!.userId);
+  void notifyRequestFormUpdate(form.item.id, "APPROVED", req.auth!);
   return res.json({ item: { id: form.item.id, requestFormNumber: form.item.request_form_number, status: result.status, trainingIds: result.trainingIds, trainings: result.createdTrainings, allocatedThisAction: result.allocatedThisAction, allocatedStudents: result.allocatedStudents, remainingStudents: result.remainingStudents, invoiceId: result.invoiceId } });
 }));
 requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
@@ -2338,6 +2439,6 @@ requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM",
       }
     );
   });
-  void notifyRequestFormUpdate(form.id, "RETURNED", req.auth!.userId, req.body.note.trim());
+  void notifyRequestFormUpdate(form.id, "RETURNED", req.auth!, req.body.note.trim());
   return res.json({ item: { id: form.id, status: "REVISION", review_note: req.body.note.trim() } });
 }));
