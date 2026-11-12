@@ -35,7 +35,7 @@ module.exports = {
          SET special_instruction = NULLIF(
            BTRIM(
              regexp_replace(
-               special_instruction,
+               rfc.special_instruction,
                E'(^|\\n)(Field )?PIC (Name|Number):[^\\r\\n]*(\\n|$)',
                E'\\1',
                'gi'
