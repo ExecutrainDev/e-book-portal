@@ -775,15 +775,15 @@ export default function RequestFormPage({
           method: "POST",
           body: "{}",
         });
-      if (uploadedCount > 0)
-        showToast(`${uploadedCount} ${formName} attachment(s) uploaded successfully.`);
-      showToast(
-        submit
-          ? `${formName} submitted to Admin successfully.`
-          : wasEditing
-            ? `${formName} draft updated successfully.`
-            : `${formName} draft saved successfully.`
-      );
+      const successMessage = submit
+        ? `${formName} submitted to Admin successfully.`
+        : wasEditing
+          ? `${formName} draft updated successfully.`
+          : `${formName} draft saved successfully.`;
+      const attachmentMessage = uploadedCount > 0
+        ? ` ${uploadedCount} attachment${uploadedCount === 1 ? "" : "s"} uploaded.`
+        : "";
+      showToast(`${successMessage}${attachmentMessage}`);
       setEditor(false);
       await load();
     } catch (e) {
