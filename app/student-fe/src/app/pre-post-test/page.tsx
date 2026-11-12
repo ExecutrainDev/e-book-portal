@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { InfoBox } from "@mis/ui/info-box";
 import { Navbar } from "@mis/ui/navbar";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { StudentPortalShell } from "@/components/student-portal-shell";
@@ -683,18 +684,15 @@ export default function PrePostTestPage() {
             {/* Divider */}
             <div className="self-stretch h-px bg-zinc-950/20"></div>
 
-            {/* Blue Alert Notice */}
-            <div className="self-stretch px-3 py-2.5 bg-blue-500/20 rounded-3xl outline outline-1 outline-offset-[-1px] outline-blue-500 flex flex-col justify-center items-start gap-2">
-              <div className="inline-flex justify-start items-center gap-1.5">
-                <LordIcon src="info" size={20} colors="primary:#3b82f6,secondary:#3b82f6" />
-                <div className="justify-start text-blue-500 text-sm font-medium font-sans">
-                  Pre - Post Test
-                </div>
-              </div>
-              <div className="self-stretch justify-start text-slate-900/60 text-sm font-normal font-sans">
-                You can take a pre-test at the beginning of the session and a post-test at the end of the course.
-              </div>
-            </div>
+            {/* Blue Alert Notice using InfoBox component */}
+            <InfoBox
+              title="Pre - Post Test"
+              variant="solid"
+              icon="info"
+              className="self-stretch"
+            >
+              You can take a pre-test at the beginning of the session and a post-test at the end of the course.
+            </InfoBox>
 
             {/* 2 Score Cards */}
             <div className="self-stretch flex flex-col sm:flex-row justify-start items-stretch gap-4">

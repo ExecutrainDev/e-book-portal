@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { StudentPortalShell } from "@/components/student-portal-shell";
 
@@ -370,26 +371,23 @@ export default function LearningPathPage() {
             })}
           </div>
 
-          {/* Blue Info Box: "I am interested?" */}
-          <div className="self-stretch px-3 py-2.5 bg-blue-500/20 rounded-3xl outline outline-1 outline-offset-[-1px] outline-blue-500 flex flex-col justify-center items-start gap-2">
-            <div className="inline-flex justify-start items-center gap-1.5">
-              <LordIcon src="info" size={20} colors="primary:#3b82f6,secondary:#3b82f6" />
-              <div className="justify-start text-blue-500 text-sm font-medium font-sans">
-                I am interested?
-              </div>
-            </div>
-            <div className="self-stretch justify-start">
-              <span className="text-slate-900/60 text-sm font-normal font-sans">
-                By clicking &quot;I am interested,&quot; the system will send a notification of{" "}
-              </span>
-              <span className="text-slate-900/80 text-sm font-medium font-sans">
-                training request
-              </span>
-              <span className="text-slate-900/60 text-sm font-normal font-sans">
-                {" "}to the student&apos;s PIC/HR dashboard.
-              </span>
-            </div>
-          </div>
+          {/* Blue Info Box: "I am interested?" using InfoBox component */}
+          <InfoBox
+            title="I am interested?"
+            variant="solid"
+            icon="info"
+            className="self-stretch"
+          >
+            <span>
+              By clicking &quot;I am interested,&quot; the system will send a notification of{" "}
+            </span>
+            <span className="text-slate-900/80 font-medium">
+              training request
+            </span>
+            <span>
+              {" "}to the student&apos;s PIC/HR dashboard.
+            </span>
+          </InfoBox>
         </div>
       </div>
 

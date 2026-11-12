@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
+import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { StudentPortalShell } from "@/components/student-portal-shell";
@@ -156,23 +157,16 @@ export default function RemoteLabPage() {
               </div>
             </div>
 
-            {/* Info Notice Box */}
-            <div className="self-stretch px-3 py-2.5 bg-blue-500/20 rounded-3xl outline outline-1 outline-offset-[-1px] outline-blue-500 flex flex-col justify-center items-start gap-1">
-              <div className="inline-flex justify-start items-center gap-1.5">
-                <LordIcon
-                  src="info"
-                  size={18}
-                  colors="primary:#3b82f6,secondary:#3b82f6"
-                />
-                <span className="justify-start text-blue-600 text-sm font-medium font-sans">
-                  Remote Lab Periode
-                </span>
-              </div>
-              <p className="self-stretch justify-start text-slate-900/60 text-xs font-normal font-sans">
-                Automatic access to remote lab will be closed after the course period
-                ends.
-              </p>
-            </div>
+            {/* Info Notice Box using InfoBox component */}
+            <InfoBox
+              title="Remote Lab Periode"
+              variant="solid"
+              icon="info"
+              className="self-stretch"
+            >
+              Automatic access to remote lab will be closed after the course period
+              ends.
+            </InfoBox>
           </div>
 
           {/* Right Column: Lab History - increased weight */}

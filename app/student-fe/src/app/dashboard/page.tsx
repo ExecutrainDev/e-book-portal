@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
@@ -9,6 +9,11 @@ import { LordIcon } from "@mis/ui/lord-icon";
 import { StudentPortalShell } from "@/components/student-portal-shell";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 import { DashboardWelcomePanel } from "@mis/ui/dashboard-welcome-panel";
+import { createApiClient } from "@mis/api-client";
+
+const apiRequest = createApiClient(
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000",
+);
 
 export type RunningCourseData = {
   courseName: string;
@@ -24,8 +29,72 @@ export default function DashboardPage() {
   const router = useRouter();
   const { keycloak, activeRole } = useStudentPortalAuth();
 
-  // Currently no class is running; keep the UI ready when a class is assigned
-  const [runningCourse] = useState<RunningCourseData | null>(null);
+  const [runningCourse, setRunningCourse] =
+    useState<RunningCourseData | null>(null);
+  const [loadingCourse, setLoadingCourse] = useState(true);
+
+  const loadRunningCourse = useCallback(async () => {
+    if (!keycloak.token || !activeRole) return;
+    try {
+      await keycloak.updateToken(30);
+      const res = await apiRequest<{ items: any[] }>(
+        "/api/v1/internal/attendance/me",
+        keycloak.token,
+        activeRole,
+      );
+
+      const ongoing =
+        (res.items || []).find((t: any) => t.status === "ONGOING") ||
+        (res.items || [])[0];
+
+      if (!ongoing || !ongoing.sessions || ongoing.sessions.length === 0) {
+        setRunningCourse(null);
+        setLoadingCourse(false);
+        return;
+      }
+
+      // Show all session dates individually without using "-"
+      const allSessionFormatted = ongoing.sessions
+        .map((s: any) =>
+          new Date(s.startsAt).toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "Asia/Jakarta",
+          }),
+        )
+        .join(", ");
+
+      const completedSessions = ongoing.sessions.filter(
+        (s: any) => s.status === "PRESENT",
+      ).length;
+      const totalSessions = ongoing.sessions.length;
+      const progressPercent =
+        totalSessions > 0
+          ? Math.round((completedSessions / totalSessions) * 100)
+          : 0;
+      const progressText = `${completedSessions} of ${totalSessions} sessions completed (${progressPercent}%)`;
+
+      setRunningCourse({
+        courseName: ongoing.courseName || ongoing.name,
+        trainerName: "Sarah Jenkins",
+        classType:
+          ongoing.trainingType === "PRIVATE" ? "Private Class" : "Public Class",
+        allSession: allSessionFormatted,
+        room: "Demo Room",
+        progressPercent,
+        progressText,
+      });
+    } catch (err) {
+      console.error("Failed to load dashboard course:", err);
+    } finally {
+      setLoadingCourse(false);
+    }
+  }, [keycloak, activeRole]);
+
+  useEffect(() => {
+    void loadRunningCourse();
+  }, [loadRunningCourse]);
 
   const userDisplayName =
     keycloak.tokenParsed?.name ||
@@ -188,7 +257,11 @@ export default function DashboardPage() {
             </div>
             <div className="h-px w-full bg-zinc-950/10" />
 
-            {runningCourse ? (
+            {loadingCourse ? (
+              <div className="flex min-h-[340px] items-center justify-center text-sm text-zinc-500">
+                Loading running course...
+              </div>
+            ) : runningCourse ? (
               /* Active Course Layout (retained when class exists) */
               <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-4">
                 <div className="flex items-center gap-3">
@@ -287,6 +360,7 @@ export default function DashboardPage() {
                     fullWidth
                     leftIcon="desktop-alt"
                     className="flex-1"
+                    onClick={() => router.push("/remote-lab")}
                   >
                     Open Remote Lab
                   </Button>

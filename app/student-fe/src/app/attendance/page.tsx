@@ -1,13 +1,20 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { EmptyState } from "@mis/ui/empty-state";
 import { IconButton } from "@mis/ui/icon-button";
+import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { StudentPortalShell } from "@/components/student-portal-shell";
+import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
+import { createApiClient } from "@mis/api-client";
+
+const apiRequest = createApiClient(
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000",
+);
 
 type AttendanceState = "not_started" | "open" | "checked_in" | "closed";
 
@@ -28,13 +35,37 @@ type SessionItem = {
   status: "Present" | "Absent" | "Waiting";
 };
 
+type BackendSession = {
+  id: string;
+  number: number;
+  startsAt: string;
+  endsAt: string;
+  status: "PRESENT" | "ABSENT" | "WAITING";
+  checkInAt: string | null;
+};
+
+type BackendTraining = {
+  trainingId: string;
+  name: string;
+  courseName: string;
+  year: number;
+  trainingType: string;
+  status: string;
+  sessions: BackendSession[];
+};
+
 export default function AttendancePage() {
-  // Currently no active running class for student (empty state by default, populated when real data arrives)
+  const { keycloak, activeRole } = useStudentPortalAuth();
+
+  const [loading, setLoading] = useState(true);
   const [runningCourse, setRunningCourse] = useState<RunningCourse | null>(null);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string>("");
+  const [sessionStartTimeStr, setSessionStartTimeStr] = useState("07:30");
+  const [sessionEndTimeStr, setSessionEndTimeStr] = useState("16:30");
 
   // Attendance State:
-  // "not_started" -> Session is not started yet (disabled button, text active 07:00-09:00)
+  // "not_started" -> Session is not started yet (disabled button)
   // "open"        -> Session open (active button opens check-in modal)
   // "checked_in"  -> You have check-in (green checkmark, confirmation text)
   // "closed"      -> Sessions closed (red cross, closed text)
@@ -49,6 +80,158 @@ export default function AttendancePage() {
   const [userCheckInTime, setUserCheckInTime] = useState("07:30");
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  const loadAttendance = useCallback(async () => {
+    if (!keycloak.token || !activeRole) return;
+    try {
+      await keycloak.updateToken(30);
+      const res = await apiRequest<{ items: BackendTraining[] }>(
+        "/api/v1/internal/attendance/me",
+        keycloak.token,
+        activeRole,
+      );
+
+      const ongoing =
+        (res.items || []).find((t) => t.status === "ONGOING") ||
+        (res.items || [])[0];
+
+      if (!ongoing || !ongoing.sessions || ongoing.sessions.length === 0) {
+        setRunningCourse(null);
+        setSessions([]);
+        setLoading(false);
+        return;
+      }
+
+      // Show all individual session dates without using "-", reflecting This Course Sessions (e.g., "10 Nov 2026, 11 Nov 2026, 12 Nov 2026")
+      const allSessionFormatted = ongoing.sessions
+        .map((s) =>
+          new Date(s.startsAt).toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "Asia/Jakarta",
+          }),
+        )
+        .join(", ");
+
+      // Find today's session (or latest session if today isn't matched)
+      const now = new Date();
+      const todayDateStr = now.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      });
+
+      const todaySession =
+        ongoing.sessions.find((s) => {
+          const d = new Date(s.startsAt);
+          return (
+            d.toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              timeZone: "Asia/Jakarta",
+            }) === todayDateStr
+          );
+        }) || ongoing.sessions[ongoing.sessions.length - 1];
+
+      setActiveSessionId(todaySession.id);
+
+      const sStart = new Date(todaySession.startsAt).toLocaleTimeString(
+        "en-GB",
+        {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+          timeZone: "Asia/Jakarta",
+        },
+      );
+      const sEnd = new Date(todaySession.endsAt).toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: "Asia/Jakarta",
+      });
+      setSessionStartTimeStr(sStart);
+      setSessionEndTimeStr(sEnd);
+
+      setRunningCourse({
+        courseName: ongoing.courseName || ongoing.name,
+        trainerName: "Sarah Jenkins",
+        classType:
+          ongoing.trainingType === "PRIVATE" ? "Private Class" : "Public Class",
+        todaysSession: `Session ${todaySession.number}`,
+        todaysSessionTime: `${sStart} - ${sEnd} WIB`,
+        allSession: allSessionFormatted,
+        room: "Demo Room",
+      });
+
+      // Map sessions list
+      const mappedSessions: SessionItem[] = ongoing.sessions.map((s) => {
+        const sDate = new Date(s.startsAt).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "Asia/Jakarta",
+        });
+        const sTime = s.checkInAt
+          ? new Date(s.checkInAt).toLocaleTimeString("en-GB", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+              timeZone: "Asia/Jakarta",
+            })
+          : "-";
+        const status: "Present" | "Absent" | "Waiting" =
+          s.status === "PRESENT"
+            ? "Present"
+            : s.status === "ABSENT"
+              ? "Absent"
+              : "Waiting";
+        return {
+          number: s.number,
+          date: sDate,
+          time: sTime,
+          status,
+        };
+      });
+      setSessions(mappedSessions);
+
+      // Determine state for today's session
+      const nowMs = now.getTime();
+      const startMs = new Date(todaySession.startsAt).getTime();
+      const endMs = new Date(todaySession.endsAt).getTime();
+
+      if (todaySession.status === "PRESENT" || todaySession.checkInAt) {
+        setAttendanceState("checked_in");
+        if (todaySession.checkInAt) {
+          setUserCheckInTime(
+            new Date(todaySession.checkInAt).toLocaleTimeString("en-GB", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+              timeZone: "Asia/Jakarta",
+            }),
+          );
+        }
+      } else if (nowMs < startMs) {
+        setAttendanceState("not_started");
+      } else if (nowMs >= endMs) {
+        setAttendanceState("closed");
+      } else {
+        setAttendanceState("open");
+      }
+    } catch (err) {
+      console.error("Failed to load student attendance data:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [keycloak, activeRole]);
+
+  useEffect(() => {
+    void loadAttendance();
+  }, [loadAttendance]);
 
   // Handle OTP digit changes
   const handleDigitChange = (index: number, value: string) => {
@@ -101,43 +284,56 @@ export default function AttendancePage() {
     }, 100);
   };
 
-  const handleCheckInSubmit = () => {
+  const handleCheckInSubmit = async () => {
     const fullCode = codeDigits.join("").trim();
     if (fullCode.length < 4) {
       setModalError("Please enter all 4 digits of your Class Code.");
       return;
     }
 
+    if (!activeSessionId) {
+      setModalError("No active session found for check-in.");
+      return;
+    }
+
     setSubmitting(true);
     setModalError("");
 
-    setTimeout(() => {
-      const now = new Date();
-      const timeStr = now.toLocaleTimeString("en-GB", {
+    try {
+      await keycloak.updateToken(30);
+      const res = await apiRequest<{ status: string; checkInAt: string }>(
+        `/api/v1/internal/attendance/me/sessions/${activeSessionId}/check-in`,
+        keycloak.token!,
+        activeRole!,
+        {
+          method: "POST",
+          body: JSON.stringify({ classCode: fullCode }),
+        },
+      );
+
+      const checkInDate = new Date(res.checkInAt);
+      const timeStr = checkInDate.toLocaleTimeString("en-GB", {
         hour: "2-digit",
         minute: "2-digit",
         hour12: false,
+        timeZone: "Asia/Jakarta",
       });
 
       setUserCheckInTime(timeStr);
       setAttendanceState("checked_in");
-
-      // Update session 3 to Present
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.number === 3
-            ? {
-                ...s,
-                time: timeStr,
-                status: "Present",
-              }
-            : s,
-        ),
-      );
-
-      setSubmitting(false);
       setModalOpen(false);
-    }, 400);
+      await loadAttendance();
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setModalError(err.message);
+      } else {
+        setModalError(
+          "Failed to check in. Please ensure the Class Code is correct.",
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -179,7 +375,11 @@ export default function AttendancePage() {
 
             <div className="h-px w-full bg-zinc-950/10" />
 
-            {runningCourse ? (
+            {loading ? (
+              <div className="flex min-h-[380px] items-center justify-center text-sm text-zinc-500">
+                Loading Attendance data...
+              </div>
+            ) : runningCourse ? (
               <>
                 {/* Course Details Box */}
                 <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-3">
@@ -217,13 +417,16 @@ export default function AttendancePage() {
                           size={18}
                           colors="primary:#71717a"
                         />
-                        <span className="text-base font-normal">Todays Session</span>
+                        <span className="text-base font-normal">
+                          Todays Session
+                        </span>
                       </div>
                       <div className="flex-1 text-base">
                         <span className="font-medium text-rose-600">
                           {runningCourse.todaysSession}
                         </span>
                         <span className="font-medium text-gray-600">
+                          {" "}
                           . {runningCourse.todaysSessionTime}
                         </span>
                       </div>
@@ -237,7 +440,9 @@ export default function AttendancePage() {
                           size={18}
                           colors="primary:#71717a"
                         />
-                        <span className="text-base font-normal">All Session</span>
+                        <span className="text-base font-normal">
+                          All Session
+                        </span>
                       </div>
                       <div className="flex-1 text-base font-medium text-gray-600">
                         {runningCourse.allSession}
@@ -271,7 +476,7 @@ export default function AttendancePage() {
                   </div>
 
                   {/* Attendance Box with 4 Variant States */}
-                  <div className="flex w-full flex-col items-center justify-center gap-3 rounded-3xl border border-rose-600 bg-neutral-50 p-6 text-center">
+                  <div className="flex w-full flex-col items-center justify-center gap-3 rounded-3xl border border-rose-600 bg-neutral-50 p-6 text-center transition-all duration-200 hover:border-rose-600 hover:bg-rose-50/50 hover:shadow-xs">
                     {/* Variant 1: Session is not started yet */}
                     {attendanceState === "not_started" && (
                       <>
@@ -287,8 +492,9 @@ export default function AttendancePage() {
                           Attendance Check-in
                         </Button>
                         <p className="text-sm font-normal text-gray-600">
-                          The button will be active at 07:00 and <br />
-                          inactive until 09:00 WIB.
+                          The button will be active at {sessionStartTimeStr} and{" "}
+                          <br />
+                          inactive until {sessionEndTimeStr} WIB.
                         </p>
                       </>
                     )}
@@ -307,8 +513,9 @@ export default function AttendancePage() {
                           Attendance Check-in
                         </Button>
                         <p className="text-sm font-normal text-gray-600">
-                          The button will be active at 07:00 and <br />
-                          inactive until 09:00 WIB.
+                          The button will be active at {sessionStartTimeStr} and{" "}
+                          <br />
+                          inactive until {sessionEndTimeStr} WIB.
                         </p>
                       </>
                     )}
@@ -325,8 +532,8 @@ export default function AttendancePage() {
                           trigger="loop"
                         />
                         <p className="text-sm font-normal text-gray-600">
-                          You have a check-in for this session at {userCheckInTime},{" "}
-                          <br />
+                          You have a check-in for this session at{" "}
+                          {userCheckInTime}, <br />
                           and the sessions have been saved.
                         </p>
                       </>
@@ -344,7 +551,8 @@ export default function AttendancePage() {
                           trigger="loop"
                         />
                         <p className="text-sm font-normal text-gray-600">
-                          Attendance for this session has closed on 09:00 WIB.
+                          Attendance for this session has closed on{" "}
+                          {sessionEndTimeStr} WIB.
                         </p>
                       </>
                     )}
@@ -377,15 +585,17 @@ export default function AttendancePage() {
                 </h2>
               </div>
               {sessions.length > 0 && (
-                <Badge variant="neutral">
-                  {sessions.length} Sessions
-                </Badge>
+                <Badge variant="neutral">{sessions.length} Sessions</Badge>
               )}
             </div>
 
             <div className="h-px w-full bg-zinc-950/10" />
 
-            {sessions.length > 0 ? (
+            {loading ? (
+              <div className="flex min-h-[380px] items-center justify-center text-sm text-zinc-500">
+                Loading Sessions...
+              </div>
+            ) : sessions.length > 0 ? (
               <>
                 {/* Sessions Table */}
                 <div className="flex w-full flex-col gap-1">
@@ -436,23 +646,16 @@ export default function AttendancePage() {
                   </div>
                 </div>
 
-                {/* Attendance Requirement Notice */}
-                <div className="flex flex-col gap-2 rounded-3xl border border-blue-500 bg-blue-500/10 p-3">
-                  <div className="flex items-center gap-1.5">
-                    <LordIcon
-                      src="info-circle"
-                      size={18}
-                      colors="primary:#3b82f6"
-                    />
-                    <span className="text-sm font-medium text-blue-500">
-                      Student Attendance
-                    </span>
-                  </div>
-                  <p className="text-sm font-normal text-slate-900/60">
-                    You need to be present for at least 70% of your session to claim
-                    the certificate.
-                  </p>
-                </div>
+                {/* Attendance Requirement Notice using InfoBox component */}
+                <InfoBox
+                  title="Student Attendance"
+                  variant="solid"
+                  icon="info"
+                  className="self-stretch"
+                >
+                  You need to be present for at least 70% of your session to
+                  claim the certificate.
+                </InfoBox>
               </>
             ) : (
               <EmptyState
@@ -466,7 +669,7 @@ export default function AttendancePage() {
         </div>
       </div>
 
-      {/* 3. Check-in Class Modal (Input 6-digit Class Code) */}
+      {/* 3. Check-in Class Modal (Input 4-character Class Code: E + 3 digits, e.g. E001) */}
       <Modal
         open={modalOpen}
         onClose={() => {
@@ -477,7 +680,9 @@ export default function AttendancePage() {
         <div className="flex flex-col gap-6">
           {/* Header */}
           <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-medium text-gray-600">Check-in Class</h2>
+            <h2 className="text-2xl font-medium text-gray-600">
+              Check-in Class
+            </h2>
             <IconButton
               icon="cross"
               size="sm"
@@ -494,11 +699,7 @@ export default function AttendancePage() {
           <div className="flex flex-col gap-4">
             {/* Label */}
             <div className="flex items-center gap-2 text-base font-normal text-zinc-950/60">
-              <LordIcon
-                src="pushpin"
-                size={18}
-                colors="primary:#71717a"
-              />
+              <LordIcon src="pushpin" size={18} colors="primary:#71717a" />
               <span>Your Class Code</span>
             </div>
 
@@ -516,28 +717,22 @@ export default function AttendancePage() {
                   onChange={(e) => handleDigitChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
                   onPaste={handlePaste}
+                  placeholder={index === 0 ? "E" : "0"}
                   className="size-12 sm:size-14 rounded-xl border border-gray-200 bg-neutral-100 text-center text-2xl font-medium uppercase text-zinc-950 shadow-xs transition-all focus:border-rose-600 focus:bg-white focus:outline-none"
                 />
               ))}
             </div>
 
-            {/* Info Banner */}
-            <div className="flex flex-col gap-1 rounded-2xl border border-blue-500 bg-blue-500/10 p-3">
-              <div className="flex items-center gap-1.5">
-                <LordIcon
-                  src="info-circle"
-                  size={18}
-                  colors="primary:#3b82f6"
-                />
-                <span className="text-sm font-medium text-blue-500">
-                  Class Code
-                </span>
-              </div>
-              <p className="text-sm font-normal text-slate-900/60">
-                The trainer will provide your class code during the training
-                session.
-              </p>
-            </div>
+            {/* Info Banner using InfoBox component */}
+            <InfoBox
+              title="Class Code"
+              variant="solid"
+              icon="info"
+              className="self-stretch"
+            >
+              The trainer will provide your class code during the training
+              session.
+            </InfoBox>
 
             {modalError && (
               <p className="rounded-xl bg-red-50 p-2.5 text-center text-sm font-medium text-red-600">

@@ -3,7 +3,7 @@
 import React, { type ReactNode } from "react";
 import { LordIcon, type LordIconName } from "./lord-icon";
 
-export type InfoBoxVariant = "default" | "destructive";
+export type InfoBoxVariant = "default" | "destructive" | "solid";
 
 export interface InfoBoxProps {
   title?: string;
@@ -16,27 +16,30 @@ export interface InfoBoxProps {
 export function InfoBox({
   title,
   variant = "default",
-  icon = "info-circle",
+  icon = "info",
   children,
   className = "",
 }: InfoBoxProps) {
   const isDestructive = variant === "destructive";
+  const isSolid = variant === "solid";
 
   const containerStyle = isDestructive
-    ? "border-red-500 bg-red-500/10 [border-dasharray:10px]"
-    : "border-blue-500 bg-blue-500/10 [border-dasharray:10px]";
+    ? "border-red-500 bg-red-500/10 [border-dasharray:10px] border border-dashed rounded-xl"
+    : isSolid
+    ? "outline outline-1 outline-offset-[-1px] outline-blue-500 bg-blue-500/20 rounded-3xl"
+    : "border-blue-500 bg-blue-500/10 [border-dasharray:10px] border border-dashed rounded-xl";
 
   const iconColors = isDestructive
     ? "primary:#ef4444,secondary:#ef4444"
     : "primary:#3b82f6,secondary:#3b82f6";
 
-  const titleColor = isDestructive ? "text-red-600" : "text-blue-600";
-  const defaultTextColor = isDestructive ? "text-red-600" : "text-blue-600";
+  const titleColor = isDestructive ? "text-red-600" : isSolid ? "text-blue-500" : "text-blue-600";
+  const defaultTextColor = isDestructive ? "text-red-600" : isSolid ? "text-slate-900/60" : "text-blue-600";
 
   return (
     <div
       role="note"
-      className={`w-full p-3 rounded-xl border border-dashed font-sans ${containerStyle} ${
+      className={`w-full p-3 font-sans ${containerStyle} ${
         title ? "flex flex-col gap-1.5" : "inline-flex items-start gap-2.5"
       } ${className}`}
     >
@@ -46,7 +49,7 @@ export function InfoBox({
             <LordIcon src={icon} size={18} colors={iconColors} />
             <span>{title}</span>
           </div>
-          <div className="text-xs font-normal text-slate-900/70 font-sans leading-relaxed">
+          <div className={`text-xs font-normal font-sans leading-relaxed ${isSolid ? "text-slate-900/60" : "text-slate-900/70"}`}>
             {children}
           </div>
         </>
@@ -63,4 +66,3 @@ export function InfoBox({
     </div>
   );
 }
-
