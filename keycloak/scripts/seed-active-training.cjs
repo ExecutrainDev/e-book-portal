@@ -20,7 +20,7 @@ async function main() {
     const trainerSJId = "20000000-0000-4000-8000-000000000001"; // Sarah Jenkins
     const trainerTestId = "10000000-0000-4000-8000-000000000099"; // Test Trainer
 
-    // Ensure trainer_report_note and class_material columns exist
+    // Ensure trainer_report_note, class_material, and request_form columns exist
     await dbClient.query(`ALTER TABLE training ADD COLUMN IF NOT EXISTS trainer_report_note TEXT;`);
     await dbClient.query(`
       ALTER TABLE class_material
@@ -30,6 +30,11 @@ async function main() {
         ADD COLUMN IF NOT EXISTS cloudinary_format VARCHAR(20),
         ADD COLUMN IF NOT EXISTS uploaded_by_subject VARCHAR(255),
         ADD COLUMN IF NOT EXISTS shared_at TIMESTAMP WITH TIME ZONE;
+    `);
+    await dbClient.query(`
+      ALTER TABLE request_form
+        ADD COLUMN IF NOT EXISTS field_pic_name VARCHAR(255),
+        ADD COLUMN IF NOT EXISTS field_pic_number VARCHAR(50);
     `);
 
     // 1. Update Account to PT Hexindo Adiperkasa
@@ -58,10 +63,10 @@ async function main() {
     );
 
     // 3. Clear old sessions and insert 3 sessions:
-    // Session 1: Nov 10, 07:30 - 16:30 WIB (00:30 - 09:30 UTC)
-    // Session 2: Nov 11, 07:30 - 16:30 WIB (00:30 - 09:30 UTC)
-    // Session 3: Nov 12 (TODAY), 07:30 - 16:30 WIB (00:30 - 09:30 UTC)
-    // Note: Days outside session list (e.g. Nov 9) are NOT in this table, so they are never counted as absences.
+    // Session 1: Nov 10, 07:30 - 16:30 WIB (00:30 - 09:30 UTC) -> Finished (9h)
+    // Session 2: Nov 11, 07:30 - 16:30 WIB (00:30 - 09:30 UTC) -> Finished (9h)
+    // Session 3: Nov 12 (TODAY), 07:30 - 19:30 WIB (00:30 - 12:30 UTC) -> In Progress / Today (Not finished yet!)
+    // Dynamic Total Session Hours: Session 1 (9h) + Session 2 (9h) = 18 Hours (Session 3 not added up yet!)
     const session1Id = "40000000-0000-4000-8000-000000000001";
     const session2Id = "40000000-0000-4000-8000-000000000002";
     const session3Id = "40000000-0000-4000-8000-000000000003";
@@ -76,18 +81,18 @@ async function main() {
        VALUES 
        ($1, $4, 1, '2026-11-10 00:30:00+00', '2026-11-10 09:30:00+00', 'OFFLINE', NOW(), NOW()),
        ($2, $4, 2, '2026-11-11 00:30:00+00', '2026-11-11 09:30:00+00', 'OFFLINE', NOW(), NOW()),
-       ($3, $4, 3, '2026-11-12 00:30:00+00', '2026-11-12 09:30:00+00', 'OFFLINE', NOW(), NOW())`,
+      ($3, $4, 3, '2026-11-12 00:30:00+00', '2026-11-12 12:30:00+00', 'OFFLINE', NOW(), NOW())`,
       [session1Id, session2Id, session3Id, trainingId]
     );
 
-    // Room bookings (07:30 - 16:30 WIB)
+    // Room bookings (07:30 - 16:30 / 19:30 WIB)
     const roomId = "10000000-0000-4000-8000-000000000023"; // Demo Room
     await dbClient.query(
-      `INSERT INTO booking_room (id, session_id, room_id, booking_name, detail_booking, start_time, end_time, created_at, updated_at)
-       VALUES 
-       (gen_random_uuid(), $1, $4, 'Power BI Fundamental', 'Session 1', '07:30:00', '16:30:00', NOW(), NOW()),
-       (gen_random_uuid(), $2, $4, 'Power BI Fundamental', 'Session 2', '07:30:00', '16:30:00', NOW(), NOW()),
-       (gen_random_uuid(), $3, $4, 'Power BI Fundamental', 'Session 3', '07:30:00', '16:30:00', NOW(), NOW())`,
+      `INSERT INTO booking_room(id, session_id, room_id, booking_name, detail_booking, start_time, end_time, created_at, updated_at)
+       VALUES
+        (gen_random_uuid(), $1, $4, 'Power BI Fundamental', 'Session 1', '07:30:00', '16:30:00', NOW(), NOW()),
+      (gen_random_uuid(), $2, $4, 'Power BI Fundamental', 'Session 2', '07:30:00', '16:30:00', NOW(), NOW()),
+       (gen_random_uuid(), $3, $4, 'Power BI Fundamental', 'Session 3', '07:30:00', '19:30:00', NOW(), NOW())`,
       [session1Id, session2Id, session3Id, roomId]
     );
 
@@ -154,24 +159,28 @@ async function main() {
     }
 
     // 6. Attendance records:
-    // - Session 1 (Nov 10): All 12 present (including Rizky Ananda at 07:45 WIB)
-    // - Session 2 (Nov 11): 11 present (including Rizky Ananda at 07:40 WIB), 1 absent
+    // - Session 1 (Nov 10): 11 present (including Rizky Ananda), 1 absent (Kevin Sanjaya)
+    // - Session 2 (Nov 11): 10 present (including Rizky Ananda), 2 absent (Kevin Sanjaya, Luthfi Rahman)
     // - Session 3 (Nov 12 - TODAY):
     //   8 classmates already checked in this morning.
+    //   Kevin Sanjaya and Luthfi Rahman are ABSENT (< 50% total attendance scenario!)
     //   Rizky Ananda has NOT checked in yet! (Waiting / About to check in)
     for (let i = 0; i < participantIds.length; i++) {
       const pId = participantIds[i];
       const isRizky = pId === rizkyParticipantId;
+      const isKevin = i === 10;
+      const isLuthfi = i === 11;
 
-      // Session 1: all present
+      // Session 1: Kevin is ABSENT (0/3), others PRESENT
+      const s1Status = isKevin ? 'ABSENT' : 'PRESENT';
       await dbClient.query(
         `INSERT INTO attendance (id, participant_id, session_id, status, checkin_time, created_at, updated_at)
-         VALUES (gen_random_uuid(), $1, $2, 'PRESENT', '2026-11-10 00:45:00+00', NOW(), NOW())`,
-        [pId, session1Id]
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, NOW(), NOW())`,
+        [pId, session1Id, s1Status, s1Status === 'PRESENT' ? '2026-11-10 00:45:00+00' : null]
       );
 
-      // Session 2: 11 present, 1 absent (pId index 11 absent; Rizky is present)
-      const s2Status = i === 11 ? 'ABSENT' : 'PRESENT';
+      // Session 2: Kevin and Luthfi are ABSENT, others PRESENT
+      const s2Status = (isKevin || isLuthfi) ? 'ABSENT' : 'PRESENT';
       await dbClient.query(
         `INSERT INTO attendance (id, participant_id, session_id, status, checkin_time, created_at, updated_at)
          VALUES (gen_random_uuid(), $1, $2, $3, $4, NOW(), NOW())`,
@@ -179,11 +188,19 @@ async function main() {
       );
 
       // Session 3 (TODAY):
-      // Only students index 1..8 are checked in. Rizky Ananda (index 0) has NO record -> WAITING!
+      // - Students index 1..8 checked in this morning (PRESENT).
+      // - Kevin (index 10) and Luthfi (index 11) marked ABSENT.
+      // - Rizky (index 0) and Joko (index 9) have NO record yet -> WAITING to check in!
       if (!isRizky && i <= 8) {
         await dbClient.query(
           `INSERT INTO attendance (id, participant_id, session_id, status, checkin_time, created_at, updated_at)
            VALUES (gen_random_uuid(), $1, $2, 'PRESENT', '2026-11-12 00:42:00+00', NOW(), NOW())`,
+          [pId, session3Id]
+        );
+      } else if (isKevin || isLuthfi) {
+        await dbClient.query(
+          `INSERT INTO attendance (id, participant_id, session_id, status, checkin_time, created_at, updated_at)
+           VALUES (gen_random_uuid(), $1, $2, 'ABSENT', NULL, NOW(), NOW())`,
           [pId, session3Id]
         );
       }

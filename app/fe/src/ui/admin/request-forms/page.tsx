@@ -97,6 +97,7 @@ type TrainingItem = {
   expected_students: number | null;
   training_dates: string | null;
   session_count?: number;
+  low_attendance_count?: number;
   status: string;
 };
 
@@ -125,6 +126,11 @@ type Participant = {
   email: string | null;
   company_role: string | null;
   account_name: string | null;
+  total_sessions?: number;
+  attended_sessions?: number;
+  absent_sessions?: number;
+  attendance_percentage?: number;
+  is_low_attendance?: boolean;
 };
 
 type StudentOption = {
@@ -156,6 +162,13 @@ function formatDates(values: string[]) {
   const sorted = normalizeCalendarDates(values);
   if (!sorted.length) return "-";
   return sorted.map(formatDate).join(", ");
+}
+
+function computeSessionDurationHours(startsAt: string, endsAt: string) {
+  const start = new Date(startsAt).getTime();
+  const end = new Date(endsAt).getTime();
+  if (isNaN(start) || isNaN(end) || end <= start) return 0;
+  return Math.round(((end - start) / (1000 * 60 * 60)) * 10) / 10;
 }
 
 const datesFromItem = (item: Item) => (item.requested_dates ? item.requested_dates.split(",") : []);
@@ -310,6 +323,40 @@ export default function RequestFormReviewPage() {
   const [isTrainingDetailClosing, setIsTrainingDetailClosing] = useState(false);
   const [trainingDetailTab, setTrainingDetailTab] = useState<"FORM" | "PARTICIPANT">("FORM");
   const [participants, setParticipants] = useState<Participant[]>([]);
+  const lowAttendanceCount = useMemo(
+    () =>
+      participants.filter(
+        (p) => Boolean(p.is_low_attendance || ((p.attendance_percentage ?? 100) < 50 && (p.total_sessions ?? 0) > 0))
+      ).length,
+    [participants]
+  );
+  const sessionSummary = useMemo(() => {
+    if (!trainingDetail?.sessions?.length) {
+      return { completedHours: 0, totalPlannedHours: 0, finishedCount: 0, totalCount: 0 };
+    }
+    const now = Date.now();
+    let totalPlannedHours = 0;
+    let completedHours = 0;
+    let finishedCount = 0;
+
+    trainingDetail.sessions.forEach((s) => {
+      const hours = computeSessionDurationHours(s.starts_at, s.ends_at);
+      totalPlannedHours += hours;
+      const end = new Date(s.ends_at).getTime();
+      const isFinished = trainingDetail.training.status === "COMPLETED" || (!isNaN(end) && end <= now);
+      if (isFinished) {
+        completedHours += hours;
+        finishedCount += 1;
+      }
+    });
+
+    return {
+      completedHours: Math.round(completedHours * 10) / 10,
+      totalPlannedHours: Math.round(totalPlannedHours * 10) / 10,
+      finishedCount,
+      totalCount: trainingDetail.sessions.length,
+    };
+  }, [trainingDetail]);
   const [participantModalOpen, setParticipantModalOpen] = useState(false);
   const [participantAccountFilter, setParticipantAccountFilter] = useState("ALL");
   const [participantOptions, setParticipantOptions] = useState<StudentOption[]>([]);
@@ -516,53 +563,53 @@ export default function RequestFormReviewPage() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-}, [api, participantModalOpen, participantSearch, participantAccountFilter, trainingDetail]);
+  }, [api, participantModalOpen, participantSearch, participantAccountFilter, trainingDetail]);
 
-async function saveParticipants() {
-  if (!trainingDetail) return;
-  setParticipantBusy(true);
-  setParticipantError("");
-  try {
-    const result = await api<{ items: Participant[] }>(
-      `/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/participants`,
-      { method: "PUT", body: JSON.stringify({ studentIds: participantIds }) }
-    );
-    setParticipants(result.items);
-    setParticipantModalOpen(false);
-    showToast("Training participants saved successfully.");
-  } catch (cause) {
-    setParticipantError(cause instanceof Error ? cause.message : "Could not save participants");
-  } finally {
-    setParticipantBusy(false);
+  async function saveParticipants() {
+    if (!trainingDetail) return;
+    setParticipantBusy(true);
+    setParticipantError("");
+    try {
+      const result = await api<{ items: Participant[] }>(
+        `/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/participants`,
+        { method: "PUT", body: JSON.stringify({ studentIds: participantIds }) }
+      );
+      setParticipants(result.items);
+      setParticipantModalOpen(false);
+      showToast("Training participants saved successfully.");
+    } catch (cause) {
+      setParticipantError(cause instanceof Error ? cause.message : "Could not save participants");
+    } finally {
+      setParticipantBusy(false);
+    }
   }
-}
 
-async function assignTrainingSyllabus() {
-  if (!trainingDetail || !syllabusAssignmentId || syllabusAssignmentBusy) return;
-  setSyllabusAssignmentBusy(true);
-  setSyllabusAssignmentError("");
-  try {
-    await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/syllabus`, {
-      method: "PATCH",
-      body: JSON.stringify({ syllabusId: syllabusAssignmentId }),
-    });
-    showToast("Syllabus assigned to Training.");
-    await openTraining(trainingDetail.training.id);
-  } catch (cause) {
-    const message = cause instanceof Error ? cause.message : "Could not assign Syllabus";
-    setSyllabusAssignmentError(message);
-  } finally {
-    setSyllabusAssignmentBusy(false);
+  async function assignTrainingSyllabus() {
+    if (!trainingDetail || !syllabusAssignmentId || syllabusAssignmentBusy) return;
+    setSyllabusAssignmentBusy(true);
+    setSyllabusAssignmentError("");
+    try {
+      await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/syllabus`, {
+        method: "PATCH",
+        body: JSON.stringify({ syllabusId: syllabusAssignmentId }),
+      });
+      showToast("Syllabus assigned to Training.");
+      await openTraining(trainingDetail.training.id);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Could not assign Syllabus";
+      setSyllabusAssignmentError(message);
+    } finally {
+      setSyllabusAssignmentBusy(false);
+    }
   }
-}
 
-useEffect(() => {
-  if (activeTab === "TRAININGS") {
-    void loadTrainings();
-    const timer = window.setInterval(() => void loadTrainings(), 60_000);
-    return () => window.clearInterval(timer);
-  }
-}, [activeTab, loadTrainings]);
+  useEffect(() => {
+    if (activeTab === "TRAININGS") {
+      void loadTrainings();
+      const timer = window.setInterval(() => void loadTrainings(), 60_000);
+      return () => window.clearInterval(timer);
+    }
+  }, [activeTab, loadTrainings]);
 
   // Deep link from notification emails: /admin/trainings?tab=requested&requestFormId=<id>
   useEffect(() => {
@@ -580,863 +627,1056 @@ useEffect(() => {
     }
   }
 
-async function beginApproval() {
-  if (!detail) return;
-  setBusy(true);
-  setDialogError("");
-  try {
-    const options = await api<ApprovalOptions>(`/api/v1/internal/request-form-review/${detail.item.id}/approval-options`);
-    setApprovalOptions(options);
+  async function beginApproval() {
+    if (!detail) return;
+    setBusy(true);
+    setDialogError("");
+    try {
+      const options = await api<ApprovalOptions>(`/api/v1/internal/request-form-review/${detail.item.id}/approval-options`);
+      setApprovalOptions(options);
 
-    const remainingStudents = options.remainingStudents ?? 0;
-    const availableRooms = options.roomRequired ? (options.rooms ?? []).filter((r) => r.is_available !== false) : [];
-    const canSingleFit = !options.roomRequired || availableRooms.some((r) => Number(r.capacity) >= remainingStudents);
-    const totalAvailableCapacity = availableRooms.reduce((sum, r) => sum + Number(r.capacity), 0);
-    const canSplit = !canSingleFit && totalAvailableCapacity >= remainingStudents;
+      const remainingStudents = options.remainingStudents ?? 0;
+      const availableRooms = options.roomRequired ? (options.rooms ?? []).filter((r) => r.is_available !== false) : [];
+      const canSingleFit = !options.roomRequired || availableRooms.some((r) => Number(r.capacity) >= remainingStudents);
+      const totalAvailableCapacity = availableRooms.reduce((sum, r) => sum + Number(r.capacity), 0);
+      const canSplit = !canSingleFit && totalAvailableCapacity >= remainingStudents;
 
-    if (canSplit) {
-      setAllocationSelections([
-        { key: crypto.randomUUID(), trainerId: "", roomId: "" },
-        { key: crypto.randomUUID(), trainerId: "", roomId: "" },
-      ]);
-    } else {
-      setAllocationSelections([{ key: crypto.randomUUID(), trainerId: "", roomId: "" }]);
+      if (canSplit) {
+        setAllocationSelections([
+          { key: crypto.randomUUID(), trainerId: "", roomId: "" },
+          { key: crypto.randomUUID(), trainerId: "", roomId: "" },
+        ]);
+      } else {
+        setAllocationSelections([{ key: crypto.randomUUID(), trainerId: "", roomId: "" }]);
+      }
+
+      setSyllabusId("");
+      setApprovalOpen(true);
+    } catch (cause) {
+      setDialogError(cause instanceof Error ? cause.message : "Could not load approval options");
+    } finally {
+      setBusy(false);
     }
-
-    setSyllabusId("");
-    setApprovalOpen(true);
-  } catch (cause) {
-    setDialogError(cause instanceof Error ? cause.message : "Could not load approval options");
-  } finally {
-    setBusy(false);
   }
-}
 
-async function approve() {
-  if (
-    !detail ||
-    !approvalOptions ||
-    !allocationSelections.length ||
-    allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && !selection.roomId))
-  )
-    return;
-  setBusy(true);
-  setDialogError("");
-  try {
-    const result = await api<{ item: { allocatedThisAction: number; remainingStudents: number; status: Item["status"] } }>(`/api/v1/internal/request-form-review/${detail.item.id}/approve`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        allocations: allocationSelections.map((selection) => ({
-          trainerId: selection.trainerId,
-          roomId: approvalOptions.roomRequired ? selection.roomId : null,
-        })),
-        syllabusId: syllabusId || null,
-      }),
-    });
-    const remainingStudents = result.item.remainingStudents;
-    showToast(remainingStudents > 0
-      ? `${result.item.allocatedThisAction} participants allocated. ${remainingStudents} remain on the Request Form.`
-      : `${formName(detail.item)} fully allocated and approved successfully.`);
-    setApprovalOpen(false);
-    setDetail(null);
-    await load();
-  } catch (cause) {
-    setDialogError(cause instanceof Error ? cause.message : "Could not approve Request Form");
-  } finally {
-    setBusy(false);
+  async function approve() {
+    if (
+      !detail ||
+      !approvalOptions ||
+      !allocationSelections.length ||
+      allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && !selection.roomId))
+    )
+      return;
+    setBusy(true);
+    setDialogError("");
+    try {
+      const result = await api<{ item: { allocatedThisAction: number; remainingStudents: number; status: Item["status"] } }>(`/api/v1/internal/request-form-review/${detail.item.id}/approve`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          allocations: allocationSelections.map((selection) => ({
+            trainerId: selection.trainerId,
+            roomId: approvalOptions.roomRequired ? selection.roomId : null,
+          })),
+          syllabusId: syllabusId || null,
+        }),
+      });
+      const remainingStudents = result.item.remainingStudents;
+      showToast(remainingStudents > 0
+        ? `${result.item.allocatedThisAction} participants allocated. ${remainingStudents} remain on the Request Form.`
+        : `${formName(detail.item)} fully allocated and approved successfully.`);
+      setApprovalOpen(false);
+      setDetail(null);
+      await load();
+    } catch (cause) {
+      setDialogError(cause instanceof Error ? cause.message : "Could not approve Request Form");
+    } finally {
+      setBusy(false);
+    }
   }
-}
 
-async function rejectImmediately() {
-  if (!detail) return;
-  setBusy(true);
-  setDialogError("");
-  try {
-    await api(`/api/v1/internal/request-form-review/${detail.item.id}/return`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        note: "Rejected: No available room or combination of rooms can accommodate the requested capacity for the selected dates and time.",
-      }),
-    });
-    showToast(`${formName(detail.item)} rejected due to unavailable room capacity.`);
-    setApprovalOpen(false);
-    setDetail(null);
-    await load();
-  } catch (cause) {
-    setDialogError(cause instanceof Error ? cause.message : "Could not reject Request Form");
-  } finally {
-    setBusy(false);
+  async function rejectImmediately() {
+    if (!detail) return;
+    setBusy(true);
+    setDialogError("");
+    try {
+      await api(`/api/v1/internal/request-form-review/${detail.item.id}/return`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          note: "Rejected: No available room or combination of rooms can accommodate the requested capacity for the selected dates and time.",
+        }),
+      });
+      showToast(`${formName(detail.item)} rejected due to unavailable room capacity.`);
+      setApprovalOpen(false);
+      setDetail(null);
+      await load();
+    } catch (cause) {
+      setDialogError(cause instanceof Error ? cause.message : "Could not reject Request Form");
+    } finally {
+      setBusy(false);
+    }
   }
-}
 
-async function decline() {
-  if (!detail || !note.trim()) return;
-  setBusy(true);
-  setDialogError("");
-  try {
-    await api(`/api/v1/internal/request-form-review/${detail.item.id}/return`, {
-      method: "PATCH",
-      body: JSON.stringify({ note }),
-    });
-    showToast(`${formName(detail.item)} returned for revision successfully.`);
-    setDeclineOpen(false);
-    setDetail(null);
-    setNote("");
-    await load();
-  } catch (cause) {
-    setDialogError(cause instanceof Error ? cause.message : "Could not return Request Form");
-  } finally {
-    setBusy(false);
+  async function decline() {
+    if (!detail || !note.trim()) return;
+    setBusy(true);
+    setDialogError("");
+    try {
+      await api(`/api/v1/internal/request-form-review/${detail.item.id}/return`, {
+        method: "PATCH",
+        body: JSON.stringify({ note }),
+      });
+      showToast(`${formName(detail.item)} returned for revision successfully.`);
+      setDeclineOpen(false);
+      setDetail(null);
+      setNote("");
+      await load();
+    } catch (cause) {
+      setDialogError(cause instanceof Error ? cause.message : "Could not return Request Form");
+    } finally {
+      setBusy(false);
+    }
   }
-}
 
-const course = detail?.courses[0];
-let previewRemaining = approvalOptions?.remainingStudents ?? 0;
-const allocationPreview = allocationSelections.map((selection, index) => {
-  const room = approvalOptions?.rooms.find((candidate) => candidate.id === selection.roomId);
-  const students = approvalOptions?.roomRequired ? Math.min(room?.capacity ?? 0, previewRemaining) : index === 0 ? previewRemaining : 0;
-  previewRemaining -= students;
-  return { ...selection, room, students };
-});
-const selectedAllocationStudents = allocationPreview.reduce((sum, allocation) => sum + allocation.students, 0);
-const remainingAfterSelection = Math.max(0, (approvalOptions?.remainingStudents ?? 0) - selectedAllocationStudents);
-const selectedTrainerIds = allocationSelections.map((selection) => selection.trainerId).filter(Boolean);
-const duplicateTrainer = new Set(selectedTrainerIds).size !== selectedTrainerIds.length;
-const selectedRoomIds = allocationSelections.map((selection) => selection.roomId).filter(Boolean);
-const duplicateRoom = new Set(selectedRoomIds).size !== selectedRoomIds.length;
-const selectedTrainers = (approvalOptions?.trainers ?? []).filter((trainer) => selectedTrainerIds.includes(trainer.id));
-const hasTrainerConflict = selectedTrainers.some((trainer) => trainer.booking_conflicts.length || trainer.unavailable_conflicts.length);
-const trainerOptions = [
-  { value: "", label: "Pick a Trainer (& Status)" },
-  ...(approvalOptions?.trainers ?? []).map((trainer) => ({ value: trainer.id, label: `${trainer.name} · ${trainer.status} · ★ ${Number(trainer.rating ?? 0).toFixed(1)}` })),
-];
+  const course = detail?.courses[0];
+  let previewRemaining = approvalOptions?.remainingStudents ?? 0;
+  const allocationPreview = allocationSelections.map((selection, index) => {
+    const room = approvalOptions?.rooms.find((candidate) => candidate.id === selection.roomId);
+    const students = approvalOptions?.roomRequired ? Math.min(room?.capacity ?? 0, previewRemaining) : index === 0 ? previewRemaining : 0;
+    previewRemaining -= students;
+    return { ...selection, room, students };
+  });
+  const selectedAllocationStudents = allocationPreview.reduce((sum, allocation) => sum + allocation.students, 0);
+  const remainingAfterSelection = Math.max(0, (approvalOptions?.remainingStudents ?? 0) - selectedAllocationStudents);
+  const selectedTrainerIds = allocationSelections.map((selection) => selection.trainerId).filter(Boolean);
+  const duplicateTrainer = new Set(selectedTrainerIds).size !== selectedTrainerIds.length;
+  const selectedRoomIds = allocationSelections.map((selection) => selection.roomId).filter(Boolean);
+  const duplicateRoom = new Set(selectedRoomIds).size !== selectedRoomIds.length;
+  const selectedTrainers = (approvalOptions?.trainers ?? []).filter((trainer) => selectedTrainerIds.includes(trainer.id));
+  const hasTrainerConflict = selectedTrainers.some((trainer) => trainer.booking_conflicts.length || trainer.unavailable_conflicts.length);
+  const trainerOptions = [
+    { value: "", label: "Pick a Trainer (& Status)" },
+    ...(approvalOptions?.trainers ?? []).map((trainer) => ({ value: trainer.id, label: `${trainer.name} · ${trainer.status} · ★ ${Number(trainer.rating ?? 0).toFixed(1)}` })),
+  ];
 
-const choice = (label: string, selected: boolean) => (
-  <Checkbox
-    key={label}
-    label={label}
-    checked={selected}
-    disabled
-  />
-);
+  const choice = (label: string, selected: boolean) => (
+    <Checkbox
+      key={label}
+      label={label}
+      checked={selected}
+      disabled
+    />
+  );
 
-const trainingStatusOptions = [
-  { value: "ALL", label: "All Status" },
-  { value: "SCHEDULED", label: "Scheduled" },
-  { value: "ONGOING", label: "Running" },
-  { value: "COMPLETED", label: "Completed" },
-  { value: "CANCELLED", label: "Cancelled" },
-];
+  const trainingStatusOptions = [
+    { value: "ALL", label: "All Status" },
+    { value: "SCHEDULED", label: "Scheduled" },
+    { value: "ONGOING", label: "Running" },
+    { value: "COMPLETED", label: "Completed" },
+    { value: "CANCELLED", label: "Cancelled" },
+  ];
 
-const accountOptions = [
-  { value: "ALL", label: "All Account" },
-  ...accounts.map((acc) => ({ value: acc.id, label: acc.name })),
-];
+  const accountOptions = [
+    { value: "ALL", label: "All Account" },
+    ...accounts.map((acc) => ({ value: acc.id, label: acc.name })),
+  ];
 
-const statusFilterOptions = [
-  { value: "ALL", label: "All Status" },
-  { value: "WAITING", label: "Waiting" },
-  { value: "REVISION", label: "Declined" },
-  { value: "APPROVED", label: "Approved" },
-];
+  const statusFilterOptions = [
+    { value: "ALL", label: "All Status" },
+    { value: "WAITING", label: "Waiting" },
+    { value: "REVISION", label: "Declined" },
+    { value: "APPROVED", label: "Approved" },
+  ];
 
-const availableRooms = (approvalOptions?.roomRequired ? approvalOptions.rooms.filter((r) => r.is_available !== false) : []) ?? [];
-const totalAvailableCapacity = availableRooms.reduce((sum, r) => sum + Number(r.capacity), 0);
-const remainingReqStudents = approvalOptions?.remainingStudents ?? 0;
-const canSingleRoomFit = !approvalOptions?.roomRequired || availableRooms.some((r) => Number(r.capacity) >= remainingReqStudents);
-const canSplitFit = !canSingleRoomFit && totalAvailableCapacity >= remainingReqStudents;
-const cannotFit = Boolean(approvalOptions?.roomRequired && (availableRooms.length === 0 || totalAvailableCapacity < remainingReqStudents));
+  const availableRooms = (approvalOptions?.roomRequired ? approvalOptions.rooms.filter((r) => r.is_available !== false) : []) ?? [];
+  const totalAvailableCapacity = availableRooms.reduce((sum, r) => sum + Number(r.capacity), 0);
+  const remainingReqStudents = approvalOptions?.remainingStudents ?? 0;
+  const canSingleRoomFit = !approvalOptions?.roomRequired || availableRooms.some((r) => Number(r.capacity) >= remainingReqStudents);
+  const canSplitFit = !canSingleRoomFit && totalAvailableCapacity >= remainingReqStudents;
+  const cannotFit = Boolean(approvalOptions?.roomRequired && (availableRooms.length === 0 || totalAvailableCapacity < remainingReqStudents));
 
-const roomOptions = [
-  { value: "", label: "Pick a Room" },
-  ...(approvalOptions?.rooms ?? []).map((r) => ({
-    value: r.id,
-    label: `${r.room_code} · ${r.name} · Capacity ${r.capacity}${r.is_available === false ? " (Unavailable)" : ""}`,
-    disabled: r.is_available === false,
-  })),
-];
+  const roomOptions = [
+    { value: "", label: "Pick a Room" },
+    ...(approvalOptions?.rooms ?? []).map((r) => ({
+      value: r.id,
+      label: `${r.room_code} · ${r.name} · Capacity ${r.capacity}${r.is_available === false ? " (Unavailable)" : ""}`,
+      disabled: r.is_available === false,
+    })),
+  ];
 
-const syllabusOptions = [
-  { value: "", label: "Pick a Sylabus" },
-  ...(approvalOptions?.syllabuses ?? []).map((syllabus) => ({
-    value: syllabus.id,
-    label: syllabus.version,
-  })),
-];
+  const syllabusOptions = [
+    { value: "", label: "Pick a Sylabus" },
+    ...(approvalOptions?.syllabuses ?? []).map((syllabus) => ({
+      value: syllabus.id,
+      label: syllabus.version,
+    })),
+  ];
 
-return (
-  <AppShell title="Training | List Training">
-    <div className="space-y-6">
-      <section className="rounded-3xl border border-rose-50 bg-white p-5">
-        <div
-          className="mb-6 flex w-fit gap-1 rounded-full border border-rose-600 bg-neutral-50 p-1"
-          role="tablist"
-          aria-label="Training views"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "TRAININGS"}
-            onClick={() => {
-              setPage(1);
-              setError("");
-              setActiveTab("TRAININGS");
-            }}
-            className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeTab === "TRAININGS"
-              ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-              : "text-rose-600 hover:bg-rose-50"
-              }`}
+  return (
+    <AppShell title="Training | List Training">
+      <div className="space-y-6">
+        <section className="rounded-3xl border border-rose-50 bg-white p-5">
+          <div
+            className="mb-6 flex w-fit gap-1 rounded-full border border-rose-600 bg-neutral-50 p-1"
+            role="tablist"
+            aria-label="Training views"
           >
-            All Training List
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "REQUESTED"}
-            onClick={() => {
-              setPage(1);
-              setError("");
-              setActiveTab("REQUESTED");
-            }}
-            className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeTab === "REQUESTED"
-              ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-              : "text-rose-600 hover:bg-rose-50"
-              }`}
-          >
-            Requested Training
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "TRAININGS"}
+              onClick={() => {
+                setPage(1);
+                setError("");
+                setActiveTab("TRAININGS");
+              }}
+              className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeTab === "TRAININGS"
+                ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
+                : "text-rose-600 hover:bg-rose-50"
+                }`}
+            >
+              All Training List
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "REQUESTED"}
+              onClick={() => {
+                setPage(1);
+                setError("");
+                setActiveTab("REQUESTED");
+              }}
+              className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeTab === "REQUESTED"
+                ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
+                : "text-rose-600 hover:bg-rose-50"
+                }`}
+            >
+              Requested Training
+            </button>
+          </div>
 
-        {activeTab === "TRAININGS" ? (
-          <>
-            <div className="mb-6 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
-              <div>
-                <h1 className="text-3xl font-medium text-gray-600">Training List</h1>
-                <p className="mt-1 text-sm text-zinc-950/60">All approved training will be shown here.</p>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Input
-                  label="Search Training / RF Code"
-                  leftIcon="search"
-                  value={trainingSearch}
-                  onChange={(event) => {
-                    setPage(1);
-                    setTrainingSearch(event.target.value);
-                  }}
-                  placeholder="Example: RF-2026-0001"
-                />
-                <DatePicker
-                  label="Training Sessions"
-                  mode="single"
-                  value={trainingSessionDate}
-                  onChange={(val) => {
-                    setPage(1);
-                    setTrainingSessionDate(typeof val === "string" ? val : val[0] || "");
-                  }}
-                  placeholder="Pick a Date"
-                  clearable
-                />
-                <Dropdown
-                  label="Status"
-                  value={trainingStatus}
-                  onChange={(val) => {
-                    setPage(1);
-                    setTrainingStatus(val);
-                  }}
-                  options={trainingStatusOptions}
-                />
-              </div>
-            </div>
-
-            {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
-
-            {!loading && trainings.length === 0 ? (
-              <EmptyState description="No Trainings Found" />
-            ) : (
-              <>
-                <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
-                  <table className="w-full min-w-[850px] text-left text-sm">
-                    <thead className="bg-neutral-100 text-sm font-normal text-zinc-950/60 border-b border-[#E9E9E9]">
-                      <tr>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Code</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Course & Trainer</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Type</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Date Session</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Room</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Status</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {trainings.map((training) => (
-                        <tr
-                          key={training.id}
-                          className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50"
-                        >
-                          <td className="whitespace-nowrap px-3 py-3 font-medium text-gray-800">
-                            {training.request_form_number}
-                          </td>
-                          <td className="px-3 py-3">
-                            <span className="block font-medium text-rose-600">
-                              {training.trainer_name ?? "Trainer not assigned"}
-                            </span>
-                            <span className="block text-xs text-zinc-600">{training.course_name}</span>
-                            <span className="mt-1 block text-xs text-zinc-500">
-                              {training.expected_students ?? "-"} Participant
-                              {training.expected_students === 1 ? "" : "s"}
-                            </span>
-                          </td>
-                          <td className="px-3 py-3">{deliveryLabel(training.training_type)}</td>
-                          <td className="px-3 py-3">
-                            <span className="block">
-                              {formatDates(datesFromItem({ requested_dates: training.training_dates } as Item))}
-                            </span>
-                            <span className="text-xs text-zinc-500">
-                              {Number(training.session_count ?? 0)} Sessions
-                            </span>
-                          </td>
-                          <td className="px-3 py-3">{training.room_name ?? "-"}</td>
-                          <td className="px-3 py-3">
-                            <Badge
-                              variant={
-                                training.status === "SCHEDULED"
-                                  ? "success"
-                                  : training.status === "ONGOING"
-                                    ? "warning"
-                                    : "neutral"
-                              }
-                              showDot
-                            >
-                              {training.status === "ONGOING" ? "Running" : training.status}
-                            </Badge>
-                          </td>
-                          <td className="px-3 py-3">
-                            <IconButton
-                              label={`View ${training.name}`}
-                              icon="eye"
-                              size="sm"
-                              onClick={() => void openTraining(training.id)}
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                      {loading && (
-                        <tr>
-                          <td colSpan={7} className="px-3 py-10 text-center text-zinc-500">
-                            Loading Training list…
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+          {activeTab === "TRAININGS" ? (
+            <>
+              <div className="mb-6 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
+                <div>
+                  <h1 className="text-3xl font-medium text-gray-600">Training List</h1>
+                  <p className="mt-1 text-sm text-zinc-950/60">All approved training will be shown here.</p>
                 </div>
-                <div className="mt-4">
-                  <Pagination
-                    page={page}
-                    totalPages={Math.max(1, Math.ceil(trainingTotal / 8))}
-                    pageSize={trainings.length}
-                    totalItems={trainingTotal}
-                    onPageChange={setPage}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Input
+                    label="Search Training / RF Code"
+                    leftIcon="search"
+                    value={trainingSearch}
+                    onChange={(event) => {
+                      setPage(1);
+                      setTrainingSearch(event.target.value);
+                    }}
+                    placeholder="Example: RF-2026-0001"
+                  />
+                  <DatePicker
+                    label="Training Sessions"
+                    mode="single"
+                    value={trainingSessionDate}
+                    onChange={(val) => {
+                      setPage(1);
+                      setTrainingSessionDate(typeof val === "string" ? val : val[0] || "");
+                    }}
+                    placeholder="Pick a Date"
+                    clearable
+                  />
+                  <Dropdown
+                    label="Status"
+                    value={trainingStatus}
+                    onChange={(val) => {
+                      setPage(1);
+                      setTrainingStatus(val);
+                    }}
+                    options={trainingStatusOptions}
                   />
                 </div>
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="mb-6 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
-              <div>
-                <h1 className="text-3xl font-medium text-gray-600">Requested Training</h1>
-                <p className="mt-1 text-sm text-zinc-950/60">All requested training from Sales is shown here.</p>
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Input
-                  label="Search Requested Course"
-                  leftIcon="search"
-                  value={search}
-                  onChange={(event) => {
-                    setPage(1);
-                    setSearch(event.target.value);
-                  }}
-                  placeholder="Example: Data Analytics"
-                />
-                <Dropdown
-                  label="Account"
-                  value={accountFilter}
-                  onChange={(val) => {
-                    setPage(1);
-                    setAccountFilter(val);
-                  }}
-                  options={accountOptions}
-                />
-                <Dropdown
-                  label="Status"
-                  value={statusFilter}
-                  onChange={(val) => {
-                    setPage(1);
-                    setStatusFilter(val);
-                  }}
-                  options={statusFilterOptions}
-                />
-              </div>
-            </div>
 
-            {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+              {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
 
-            {!loading && items.length === 0 ? (
-              <EmptyState description="No Requested Training Found" />
-            ) : (
-              <>
-                <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
-                  <table className="w-full min-w-[900px] text-left text-sm">
-                    <thead className="bg-neutral-100 text-sm font-normal text-zinc-950/60 border-b border-[#E9E9E9]">
-                      <tr>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Request Form #</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Quotation</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Account</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Requested Course</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Form Type</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Allocated / Remaining</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Requested Date</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Status</th>
-                        <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {items.map((item) => (
-                        <tr
-                          key={item.id}
-                          className={`border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50 ${item.is_overdue ? "bg-red-50/70" : ""}`}
-                        >
-                          <td className="whitespace-nowrap px-3 py-3 font-medium text-gray-800">
-                            {item.request_form_number}
-                          </td>
-                          <td className="px-3 py-3">{item.quotation_code ?? "-"}</td>
-                          <td className="px-3 py-3">{item.account_name}</td>
-                          <td className="px-3 py-3">{item.requested_course ?? "-"}</td>
-                          <td className="whitespace-nowrap px-3 py-3">
-                            <span className="font-medium">{formName(item)}</span>
-                            <span className="ml-1 text-xs text-zinc-500">({deliveryLabel(item.delivery_type)})</span>
-                          </td>
-                          <td className="px-3 py-3">
-                            {item.students == null ? "-" : `${item.allocated_students ?? 0} / ${item.remaining_students ?? item.students} of ${item.students}`}
-                          </td>
-                          <td className="px-3 py-3">{formatDates(datesFromItem(item))}</td>
-                          <td className="px-3 py-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Badge variant={statusVariant(item.status)} showDot>
-                                {statusLabel(item.status)}
+              {!loading && trainings.length === 0 ? (
+                <EmptyState description="No Trainings Found" />
+              ) : (
+                <>
+                  <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
+                    <table className="w-full min-w-[850px] text-left text-sm">
+                      <thead className="bg-neutral-100 text-sm font-normal text-zinc-950/60 border-b border-[#E9E9E9]">
+                        <tr>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Code</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Course & Trainer</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Type</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Date Session</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Room</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Status</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {trainings.map((training) => (
+                          <tr
+                            key={training.id}
+                            className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50"
+                          >
+                            <td className="whitespace-nowrap px-3 py-3 font-medium text-gray-800">
+                              {training.request_form_number}
+                            </td>
+                            <td className="px-3 py-3">
+                              <span className="block font-medium text-rose-600">
+                                {training.trainer_name ?? "Trainer not assigned"}
+                              </span>
+                              <span className="block text-xs text-zinc-600">{training.course_name}</span>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs text-zinc-500">
+                                  {training.expected_students ?? "-"} Participant
+                                  {training.expected_students === 1 ? "" : "s"}
+                                </span>
+                                {Number(training.low_attendance_count ?? 0) > 0 && (
+                                  <Badge variant="danger" showDot>
+                                    {training.low_attendance_count} Low Attendance
+                                  </Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3">{deliveryLabel(training.training_type)}</td>
+                            <td className="px-3 py-3">
+                              <span className="block">
+                                {formatDates(datesFromItem({ requested_dates: training.training_dates } as Item))}
+                              </span>
+                              <span className="text-xs text-zinc-500">
+                                {Number(training.session_count ?? 0)} Sessions
+                              </span>
+                            </td>
+                            <td className="px-3 py-3">{training.room_name ?? "-"}</td>
+                            <td className="px-3 py-3">
+                              <Badge
+                                variant={
+                                  training.status === "SCHEDULED"
+                                    ? "success"
+                                    : training.status === "ONGOING"
+                                      ? "warning"
+                                      : "neutral"
+                                }
+                                showDot
+                              >
+                                {training.status === "ONGOING" ? "Running" : training.status}
                               </Badge>
-                              {item.is_overdue && item.status === "WAITING" && (
-                                <Badge variant="danger" showDot>Overdue SLA</Badge>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-3 py-3">
-                            <div className="flex items-center gap-2">
+                            </td>
+                            <td className="px-3 py-3">
                               <IconButton
-                                label={`View ${formName(item)} details`}
+                                label={`View ${training.name}`}
                                 icon="eye"
                                 size="sm"
-                                onClick={() => void open(item.id)}
+                                onClick={() => void openTraining(training.id)}
                               />
-                              {item.status === "WAITING" && (
-                                <Button size="sm" onClick={() => void open(item.id)}>
-                                  Approval
-                                </Button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      {loading && (
-                        <tr>
-                          <td colSpan={9} className="px-3 py-10 text-center text-zinc-500">
-                            Loading requested training…
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+                            </td>
+                          </tr>
+                        ))}
+                        {loading && (
+                          <tr>
+                            <td colSpan={7} className="px-3 py-10 text-center text-zinc-500">
+                              Loading Training list…
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-4">
+                    <Pagination
+                      page={page}
+                      totalPages={Math.max(1, Math.ceil(trainingTotal / 8))}
+                      pageSize={trainings.length}
+                      totalItems={trainingTotal}
+                      onPageChange={setPage}
+                    />
+                  </div>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="mb-6 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
+                <div>
+                  <h1 className="text-3xl font-medium text-gray-600">Requested Training</h1>
+                  <p className="mt-1 text-sm text-zinc-950/60">All requested training from Sales is shown here.</p>
                 </div>
-                <div className="mt-4">
-                  <Pagination
-                    page={page}
-                    totalPages={Math.max(1, Math.ceil(total / 8))}
-                    pageSize={items.length}
-                    totalItems={total}
-                    onPageChange={setPage}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Input
+                    label="Search Requested Course"
+                    leftIcon="search"
+                    value={search}
+                    onChange={(event) => {
+                      setPage(1);
+                      setSearch(event.target.value);
+                    }}
+                    placeholder="Example: Data Analytics"
+                  />
+                  <Dropdown
+                    label="Account"
+                    value={accountFilter}
+                    onChange={(val) => {
+                      setPage(1);
+                      setAccountFilter(val);
+                    }}
+                    options={accountOptions}
+                  />
+                  <Dropdown
+                    label="Status"
+                    value={statusFilter}
+                    onChange={(val) => {
+                      setPage(1);
+                      setStatusFilter(val);
+                    }}
+                    options={statusFilterOptions}
                   />
                 </div>
-              </>
-            )}
-          </>
-        )}
-      </section>
-    </div>
-
-    {trainingDetail && (
-      <div
-        className={`fixed inset-0 z-40 flex justify-end bg-zinc-950/30 backdrop-blur-[1px] ${isTrainingDetailClosing ? "animate-fade-out" : "animate-fade-in"
-          }`}
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) closeTrainingDetail();
-        }}
-      >
-        <aside
-          aria-label="Training details"
-          className={`relative z-50 flex h-full w-full max-w-[420px] flex-col justify-between overflow-hidden border-l border-gray-200 bg-white p-6 shadow-2xl ${isTrainingDetailClosing ? "animate-slide-out-right" : "animate-slide-in-right"
-            }`}
-        >
-          <div className="flex min-h-0 flex-col gap-6">
-            <div className="flex items-start gap-3">
-              <IconButton
-                label="Back to Training List"
-                icon="close"
-                size="sm"
-                onClick={closeTrainingDetail}
-              />
-              <div>
-                <h2 className="text-2xl font-medium text-gray-600">Manage Training</h2>
               </div>
-            </div>
-            <div
-              className="flex rounded-full border border-rose-600 bg-neutral-50 p-1"
-              role="tablist"
-              aria-label="Training detail sections"
-            >
-              <button
-                role="tab"
-                aria-selected={trainingDetailTab === "FORM"}
-                onClick={() => setTrainingDetailTab("FORM")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "FORM"
-                  ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-                  : "text-rose-600"
-                  }`}
-              >
-                <LordIcon
-                  src="file-text"
-                  size={15}
-                  colors={trainingDetailTab === "FORM" ? "primary:#ffffff,secondary:#ffffff" : "primary:#de1641,secondary:#de1641"}
-                />
-                Form Details
-              </button>
-              <button
-                role="tab"
-                aria-selected={trainingDetailTab === "PARTICIPANT"}
-                onClick={() => setTrainingDetailTab("PARTICIPANT")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "PARTICIPANT"
-                  ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-                  : "text-rose-600"
-                  }`}
-              >
-                <LordIcon
-                  src="users"
-                  size={15}
-                  colors={trainingDetailTab === "PARTICIPANT" ? "primary:#ffffff,secondary:#ffffff" : "primary:#de1641,secondary:#de1641"}
-                />
-                Participant
-              </button>
-            </div>
-            <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
-              <section className="space-y-3">
-                <h3 className="font-medium text-rose-600">Course Detail</h3>
-                <div className="space-y-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                  <div className="flex items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
-                      <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-gray-600">
-                        {trainingDetail.training.course_name}
-                      </p>
-                      <p className="flex items-center gap-1 text-xs font-medium text-rose-600">
-                        <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
-                        {trainingDetail.training.expected_students ?? 0} Students
-                      </p>
-                    </div>
-                    <Badge variant="neutral">Type: {deliveryLabel(trainingDetail.training.training_type)}</Badge>
-                  </div>
-                  <div className="w-full p-3 bg-blue-500/20 rounded-xl outline outline-1 outline-offset-[-1px] outline-blue-500 flex flex-col justify-start items-start gap-[3px]">
-                    <div className="w-full flex flex-col justify-start items-start gap-6">
-                      <div className="w-40 inline-flex justify-start items-center gap-2">
-                        <LordIcon src="qr-code" size={20} colors="primary:#3b82f6,secondary:#3b82f6" />
-                        <div className="justify-start text-blue-500 text-sm font-medium font-sans">Class Code:</div>
-                      </div>
-                    </div>
-                    <div className="w-full flex flex-col justify-start items-start gap-3">
-                      <div className="w-full justify-start text-blue-500 text-2xl font-medium font-sans">
-                        {trainingDetail.training.class_code}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
-              {trainingDetailTab === "FORM" ? (
+
+              {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+
+              {!loading && items.length === 0 ? (
+                <EmptyState description="No Requested Training Found" />
+              ) : (
                 <>
-                  <section className="space-y-3">
-                    <h3 className="font-medium text-rose-600">Training Account</h3>
-                    <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                      <div className="flex items-center gap-3">
-                        <LordIcon src="building" size={20} colors="primary:#de1641,secondary:#de1641" />
-                        <div>
-                          <p className="font-medium text-gray-600">{trainingDetail.training.account_name}</p>
-                          <p className="text-sm text-zinc-950/60">{trainingDetail.training.industry_name ?? "-"}</p>
+                  <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
+                    <table className="w-full min-w-[900px] text-left text-sm">
+                      <thead className="bg-neutral-100 text-sm font-normal text-zinc-950/60 border-b border-[#E9E9E9]">
+                        <tr>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Request Form #</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Quotation</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Account</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Requested Course</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Form Type</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Allocated / Remaining</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Requested Date</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Status</th>
+                          <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.map((item) => (
+                          <tr
+                            key={item.id}
+                            className={`border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50 ${item.is_overdue ? "bg-red-50/70" : ""}`}
+                          >
+                            <td className="whitespace-nowrap px-3 py-3 font-medium text-gray-800">
+                              {item.request_form_number}
+                            </td>
+                            <td className="px-3 py-3">{item.quotation_code ?? "-"}</td>
+                            <td className="px-3 py-3">{item.account_name}</td>
+                            <td className="px-3 py-3">{item.requested_course ?? "-"}</td>
+                            <td className="whitespace-nowrap px-3 py-3">
+                              <span className="font-medium">{formName(item)}</span>
+                              <span className="ml-1 text-xs text-zinc-500">({deliveryLabel(item.delivery_type)})</span>
+                            </td>
+                            <td className="px-3 py-3">
+                              {item.students == null ? "-" : `${item.allocated_students ?? 0} / ${item.remaining_students ?? item.students} of ${item.students}`}
+                            </td>
+                            <td className="px-3 py-3">{formatDates(datesFromItem(item))}</td>
+                            <td className="px-3 py-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant={statusVariant(item.status)} showDot>
+                                  {statusLabel(item.status)}
+                                </Badge>
+                                {item.is_overdue && item.status === "WAITING" && (
+                                  <Badge variant="danger" showDot>Overdue SLA</Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3">
+                              <div className="flex items-center gap-2">
+                                <IconButton
+                                  label={`View ${formName(item)} details`}
+                                  icon="eye"
+                                  size="sm"
+                                  onClick={() => void open(item.id)}
+                                />
+                                {item.status === "WAITING" && (
+                                  <Button size="sm" onClick={() => void open(item.id)}>
+                                    Approval
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                        {loading && (
+                          <tr>
+                            <td colSpan={9} className="px-3 py-10 text-center text-zinc-500">
+                              Loading requested training…
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-4">
+                    <Pagination
+                      page={page}
+                      totalPages={Math.max(1, Math.ceil(total / 8))}
+                      pageSize={items.length}
+                      totalItems={total}
+                      onPageChange={setPage}
+                    />
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+
+      {trainingDetail && (
+        <div
+          className={`fixed inset-0 z-40 flex justify-end bg-zinc-950/30 backdrop-blur-[1px] ${isTrainingDetailClosing ? "animate-fade-out" : "animate-fade-in"
+            }`}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeTrainingDetail();
+          }}
+        >
+          <aside
+            aria-label="Training details"
+            className={`relative z-50 flex h-full w-full max-w-[420px] flex-col justify-between overflow-hidden border-l border-gray-200 bg-white p-6 shadow-2xl ${isTrainingDetailClosing ? "animate-slide-out-right" : "animate-slide-in-right"
+              }`}
+          >
+            <div className="flex min-h-0 flex-col gap-6">
+              <div className="flex items-start gap-3">
+                <IconButton
+                  label="Back to Training List"
+                  icon="close"
+                  size="sm"
+                  onClick={closeTrainingDetail}
+                />
+                <div>
+                  <h2 className="text-2xl font-medium text-gray-600">Manage Training</h2>
+                </div>
+              </div>
+              <div
+                className="flex rounded-full border border-rose-600 bg-neutral-50 p-1"
+                role="tablist"
+                aria-label="Training detail sections"
+              >
+                <button
+                  role="tab"
+                  aria-selected={trainingDetailTab === "FORM"}
+                  onClick={() => setTrainingDetailTab("FORM")}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "FORM"
+                    ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
+                    : "text-rose-600"
+                    }`}
+                >
+                  <LordIcon
+                    src="file-text"
+                    size={15}
+                    colors={trainingDetailTab === "FORM" ? "primary:#ffffff,secondary:#ffffff" : "primary:#de1641,secondary:#de1641"}
+                  />
+                  Form Details
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={trainingDetailTab === "PARTICIPANT"}
+                  onClick={() => setTrainingDetailTab("PARTICIPANT")}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "PARTICIPANT"
+                    ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
+                    : "text-rose-600"
+                    }`}
+                >
+                  <LordIcon
+                    src="users"
+                    size={15}
+                    colors={trainingDetailTab === "PARTICIPANT" ? "primary:#ffffff,secondary:#ffffff" : "primary:#de1641,secondary:#de1641"}
+                  />
+                  Participant ({participants.length})
+                  {lowAttendanceCount > 0 && (
+                    <span
+                      className={`ml-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${trainingDetailTab === "PARTICIPANT"
+                          ? "bg-white text-rose-600"
+                          : "bg-red-500 text-white"
+                        }`}
+                    >
+                      {lowAttendanceCount} &lt;50%
+                    </span>
+                  )}
+                </button>
+              </div>
+              <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
+                <section className="space-y-3">
+                  <h3 className="font-medium text-rose-600">Course Detail</h3>
+                  <div className="space-y-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                    <div className="flex items-center gap-3">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
+                        <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-gray-600">
+                          {trainingDetail.training.course_name}
+                        </p>
+                        <p className="flex items-center gap-1 text-xs font-medium text-rose-600">
+                          <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
+                          {trainingDetail.training.expected_students ?? 0} Students
+                        </p>
+                      </div>
+                      <Badge variant="neutral">Type: {deliveryLabel(trainingDetail.training.training_type)}</Badge>
+                    </div>
+                    <div className="w-full p-3 bg-blue-500/20 rounded-xl outline outline-1 outline-offset-[-1px] outline-blue-500 flex flex-col justify-start items-start gap-[3px]">
+                      <div className="w-full flex flex-col justify-start items-start gap-6">
+                        <div className="w-40 inline-flex justify-start items-center gap-2">
+                          <LordIcon src="qr-code" size={20} colors="primary:#3b82f6,secondary:#3b82f6" />
+                          <div className="justify-start text-blue-500 text-sm font-medium font-sans">Class Code:</div>
                         </div>
                       </div>
-                      <div className="mt-3 space-y-1 border-t border-rose-100 pt-3 text-sm text-zinc-600">
-                        <p>
-                          PIC: <span className="font-medium text-gray-700">{trainingDetail.training.pic_name ?? "-"}</span>
-                        </p>
-                        <p className="break-all">
-                          PIC Email:{" "}
-                          <span className="font-medium text-gray-700">{trainingDetail.training.pic_email ?? "-"}</span>
-                        </p>
-                        <p>
-                          Trainer:{" "}
-                          <span className="font-medium text-gray-700">{trainingDetail.training.trainer_name ?? "-"}</span>
-                        </p>
+                      <div className="w-full flex flex-col justify-start items-start gap-3">
+                        <div className="w-full justify-start text-blue-500 text-2xl font-medium font-sans">
+                          {trainingDetail.training.class_code}
+                        </div>
                       </div>
                     </div>
-                  </section>
-                  <section className="space-y-3">
-                    <h3 className="font-medium text-rose-600">Room</h3>
-                    <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                      <div className="flex items-center gap-3">
-                        <LordIcon src="room" size={20} colors="primary:#de1641,secondary:#de1641" />
-                        <div>
-                          <p className="font-medium text-gray-600">{trainingDetail.training.room_name ?? "External / Online"}</p>
-                          <p className="text-sm text-zinc-950/60">
-                            {trainingDetail.training.room_capacity
-                              ? `${trainingDetail.training.room_capacity} Capacity`
-                              : trainingDetail.training.training_type.includes("ONLINE")
-                                ? "Online training"
-                                : "Client location"}
+                    <div className="w-full p-3 bg-rose-50/60 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-200 flex flex-col justify-start items-start gap-1">
+                      <div className="w-full flex items-center justify-between">
+                        <div className="inline-flex items-center gap-2">
+                          <LordIcon src="clock" size={20} colors="primary:#de1641,secondary:#de1641" />
+                          <div className="text-gray-700 text-sm font-medium font-sans">Total Session Hours:</div>
+                        </div>
+                        <Badge variant={sessionSummary.finishedCount === sessionSummary.totalCount && sessionSummary.totalCount > 0 ? "success" : "info"} showDot>
+                          {sessionSummary.finishedCount}/{sessionSummary.totalCount} Sessions Finished
+                        </Badge>
+                      </div>
+                      <div className="w-full flex items-baseline gap-2 mt-1">
+                        <span className="text-2xl font-semibold text-rose-600 font-sans">
+                          {sessionSummary.completedHours} Hours
+                        </span>
+                        <span className="text-xs text-zinc-500 font-sans">
+                          of {sessionSummary.totalPlannedHours} Planned Hours
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                {trainingDetailTab === "FORM" ? (
+                  <>
+                    <section className="space-y-3">
+                      <h3 className="font-medium text-rose-600">Training Account</h3>
+                      <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                        <div className="flex items-center gap-3">
+                          <LordIcon src="building" size={20} colors="primary:#de1641,secondary:#de1641" />
+                          <div>
+                            <p className="font-medium text-gray-600">{trainingDetail.training.account_name}</p>
+                            <p className="text-sm text-zinc-950/60">{trainingDetail.training.industry_name ?? "-"}</p>
+                          </div>
+                        </div>
+                        <div className="mt-3 space-y-1 border-t border-rose-100 pt-3 text-sm text-zinc-600">
+                          <p>
+                            PIC: <span className="font-medium text-gray-700">{trainingDetail.training.pic_name ?? "-"}</span>
+                          </p>
+                          <p className="break-all">
+                            PIC Email:{" "}
+                            <span className="font-medium text-gray-700">{trainingDetail.training.pic_email ?? "-"}</span>
+                          </p>
+                          <p>
+                            Trainer:{" "}
+                            <span className="font-medium text-gray-700">{trainingDetail.training.trainer_name ?? "-"}</span>
                           </p>
                         </div>
                       </div>
-                      <p className="mt-3 border-t border-rose-100 pt-3 text-xs text-blue-600">
-                        {formatDates(datesFromItem({ requested_dates: trainingDetail.training.training_dates } as Item))}
-                      </p>
-                    </div>
-                  </section>
-                  <section className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <LordIcon src="file-text" size={18} colors="primary:#4b5563,secondary:#9ca3af" />
-                      <h3 className="font-medium text-gray-600">Request Form</h3>
-                    </div>
-                    <div className="space-y-2">
-                      {trainingDetail.form.attachments.length ? (
-                        trainingDetail.form.attachments.map((asset) => (
-                          <a
-                            key={asset.id}
-                            href={asset.download_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] transition-colors hover:bg-rose-50/50"
-                          >
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm font-medium text-gray-600">{asset.file_name}</span>
-                              <span className="text-xs font-medium text-rose-600">
-                                {(asset.file_size / 1024 / 1024).toFixed(1)} MB
-                              </span>
-                            </span>
-                            <LordIcon src="arrow-right" size={16} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                          </a>
-                        ))
-                      ) : (
-                        <p className="text-sm text-zinc-500">No Request Form attachment</p>
-                      )}
+                    </section>
+                    <section className="space-y-3">
+                      <h3 className="font-medium text-rose-600">Room</h3>
                       <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                        <p className="font-medium text-gray-600">
-                          {String(trainingDetail.form.courses[0]?.course_name ?? trainingDetail.training.course_name)}
+                        <div className="flex items-center gap-3">
+                          <LordIcon src="room" size={20} colors="primary:#de1641,secondary:#de1641" />
+                          <div>
+                            <p className="font-medium text-gray-600">{trainingDetail.training.room_name ?? "External / Online"}</p>
+                            <p className="text-sm text-zinc-950/60">
+                              {trainingDetail.training.room_capacity
+                                ? `${trainingDetail.training.room_capacity} Capacity`
+                                : trainingDetail.training.training_type.includes("ONLINE")
+                                  ? "Online training"
+                                  : "Client location"}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="mt-3 border-t border-rose-100 pt-3 text-xs text-blue-600">
+                          {formatDates(datesFromItem({ requested_dates: trainingDetail.training.training_dates } as Item))}
                         </p>
-                        <p className="text-sm text-rose-600">{String(trainingDetail.form.courses[0]?.language ?? "-")}</p>
-                        <p className="mt-2 text-xs text-zinc-600">
-                          Request Form: {trainingDetail.form.item.request_form_number}
-                        </p>
-                        <p className="text-xs text-zinc-600">
-                          Quotation: {trainingDetail.form.item.quotation_code || (trainingDetail.form.item.quotation_id ? "Code unavailable" : "Without quotation")}
-                        </p>
-                      </div>
-                    </div>
-                  </section>
-              <section className="space-y-3">
-                <h3 className="font-medium text-rose-600">Syllabus</h3>
-                {trainingDetail.training.syllabus_id ? (
-                  <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
-                    {trainingDetail.training.syllabus_label ?? "Syllabus assigned"}
-                  </p>
-                ) : trainingDetail.training.status === "SCHEDULED" ? (
-                  <div className="space-y-3">
-                    {trainingDetail.training.syllabus_options.length ? (
-                      <>
-                        <Dropdown
-                          label="Add a Syllabus from this Course"
-                          value={syllabusAssignmentId}
-                          onChange={setSyllabusAssignmentId}
-                          options={[{ value: "", label: "Pick a Syllabus" }, ...trainingDetail.training.syllabus_options.map((option) => ({ value: option.id, label: option.label }))]}
-                        />
-                        <Button
-                          variant="primary"
-                          disabled={syllabusAssignmentBusy || !syllabusAssignmentId}
-                          onClick={() => void assignTrainingSyllabus()}
-                        >
-                          {syllabusAssignmentBusy ? "Saving…" : "Assign Syllabus"}
-                        </Button>
-                      </>
-                    ) : (
-                      <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">
-                        No Syllabus is attached to this Course yet. Add it to the Course, then reopen this Training to assign it before the class starts.
-                      </p>
-                    )}
-                    {syllabusAssignmentError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-600">{syllabusAssignmentError}</p>}
-                  </div>
-                ) : (
-                  <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">No Syllabus was assigned before this Training started.</p>
-                )}
-              </section>
-                  <section className="space-y-2">
-                    <h3 className="font-medium text-rose-600">Class Type</h3>
-                    <div className="flex flex-wrap gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                      {["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                        choice(
-                          value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
-                          String(trainingDetail.form.courses[0]?.service_type).toUpperCase() === value
-                        )
-                      )}
-                    </div>
-                  </section>
-                  {trainingDetail.form.item.form_type !== "REGISTRATION" && (
-                    <section className="space-y-2">
-                      <h3 className="font-medium text-rose-600">Room Rental</h3>
-                      <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
-                        {trainingDetail.form.courses[0]?.room_rental
-                          ? (trainingDetail.form.courses[0]?.room_pc === "WITH" ? "With PC" : "Without PC")
-                          : "No room rental"}
                       </div>
                     </section>
-                  )}
-                  <section className="space-y-2">
-                    <h3 className="font-medium text-rose-600">Special Instructions</h3>
-                    <div className="whitespace-pre-line rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
-                      {String(trainingDetail.form.courses[0]?.special_instruction ?? "-")}
+                    <section className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <LordIcon src="clock" size={18} colors="primary:#de1641,secondary:#de1641" />
+                          <h3 className="font-medium text-rose-600">Session Schedule & Duration</h3>
+                        </div>
+                        <span className="text-xs font-semibold text-rose-600">
+                          Total: {sessionSummary.completedHours} Hours
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {trainingDetail.sessions && trainingDetail.sessions.length > 0 ? (
+                          trainingDetail.sessions.map((s) => {
+                            const start = new Date(s.starts_at);
+                            const end = new Date(s.ends_at);
+                            const hours = computeSessionDurationHours(s.starts_at, s.ends_at);
+                            const isFinished = trainingDetail.training.status === "COMPLETED" || end.getTime() <= Date.now();
+                            const isOngoing = !isFinished && start.getTime() <= Date.now() && end.getTime() > Date.now();
+
+                            const dateStr = start.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+                            const startTimeStr = start.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
+                            const endTimeStr = end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
+
+                            return (
+                              <div
+                                key={s.id}
+                                className={`rounded-xl border p-3 flex items-center justify-between gap-3 ${isFinished
+                                    ? "border-green-200 bg-green-50/40"
+                                    : isOngoing
+                                      ? "border-amber-300 bg-amber-50/50"
+                                      : "border-rose-50 bg-[#FFFAFB]"
+                                  }`}
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-semibold uppercase tracking-wider text-rose-600">
+                                      Session {s.session_number}
+                                    </span>
+                                    <span className="text-xs text-zinc-400">·</span>
+                                    <span className="text-xs text-zinc-600">{dateStr}</span>
+                                  </div>
+                                  <p className="mt-0.5 text-sm font-medium text-gray-700">
+                                    {startTimeStr} - {endTimeStr} WIB ({hours} Hours)
+                                  </p>
+                                </div>
+                                <div className="shrink-0 flex items-center gap-2">
+                                  {isFinished ? (
+                                    <Badge variant="success" showDot>
+                                      Finished (+{hours}h)
+                                    </Badge>
+                                  ) : isOngoing ? (
+                                    <Badge variant="warning" showDot>
+                                      In Progress (Pending)
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="neutral">
+                                      Upcoming
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })
+                        ) : (
+                          <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">No sessions scheduled.</p>
+                        )}
+                      </div>
+                    </section>
+                    <section className="space-y-3">
+                      <div className="flex items-center gap-2">
+                        <LordIcon src="file-text" size={18} colors="primary:#4b5563,secondary:#9ca3af" />
+                        <h3 className="font-medium text-gray-600">Request Form</h3>
+                      </div>
+                      <div className="space-y-2">
+                        {trainingDetail.form.attachments.length ? (
+                          trainingDetail.form.attachments.map((asset) => (
+                            <a
+                              key={asset.id}
+                              href={asset.download_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] transition-colors hover:bg-rose-50/50"
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-medium text-gray-600">{asset.file_name}</span>
+                                <span className="text-xs font-medium text-rose-600">
+                                  {(asset.file_size / 1024 / 1024).toFixed(1)} MB
+                                </span>
+                              </span>
+                              <LordIcon src="arrow-right" size={16} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                            </a>
+                          ))
+                        ) : (
+                          <p className="text-sm text-zinc-500">No Request Form attachment</p>
+                        )}
+                        <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                          <p className="font-medium text-gray-600">
+                            {String(trainingDetail.form.courses[0]?.course_name ?? trainingDetail.training.course_name)}
+                          </p>
+                          <p className="text-sm text-rose-600">{String(trainingDetail.form.courses[0]?.language ?? "-")}</p>
+                          <p className="mt-2 text-xs text-zinc-600">
+                            Request Form: {trainingDetail.form.item.request_form_number}
+                          </p>
+                          <p className="text-xs text-zinc-600">
+                            Quotation: {trainingDetail.form.item.quotation_code || (trainingDetail.form.item.quotation_id ? "Code unavailable" : "Without quotation")}
+                          </p>
+                        </div>
+                      </div>
+                    </section>
+                    <section className="space-y-3">
+                      <h3 className="font-medium text-rose-600">Syllabus</h3>
+                      {trainingDetail.training.syllabus_id ? (
+                        <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
+                          {trainingDetail.training.syllabus_label ?? "Syllabus assigned"}
+                        </p>
+                      ) : trainingDetail.training.status === "SCHEDULED" ? (
+                        <div className="space-y-3">
+                          {trainingDetail.training.syllabus_options.length ? (
+                            <>
+                              <Dropdown
+                                label="Add a Syllabus from this Course"
+                                value={syllabusAssignmentId}
+                                onChange={setSyllabusAssignmentId}
+                                options={[{ value: "", label: "Pick a Syllabus" }, ...trainingDetail.training.syllabus_options.map((option) => ({ value: option.id, label: option.label }))]}
+                              />
+                              <Button
+                                variant="primary"
+                                disabled={syllabusAssignmentBusy || !syllabusAssignmentId}
+                                onClick={() => void assignTrainingSyllabus()}
+                              >
+                                {syllabusAssignmentBusy ? "Saving…" : "Assign Syllabus"}
+                              </Button>
+                            </>
+                          ) : (
+                            <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">
+                              No Syllabus is attached to this Course yet. Add it to the Course, then reopen this Training to assign it before the class starts.
+                            </p>
+                          )}
+                          {syllabusAssignmentError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-600">{syllabusAssignmentError}</p>}
+                        </div>
+                      ) : (
+                        <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">No Syllabus was assigned before this Training started.</p>
+                      )}
+                    </section>
+                    <section className="space-y-2">
+                      <h3 className="font-medium text-rose-600">Class Type</h3>
+                      <div className="flex flex-wrap gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                        {["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
+                          choice(
+                            value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
+                            String(trainingDetail.form.courses[0]?.service_type).toUpperCase() === value
+                          )
+                        )}
+                      </div>
+                    </section>
+                    {trainingDetail.form.item.form_type !== "REGISTRATION" && (
+                      <section className="space-y-2">
+                        <h3 className="font-medium text-rose-600">Room Rental</h3>
+                        <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
+                          {trainingDetail.form.courses[0]?.room_rental
+                            ? (trainingDetail.form.courses[0]?.room_pc === "WITH" ? "With PC" : "Without PC")
+                            : "No room rental"}
+                        </div>
+                      </section>
+                    )}
+                    <section className="space-y-2">
+                      <h3 className="font-medium text-rose-600">Special Instructions</h3>
+                      <div className="whitespace-pre-line rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
+                        {String(trainingDetail.form.courses[0]?.special_instruction ?? "-")}
+                      </div>
+                    </section>
+                  </>
+                ) : (
+                  <section className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-medium text-rose-600">All Participant ({participants.length})</h3>
+                        {lowAttendanceCount > 0 && (
+                          <Badge variant="danger" showDot>
+                            {lowAttendanceCount} Low Attendance
+                          </Badge>
+                        )}
+                      </div>
+                      <button
+                        className="text-xs font-medium text-rose-600 hover:underline"
+                        onClick={() => setTrainingDetailTab("FORM")}
+                      >
+                        Form Details
+                      </button>
+                    </div>
+
+                    {lowAttendanceCount > 0 && (
+                      <InfoBox variant="destructive" title="Low Attendance Alert" icon="alert">
+                        {lowAttendanceCount} student{lowAttendanceCount > 1 ? "s have" : " has"} an attendance rate lower than 50% in this training.
+                      </InfoBox>
+                    )}
+
+                    <div className="space-y-2.5">
+                      {participants.length ? (
+                        participants.map((person, index) => {
+                          const hasSessions = (person.total_sessions ?? 0) > 0;
+                          const isLow = Boolean(
+                            person.is_low_attendance ||
+                            (hasSessions && (person.attendance_percentage ?? 0) < 50)
+                          );
+                          return (
+                            <div
+                              key={person.id}
+                              className={`rounded-2xl transition-all ${isLow
+                                  ? "border-2 border-red-300 bg-red-50/80 p-3 shadow-xs"
+                                  : "border border-rose-50 bg-[#FFFAFB] p-3"
+                                }`}
+                            >
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                  <span
+                                    className={`flex size-10 shrink-0 items-center justify-center rounded-full ${isLow
+                                        ? "bg-red-500 text-white font-bold"
+                                        : `bg-gradient-to-br ${[
+                                          "from-red-400 to-orange-600",
+                                          "from-purple-400 to-fuchsia-600",
+                                          "from-green-400 to-green-600",
+                                          "from-indigo-400 to-indigo-700",
+                                          "from-cyan-300 to-sky-500",
+                                        ][index % 5]} text-white`
+                                      } text-sm font-medium`}
+                                  >
+                                    {person.name
+                                      .split(/\s+/)
+                                      .map((part) => part[0])
+                                      .slice(0, 2)
+                                      .join("")
+                                      .toUpperCase()}
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                      <p className={`truncate text-sm ${isLow ? "font-semibold text-red-700" : "font-medium text-gray-700"}`}>
+                                        {person.name}
+                                      </p>
+                                      {isLow && (
+                                        <LordIcon src="alert" size={15} colors="primary:#ef4444,secondary:#ef4444" className="shrink-0" />
+                                      )}
+                                    </div>
+                                    <p className="truncate text-xs text-zinc-950/60">{person.email ?? "Email unavailable"}</p>
+                                    {person.company_role && (
+                                      <p className="truncate text-[11px] text-zinc-400">{person.company_role}</p>
+                                    )}
+                                  </div>
+                                </div>
+                                {hasSessions && (
+                                  <div className="shrink-0 flex flex-col items-end gap-1">
+                                    {isLow ? (
+                                      <Badge variant="danger" showDot>
+                                        &lt; 50% ({person.attendance_percentage}%)
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant="success" showDot>
+                                        {person.attendance_percentage}%
+                                      </Badge>
+                                    )}
+                                    <span className="text-[11px] font-medium text-zinc-500">
+                                      {person.attended_sessions}/{person.total_sessions} Sessions
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              {isLow && (
+                                <div className="mt-2.5 flex items-center gap-1.5 border-t border-red-200/80 pt-2 text-[11px] font-medium text-red-600">
+                                  <LordIcon src="alert" size={13} colors="primary:#ef4444,secondary:#ef4444" />
+                                  <span>Attendance is below 50% ({person.attended_sessions ?? 0} of {person.total_sessions ?? 0} sessions attended)</span>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <p className="rounded-xl bg-neutral-50 p-4 text-center text-sm text-zinc-500">
+                          No participants added yet.
+                        </p>
+                      )}
                     </div>
                   </section>
-                </>
-              ) : (
-                <section className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-medium text-rose-600">All Participant ({participants.length})</h3>
-                    <button
-                      className="text-xs font-medium text-rose-600 hover:underline"
-                      onClick={() => setTrainingDetailTab("FORM")}
-                    >
-                      Form Details
-                    </button>
-                  </div>
-                  <div className="space-y-3">
-                    {participants.length ? (
-                      participants.map((person, index) => (
-                        <div key={person.id}>
-                          <div className="flex items-center gap-3">
-                            <span
-                              className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${[
-                                "from-red-400 to-orange-600",
-                                "from-purple-400 to-fuchsia-600",
-                                "from-green-400 to-green-600",
-                                "from-indigo-400 to-indigo-700",
-                                "from-cyan-300 to-sky-500",
-                              ][index % 5]
-                                } text-sm font-medium text-white`}
-                            >
-                              {person.name
-                                .split(/\s+/)
-                                .map((part) => part[0])
-                                .slice(0, 2)
-                                .join("")
-                                .toUpperCase()}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-gray-600">{person.name}</p>
-                              <p className="truncate text-sm text-zinc-950/60">{person.email ?? "Email unavailable"}</p>
-                            </div>
-                          </div>
-                          {index < participants.length - 1 && <div className="mt-3 border-t border-rose-50" />}
-                        </div>
-                      ))
-                    ) : (
-                      <p className="rounded-xl bg-neutral-50 p-4 text-center text-sm text-zinc-500">
-                        No participants added yet.
-                      </p>
-                    )}
-                  </div>
-                </section>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-          <div className="pt-4 flex flex-col gap-2">
-            <Button
-              className="w-full"
-              leftIcon="users"
-              disabled={participantBusy}
-              onClick={() => void beginManageParticipants()}
-            >
-              {participantBusy ? "Loading Students…" : "Manage Participant"}
-            </Button>
+            <div className="pt-4 flex flex-col gap-2">
+              <Button
+                className="w-full"
+                leftIcon="users"
+                disabled={participantBusy}
+                onClick={() => void beginManageParticipants()}
+              >
+                {participantBusy ? "Loading Students…" : "Manage Participant"}
+              </Button>
 
-          </div>
-        </aside>
-      </div>
-    )}
-
-    {participantModalOpen && trainingDetail && (
-      <Modal
-        open
-        onClose={() => {
-          if (!participantBusy) setParticipantModalOpen(false);
-        }}
-        className="flex max-h-[92vh] w-full max-w-[902px] flex-col gap-6 overflow-hidden"
-      >
-        <div className="flex items-start justify-between">
-          <h2 className="text-2xl font-medium text-gray-600">Manage Participant</h2>
-          <IconButton
-            label="Close"
-            icon="close"
-            size="sm"
-            onClick={() => !participantBusy && setParticipantModalOpen(false)}
-          />
+            </div>
+          </aside>
         </div>
-        <div className="flex items-end gap-3">
-          {isPublicTraining ? <div className="w-48 shrink-0">
-            <Dropdown
-              label="Account Filter"
-              value={participantAccountFilter}
-              onChange={(val) => {
-                setParticipantAccountFilter(val);
-                setParticipantDropdownOpen(true);
-              }}
-              options={participantAccountOptions}
+      )}
+
+      {participantModalOpen && trainingDetail && (
+        <Modal
+          open
+          onClose={() => {
+            if (!participantBusy) setParticipantModalOpen(false);
+          }}
+          className="flex max-h-[92vh] w-full max-w-[902px] flex-col gap-6 overflow-hidden"
+        >
+          <div className="flex items-start justify-between">
+            <h2 className="text-2xl font-medium text-gray-600">Manage Participant</h2>
+            <IconButton
+              label="Close"
+              icon="close"
+              size="sm"
+              onClick={() => !participantBusy && setParticipantModalOpen(false)}
             />
-          </div> : <p className="w-48 shrink-0 rounded-xl bg-neutral-50 px-3 py-2.5 text-sm text-gray-600">Account: {trainingDetail.training.account_name}</p>}
-          <div className="flex-1">
-            <Input
-              label="Participant From Student Master Data"
-              leftIcon="search"
-              autoComplete="off"
-              value={participantSearch}
-              onFocus={() => setParticipantDropdownOpen(true)}
-              onChange={(event) => {
-                setParticipantSearch(event.target.value);
-                setParticipantDropdownOpen(true);
-              }}
-              placeholder="Search & Pick a Student"
-            />
-            {participantDropdownOpen && (
-              <div className="relative">
-                <div className="absolute inset-x-0 top-1 z-10 max-h-52 overflow-y-auto rounded-xl border border-rose-100 bg-white p-1 shadow-lg">
-                  {participantOptions
-                    .filter(
+          </div>
+          <div className="flex items-end gap-3">
+            {isPublicTraining ? <div className="w-48 shrink-0">
+              <Dropdown
+                label="Account Filter"
+                value={participantAccountFilter}
+                onChange={(val) => {
+                  setParticipantAccountFilter(val);
+                  setParticipantDropdownOpen(true);
+                }}
+                options={participantAccountOptions}
+              />
+            </div> : <p className="w-48 shrink-0 rounded-xl bg-neutral-50 px-3 py-2.5 text-sm text-gray-600">Account: {trainingDetail.training.account_name}</p>}
+            <div className="flex-1">
+              <Input
+                label="Participant From Student Master Data"
+                leftIcon="search"
+                autoComplete="off"
+                value={participantSearch}
+                onFocus={() => setParticipantDropdownOpen(true)}
+                onChange={(event) => {
+                  setParticipantSearch(event.target.value);
+                  setParticipantDropdownOpen(true);
+                }}
+                placeholder="Search & Pick a Student"
+              />
+              {participantDropdownOpen && (
+                <div className="relative">
+                  <div className="absolute inset-x-0 top-1 z-10 max-h-52 overflow-y-auto rounded-xl border border-rose-100 bg-white p-1 shadow-lg">
+                    {participantOptions
+                      .filter(
+                        (student) =>
+                          !participantIds.includes(student.id) &&
+                          (participantAccountFilter === "ALL" || student.account_name === participantAccountFilter) &&
+                          (!participantSearch.trim() ||
+                            `${student.name} ${student.email} ${student.account_name}`
+                              .toLowerCase()
+                              .includes(participantSearch.toLowerCase()))
+                      )
+                      .slice(0, 50)
+                      .map((student) => (
+                        <button
+                          key={student.id}
+                          type="button"
+                          className="w-full rounded-lg px-3 py-2 text-left hover:bg-rose-50"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            setParticipantIds((ids) => [...ids, student.id]);
+                            setParticipantSearch("");
+                          }}
+                        >
+                          <span className="block text-sm font-medium">{student.name}</span>
+                          <span className="block text-xs text-zinc-500">
+                            {student.email} · {student.account_name}
+                          </span>
+                        </button>
+                      ))}
+                    {participantOptions.filter(
                       (student) =>
                         !participantIds.includes(student.id) &&
                         (participantAccountFilter === "ALL" || student.account_name === participantAccountFilter) &&
@@ -1444,760 +1684,761 @@ return (
                           `${student.name} ${student.email} ${student.account_name}`
                             .toLowerCase()
                             .includes(participantSearch.toLowerCase()))
-                    )
-                    .slice(0, 50)
-                    .map((student) => (
-                      <button
-                        key={student.id}
-                        type="button"
-                        className="w-full rounded-lg px-3 py-2 text-left hover:bg-rose-50"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
-                          setParticipantIds((ids) => [...ids, student.id]);
-                          setParticipantSearch("");
-                        }}
-                      >
-                        <span className="block text-sm font-medium">{student.name}</span>
-                        <span className="block text-xs text-zinc-500">
-                          {student.email} · {student.account_name}
-                        </span>
-                      </button>
-                    ))}
-                  {participantOptions.filter(
-                    (student) =>
-                      !participantIds.includes(student.id) &&
-                      (participantAccountFilter === "ALL" || student.account_name === participantAccountFilter) &&
-                      (!participantSearch.trim() ||
-                        `${student.name} ${student.email} ${student.account_name}`
-                          .toLowerCase()
-                          .includes(participantSearch.toLowerCase()))
-                  ).length === 0 && (
-                    <p className="px-3 py-2 text-sm text-zinc-500">No students found.</p>
-                  )}
+                    ).length === 0 && (
+                        <p className="px-3 py-2 text-sm text-zinc-500">No students found.</p>
+                      )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-          <Button
-            size="icon"
-            variant="primary"
-            leftIcon="plus"
-            aria-label={participantDropdownOpen ? "Close Student options" : "Open Student options"}
-            aria-expanded={participantDropdownOpen}
-            onClick={() => setParticipantDropdownOpen((open) => !open)}
-            className="!size-10 shrink-0"
-          />
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <p className="mb-2 text-sm text-gray-600">Student Preview</p>
-          <div className="grid grid-cols-[1fr_1fr_1.3fr_1fr_3rem] gap-2 rounded-xl bg-neutral-100 p-3 text-xs font-medium text-gray-600">
-            <span>NAME</span>
-            <span>ACCOUNT NAME</span>
-            <span>EMAIL</span>
-            <span>ROLE</span>
-            <span>ACTION</span>
-          </div>
-          <div>
-            {participantIds.map((id) => {
-              const student = participantOptions.find((option) => option.id === id);
-              if (!student) return null;
-              return (
-                <div
-                  key={id}
-                  className="grid grid-cols-[1fr_1fr_1.3fr_1fr_3rem] items-center gap-2 border-b border-[#E9E9E9] p-3 text-xs text-zinc-700"
-                >
-                  <span className="break-words font-medium">{student.name}</span>
-                  <span className="break-words">{student.account_name}</span>
-                  <span className="break-all">{student.email}</span>
-                  <span className="break-words">{student.company_role || "-"}</span>
-                  <IconButton
-                    label={`Remove ${student.name}`}
-                    icon="trash"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setParticipantIds((ids) => ids.filter((value) => value !== id))}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        {participantError && (
-          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">
-            {participantError}
-          </p>
-        )}
-        <div className="flex justify-end gap-3 border-t border-zinc-200 pt-4">
-          <Button variant="ghost" disabled={participantBusy} onClick={() => setParticipantModalOpen(false)}>
-            Cancel
-          </Button>
-          <Button disabled={participantBusy} onClick={() => void saveParticipants()}>
-            {participantBusy ? "Saving…" : "Save Participant"}
-          </Button>
-        </div>
-      </Modal>
-    )}
-
-    {detail && (
-      <Modal
-        open
-        onClose={() => {
-          if (!busy) setDetail(null);
-        }}
-        className="max-h-[92vh] w-full max-w-[902px] overflow-hidden flex flex-col p-6"
-      >
-        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pr-1">
-          <header className="flex shrink-0 items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <h2 className="text-2xl font-medium text-gray-600">{formName(detail.item)} Details</h2>
-              <Badge variant={statusVariant(detail.item.status)} showDot>
-                {statusLabel(detail.item.status)}
-              </Badge>
+              )}
             </div>
-            <IconButton label="Close details" icon="close" size="sm" onClick={() => setDetail(null)} />
-          </header>
-
-          {detail.item.training_id && (
-            <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-              Training ID:{" "}
-              <span className="font-medium text-gray-900">{detail.item.training_id}</span>
+            <Button
+              size="icon"
+              variant="primary"
+              leftIcon="plus"
+              aria-label={participantDropdownOpen ? "Close Student options" : "Open Student options"}
+              aria-expanded={participantDropdownOpen}
+              onClick={() => setParticipantDropdownOpen((open) => !open)}
+              className="!size-10 shrink-0"
+            />
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <p className="mb-2 text-sm text-gray-600">Student Preview</p>
+            <div className="grid grid-cols-[1fr_1fr_1.2fr_0.8fr_0.9fr_3rem] gap-2 rounded-xl bg-neutral-100 p-3 text-xs font-medium text-gray-600">
+              <span>NAME</span>
+              <span>ACCOUNT NAME</span>
+              <span>EMAIL</span>
+              <span>ROLE</span>
+              <span>ATTENDANCE</span>
+              <span>ACTION</span>
             </div>
-          )}
-
-          {detail.item.review_note && (
-            <p className="rounded-xl border border-red-500 bg-red-50 p-3 text-sm text-red-600">
-              Revision note: {detail.item.review_note}
+            <div>
+              {participantIds.map((id) => {
+                const student = participantOptions.find((option) => option.id === id);
+                if (!student) return null;
+                const existingPart = participants.find((p) => p.student_id === id || p.email === student.email);
+                const hasSessions = (existingPart?.total_sessions ?? 0) > 0;
+                const isLow = Boolean(
+                  existingPart?.is_low_attendance ||
+                  (hasSessions && (existingPart?.attendance_percentage ?? 0) < 50)
+                );
+                return (
+                  <div
+                    key={id}
+                    className={`grid grid-cols-[1fr_1fr_1.2fr_0.8fr_0.9fr_3rem] items-center gap-2 border-b border-[#E9E9E9] p-3 text-xs ${isLow ? "bg-red-50/70 text-red-950 font-medium" : "text-zinc-700"
+                      }`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="break-words font-medium">{student.name}</span>
+                      {isLow && (
+                        <LordIcon src="alert" size={13} colors="primary:#ef4444,secondary:#ef4444" className="shrink-0" />
+                      )}
+                    </div>
+                    <span className="break-words">{student.account_name}</span>
+                    <span className="break-all">{student.email}</span>
+                    <span className="break-words">{student.company_role || "-"}</span>
+                    <div>
+                      {existingPart && hasSessions ? (
+                        isLow ? (
+                          <Badge variant="danger" showDot>
+                            &lt; 50% ({existingPart.attendance_percentage}%)
+                          </Badge>
+                        ) : (
+                          <Badge variant="success" showDot>
+                            {existingPart.attendance_percentage}%
+                          </Badge>
+                        )
+                      ) : (
+                        <span className="text-zinc-400 text-xs">-</span>
+                      )}
+                    </div>
+                    <IconButton
+                      label={`Remove ${student.name}`}
+                      icon="trash"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setParticipantIds((ids) => ids.filter((value) => value !== id))}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          {participantError && (
+            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">
+              {participantError}
             </p>
           )}
+          <div className="flex justify-end gap-3 border-t border-zinc-200 pt-4">
+            <Button variant="ghost" disabled={participantBusy} onClick={() => setParticipantModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button disabled={participantBusy} onClick={() => void saveParticipants()}>
+              {participantBusy ? "Saving…" : "Save Participant"}
+            </Button>
+          </div>
+        </Modal>
+      )}
 
-          {/* 2 Columns: Quotation / Account Details on the LEFT, Form Details on the RIGHT */}
-          < div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start" >
-            {/* LEFT COLUMN: Quotation / Account Details */}
-            < section className="space-y-4 rounded-3xl border border-gray-200 p-4" >
-              <div className="flex items-center gap-2">
-                <LordIcon src="building" size={19} colors="primary:#4b5563,secondary:#9ca3af" />
-                <h3 className="font-medium text-slate-900">
-                  {detail.item.quotation_id ? "Quotation Details" : "Account Details"}
-                </h3>
+      {detail && (
+        <Modal
+          open
+          onClose={() => {
+            if (!busy) setDetail(null);
+          }}
+          className="max-h-[92vh] w-full max-w-[902px] overflow-hidden flex flex-col p-6"
+        >
+          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pr-1">
+            <header className="flex shrink-0 items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <h2 className="text-2xl font-medium text-gray-600">{formName(detail.item)} Details</h2>
+                <Badge variant={statusVariant(detail.item.status)} showDot>
+                  {statusLabel(detail.item.status)}
+                </Badge>
               </div>
+              <IconButton label="Close details" icon="close" size="sm" onClick={() => setDetail(null)} />
+            </header>
 
-              <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                <div className="flex items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
-                    <LordIcon src={detail.item.quotation_id ? "receipt" : "building"} size={20} colors="primary:#ffffff,secondary:#ffffff" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-gray-700 text-base">
-                      {detail.item.quotation_code || detail.item.account_name}
-                    </p>
-                    <p className="truncate text-sm font-medium text-zinc-950/60">
-                      {detail.item.quotation_id ? detail.item.account_name : (detail.item.industry_name ?? "-")}
-                    </p>
-                  </div>
-                  {detail.item.quotation_id && (
-                    <Badge variant="success" showDot>Approved</Badge>
-                  )}
+            {detail.item.training_id && (
+              <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                Training ID:{" "}
+                <span className="font-medium text-gray-900">{detail.item.training_id}</span>
+              </div>
+            )}
+
+            {detail.item.review_note && (
+              <p className="rounded-xl border border-red-500 bg-red-50 p-3 text-sm text-red-600">
+                Revision note: {detail.item.review_note}
+              </p>
+            )}
+
+            {/* 2 Columns: Quotation / Account Details on the LEFT, Form Details on the RIGHT */}
+            < div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start" >
+              {/* LEFT COLUMN: Quotation / Account Details */}
+              < section className="space-y-4 rounded-3xl border border-gray-200 p-4" >
+                <div className="flex items-center gap-2">
+                  <LordIcon src="building" size={19} colors="primary:#4b5563,secondary:#9ca3af" />
+                  <h3 className="font-medium text-slate-900">
+                    {detail.item.quotation_id ? "Quotation Details" : "Account Details"}
+                  </h3>
                 </div>
 
-                <div className="border-t border-zinc-950/20" />
-
-                <div className="space-y-3 text-sm">
-                  {detail.item.account_address && (
-                    <div className="flex justify-between items-start gap-4">
-                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                        <span>Company Address</span>
-                      </div>
-                      <span className="flex-1 text-right font-medium text-gray-700 break-words">{detail.item.account_address}</span>
+                <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
+                      <LordIcon src={detail.item.quotation_id ? "receipt" : "building"} size={20} colors="primary:#ffffff,secondary:#ffffff" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-gray-700 text-base">
+                        {detail.item.quotation_code || detail.item.account_name}
+                      </p>
+                      <p className="truncate text-sm font-medium text-zinc-950/60">
+                        {detail.item.quotation_id ? detail.item.account_name : (detail.item.industry_name ?? "-")}
+                      </p>
                     </div>
-                  )}
+                    {detail.item.quotation_id && (
+                      <Badge variant="success" showDot>Approved</Badge>
+                    )}
+                  </div>
 
-                  {detail.item.account_fax_number && (
+                  <div className="border-t border-zinc-950/20" />
+
+                  <div className="space-y-3 text-sm">
+                    {detail.item.account_address && (
+                      <div className="flex justify-between items-start gap-4">
+                        <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                          <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>Company Address</span>
+                        </div>
+                        <span className="flex-1 text-right font-medium text-gray-700 break-words">{detail.item.account_address}</span>
+                      </div>
+                    )}
+
+                    {detail.item.account_fax_number && (
+                      <div className="flex justify-between items-center gap-4">
+                        <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                          <LordIcon src="telephone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>Fax Number</span>
+                        </div>
+                        <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.account_fax_number}</span>
+                      </div>
+                    )}
+
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon src="telephone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                        <span>Fax Number</span>
+                        <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>PIC</span>
                       </div>
-                      <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.account_fax_number}</span>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_name || "-"}</span>
                     </div>
-                  )}
 
-                  <div className="flex justify-between items-center gap-4">
-                    <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                      <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                      <span>PIC</span>
-                    </div>
-                    <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_name || "-"}</span>
-                  </div>
-
-                  <div className="flex justify-between items-center gap-4">
-                    <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                      <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                      <span>PIC Email</span>
-                    </div>
-                    <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_email ?? "-"}</span>
-                  </div>
-
-                  {detail.item.pic_phone_number && (
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                        <span>PIC Number</span>
+                        <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>PIC Email</span>
                       </div>
-                      <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_phone_number}</span>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_email ?? "-"}</span>
                     </div>
-                  )}
 
-                  {(() => {
-                    const customPicMatch = detail.courses
-                      .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
-                      .find((l) => /^(?:Field )?PIC Name:\s*(.+)$/i.test(l.trim()));
-                    const customPicNumMatch = detail.courses
-                      .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
-                      .find((l) => /^(?:Field )?PIC Number:\s*(.+)$/i.test(l.trim()));
-                    const fieldName = (detail.item as Record<string, unknown>).field_pic_name ??
-                      (customPicMatch ? customPicMatch.replace(/^(?:Field )?PIC Name:\s*/i, "").trim() : null);
-                    const fieldNum = (detail.item as Record<string, unknown>).field_pic_number ??
-                      (customPicNumMatch ? customPicNumMatch.replace(/^(?:Field )?PIC Number:\s*/i, "").trim() : null);
-                    if (!fieldName && !fieldNum) return null;
-                    return (
-                      <>
-                        {fieldName ? (
-                          <div className="flex justify-between items-center gap-4">
-                            <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                              <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                              <span>Field PIC</span>
+                    {detail.item.pic_phone_number && (
+                      <div className="flex justify-between items-center gap-4">
+                        <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                          <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span>PIC Number</span>
+                        </div>
+                        <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_phone_number}</span>
+                      </div>
+                    )}
+
+                    {(() => {
+                      const customPicMatch = detail.courses
+                        .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                        .find((l) => /^(?:Field )?PIC Name:\s*(.+)$/i.test(l.trim()));
+                      const customPicNumMatch = detail.courses
+                        .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                        .find((l) => /^(?:Field )?PIC Number:\s*(.+)$/i.test(l.trim()));
+                      const fieldName = (detail.item as Record<string, unknown>).field_pic_name ??
+                        (customPicMatch ? customPicMatch.replace(/^(?:Field )?PIC Name:\s*/i, "").trim() : null);
+                      const fieldNum = (detail.item as Record<string, unknown>).field_pic_number ??
+                        (customPicNumMatch ? customPicNumMatch.replace(/^(?:Field )?PIC Number:\s*/i, "").trim() : null);
+                      if (!fieldName && !fieldNum) return null;
+                      return (
+                        <>
+                          {fieldName ? (
+                            <div className="flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span>Field PIC</span>
+                              </div>
+                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldName)}</span>
                             </div>
-                            <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldName)}</span>
-                          </div>
-                        ) : null}
-                        {fieldNum ? (
-                          <div className="flex justify-between items-center gap-4">
-                            <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                              <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                              <span>Field PIC Number</span>
+                          ) : null}
+                          {fieldNum ? (
+                            <div className="flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span>Field PIC Number</span>
+                              </div>
+                              <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldNum)}</span>
                             </div>
-                            <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldNum)}</span>
-                          </div>
-                        ) : null}
-                      </>
-                    );
-                  })()}
+                          ) : null}
+                        </>
+                      );
+                    })()}
 
 
-                  <div className="flex justify-between items-center gap-4">
-                    <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                      <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                      <span>Course</span>
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>Course</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">
+                        {detail.courses.map((item) => String(item.course_name)).join(", ") || "-"}
+                      </span>
                     </div>
-                    <span className="flex-1 text-right font-medium text-gray-700 truncate">
-                      {detail.courses.map((item) => String(item.course_name)).join(", ") || "-"}
-                    </span>
-                  </div>
 
-                  <div className="flex justify-between items-center gap-4">
-                    <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                      <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                      <span>Course Type</span>
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>Course Type</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">
+                        {detail.item.quotation_class_type
+                          ? deliveryLabel(detail.item.quotation_class_type)
+                          : detail.courses.map((c) => deliveryLabel(String(c.delivery_type))).join(", ") || "-"}
+                      </span>
                     </div>
-                    <span className="flex-1 text-right font-medium text-gray-700 truncate">
-                      {detail.item.quotation_class_type
-                        ? deliveryLabel(detail.item.quotation_class_type)
-                        : detail.courses.map((c) => deliveryLabel(String(c.delivery_type))).join(", ") || "-"}
-                    </span>
-                  </div>
 
-                  <div className="flex justify-between items-center gap-4">
-                    <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                      <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                      <span>Amount Student</span>
-                    </div>
-                    <span className="flex-1 text-right font-medium text-gray-700">
-                      {detail.courses.reduce((sum, c) => sum + Number((c as Record<string, unknown>).amount_student ?? 0), 0) || "-"}
-                    </span>
-                  </div>
-                  {detail.courses.length === 1 && (
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
                         <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                        <span>Allocated / Remaining</span>
+                        <span>Amount Student</span>
                       </div>
                       <span className="flex-1 text-right font-medium text-gray-700">
-                        {Number((detail.courses[0] as Record<string, unknown>).allocated_student ?? 0)} / {Math.max(0, Number((detail.courses[0] as Record<string, unknown>).amount_student ?? 0) - Number((detail.courses[0] as Record<string, unknown>).allocated_student ?? 0))}
+                        {detail.courses.reduce((sum, c) => sum + Number((c as Record<string, unknown>).amount_student ?? 0), 0) || "-"}
                       </span>
                     </div>
-                  )}
-                  {(() => {
-                    const observerMatch = detail.courses
-                      .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
-                      .find((l) => /^Amount Observer:\s*(\d+)$/i.test(l.trim()));
-                    const observerCount = (detail.courses[0] as Record<string, unknown>)?.amount_observer ??
-                      (observerMatch ? observerMatch.replace(/^Amount Observer:\s*/i, "").trim() : null);
-                    if (!observerCount) return null;
-                    return (
+                    {detail.courses.length === 1 && (
                       <div className="flex justify-between items-center gap-4">
                         <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
                           <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                          <span>Amount Observer</span>
+                          <span>Allocated / Remaining</span>
                         </div>
                         <span className="flex-1 text-right font-medium text-gray-700">
-                          {String(observerCount)}
+                          {Number((detail.courses[0] as Record<string, unknown>).allocated_student ?? 0)} / {Math.max(0, Number((detail.courses[0] as Record<string, unknown>).amount_student ?? 0) - Number((detail.courses[0] as Record<string, unknown>).allocated_student ?? 0))}
                         </span>
                       </div>
-                    );
-                  })()}
-                </div>
-              </div>
-            </section>
-
-            {/* RIGHT COLUMN: Form Details */}
-            <section className="space-y-4 rounded-3xl border border-gray-200 p-4">
-              <div className="flex items-center gap-2">
-                <LordIcon src="file-text" size={19} colors="primary:#4b5563,secondary:#9ca3af" />
-                <h3 className="font-medium text-slate-900">{formName(detail.item)}</h3>
-              </div>
-
-              {/* Attachments */}
-              <div className="space-y-2">
-                {detail.attachments.length ? (
-                  detail.attachments.map((a) => (
-                    <div
-                      key={a.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                        <div className="min-w-0">
-                          <span className="block truncate font-medium text-gray-600 text-base">{a.file_name}</span>
-                          <small className="block font-medium text-rose-600 text-sm">
-                            {(a.file_size / 1024 / 1024).toFixed(1)} MB
-                          </small>
+                    )}
+                    {(() => {
+                      const observerMatch = detail.courses
+                        .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                        .find((l) => /^Amount Observer:\s*(\d+)$/i.test(l.trim()));
+                      const observerCount = (detail.courses[0] as Record<string, unknown>)?.amount_observer ??
+                        (observerMatch ? observerMatch.replace(/^Amount Observer:\s*/i, "").trim() : null);
+                      if (!observerCount) return null;
+                      return (
+                        <div className="flex justify-between items-center gap-4">
+                          <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                            <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                            <span>Amount Observer</span>
+                          </div>
+                          <span className="flex-1 text-right font-medium text-gray-700">
+                            {String(observerCount)}
+                          </span>
                         </div>
-                      </div>
-                      <a
-                        href={a.download_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm hover:opacity-95 transition-opacity"
+                      );
+                    })()}
+                  </div>
+                </div>
+              </section>
+
+              {/* RIGHT COLUMN: Form Details */}
+              <section className="space-y-4 rounded-3xl border border-gray-200 p-4">
+                <div className="flex items-center gap-2">
+                  <LordIcon src="file-text" size={19} colors="primary:#4b5563,secondary:#9ca3af" />
+                  <h3 className="font-medium text-slate-900">{formName(detail.item)}</h3>
+                </div>
+
+                {/* Attachments */}
+                <div className="space-y-2">
+                  {detail.attachments.length ? (
+                    detail.attachments.map((a) => (
+                      <div
+                        key={a.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                       >
-                        <LordIcon src="arrow-right" size={18} colors="primary:#ffffff,secondary:#ffffff" />
-                      </a>
-                    </div>
-                  ))
-                ) : (
-                  <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-xs text-zinc-500">
-                    No attachment uploaded
-                  </p>
-                )}
-              </div>
-
-              {/* Course Details Card */}
-              {detail.courses.map((requestedCourse) => (
-                <div
-                  key={`course-${String(requestedCourse.id)}`}
-                  className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-gray-600 text-base">{String(requestedCourse.course_name)}</p>
-                      <p className="text-sm font-medium text-rose-600">{String(requestedCourse.language)}</p>
-                    </div>
-                    <span className="shrink-0 text-right text-xs font-medium text-zinc-950/60">
-                      {dateRange(requestedCourse)}
-                    </span>
-                  </div>
-                </div>
-              ))}
-
-              {/* Class Type */}
-              {detail.courses.map((requestedCourse) => (
-                <div key={`class-type-${String(requestedCourse.id)}`} className="space-y-2">
-                  <h4 className="text-base font-medium text-rose-600">Class Type</h4>
-                  <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                    {detail.item.form_type === "REGISTRATION"
-                      ? [
-                        choice("Public", String(requestedCourse.delivery_type) === "PUBLIC"),
-                        choice("Online Public", String(requestedCourse.delivery_type) === "ONLINE_PUBLIC"),
-                      ]
-                      : ["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                        choice(
-                          value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
-                          String(requestedCourse.service_type ?? "").toUpperCase() === value
-                        )
-                      )}
-                  </div>
-                </div>
-              ))}
-
-              {/* Room Rental (RF Only) */}
-              {
-                detail.item.form_type !== "REGISTRATION" && detail.courses.map((requestedCourse) => (
-                  <div key={`room-${String(requestedCourse.id)}`} className="space-y-2">
-                    <h4 className="text-base font-medium text-rose-600">Room Rental</h4>
-                    <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                      {requestedCourse.room_rental === null ? (
-                        <p className="text-sm text-zinc-500">Not specified</p>
-                      ) : requestedCourse.room_rental ? (
-                        <div className="flex flex-wrap gap-x-5 gap-y-2">
-                          {choice("With PC", requestedCourse.room_pc === "WITH")}
-                          {choice("Without PC", requestedCourse.room_pc === "WITHOUT")}
+                        <div className="flex min-w-0 items-center gap-3">
+                          <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <div className="min-w-0">
+                            <span className="block truncate font-medium text-gray-600 text-base">{a.file_name}</span>
+                            <small className="block font-medium text-rose-600 text-sm">
+                              {(a.file_size / 1024 / 1024).toFixed(1)} MB
+                            </small>
+                          </div>
                         </div>
-                      ) : (
-                        <p className="text-sm text-zinc-500">No room rental</p>
-                      )}
-                    </div>
-                  </div>
-                ))
-              }
-
-              {/* Special Instructions */}
-              < div className="space-y-2" >
-                <h4 className="text-base font-medium text-rose-600">Special Instructions</h4>
-                <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                  {(() => {
-                    const allInstructions = [
-                      ...new Set(
-                        detail.courses
-                          .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
-                          .map((l) => l.trim())
-                          .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^(?:Field )?PIC (Name|Number):/i.test(l))
-                      ),
-                    ];
-                    if (allInstructions.length === 0) {
-                      return <p className="text-xs text-zinc-500 font-sans">No special instructions added.</p>;
-                    }
-                    return (
-                      <ul className="space-y-1.5">
-                        {allInstructions.map((instruction, idx) => (
-                          <li key={idx} className="flex items-start gap-2 text-sm text-zinc-700">
-                            <span className="text-rose-600 font-bold select-none">•</span>
-                            <span>{instruction}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    );
-                  })()}
-                </div>
-              </div>
-            </section>
-          </div>
-        </div>
-
-        {
-          dialogError && !approvalOpen && !declineOpen && (
-            <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">
-              {dialogError}
-            </p>
-          )
-        }
-
-        <div className="mt-6 flex items-center justify-end gap-3 border-t border-zinc-950/10 pt-5">
-          {detail.item.status === "WAITING" ? (
-            <>
-              <Button
-                variant="destructive"
-                rightIcon="cross-circle"
-                className="bg-red-500/10 text-red-500 hover:bg-red-500/20"
-                disabled={busy}
-                onClick={() => {
-                  setDialogError("");
-                  setNote("");
-                  setDeclineOpen(true);
-                }}
-              >
-                Decline Request
-              </Button>
-              <Button
-                variant="primary"
-                rightIcon="check-circle"
-                disabled={busy}
-                onClick={() => void beginApproval()}
-              >
-                {busy ? "Loading…" : "Approve Request"}
-              </Button>
-            </>
-          ) : (
-            <Button variant="ghost" onClick={() => setDetail(null)}>
-              Close
-            </Button>
-          )}
-        </div>
-      </Modal >
-    )
-    }
-
-    {
-      approvalOpen && detail && course && approvalOptions && (
-        <Modal
-          open
-          onClose={() => {
-            if (!busy) setApprovalOpen(false);
-          }}
-          className="max-h-[92vh] w-full max-w-md md:max-w-lg space-y-6 overflow-y-auto font-sans p-6 rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 bg-white"
-        >
-          {/* Header */}
-          <div className="self-stretch inline-flex justify-between items-start">
-            <h2 className="text-gray-600 text-2xl font-medium font-sans">Approve Request</h2>
-            <IconButton label="Close" icon="close" size="sm" onClick={() => setApprovalOpen(false)} />
-          </div>
-
-          {/* Course Summary Card */}
-          <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-center items-start gap-3">
-            <div className="self-stretch inline-flex justify-start items-center gap-3">
-              <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-full flex justify-center items-center gap-3 shrink-0 shadow-sm">
-                <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
-              </div>
-              <div className="flex-1 min-w-0 flex flex-col justify-start items-start gap-0.5">
-                <div className="self-stretch truncate text-gray-600 text-sm font-medium font-sans">
-                  {String(course.course_name ?? course.proposed_course_name ?? "Course")}
-                </div>
-                <div className="self-stretch inline-flex items-center gap-1">
-                  <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
-                  <span className="text-rose-600 text-xs font-medium font-sans">
-                    {approvalOptions.remainingStudents} Students
-                  </span>
-                </div>
-              </div>
-              <div className="px-3 py-1 bg-gray-200 rounded-full outline outline-1 outline-offset-[-1px] outline-zinc-950/60 flex justify-center items-center shrink-0">
-                <span className="text-zinc-950/60 text-xs font-medium font-sans">
-                  Type: {deliveryLabel(course.delivery_type)}
-                </span>
-              </div>
-            </div>
-            <div className="self-stretch h-px bg-zinc-950/20" />
-            <div className="self-stretch inline-flex items-center gap-2">
-              <LordIcon src="calendar-dots" size={18} colors="primary:#4b5563,secondary:#9ca3af" className="shrink-0" />
-              <div className="text-sm font-medium font-sans">
-                <span className="text-zinc-950/60">Date: </span>
-                <span className="text-gray-600">{dateRange(course)}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* CONDITION 1: NO ROOM AVAILABLE AND CANNOT BE SPLIT -> REJECT RIGHT AWAY */}
-          {cannotFit ? (
-            <div className="space-y-4">
-              <InfoBox variant="destructive" title="No Room Available">
-                There are no active rooms or combined room capacity that can accommodate {approvalOptions.remainingStudents} students for the requested schedule ({dateRange(course)}). This Request Form cannot be approved and will be rejected.
-              </InfoBox>
-              {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600 font-sans">{dialogError}</p>}
-              <div className="flex justify-end items-center gap-3 pt-2">
-                <Button variant="ghost" disabled={busy} onClick={() => setApprovalOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  leftIcon="close"
-                  disabled={busy}
-                  onClick={() => void rejectImmediately()}
-                >
-                  {busy ? "Rejecting…" : "Reject Request"}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {/* CONDITION 2: SPLIT TRAINING NOTICE (NO SINGLE ROOM FITS, BUT COMBINED FITS) */}
-              {canSplitFit && (
-                <InfoBox variant="destructive" title="Room Capacity Notice">
-                  No single available room can accommodate {approvalOptions.remainingStudents} students. The request has been split across multiple rooms to fit the capacity. Please assign an additional trainer and room below.
-                </InfoBox>
-              )}
-
-              {/* Training Allocations */}
-              {canSplitFit ? (
-                <div className="space-y-4">
-                  {allocationPreview.map((allocation, index) => (
-                    <div key={allocation.key} className="space-y-3 rounded-2xl border border-rose-50 bg-neutral-50/50 p-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium text-gray-600 font-sans">
-                          {index === 0 ? "Course Trainer *" : "Additional Separated Training *"}
-                        </span>
-                        <span className="text-xs font-medium text-rose-600 font-sans">
-                          For {allocation.students} Students
-                        </span>
+                        <a
+                          href={a.download_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm hover:opacity-95 transition-opacity"
+                        >
+                          <LordIcon src="arrow-right" size={18} colors="primary:#ffffff,secondary:#ffffff" />
+                        </a>
                       </div>
-                      <Dropdown
-                        label={index === 0 ? "Course Trainer *" : "Additional Course Trainer *"}
-                        value={allocation.trainerId}
-                        onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, trainerId: value } : row))}
-                        options={trainerOptions}
-                      />
-                      {approvalOptions.roomRequired ? (
-                        <Dropdown
-                          label={index === 0 ? `Pick a Room (For ${allocation.students} Students) *` : `Additional Room (For ${allocation.students} Students) *`}
-                          value={allocation.roomId}
-                          onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, roomId: value } : row))}
-                          options={roomOptions}
-                        />
-                      ) : (
-                        <p className="rounded-xl bg-neutral-50 p-3 text-xs text-zinc-600 font-sans">
-                          Room selection is not required for this location.
-                        </p>
-                      )}
-                      {index > 0 && (
-                        <div className="flex justify-end">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => setAllocationSelections((current) => current.filter((row) => row.key !== allocation.key))}
-                            className="!text-red-600 hover:!bg-red-50 text-xs"
-                          >
-                            Remove this Training
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  {approvalOptions.roomRequired && remainingAfterSelection > 0 && (
-                    <Button
-                      variant="ghost"
-                      disabled={busy || allocationSelections.some((selection) => !selection.trainerId || !selection.roomId)}
-                      onClick={() => setAllocationSelections((current) => [...current, { key: crypto.randomUUID(), trainerId: "", roomId: "" }])}
-                      className="font-sans text-xs"
-                    >
-                      + Add separated Training
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                /* SINGLE TRAINING ALLOCATION */
-                <div className="space-y-4">
-                  <Dropdown
-                    label="Course Trainer *"
-                    value={allocationSelections[0]?.trainerId ?? ""}
-                    onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, trainerId: value } : row))}
-                    options={trainerOptions}
-                  />
-                  {approvalOptions.roomRequired ? (
-                    <Dropdown
-                      label={`Pick a Room (For ${approvalOptions.remainingStudents} Students) *`}
-                      value={allocationSelections[0]?.roomId ?? ""}
-                      onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, roomId: value } : row))}
-                      options={roomOptions}
-                    />
+                    ))
                   ) : (
-                    <p className="rounded-xl bg-neutral-50 p-3 text-xs text-zinc-600 font-sans">
-                      Room selection is not required for this location.
+                    <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-xs text-zinc-500">
+                      No attachment uploaded
                     </p>
                   )}
                 </div>
-              )}
 
-              {/* Course-bound Syllabus */}
-              <div className="space-y-4">
-                <div>
-                  <Dropdown
-                    label="Syllabus (optional)"
-                    value={syllabusId}
-                    onChange={(value) => setSyllabusId(value)}
-                    options={syllabusOptions}
-                  />
-                  {(approvalOptions.syllabuses ?? []).length === 0 && (
-                    <span className="mt-1 block text-xs text-red-600 font-sans">
-                      No syllabus is attached to this Course. You can add one to the scheduled Training later.
-                    </span>
-                  )}
+                {/* Course Details Card */}
+                {detail.courses.map((requestedCourse) => (
+                  <div
+                    key={`course-${String(requestedCourse.id)}`}
+                    className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-gray-600 text-base">{String(requestedCourse.course_name)}</p>
+                        <p className="text-sm font-medium text-rose-600">{String(requestedCourse.language)}</p>
+                      </div>
+                      <span className="shrink-0 text-right text-xs font-medium text-zinc-950/60">
+                        {dateRange(requestedCourse)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Class Type */}
+                {detail.courses.map((requestedCourse) => (
+                  <div key={`class-type-${String(requestedCourse.id)}`} className="space-y-2">
+                    <h4 className="text-base font-medium text-rose-600">Class Type</h4>
+                    <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                      {detail.item.form_type === "REGISTRATION"
+                        ? [
+                          choice("Public", String(requestedCourse.delivery_type) === "PUBLIC"),
+                          choice("Online Public", String(requestedCourse.delivery_type) === "ONLINE_PUBLIC"),
+                        ]
+                        : ["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
+                          choice(
+                            value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
+                            String(requestedCourse.service_type ?? "").toUpperCase() === value
+                          )
+                        )}
+                    </div>
+                  </div>
+                ))}
+
+                {/* Room Rental (RF Only) */}
+                {
+                  detail.item.form_type !== "REGISTRATION" && detail.courses.map((requestedCourse) => (
+                    <div key={`room-${String(requestedCourse.id)}`} className="space-y-2">
+                      <h4 className="text-base font-medium text-rose-600">Room Rental</h4>
+                      <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                        {requestedCourse.room_rental === null ? (
+                          <p className="text-sm text-zinc-500">Not specified</p>
+                        ) : requestedCourse.room_rental ? (
+                          <div className="flex flex-wrap gap-x-5 gap-y-2">
+                            {choice("With PC", requestedCourse.room_pc === "WITH")}
+                            {choice("Without PC", requestedCourse.room_pc === "WITHOUT")}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-zinc-500">No room rental</p>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                }
+
+                {/* Special Instructions */}
+                < div className="space-y-2" >
+                  <h4 className="text-base font-medium text-rose-600">Special Instructions</h4>
+                  <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                    {(() => {
+                      const allInstructions = [
+                        ...new Set(
+                          detail.courses
+                            .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                            .map((l) => l.trim())
+                            .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^(?:Field )?PIC (Name|Number):/i.test(l))
+                        ),
+                      ];
+                      if (allInstructions.length === 0) {
+                        return <p className="text-xs text-zinc-500 font-sans">No special instructions added.</p>;
+                      }
+                      return (
+                        <ul className="space-y-1.5">
+                          {allInstructions.map((instruction, idx) => (
+                            <li key={idx} className="flex items-start gap-2 text-sm text-zinc-700">
+                              <span className="text-rose-600 font-bold select-none">•</span>
+                              <span>{instruction}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      );
+                    })()}
+                  </div>
                 </div>
-                <p className="text-xs text-zinc-500 font-sans">
-                  All Practice Files attached to this Course will be added to each Training created from this Request Form.
-                </p>
-              </div>
+              </section>
+            </div>
+          </div>
 
-              {/* Info Notice Box */}
-              <InfoBox title="Room Availability">
-                Rooms are checked against Training sessions and standalone bookings for the selected session times. All conflicts block approval.
-              </InfoBox>
+          {
+            dialogError && !approvalOpen && !declineOpen && (
+              <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">
+                {dialogError}
+              </p>
+            )
+          }
 
-              {/* Validation Warnings */}
-              {duplicateTrainer && (
-                <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
-                  Each simultaneous Training needs a different Trainer.
-                </p>
-              )}
-              {duplicateRoom && (
-                <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
-                  Each simultaneous Training needs a different Room.
-                </p>
-              )}
-              {hasTrainerConflict && (
-                <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
-                  A selected Trainer has a schedule conflict or is unavailable on one of the requested dates.
-                </p>
-              )}
-              {remainingAfterSelection > 0 && selectedAllocationStudents > 0 && !canSplitFit && (
-                <InfoBox variant="destructive" title="Incomplete Allocation">
-                  These Room capacities allocate {selectedAllocationStudents} of {approvalOptions.remainingStudents} remaining students. {remainingAfterSelection} will stay in the inbox for a later allocation.
-                </InfoBox>
-              )}
-
-              {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600 font-sans">{dialogError}</p>}
-
-              {/* Footer Actions */}
-              <div className="flex justify-end items-center gap-3 pt-2">
-                <Button variant="ghost" disabled={busy} onClick={() => setApprovalOpen(false)}>
-                  Cancel
+          <div className="mt-6 flex items-center justify-end gap-3 border-t border-zinc-950/10 pt-5">
+            {detail.item.status === "WAITING" ? (
+              <>
+                <Button
+                  variant="destructive"
+                  rightIcon="cross-circle"
+                  className="bg-red-500/10 text-red-500 hover:bg-red-500/20"
+                  disabled={busy}
+                  onClick={() => {
+                    setDialogError("");
+                    setNote("");
+                    setDeclineOpen(true);
+                  }}
+                >
+                  Decline Request
                 </Button>
                 <Button
                   variant="primary"
-                  rightIcon="check"
-                  disabled={
-                    busy ||
-                    (Boolean(syllabusId) && !approvalOptions.syllabuses.some((syllabus) => syllabus.id === syllabusId)) ||
-                    !allocationSelections.length ||
-                    allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && (!selection.roomId || !approvalOptions.rooms.some((room) => room.id === selection.roomId)))) ||
-                    selectedAllocationStudents <= 0 ||
-                    duplicateTrainer ||
-                    duplicateRoom ||
-                    hasTrainerConflict
-                  }
-                  onClick={() => void approve()}
+                  rightIcon="check-circle"
+                  disabled={busy}
+                  onClick={() => void beginApproval()}
                 >
-                  {busy ? "Saving…" : "Approve Request"}
+                  {busy ? "Loading…" : "Approve Request"}
                 </Button>
+              </>
+            ) : (
+              <Button variant="ghost" onClick={() => setDetail(null)}>
+                Close
+              </Button>
+            )}
+          </div>
+        </Modal >
+      )
+      }
+
+      {
+        approvalOpen && detail && course && approvalOptions && (
+          <Modal
+            open
+            onClose={() => {
+              if (!busy) setApprovalOpen(false);
+            }}
+            className="max-h-[92vh] w-full max-w-md md:max-w-lg space-y-6 overflow-y-auto font-sans p-6 rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 bg-white"
+          >
+            {/* Header */}
+            <div className="self-stretch inline-flex justify-between items-start">
+              <h2 className="text-gray-600 text-2xl font-medium font-sans">Approve Request</h2>
+              <IconButton label="Close" icon="close" size="sm" onClick={() => setApprovalOpen(false)} />
+            </div>
+
+            {/* Course Summary Card */}
+            <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-center items-start gap-3">
+              <div className="self-stretch inline-flex justify-start items-center gap-3">
+                <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-full flex justify-center items-center gap-3 shrink-0 shadow-sm">
+                  <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
+                </div>
+                <div className="flex-1 min-w-0 flex flex-col justify-start items-start gap-0.5">
+                  <div className="self-stretch truncate text-gray-600 text-sm font-medium font-sans">
+                    {String(course.course_name ?? course.proposed_course_name ?? "Course")}
+                  </div>
+                  <div className="self-stretch inline-flex items-center gap-1">
+                    <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
+                    <span className="text-rose-600 text-xs font-medium font-sans">
+                      {approvalOptions.remainingStudents} Students
+                    </span>
+                  </div>
+                </div>
+                <div className="px-3 py-1 bg-gray-200 rounded-full outline outline-1 outline-offset-[-1px] outline-zinc-950/60 flex justify-center items-center shrink-0">
+                  <span className="text-zinc-950/60 text-xs font-medium font-sans">
+                    Type: {deliveryLabel(course.delivery_type)}
+                  </span>
+                </div>
+              </div>
+              <div className="self-stretch h-px bg-zinc-950/20" />
+              <div className="self-stretch inline-flex items-center gap-2">
+                <LordIcon src="calendar-dots" size={18} colors="primary:#4b5563,secondary:#9ca3af" className="shrink-0" />
+                <div className="text-sm font-medium font-sans">
+                  <span className="text-zinc-950/60">Date: </span>
+                  <span className="text-gray-600">{dateRange(course)}</span>
+                </div>
               </div>
             </div>
-          )}
-        </Modal>
-      )
-    }
 
-    {
-      declineOpen && detail && (
-        <Modal
-          open
-          onClose={() => {
-            if (!busy) setDeclineOpen(false);
-          }}
-          className="w-full max-w-md space-y-6"
-        >
-          <div className="flex items-start justify-between">
-            <h2 className="text-2xl font-medium text-gray-600">Decline Reason</h2>
-            <IconButton label="Close" icon="close" size="sm" onClick={() => setDeclineOpen(false)} />
-          </div>
-          <label className="block text-sm text-gray-600">
-            Give Decline Reason *
-            <textarea
-              className="mt-1 min-h-24 w-full rounded-xl border border-rose-600 bg-neutral-50 px-3 py-2.5 outline-none focus:ring-2 focus:ring-rose-100 font-sans text-sm"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="Because…"
-              maxLength={4000}
-            />
-          </label>
-          {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{dialogError}</p>}
-          <div className="flex justify-end gap-3">
-            <Button variant="ghost" disabled={busy} onClick={() => setDeclineOpen(false)}>
-              Cancel
-            </Button>
-            <Button disabled={busy} onClick={() => void decline()}>
-              {busy ? "Saving…" : "Confirm Decline"}
-            </Button>
-          </div>
-        </Modal>
-      )
-    }
-  </AppShell >
-);
+            {/* CONDITION 1: NO ROOM AVAILABLE AND CANNOT BE SPLIT -> REJECT RIGHT AWAY */}
+            {cannotFit ? (
+              <div className="space-y-4">
+                <InfoBox variant="destructive" title="No Room Available">
+                  There are no active rooms or combined room capacity that can accommodate {approvalOptions.remainingStudents} students for the requested schedule ({dateRange(course)}). This Request Form cannot be approved and will be rejected.
+                </InfoBox>
+                {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600 font-sans">{dialogError}</p>}
+                <div className="flex justify-end items-center gap-3 pt-2">
+                  <Button variant="ghost" disabled={busy} onClick={() => setApprovalOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    leftIcon="close"
+                    disabled={busy}
+                    onClick={() => void rejectImmediately()}
+                  >
+                    {busy ? "Rejecting…" : "Reject Request"}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* CONDITION 2: SPLIT TRAINING NOTICE (NO SINGLE ROOM FITS, BUT COMBINED FITS) */}
+                {canSplitFit && (
+                  <InfoBox variant="destructive" title="Room Capacity Notice">
+                    No single available room can accommodate {approvalOptions.remainingStudents} students. The request has been split across multiple rooms to fit the capacity. Please assign an additional trainer and room below.
+                  </InfoBox>
+                )}
+
+                {/* Training Allocations */}
+                {canSplitFit ? (
+                  <div className="space-y-4">
+                    {allocationPreview.map((allocation, index) => (
+                      <div key={allocation.key} className="space-y-3 rounded-2xl border border-rose-50 bg-neutral-50/50 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium text-gray-600 font-sans">
+                            {index === 0 ? "Course Trainer *" : "Additional Separated Training *"}
+                          </span>
+                          <span className="text-xs font-medium text-rose-600 font-sans">
+                            For {allocation.students} Students
+                          </span>
+                        </div>
+                        <Dropdown
+                          label={index === 0 ? "Course Trainer *" : "Additional Course Trainer *"}
+                          value={allocation.trainerId}
+                          onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, trainerId: value } : row))}
+                          options={trainerOptions}
+                        />
+                        {approvalOptions.roomRequired ? (
+                          <Dropdown
+                            label={index === 0 ? `Pick a Room (For ${allocation.students} Students) *` : `Additional Room (For ${allocation.students} Students) *`}
+                            value={allocation.roomId}
+                            onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, roomId: value } : row))}
+                            options={roomOptions}
+                          />
+                        ) : (
+                          <p className="rounded-xl bg-neutral-50 p-3 text-xs text-zinc-600 font-sans">
+                            Room selection is not required for this location.
+                          </p>
+                        )}
+                        {index > 0 && (
+                          <div className="flex justify-end">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => setAllocationSelections((current) => current.filter((row) => row.key !== allocation.key))}
+                              className="!text-red-600 hover:!bg-red-50 text-xs"
+                            >
+                              Remove this Training
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {approvalOptions.roomRequired && remainingAfterSelection > 0 && (
+                      <Button
+                        variant="ghost"
+                        disabled={busy || allocationSelections.some((selection) => !selection.trainerId || !selection.roomId)}
+                        onClick={() => setAllocationSelections((current) => [...current, { key: crypto.randomUUID(), trainerId: "", roomId: "" }])}
+                        className="font-sans text-xs"
+                      >
+                        + Add separated Training
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  /* SINGLE TRAINING ALLOCATION */
+                  <div className="space-y-4">
+                    <Dropdown
+                      label="Course Trainer *"
+                      value={allocationSelections[0]?.trainerId ?? ""}
+                      onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, trainerId: value } : row))}
+                      options={trainerOptions}
+                    />
+                    {approvalOptions.roomRequired ? (
+                      <Dropdown
+                        label={`Pick a Room (For ${approvalOptions.remainingStudents} Students) *`}
+                        value={allocationSelections[0]?.roomId ?? ""}
+                        onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, roomId: value } : row))}
+                        options={roomOptions}
+                      />
+                    ) : (
+                      <p className="rounded-xl bg-neutral-50 p-3 text-xs text-zinc-600 font-sans">
+                        Room selection is not required for this location.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Course-bound Syllabus */}
+                <div className="space-y-4">
+                  <div>
+                    <Dropdown
+                      label="Syllabus (optional)"
+                      value={syllabusId}
+                      onChange={(value) => setSyllabusId(value)}
+                      options={syllabusOptions}
+                    />
+                    {(approvalOptions.syllabuses ?? []).length === 0 && (
+                      <span className="mt-1 block text-xs text-red-600 font-sans">
+                        No syllabus is attached to this Course. You can add one to the scheduled Training later.
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-zinc-500 font-sans">
+                    All Practice Files attached to this Course will be added to each Training created from this Request Form.
+                  </p>
+                </div>
+
+                {/* Info Notice Box */}
+                <InfoBox title="Room Availability">
+                  Rooms are checked against Training sessions and standalone bookings for the selected session times. All conflicts block approval.
+                </InfoBox>
+
+                {/* Validation Warnings */}
+                {duplicateTrainer && (
+                  <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
+                    Each simultaneous Training needs a different Trainer.
+                  </p>
+                )}
+                {duplicateRoom && (
+                  <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
+                    Each simultaneous Training needs a different Room.
+                  </p>
+                )}
+                {hasTrainerConflict && (
+                  <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
+                    A selected Trainer has a schedule conflict or is unavailable on one of the requested dates.
+                  </p>
+                )}
+                {remainingAfterSelection > 0 && selectedAllocationStudents > 0 && !canSplitFit && (
+                  <InfoBox variant="destructive" title="Incomplete Allocation">
+                    These Room capacities allocate {selectedAllocationStudents} of {approvalOptions.remainingStudents} remaining students. {remainingAfterSelection} will stay in the inbox for a later allocation.
+                  </InfoBox>
+                )}
+
+                {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600 font-sans">{dialogError}</p>}
+
+                {/* Footer Actions */}
+                <div className="flex justify-end items-center gap-3 pt-2">
+                  <Button variant="ghost" disabled={busy} onClick={() => setApprovalOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="primary"
+                    rightIcon="check"
+                    disabled={
+                      busy ||
+                      (Boolean(syllabusId) && !approvalOptions.syllabuses.some((syllabus) => syllabus.id === syllabusId)) ||
+                      !allocationSelections.length ||
+                      allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && (!selection.roomId || !approvalOptions.rooms.some((room) => room.id === selection.roomId)))) ||
+                      selectedAllocationStudents <= 0 ||
+                      duplicateTrainer ||
+                      duplicateRoom ||
+                      hasTrainerConflict
+                    }
+                    onClick={() => void approve()}
+                  >
+                    {busy ? "Saving…" : "Approve Request"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Modal>
+        )
+      }
+
+      {
+        declineOpen && detail && (
+          <Modal
+            open
+            onClose={() => {
+              if (!busy) setDeclineOpen(false);
+            }}
+            className="w-full max-w-md space-y-6"
+          >
+            <div className="flex items-start justify-between">
+              <h2 className="text-2xl font-medium text-gray-600">Decline Reason</h2>
+              <IconButton label="Close" icon="close" size="sm" onClick={() => setDeclineOpen(false)} />
+            </div>
+            <label className="block text-sm text-gray-600">
+              Give Decline Reason *
+              <textarea
+                className="mt-1 min-h-24 w-full rounded-xl border border-rose-600 bg-neutral-50 px-3 py-2.5 outline-none focus:ring-2 focus:ring-rose-100 font-sans text-sm"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Because…"
+                maxLength={4000}
+              />
+            </label>
+            {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{dialogError}</p>}
+            <div className="flex justify-end gap-3">
+              <Button variant="ghost" disabled={busy} onClick={() => setDeclineOpen(false)}>
+                Cancel
+              </Button>
+              <Button disabled={busy} onClick={() => void decline()}>
+                {busy ? "Saving…" : "Confirm Decline"}
+              </Button>
+            </div>
+          </Modal>
+        )
+      }
+    </AppShell >
+  );
 }

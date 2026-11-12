@@ -26,6 +26,10 @@ type RunningCourse = {
   todaysSessionTime: string;
   allSession: string;
   room: string;
+  totalSessionHours: number;
+  totalPlannedHours: number;
+  finishedSessionsCount: number;
+  totalSessionsCount: number;
 };
 
 type SessionItem = {
@@ -156,6 +160,25 @@ export default function AttendancePage() {
       setSessionStartTimeStr(sStart);
       setSessionEndTimeStr(sEnd);
 
+      // Calculate dynamic Total Session Hours
+      const nowMs = now.getTime();
+      let totalPlannedHours = 0;
+      let completedHours = 0;
+      let finishedSessionsCount = 0;
+
+      ongoing.sessions.forEach((s) => {
+        const start = new Date(s.startsAt).getTime();
+        const end = new Date(s.endsAt).getTime();
+        const hours = !isNaN(start) && !isNaN(end) && end > start ? (end - start) / (1000 * 60 * 60) : 0;
+        const roundedHours = Math.round(hours * 10) / 10;
+        totalPlannedHours += roundedHours;
+        const isFinished = ongoing.status === "COMPLETED" || (!isNaN(end) && end <= nowMs);
+        if (isFinished) {
+          completedHours += roundedHours;
+          finishedSessionsCount += 1;
+        }
+      });
+
       setRunningCourse({
         courseName: ongoing.courseName || ongoing.name,
         trainerName: "Sarah Jenkins",
@@ -165,6 +188,10 @@ export default function AttendancePage() {
         todaysSessionTime: `${sStart} - ${sEnd} WIB`,
         allSession: allSessionFormatted,
         room: "Demo Room",
+        totalSessionHours: Math.round(completedHours * 10) / 10,
+        totalPlannedHours: Math.round(totalPlannedHours * 10) / 10,
+        finishedSessionsCount,
+        totalSessionsCount: ongoing.sessions.length,
       });
 
       // Map sessions list
@@ -177,11 +204,11 @@ export default function AttendancePage() {
         });
         const sTime = s.checkInAt
           ? new Date(s.checkInAt).toLocaleTimeString("en-GB", {
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: false,
-              timeZone: "Asia/Jakarta",
-            })
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+            timeZone: "Asia/Jakarta",
+          })
           : "-";
         const status: "Present" | "Absent" | "Waiting" =
           s.status === "PRESENT"
@@ -199,7 +226,6 @@ export default function AttendancePage() {
       setSessions(mappedSessions);
 
       // Determine state for today's session
-      const nowMs = now.getTime();
       const startMs = new Date(todaySession.startsAt).getTime();
       const endMs = new Date(todaySession.endsAt).getTime();
 
@@ -446,6 +472,26 @@ export default function AttendancePage() {
                       </div>
                       <div className="flex-1 text-base font-medium text-gray-600">
                         {runningCourse.allSession}
+                      </div>
+                    </div>
+
+                    {/* Total Session Hours */}
+                    <div className="flex items-start gap-4">
+                      <div className="flex w-36 shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon
+                          src="clock"
+                          size={18}
+                          colors="primary:#de1641,secondary:#de1641"
+                        />
+                        <span className="text-base font-normal">
+                          Total Session Hours
+                        </span>
+                      </div>
+                      <div className="flex-1 text-base font-medium text-gray-600 flex items-center gap-2">
+                        <span>{runningCourse.totalSessionHours} Hours</span>
+                        <span className="text-xs font-normal text-zinc-500">
+                          ({runningCourse.finishedSessionsCount} of {runningCourse.totalSessionsCount} sessions completed)
+                        </span>
                       </div>
                     </div>
 

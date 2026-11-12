@@ -53,6 +53,7 @@ import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisi
 import { sendRequestFormSubmissionEmail, sendRequestFormUpdateEmail, type RequestFormUpdateEvent } from "./request-form-email.service";
 import { generateRequestFormPdf } from "./request-form-document";
 import type { MailAttachment } from "../quotations/sales-mailbox.service";
+import { recordExpiredAttendance } from "../trainings/attendance.service";
 
 const SENT_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jakarta",
@@ -2007,15 +2008,61 @@ requestFormReviewRouter.patch("/trainings/:id/syllabus", authorizeCapability("RE
   });
   return res.json({ item: { syllabus_id: syllabusId } });
 }));
+async function getTrainingParticipantsWithAttendance(trainingId: string) {
+  await recordExpiredAttendance().catch(() => {});
+  const participants = await Participant.findAll({ where: { training_id: trainingId }, order: [["registered_at", "ASC"], ["full_name", "ASC"]] });
+  const profiles = participants.length ? await StudentMasterProfile.findAll({
+    where: { keycloak_subject: { [Op.in]: participants.map((participant) => participant.student_subject).filter((subject): subject is string => Boolean(subject)) } },
+    include: [{ model: Account, as: "account", attributes: ["name"], required: false }],
+    raw: true,
+    nest: true
+  }) : [];
+
+  const sessions = await TrainingSession.findAll({
+    where: { training_id: trainingId },
+    attributes: ["id", "session_number", "starts_at", "ends_at"],
+    order: [["session_number", "ASC"]]
+  });
+  const sessionIds = sessions.map(s => s.id);
+  const attendances = (sessionIds.length && participants.length) ? await Attendance.findAll({
+    where: {
+      participant_id: { [Op.in]: participants.map(p => p.id) },
+      session_id: { [Op.in]: sessionIds }
+    },
+    attributes: ["id", "participant_id", "session_id", "status", "checkin_time"]
+  }) : [];
+
+  const totalSessions = sessions.length;
+
+  return participants.map((participant) => {
+    const profile = profiles.find((row) => row.keycloak_subject === participant.student_subject) as any;
+    const participantAttendances = attendances.filter(a => a.participant_id === participant.id);
+    const attendedCount = participantAttendances.filter(a => a.status === "PRESENT" || a.status === "LATE").length;
+    const absentCount = participantAttendances.filter(a => a.status === "ABSENT").length;
+    const attendancePercentage = totalSessions > 0 ? Math.round((attendedCount / totalSessions) * 100) : 0;
+    const isLowAttendance = totalSessions > 0 && attendancePercentage < 50;
+
+    return {
+      id: participant.id,
+      student_id: profile?.id ?? participant.student_id,
+      student_subject: participant.student_subject,
+      name: participant.full_name,
+      email: profile?.email ?? null,
+      company_role: profile?.company_role ?? null,
+      account_name: profile?.account?.name ?? null,
+      total_sessions: totalSessions,
+      attended_sessions: attendedCount,
+      absent_sessions: absentCount,
+      attendance_percentage: attendancePercentage,
+      is_low_attendance: isLowAttendance,
+    };
+  });
+}
+
 requestFormReviewRouter.get("/trainings/:id/participants", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const exists = await Training.findByPk(req.params.id, { attributes: ["id"] });
   if (!exists) throw new AppError(404, "Training not found");
-  const participants = await Participant.findAll({ where: { training_id: req.params.id }, order: [["registered_at", "ASC"], ["full_name", "ASC"]] });
-  const profiles = participants.length ? await StudentMasterProfile.findAll({ where: { keycloak_subject: { [Op.in]: participants.map((participant) => participant.student_subject).filter((subject): subject is string => Boolean(subject)) } }, include: [{ model: Account, as: "account", attributes: ["name"], required: false }], raw: true, nest: true }) : [];
-  const items = participants.map((participant) => {
-    const profile = profiles.find((row) => row.keycloak_subject === participant.student_subject) as any;
-    return { id: participant.id, student_id: profile?.id ?? participant.student_id, student_subject: participant.student_subject, name: participant.full_name, email: profile?.email ?? null, company_role: profile?.company_role ?? null, account_name: profile?.account?.name ?? null };
-  });
+  const items = await getTrainingParticipantsWithAttendance(req.params.id);
   return res.json({ items });
 }));
 requestFormReviewRouter.get("/trainings/:id/student-options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
@@ -2103,9 +2150,7 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
     if (additions.length) await Participant.bulkCreate(additions, { transaction });
     await transaction.commit();
   } catch (error) { await transaction.rollback(); throw error; }
-  const participants = await Participant.findAll({ where: { training_id: req.params.id }, order: [["registered_at", "ASC"], ["full_name", "ASC"]] });
-  const participantProfiles = participants.length ? await StudentMasterProfile.findAll({ where: { keycloak_subject: { [Op.in]: participants.map((participant) => participant.student_subject).filter((subject): subject is string => Boolean(subject)) } }, include: [{ model: Account, as: "account", attributes: ["name"], required: false }] }) : [];
-  const items = participants.map((participant) => { const profile = participantProfiles.find((candidate) => candidate.keycloak_subject === participant.student_subject); return { id: participant.id, student_id: profile?.id ?? participant.student_id, student_subject: participant.student_subject, name: participant.full_name, email: profile?.email ?? null, company_role: profile?.company_role ?? null, account_name: (profile?.get("account") as Account | undefined)?.name ?? null }; });
+  const items = await getTrainingParticipantsWithAttendance(req.params.id);
   return res.json({ items });
 }));
 // Keep a defensive response for old clients. Approved Training cannot be cancelled.
@@ -2134,18 +2179,35 @@ requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", AC
     ], distinct: true, order: [["created_at", "DESC"]], limit: pageSize, offset: (page - 1) * pageSize
   });
   const ids = trainings.map((training) => training.id);
-  const [sessions, assignments] = ids.length ? await Promise.all([
+  const [sessions, assignments, allParticipants] = ids.length ? await Promise.all([
     TrainingSession.findAll({ where: { training_id: { [Op.in]: ids } }, attributes: ["id", "training_id", "starts_at"], include: [{ model: BookingRoom, as: "roomBookings", attributes: ["room_id"], include: [{ model: Room, as: "room", attributes: ["name"], required: false }], required: false }] }),
     TrainingTrainerAssignment.findAll({ where: { training_id: { [Op.in]: ids }, ended_at: null }, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["name"], required: true }], order: [["assigned_at", "DESC"]] }),
-  ]) : [[], []];
+    Participant.findAll({ where: { training_id: { [Op.in]: ids } }, attributes: ["id", "training_id"] }),
+  ]) : [[], [], []];
+  const allParticipantIds = allParticipants.map((p) => p.id);
+  const allSessionIds = sessions.map((s) => s.id);
+  const allAttendances = (allParticipantIds.length && allSessionIds.length) ? await Attendance.findAll({
+    where: {
+      participant_id: { [Op.in]: allParticipantIds },
+      session_id: { [Op.in]: allSessionIds },
+      status: { [Op.in]: ["PRESENT", "LATE"] },
+    },
+    attributes: ["participant_id", "session_id"],
+  }) : [];
   const picRows = trainings.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(trainings.map((training) => training.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" }).catch(() => ({ items: [] }))).items : [];
   const items = trainings.map((training) => {
     const requestForm = training.get("requestForm") as RequestForm; const account = training.get("account") as Account; const course = training.get("course") as Course; const pic = picRows.find((candidate) => candidate.id === training.pic_profile_id);
     const ownSessions = sessions.filter((session) => session.training_id === training.id);
+    const ownParticipants = allParticipants.filter((participant) => participant.training_id === training.id);
+    const lowAttendanceCount = ownSessions.length === 0 ? 0 : ownParticipants.filter((participant) => {
+      const attended = allAttendances.filter((att) => att.participant_id === participant.id).length;
+      const pct = Math.round((attended / ownSessions.length) * 100);
+      return pct < 50;
+    }).length;
     const assignment = assignments.find((row) => row.training_id === training.id);
     const roomBooking = ownSessions.flatMap((session) => session.get("roomBookings") as BookingRoom[]).find(Boolean);
     const room = roomBooking?.get("room") as Room | undefined;
-    return { id: training.id, name: training.name, training_type: training.training_type, status: training.status, expected_students: training.expected_students, base_fee: training.base_fee, request_form_number: requestForm.request_form_number, account_name: account.name, course_name: course.name, pic_name: pic?.name ?? null, training_dates: trainingDates(ownSessions.map((session) => session.starts_at)), session_count: ownSessions.length, trainer_name: (assignment?.get("trainerProfile") as TrainerProfile | undefined)?.name ?? null, room_name: room?.name ?? null };
+    return { id: training.id, name: training.name, training_type: training.training_type, status: training.status, expected_students: training.expected_students, base_fee: training.base_fee, request_form_number: requestForm.request_form_number, account_name: account.name, course_name: course.name, pic_name: pic?.name ?? null, training_dates: trainingDates(ownSessions.map((session) => session.starts_at)), session_count: ownSessions.length, trainer_name: (assignment?.get("trainerProfile") as TrainerProfile | undefined)?.name ?? null, room_name: room?.name ?? null, low_attendance_count: lowAttendanceCount };
   });
   return res.json({ items, page, pageSize, total: count });
 }));
