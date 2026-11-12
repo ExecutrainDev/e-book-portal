@@ -7,6 +7,7 @@ import { Checkbox } from "@mis/ui/checkbox";
 import { DescriptionBox } from "@mis/ui/description-box";
 import { EmptyState } from "@mis/ui/empty-state";
 import { IconButton } from "@mis/ui/icon-button";
+import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { StudentPortalShell } from "@/components/student-portal-shell";
@@ -463,24 +464,17 @@ export default function EvaluationFormPage() {
                   />
                 </div>
 
-                {/* Download Certificate Notice */}
-                <div className="flex flex-col gap-2 rounded-3xl border border-blue-500 bg-blue-500/10 p-3">
-                  <div className="flex items-center gap-1.5">
-                    <LordIcon
-                      src="badge-check"
-                      size={18}
-                      colors="primary:#3b82f6"
-                    />
-                    <span className="text-sm font-medium text-blue-500">
-                      Download Certificate
-                    </span>
-                  </div>
-                  <p className="text-sm font-normal text-slate-900/60">
-                    {submitted
-                      ? "Your evaluation has been sent! You can now download the certificate for this completed course."
-                      : "You can download the certificate after you have submitted the evaluation for the course."}
-                  </p>
-                </div>
+                {/* Download Certificate Notice using InfoBox component */}
+                <InfoBox
+                  title="Download Certificate"
+                  variant="solid"
+                  icon="badge-check"
+                  className="self-stretch"
+                >
+                  {submitted
+                    ? "Your evaluation has been sent! You can now download the certificate for this completed course."
+                    : "You can download the certificate after you have submitted the evaluation for the course."}
+                </InfoBox>
 
                 {/* Submit Action */}
                 <div className="flex w-full items-center justify-end">

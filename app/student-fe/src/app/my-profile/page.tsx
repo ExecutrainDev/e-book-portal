@@ -3,12 +3,30 @@
 import { useState } from "react";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
+import { InfoBox } from "@mis/ui/info-box";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { StudentPortalShell } from "@/components/student-portal-shell";
+import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 
 export default function MyProfilePage() {
+  const { keycloak } = useStudentPortalAuth();
+
+  // Profile data from Keycloak or default student profile
+  const userName =
+    keycloak.tokenParsed?.name ||
+    keycloak.tokenParsed?.preferred_username ||
+    "Rizky Ananda";
+  const userEmail = keycloak.tokenParsed?.email || "rizky.ananda@hexindo.co";
+  const initials = userName
+    .split(" ")
+    .map((n: string) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  // Password form states
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
@@ -19,15 +37,16 @@ export default function MyProfilePage() {
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmitPassword = (e: React.FormEvent) => {
+  const handleSubmitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!currentPassword) {
+    // Validation
+    if (!currentPassword.trim()) {
       setErrorMessage("Please enter your current password.");
       return;
     }
-    if (!newPassword) {
+    if (!newPassword.trim()) {
       setErrorMessage("Please enter a new password.");
       return;
     }
@@ -39,15 +58,26 @@ export default function MyProfilePage() {
       setErrorMessage("New password and repeat password do not match.");
       return;
     }
+    if (newPassword === currentPassword) {
+      setErrorMessage("New password must be different from your current password.");
+      return;
+    }
 
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
+
+    try {
+      // Simulate network latency / Keycloak API call
+      await new Promise((resolve) => setTimeout(resolve, 600));
+
       setSuccessModalOpen(true);
       setCurrentPassword("");
       setNewPassword("");
       setRepeatPassword("");
-    }, 800);
+    } catch {
+      setErrorMessage("Failed to update password. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -67,10 +97,11 @@ export default function MyProfilePage() {
         </div>
 
         {/* Two Column Layout matching Figma */}
-        <div className="self-stretch flex flex-col lg:flex-row justify-start items-stretch gap-6">
-          {/* Left Column: Profile Details (flex-1) */}
-          <div className="flex-1 p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-between items-start gap-6 shadow-xs">
-            <div className="w-full flex flex-col gap-6">
+        <div className="self-stretch flex flex-col lg:flex-row justify-start items-start gap-6">
+          {/* Left Column: Profile Details Box + InfoBox UNDER it */}
+          <div className="flex-1 w-full flex flex-col gap-6">
+            {/* Profile Details Box (white card) */}
+            <div className="p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs w-full">
               {/* Card Header */}
               <div className="self-stretch inline-flex justify-start items-center gap-3">
                 <LordIcon
@@ -106,14 +137,14 @@ export default function MyProfilePage() {
                 {/* User Avatar + Name + Email + Status */}
                 <div className="self-stretch inline-flex justify-start items-center gap-3">
                   <div className="size-12 rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600 flex justify-center items-center text-white text-base font-semibold font-sans shrink-0 shadow-xs">
-                    RA
+                    {initials || "RA"}
                   </div>
                   <div className="flex-1 inline-flex flex-col justify-center items-start gap-0.5 min-w-0">
                     <div className="self-stretch justify-start text-gray-700 text-2xl font-medium truncate font-sans">
-                      Rizky Ananda
+                      {userName}
                     </div>
                     <div className="self-stretch justify-start text-zinc-950/60 text-sm font-normal truncate font-sans">
-                      rizky.ananda@hexindo.co
+                      {userEmail}
                     </div>
                   </div>
                   <div className="shrink-0">
@@ -158,11 +189,11 @@ export default function MyProfilePage() {
                     </div>
                   </div>
 
-                  {/* Role Field */}
+                  {/* Role Field with puzzle-piece icon as requested */}
                   <div className="self-stretch inline-flex justify-start items-center gap-4">
                     <div className="w-28 flex justify-start items-center gap-2 text-zinc-950/60 shrink-0">
                       <LordIcon
-                        src="briefcase"
+                        src="puzzle-piece"
                         size={18}
                         colors="primary:#6b7280,secondary:#6b7280"
                       />
@@ -194,133 +225,117 @@ export default function MyProfilePage() {
               </div>
             </div>
 
-            {/* Manage Profile Notice Box */}
-            <div className="self-stretch px-3 py-2.5 bg-blue-500/20 rounded-3xl outline outline-1 outline-offset-[-1px] outline-blue-500 flex flex-col justify-center items-start gap-1">
-              <div className="inline-flex justify-start items-center gap-1.5">
-                <LordIcon
-                  src="info"
-                  size={18}
-                  colors="primary:#3b82f6,secondary:#3b82f6"
-                />
-                <span className="justify-start text-blue-600 text-sm font-medium font-sans">
-                  Manage Profile
-                </span>
-              </div>
-              <p className="self-stretch justify-start text-slate-900/60 text-xs font-normal font-sans">
-                Only an Admin can make profile changes in the database. Students can only
-                change their passwords for the account portal.
-              </p>
-            </div>
+            {/* Manage Profile InfoBox placed UNDER the Profile Detail box as requested */}
+            <InfoBox
+              title="Manage Profile"
+              variant="solid"
+              icon="info"
+              className="self-stretch"
+            >
+              Only an Admin can make profile changes in the database. Students can only
+              change their passwords for the account portal.
+            </InfoBox>
           </div>
 
           {/* Right Column: Change Password (flex-1) */}
           <form
             onSubmit={handleSubmitPassword}
-            className="flex-1 p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-between items-start gap-6 shadow-xs"
+            className="flex-1 w-full p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs"
           >
-            <div className="w-full flex flex-col gap-6">
-              {/* Card Header */}
-              <div className="self-stretch inline-flex justify-start items-center gap-3">
-                <LordIcon
-                  src="security"
-                  size={20}
-                  colors="primary:#de1641,secondary:#de1641"
-                />
-                <span className="flex-1 justify-start text-rose-600 text-base font-medium font-sans">
-                  Change Password
-                </span>
-              </div>
-
-              {/* Dashed Separator */}
-              <div className="flex w-full items-center">
-                <svg
-                  className="h-[1px] w-full overflow-visible"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <line
-                    x1="0"
-                    y1="0"
-                    x2="100%"
-                    y2="0"
-                    stroke="rgba(9, 9, 11, 0.2)"
-                    strokeWidth="1"
-                    strokeDasharray="10 5"
-                  />
-                </svg>
-              </div>
-
-              {/* Error Message if any */}
-              {errorMessage && (
-                <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-600 flex items-center gap-2 font-sans w-full">
-                  <LordIcon
-                    src="cross-circle"
-                    size={16}
-                    colors="primary:#dc2626,secondary:#dc2626"
-                  />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              {/* Password Inputs */}
-              <div className="self-stretch flex flex-col gap-4">
-                <Input
-                  label="Current Password *"
-                  type={showCurrent ? "text" : "password"}
-                  placeholder="Your current password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  rightIcon={showCurrent ? "eye" : "eye"}
-                  onRightIconClick={() => setShowCurrent(!showCurrent)}
-                  rightIconActionLabel="Toggle password visibility"
-                  containerClassName="w-full"
-                  required
-                />
-
-                <Input
-                  label="New Password *"
-                  type={showNew ? "text" : "password"}
-                  placeholder="Your new password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  rightIcon={showNew ? "eye" : "eye"}
-                  onRightIconClick={() => setShowNew(!showNew)}
-                  rightIconActionLabel="Toggle password visibility"
-                  containerClassName="w-full"
-                  required
-                />
-
-                <Input
-                  label="Repeat New Password *"
-                  type={showRepeat ? "text" : "password"}
-                  placeholder="New Password"
-                  value={repeatPassword}
-                  onChange={(e) => setRepeatPassword(e.target.value)}
-                  rightIcon={showRepeat ? "eye" : "eye"}
-                  onRightIconClick={() => setShowRepeat(!showRepeat)}
-                  rightIconActionLabel="Toggle password visibility"
-                  containerClassName="w-full"
-                  required
-                />
-              </div>
-
-              {/* Notice Box */}
-              <div className="self-stretch px-3 py-2.5 bg-blue-500/20 rounded-3xl outline outline-1 outline-offset-[-1px] outline-blue-500 flex flex-col justify-center items-start gap-1">
-                <div className="inline-flex justify-start items-center gap-1.5">
-                  <LordIcon
-                    src="info"
-                    size={18}
-                    colors="primary:#3b82f6,secondary:#3b82f6"
-                  />
-                  <span className="justify-start text-blue-600 text-sm font-medium font-sans">
-                    Changing Password
-                  </span>
-                </div>
-                <p className="self-stretch justify-start text-slate-900/40 text-xs font-normal font-sans">
-                  The system will send a notification to your email to confirm the
-                  password change for your portal account.
-                </p>
-              </div>
+            {/* Card Header with 'pen' icon as requested */}
+            <div className="self-stretch inline-flex justify-start items-center gap-3">
+              <LordIcon
+                src="pen"
+                size={20}
+                colors="primary:#de1641,secondary:#de1641"
+              />
+              <span className="flex-1 justify-start text-rose-600 text-base font-medium font-sans">
+                Change Password
+              </span>
             </div>
+
+            {/* Dashed Separator */}
+            <div className="flex w-full items-center">
+              <svg
+                className="h-[1px] w-full overflow-visible"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <line
+                  x1="0"
+                  y1="0"
+                  x2="100%"
+                  y2="0"
+                  stroke="rgba(9, 9, 11, 0.2)"
+                  strokeWidth="1"
+                  strokeDasharray="10 5"
+                />
+              </svg>
+            </div>
+
+            {/* Error Message if any */}
+            {errorMessage && (
+              <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-600 flex items-center gap-2 font-sans w-full">
+                <LordIcon
+                  src="cross-circle"
+                  size={16}
+                  colors="primary:#dc2626,secondary:#dc2626"
+                />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            {/* Password Inputs */}
+            <div className="self-stretch flex flex-col gap-4">
+              <Input
+                label="Current Password *"
+                type={showCurrent ? "text" : "password"}
+                placeholder="Your current password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                rightIcon={showCurrent ? "eye" : "eye"}
+                onRightIconClick={() => setShowCurrent(!showCurrent)}
+                rightIconActionLabel="Toggle password visibility"
+                containerClassName="w-full"
+                required
+              />
+
+              <Input
+                label="New Password *"
+                type={showNew ? "text" : "password"}
+                placeholder="Your new password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                rightIcon={showNew ? "eye" : "eye"}
+                onRightIconClick={() => setShowNew(!showNew)}
+                rightIconActionLabel="Toggle password visibility"
+                containerClassName="w-full"
+                required
+              />
+
+              <Input
+                label="Repeat New Password *"
+                type={showRepeat ? "text" : "password"}
+                placeholder="New Password"
+                value={repeatPassword}
+                onChange={(e) => setRepeatPassword(e.target.value)}
+                rightIcon={showRepeat ? "eye" : "eye"}
+                onRightIconClick={() => setShowRepeat(!showRepeat)}
+                rightIconActionLabel="Toggle password visibility"
+                containerClassName="w-full"
+                required
+              />
+            </div>
+
+            {/* Notice InfoBox using InfoBox component */}
+            <InfoBox
+              title="Changing Password"
+              variant="solid"
+              icon="info"
+              className="self-stretch"
+            >
+              The system will send a notification to your email to confirm the
+              password change for your portal account.
+            </InfoBox>
 
             {/* Save Button */}
             <div className="self-stretch flex justify-end pt-2">
@@ -357,7 +372,7 @@ export default function MyProfilePage() {
           </h3>
           <p className="text-xs text-zinc-500 font-sans">
             Your portal account password has been updated. A confirmation has been sent to
-            your registered email address.
+            your registered email address ({userEmail}).
           </p>
         </div>
         <Button
@@ -371,4 +386,3 @@ export default function MyProfilePage() {
     </StudentPortalShell>
   );
 }
-
