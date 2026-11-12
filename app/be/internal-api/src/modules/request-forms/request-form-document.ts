@@ -8,16 +8,17 @@ export type RequestFormPdfInput = {
   sessionDates: string[];
   studentCount: number;
   companyName: string;
-  companyAddress: string;
   fieldPicName: string;
   fieldPicPhone: string;
   location: string;
+  classFormat: "ONLINE" | "OFFLINE" | "HYBRID";
   serviceType: string;
   language: string;
   roomRental: boolean | null;
   roomPc: string | null;
   roomServices: string[];
   trainingHours: string;
+  amountObserver: number | null;
   preTest: boolean;
   postTest: boolean;
   trainingReport: boolean;
@@ -50,7 +51,11 @@ function buildHtml(input: RequestFormPdfInput) {
     ["With LAN", roomServices.has("LAN")],
     ["Lunch", roomServices.has("LUNCH")],
   ];
-  const notes = input.notes.trim() || "-";
+  const specialInstructions = [
+    input.trainingHours.trim() ? `Training Hours: ${input.trainingHours.trim()}` : "",
+    input.amountObserver !== null && input.amountObserver > 0 ? `Amount Observer: ${input.amountObserver}` : "",
+    input.notes.trim(),
+  ].filter(Boolean).join("\n");
   const dateList = input.sessionDates.length ? input.sessionDates.join(", ") : "-";
 
   return `<!doctype html>
@@ -102,18 +107,17 @@ function buildHtml(input: RequestFormPdfInput) {
     <div class="info-cell"><span class="label">Name:</span> ${escapeHtml(input.fieldPicName || "-")}</div>
     <div class="info-cell"><span class="label">Phone no:</span> ${escapeHtml(input.fieldPicPhone || "-")}</div>
     <div class="info-cell full"><span class="label">Location:</span> ${escapeHtml(input.location || "-")}</div>
-    <div class="info-cell full"><span class="label">Company Address:</span> ${escapeHtml(input.companyAddress || "-")}</div>
   </div>
   <div class="section-title">Training Details</div>
   <div class="info-grid">
     <div class="info-cell full"><span class="label">Class Type:</span>
-      <span class="checks">${classes.map((name) => `<span class="check-item">${check(service === name)} ${name[0]}${name.slice(1).toLowerCase()}</span>`).join("")}</span>
+      <div class="checks"><span class="label">Class Format:</span>${["ONLINE", "OFFLINE", "HYBRID"].map((name) => `<span class="check-item">${check(input.classFormat === name)} ${name[0]}${name.slice(1).toLowerCase()}</span>`).join("")}</div>
+      <div class="checks"><span class="label">Class Category:</span>${classes.map((name) => `<span class="check-item">${check(service === name)} ${name[0]}${name.slice(1).toLowerCase()}</span>`).join("")}</div>
     </div>
     <div class="info-cell full"><span class="label">Language:</span> ${escapeHtml(input.language || "-")}</div>
     <div class="info-cell full"><span class="label">Room Rental:</span>
       <span class="checks">${services.map(([name, active]) => `<span class="check-item">${check(Boolean(active))} ${name}</span>`).join("")}</span>
     </div>
-    <div class="info-cell full"><span class="label">Training Hours:</span> ${escapeHtml(input.trainingHours || "-")}</div>
     <div class="info-cell full"><span class="label">Assessments / Reports:</span>
       <span class="checks">
         <span class="check-item">${check(input.preTest)} Pre-Test</span>
@@ -123,7 +127,7 @@ function buildHtml(input: RequestFormPdfInput) {
     </div>
   </div>
   <div class="section-title">Special Instructions / Other Notes</div>
-  <div class="notes">${escapeHtml(notes)}</div>
+  <div class="notes">${escapeHtml(specialInstructions)}</div>
 </body>
 </html>`;
 }

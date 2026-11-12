@@ -375,6 +375,8 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
   const item = detail.item as RequestFormRow & Record<string, any>;
   const courses = detail.courses as Array<Record<string, any>>;
   const firstCourse = courses[0];
+  const deliveryType = String(firstCourse?.delivery_type ?? "").toUpperCase();
+  const classFormat = deliveryType.startsWith("ONLINE") ? "ONLINE" : deliveryType === "INHOUSE" ? "HYBRID" : "OFFLINE";
   const instructions = courses.flatMap((course) => String(course.special_instruction ?? "").split("\n")).map((line) => line.trim()).filter(Boolean);
   const valueAfter = (pattern: RegExp) => instructions.find((line) => pattern.test(line))?.match(pattern)?.[1]?.trim() ?? "";
   let salesRep = "Sales Team";
@@ -396,16 +398,17 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
     sessionDates,
     studentCount: courses.reduce((sum, course) => sum + Number(course.amount_student || 0), 0),
     companyName: item.account_name || "",
-    companyAddress: item.account_address || "",
     fieldPicName: item.field_pic_name || item.pic_name || "",
     fieldPicPhone: item.field_pic_number || item.pic_phone_number || "",
-    location: firstCourse?.location_name || firstCourse?.location_address || (firstCourse?.location_type === "ONLINE" ? "Online" : firstCourse?.location_type) || "",
+    location: item.account_address || "",
+    classFormat,
     serviceType: firstCourse?.service_type || "STANDARD",
     language: firstCourse?.language || item.language || "",
     roomRental: firstCourse?.room_rental ?? item.room_rental ?? null,
     roomPc: firstCourse?.room_pc ?? null,
     roomServices,
     trainingHours: valueAfter(/^Training Hours:\s*(.+)$/i),
+    amountObserver: firstCourse?.amount_observer != null && Number(firstCourse.amount_observer) > 0 ? Number(firstCourse.amount_observer) : null,
     preTest: instructions.some((line) => /^Pre-Training Assessment/i.test(line) || /^Pre & Post Test/i.test(line)),
     postTest: instructions.some((line) => /^Pre & Post Test/i.test(line)),
     trainingReport: instructions.some((line) => /^Has Training Report:\s*Yes/i.test(line)),
