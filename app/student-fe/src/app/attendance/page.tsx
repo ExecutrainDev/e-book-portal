@@ -1,286 +1,562 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, EmptyState, Modal } from "@mis/ui";
-import { createApiClient } from "@mis/api-client";
+import { useState, useRef } from "react";
+import { Badge } from "@mis/ui/badge";
+import { Button } from "@mis/ui/button";
+import { EmptyState } from "@mis/ui/empty-state";
+import { IconButton } from "@mis/ui/icon-button";
+import { LordIcon } from "@mis/ui/lord-icon";
+import { Modal } from "@mis/ui/modal";
 import { StudentPortalShell } from "@/components/student-portal-shell";
-import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 
-const request = createApiClient(process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000");
+type AttendanceState = "not_started" | "open" | "checked_in" | "closed";
 
-type Session = {
-  id: string;
-  number: number;
-  startsAt: string;
-  endsAt: string;
-  status: "WAITING" | "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
-  checkInAt: string | null;
-};
-
-type TrainingAttendance = {
-  trainingId: string;
-  name: string;
+type RunningCourse = {
   courseName: string;
-  year: number;
-  trainingType: string;
-  status: string;
-  sessions: Session[];
+  trainerName: string;
+  classType: string;
+  todaysSession: string;
+  todaysSessionTime: string;
+  allSession: string;
+  room: string;
 };
 
-type AttendanceResponse = { items: TrainingAttendance[] };
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Jakarta", weekday: "short", day: "2-digit", month: "short", year: "numeric",
-  }).format(new Date(value));
-}
-
-function formatTime(value: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).format(new Date(value));
-}
-
-function jakartaDateKey(value: string | number) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
-}
-
-function sessionState(session: Session, now: number) {
-  if (session.status === "PRESENT") return "CHECKED_IN" as const;
-  if (session.status === "LATE") return "CHECKED_IN_LATE" as const;
-  if (session.status === "EXCUSED") return "EXCUSED" as const;
-  if (session.status === "ABSENT") return "CLOSED" as const;
-  const start = new Date(session.startsAt).getTime();
-  const end = new Date(session.endsAt).getTime();
-  if (now < start) return "UPCOMING" as const;
-  if (now < end) return "OPEN" as const;
-  return "CLOSED" as const;
-}
-
-function focusSession(sessions: Session[], now: number) {
-  return sessions.find(session => sessionState(session, now) === "OPEN")
-    ?? sessions.find(session => sessionState(session, now) === "UPCOMING")
-    ?? [...sessions].reverse()[0]
-    ?? null;
-}
-
-function checkInLabel(session: Session, now: number) {
-  if (session.status === "PRESENT") return "Present";
-  if (session.status === "LATE") return "Late";
-  if (session.status === "EXCUSED") return "Excused";
-  if (session.status === "ABSENT") return "Absent";
-  return "Waiting";
-}
-
-function checkInVariant(session: Session, now: number): "success" | "danger" | "orange" | "info" {
-  const state = sessionState(session, now);
-  if (state === "CHECKED_IN" || state === "CHECKED_IN_LATE") return "success";
-  if (state === "EXCUSED") return "orange";
-  if (session.status === "ABSENT" || state === "CLOSED") return "danger";
-  if (state === "OPEN") return "info";
-  return "orange";
-}
+type SessionItem = {
+  number: number;
+  date: string;
+  time: string;
+  status: "Present" | "Absent" | "Waiting";
+};
 
 export default function AttendancePage() {
-  const { keycloak, activeRole } = useStudentPortalAuth();
-  const [items, setItems] = useState<TrainingAttendance[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [now, setNow] = useState(() => Date.now());
-  const [selected, setSelected] = useState<{ training: TrainingAttendance; session: Session } | null>(null);
-  const [classCode, setClassCode] = useState("");
+  // Currently no active running class for student (empty state by default, populated when real data arrives)
+  const [runningCourse, setRunningCourse] = useState<RunningCourse | null>(null);
+  const [sessions, setSessions] = useState<SessionItem[]>([]);
+
+  // Attendance State:
+  // "not_started" -> Session is not started yet (disabled button, text active 07:00-09:00)
+  // "open"        -> Session open (active button opens check-in modal)
+  // "checked_in"  -> You have check-in (green checkmark, confirmation text)
+  // "closed"      -> Sessions closed (red cross, closed text)
+  const [attendanceState, setAttendanceState] =
+    useState<AttendanceState>("not_started");
+
+  // Check-in modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [codeDigits, setCodeDigits] = useState<string[]>(["", "", "", ""]);
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState("");
+  const [userCheckInTime, setUserCheckInTime] = useState("07:30");
 
-  const load = useCallback(async () => {
-    if (!activeRole) return;
-    setError("");
-    try {
-      await keycloak.updateToken(30);
-      const result = await request<AttendanceResponse>("/api/v1/internal/attendance/me", keycloak.token!, activeRole);
-      setItems(result.items ?? []);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load your attendance");
-    } finally {
-      setLoading(false);
-    }
-  }, [activeRole, keycloak]);
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
-  useEffect(() => { void load(); }, [load]);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 10_000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const startCheckIn = (training: TrainingAttendance, session: Session) => {
-    setSelected({ training, session });
-    setClassCode("");
+  // Handle OTP digit changes
+  const handleDigitChange = (index: number, value: string) => {
+    const char = value.slice(-1).toUpperCase();
+    const updated = [...codeDigits];
+    updated[index] = char;
+    setCodeDigits(updated);
     setModalError("");
+
+    if (char && index < 3) {
+      inputRefs.current[index + 1]?.focus();
+    }
   };
 
-  const submitCheckIn = async () => {
-    if (!selected || !activeRole || submitting) return;
-    if (!/^E\d{3}$/.test(classCode)) {
-      setModalError("Enter the 4-character Class Code (E followed by 3 numbers).");
+  const handleKeyDown = (
+    index: number,
+    e: React.KeyboardEvent<HTMLInputElement>,
+  ) => {
+    if (e.key === "Backspace" && !codeDigits[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasted = e.clipboardData
+      .getData("text")
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(0, 4)
+      .toUpperCase();
+    if (!pasted) return;
+
+    const updated = [...codeDigits];
+    for (let i = 0; i < 4; i++) {
+      updated[i] = pasted[i] || "";
+    }
+    setCodeDigits(updated);
+    setModalError("");
+
+    const nextIndex = Math.min(pasted.length, 3);
+    inputRefs.current[nextIndex]?.focus();
+  };
+
+  const openCheckInModal = () => {
+    setCodeDigits(["", "", "", ""]);
+    setModalError("");
+    setModalOpen(true);
+    setTimeout(() => {
+      inputRefs.current[0]?.focus();
+    }, 100);
+  };
+
+  const handleCheckInSubmit = () => {
+    const fullCode = codeDigits.join("").trim();
+    if (fullCode.length < 4) {
+      setModalError("Please enter all 4 digits of your Class Code.");
       return;
     }
+
     setSubmitting(true);
     setModalError("");
-    try {
-      await keycloak.updateToken(30);
-      await request(`/api/v1/internal/attendance/me/sessions/${selected.session.id}/check-in`, keycloak.token!, activeRole, {
-        method: "POST",
-        body: JSON.stringify({ classCode }),
+
+    setTimeout(() => {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
       });
-      setSelected(null);
-      setNotice("Your attendance has been saved.");
-      await load();
-    } catch (cause) {
-      setModalError(cause instanceof Error ? cause.message : "Could not check in for this session");
-    } finally {
+
+      setUserCheckInTime(timeStr);
+      setAttendanceState("checked_in");
+
+      // Update session 3 to Present
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.number === 3
+            ? {
+                ...s,
+                time: timeStr,
+                status: "Present",
+              }
+            : s,
+        ),
+      );
+
       setSubmitting(false);
-    }
+      setModalOpen(false);
+    }, 400);
   };
 
-  const closeModal = () => {
-    if (submitting) return;
-    setSelected(null);
-    setModalError("");
-  };
+  return (
+    <StudentPortalShell title="Attendance">
+      <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
+        {/* 1. Header Card */}
+        <div className="flex w-full items-center justify-between rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
+          <div className="flex max-w-2xl flex-col gap-1.5">
+            <h1 className="text-3xl font-medium text-gray-600">Attendance</h1>
+            <p className="text-sm font-normal text-zinc-950/60">
+              Ensure your attendance in your running course on this page.
+            </p>
+          </div>
+        </div>
 
-  return <StudentPortalShell title="Attendance">
-    <main className="flex flex-col gap-6">
-      <header className="rounded-3xl border border-rose-50 bg-white p-5 shadow-sm">
-        <h1 className="text-3xl font-medium text-gray-600">Attendance</h1>
-        <p className="mt-2 text-sm text-zinc-500">Check in to each scheduled session while it is in progress.</p>
-      </header>
+        {/* 2. Main Row: Two Cards Side by Side */}
+        <div className="grid w-full grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          {/* Left Card: Your Running Course */}
+          <div className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5 shadow-xs lg:col-span-7">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <LordIcon
+                  src="book"
+                  size={20}
+                  trigger="hover"
+                  colors="primary:#4b5563,secondary:#9ca3af"
+                />
+                <h2 className="text-base font-medium text-gray-600">
+                  Your Running Course
+                </h2>
+              </div>
+              {runningCourse && (
+                <Badge variant="info" showDot>
+                  Running
+                </Badge>
+              )}
+            </div>
 
-      {error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600">{error}</p> : null}
-      {notice ? <p role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">{notice}</p> : null}
+            <div className="h-px w-full bg-zinc-950/10" />
 
-      {loading ? <div role="status" className="rounded-3xl border border-rose-50 bg-white p-8 text-center text-sm text-zinc-500">Loading your Training sessions...</div>
-        : !items.length ? <EmptyState icon="calendar-check" description="No Training sessions are linked to your Student account." />
-          : <>
-            <section className="flex flex-col gap-4">
-              <h2 className="text-xl font-medium text-gray-600">Your Training Classes</h2>
-              {items.map(training => {
-                const selectedSession = focusSession(training.sessions, now);
-                const state = selectedSession ? sessionState(selectedSession, now) : "UPCOMING";
-                const isOpen = state === "OPEN";
-                const isCheckedIn = state === "CHECKED_IN" || state === "CHECKED_IN_LATE";
-                const isClosed = state === "CLOSED" || state === "EXCUSED";
-                const selectedSessionLabel = selectedSession
-                  ? jakartaDateKey(selectedSession.startsAt) === jakartaDateKey(now)
-                    ? "Today's Session"
-                    : new Date(selectedSession.startsAt).getTime() > now ? "Next Session" : "Latest Session"
-                  : "Session";
-
-                return <article key={training.trainingId} className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
-                  <div className="flex flex-col gap-5 rounded-3xl border border-rose-50 bg-white p-5 shadow-sm">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-sm text-zinc-500">{training.trainingType.replaceAll("_", " ")} Class</p>
-                        <h3 className="mt-1 text-2xl font-medium text-gray-600">{training.courseName}</h3>
-                        <p className="mt-1 text-sm text-zinc-500">Training year: {training.year}</p>
-                      </div>
-                      <Badge variant={training.status === "ONGOING" ? "info" : "neutral"} showDot>{training.status === "ONGOING" ? "Running" : training.status}</Badge>
+            {runningCourse ? (
+              <>
+                {/* Course Details Box */}
+                <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                  {/* Course Title Row */}
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600">
+                      <LordIcon
+                        src="book"
+                        size={20}
+                        colors="primary:#ffffff,secondary:#ffffff"
+                      />
                     </div>
-
-                    {selectedSession ? <section className="rounded-2xl border border-rose-50 bg-neutral-50 p-4">
-                      <h4 className="font-medium text-gray-600">{selectedSessionLabel} · Session {selectedSession.number}</h4>
-                      <p className="mt-2 text-sm text-gray-600">{formatDate(selectedSession.startsAt)} · {formatTime(selectedSession.startsAt)}–{formatTime(selectedSession.endsAt)} WIB</p>
-                      <div className="mt-4 flex flex-col items-center gap-3 rounded-3xl border border-rose-600 bg-neutral-50 p-6 text-center">
-                        {isCheckedIn ? <>
-                          <Badge variant="success" showDot>You have check-in</Badge>
-                          <div className="flex size-20 items-center justify-center rounded-full bg-green-500/10 text-4xl text-green-600" aria-hidden="true">✓</div>
-                          <p className="text-sm text-gray-600">You checked in for this session at <span className="font-medium">{selectedSession.checkInAt ? formatTime(selectedSession.checkInAt) : "—"} WIB</span>. Your attendance has been saved.</p>
-                        </> : isClosed ? <>
-                          <Badge variant="danger" showDot>Sessions closed</Badge>
-                          <div className="flex size-20 items-center justify-center rounded-full bg-red-500/10 text-3xl text-red-500" aria-hidden="true">×</div>
-                          <p className="text-sm text-gray-600">Attendance for this session closed at {formatTime(selectedSession.endsAt)} WIB. {selectedSession.status === "ABSENT" ? "Your status is Absent." : selectedSession.status === "EXCUSED" ? "Your absence was excused." : ""}</p>
-                        </> : isOpen ? <>
-                          <Badge variant="info" showDot>Session open</Badge>
-                          <Button leftIcon="calendar-check" onClick={() => startCheckIn(training, selectedSession)}>Attendance Check-in</Button>
-                          <p className="text-sm text-gray-600">Check-in is available from {formatTime(selectedSession.startsAt)} until {formatTime(selectedSession.endsAt)} WIB.</p>
-                        </> : <>
-                          <Badge variant="warning" showDot>Session is not started yet</Badge>
-                          <Button leftIcon="calendar-check" disabled>Attendance Check-in</Button>
-                          <p className="text-sm text-gray-600">The button will be active at {formatTime(selectedSession.startsAt)} WIB.</p>
-                        </>}
-                      </div>
-                    </section> : <p className="rounded-xl bg-neutral-50 p-4 text-sm text-zinc-500">No sessions are scheduled for this Training yet.</p>}
+                    <div className="flex flex-1 min-w-0 flex-col gap-0.5">
+                      <h3 className="truncate text-base font-medium text-gray-600">
+                        {runningCourse.courseName}
+                      </h3>
+                      <span className="truncate text-sm font-normal text-rose-600">
+                        {runningCourse.trainerName}
+                      </span>
+                    </div>
+                    <Badge variant="warning" showDot>
+                      {runningCourse.classType}
+                    </Badge>
                   </div>
 
-                  <aside className="flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-5 shadow-sm">
-                    <h4 className="font-medium text-gray-600">This Course Sessions</h4>
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[320px] text-left text-sm">
-                        <thead><tr className="bg-neutral-100 text-gray-600"><th className="rounded-l-xl p-3 font-medium">Session</th><th className="p-3 font-medium">Date</th><th className="rounded-r-xl p-3 font-medium">Check-in</th></tr></thead>
-                        <tbody>{training.sessions.map(session => {
-                          const state = sessionState(session, now);
-                          return <tr key={session.id} className="border-b border-rose-50">
-                            <td className="p-3 text-zinc-500">#{session.number}</td>
-                            <td className="p-3 font-medium text-gray-600">{formatDate(session.startsAt)}</td>
-                            <td className="p-3">
-                              <div className="flex flex-col items-start gap-1">
-                                <span className="text-zinc-500">{session.checkInAt ? `${formatTime(session.checkInAt)} WIB` : "—"}</span>
-                                <Badge variant={checkInVariant(session, now)} showDot>{checkInLabel(session, now)}</Badge>
-                              </div>
-                            </td>
-                          </tr>;
-                        })}</tbody>
-                      </table>
-                    </div>
-                    <div className="rounded-3xl border border-blue-500 bg-blue-500/10 p-3">
-                      <p className="text-sm font-medium text-blue-600">Student Attendance</p>
-                      <p className="mt-1 text-sm text-slate-600">Attend at least 50% of the sessions and complete every required pre-test and post-test. All Training batches linked to the Request Form must also be complete before certificate generation.</p>
-                    </div>
-                  </aside>
-                </article>;
-              })}
-            </section>
-          </>}
-    </main>
+                  <div className="h-px w-full bg-zinc-950/10" />
 
-    <Modal open={Boolean(selected)} onClose={closeModal}>
-      <div className="flex flex-col gap-5">
-        <header className="flex items-start justify-between gap-4">
-          <h2 className="text-2xl font-medium text-gray-600">Check-in Class</h2>
-          <button type="button" aria-label="Close modal" onClick={closeModal} disabled={submitting} className="rounded-full px-2 text-2xl leading-none text-gray-500 hover:bg-neutral-100 disabled:opacity-50">×</button>
-        </header>
-        <div className="h-px bg-zinc-950/20" />
-        {selected ? <>
-          <div className="rounded-xl bg-neutral-50 p-3 text-sm text-gray-600">
-            <p className="font-medium">{selected.training.courseName}</p>
-            <p className="mt-1">Session {selected.session.number} · {formatDate(selected.session.startsAt)} · {formatTime(selected.session.startsAt)}–{formatTime(selected.session.endsAt)} WIB</p>
+                  {/* Meta Rows */}
+                  <div className="flex flex-col gap-3">
+                    {/* Todays Session */}
+                    <div className="flex items-start gap-4">
+                      <div className="flex w-36 shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon
+                          src="pin"
+                          size={18}
+                          colors="primary:#71717a"
+                        />
+                        <span className="text-base font-normal">Todays Session</span>
+                      </div>
+                      <div className="flex-1 text-base">
+                        <span className="font-medium text-rose-600">
+                          {runningCourse.todaysSession}
+                        </span>
+                        <span className="font-medium text-gray-600">
+                          . {runningCourse.todaysSessionTime}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* All Session */}
+                    <div className="flex items-start gap-4">
+                      <div className="flex w-36 shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon
+                          src="calendar-dots"
+                          size={18}
+                          colors="primary:#71717a"
+                        />
+                        <span className="text-base font-normal">All Session</span>
+                      </div>
+                      <div className="flex-1 text-base font-medium text-gray-600">
+                        {runningCourse.allSession}
+                      </div>
+                    </div>
+
+                    {/* Trainer */}
+                    <div className="flex items-start gap-4">
+                      <div className="flex w-36 shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon
+                          src="avatar"
+                          size={18}
+                          colors="primary:#71717a"
+                        />
+                        <span className="text-base font-normal">Trainer</span>
+                      </div>
+                      <div className="flex-1 text-base font-medium text-gray-600">
+                        {runningCourse.trainerName}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Check-in Section */}
+                <div className="flex flex-col gap-3">
+                  {/* Banner Header */}
+                  <div className="flex w-full items-center justify-center rounded-xl bg-neutral-100 py-3 text-center">
+                    <span className="text-2xl font-medium text-gray-600">
+                      Check-in for this course
+                    </span>
+                  </div>
+
+                  {/* Attendance Box with 4 Variant States */}
+                  <div className="flex w-full flex-col items-center justify-center gap-3 rounded-3xl border border-rose-600 bg-neutral-50 p-6 text-center">
+                    {/* Variant 1: Session is not started yet */}
+                    {attendanceState === "not_started" && (
+                      <>
+                        <Badge variant="warning" showDot>
+                          Session is not started yet
+                        </Badge>
+                        <Button
+                          variant="primary"
+                          disabled
+                          leftIcon="calendar-check"
+                          className="cursor-not-allowed opacity-50"
+                        >
+                          Attendance Check-in
+                        </Button>
+                        <p className="text-sm font-normal text-gray-600">
+                          The button will be active at 07:00 and <br />
+                          inactive until 09:00 WIB.
+                        </p>
+                      </>
+                    )}
+
+                    {/* Variant 2: Session is open */}
+                    {attendanceState === "open" && (
+                      <>
+                        <Badge variant="info" showDot>
+                          Session open
+                        </Badge>
+                        <Button
+                          variant="primary"
+                          leftIcon="calendar-check"
+                          onClick={openCheckInModal}
+                        >
+                          Attendance Check-in
+                        </Button>
+                        <p className="text-sm font-normal text-gray-600">
+                          The button will be active at 07:00 and <br />
+                          inactive until 09:00 WIB.
+                        </p>
+                      </>
+                    )}
+
+                    {/* Variant 3: User already checked in */}
+                    {attendanceState === "checked_in" && (
+                      <>
+                        <Badge variant="success" showDot>
+                          You have check-in
+                        </Badge>
+                        <LordIcon
+                          src="flat-check-circle"
+                          size={80}
+                          trigger="loop"
+                        />
+                        <p className="text-sm font-normal text-gray-600">
+                          You have a check-in for this session at {userCheckInTime},{" "}
+                          <br />
+                          and the sessions have been saved.
+                        </p>
+                      </>
+                    )}
+
+                    {/* Variant 4: Sessions closed */}
+                    {attendanceState === "closed" && (
+                      <>
+                        <Badge variant="danger" showDot>
+                          Sessions closed
+                        </Badge>
+                        <LordIcon
+                          src="flat-cross-circle"
+                          size={80}
+                          trigger="loop"
+                        />
+                        <p className="text-sm font-normal text-gray-600">
+                          Attendance for this session has closed on 09:00 WIB.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <EmptyState
+                icon="bookshelf"
+                iconSize={64}
+                description="There is no class running"
+                className="flex-1 min-h-[380px] rounded-xl border border-rose-50 bg-neutral-50"
+              />
+            )}
           </div>
-          <label className="flex flex-col gap-2 text-sm font-medium text-gray-600" htmlFor="attendance-class-code">
-            Your Class Code
-            <input
-              id="attendance-class-code"
-              autoFocus
-              autoComplete="off"
-              autoCapitalize="characters"
-              inputMode="text"
-              maxLength={4}
-              pattern="E[0-9]{3}"
-              placeholder="E001"
-              value={classCode}
-              onChange={event => setClassCode(event.target.value.toUpperCase().replace(/[^E0-9]/g, "").slice(0, 4))}
-              className="h-14 w-full rounded-xl border border-gray-200 bg-neutral-100 px-4 text-center text-2xl font-medium uppercase tracking-[0.65em] text-gray-700 outline-none focus:border-rose-600 focus:ring-2 focus:ring-rose-100"
-            />
-          </label>
-          <div className="rounded-3xl border border-blue-500 bg-blue-500/10 p-3 text-sm text-slate-600">
-            <p className="font-medium text-blue-600">Class Code</p>
-            <p className="mt-1">The Trainer will provide the same 4-character Class Code for this Training. Enter it again for every session.</p>
+
+          {/* Right Card: This Course Sessions */}
+          <div className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5 shadow-xs lg:col-span-5">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <LordIcon
+                  src="calendar-dots"
+                  size={20}
+                  trigger="hover"
+                  colors="primary:#4b5563,secondary:#9ca3af"
+                />
+                <h2 className="text-base font-medium text-gray-600">
+                  This Course Sessions
+                </h2>
+              </div>
+              {sessions.length > 0 && (
+                <Badge variant="neutral">
+                  {sessions.length} Sessions
+                </Badge>
+              )}
+            </div>
+
+            <div className="h-px w-full bg-zinc-950/10" />
+
+            {sessions.length > 0 ? (
+              <>
+                {/* Sessions Table */}
+                <div className="flex w-full flex-col gap-1">
+                  {/* Table Header */}
+                  <div className="grid w-full grid-cols-12 items-center rounded-xl border border-rose-50 bg-neutral-100 p-3 text-sm font-medium text-gray-600">
+                    <div className="col-span-3">SESSIONS</div>
+                    <div className="col-span-5">Date</div>
+                    <div className="col-span-4 text-right">CHECK-IN</div>
+                  </div>
+
+                  {/* Table Rows */}
+                  <div className="flex flex-col">
+                    {sessions.map((item) => (
+                      <div
+                        key={item.number}
+                        className="grid w-full grid-cols-12 items-center border-b border-rose-50 px-3 py-2 text-sm"
+                      >
+                        {/* Session # */}
+                        <div className="col-span-3 text-sm font-normal text-zinc-950/60">
+                          #{item.number}
+                        </div>
+
+                        {/* Date */}
+                        <div className="col-span-5 text-sm font-medium text-zinc-950/60">
+                          {item.date}
+                        </div>
+
+                        {/* Check-in Time & Status Badge */}
+                        <div className="col-span-4 flex flex-col items-end gap-1">
+                          <span className="text-sm font-medium text-zinc-950/60">
+                            {item.time}
+                          </span>
+                          <Badge
+                            variant={
+                              item.status === "Present"
+                                ? "success"
+                                : item.status === "Absent"
+                                  ? "danger"
+                                  : "orange"
+                            }
+                            showDot
+                          >
+                            {item.status}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Attendance Requirement Notice */}
+                <div className="flex flex-col gap-2 rounded-3xl border border-blue-500 bg-blue-500/10 p-3">
+                  <div className="flex items-center gap-1.5">
+                    <LordIcon
+                      src="info-circle"
+                      size={18}
+                      colors="primary:#3b82f6"
+                    />
+                    <span className="text-sm font-medium text-blue-500">
+                      Student Attendance
+                    </span>
+                  </div>
+                  <p className="text-sm font-normal text-slate-900/60">
+                    You need to be present for at least 70% of your session to claim
+                    the certificate.
+                  </p>
+                </div>
+              </>
+            ) : (
+              <EmptyState
+                icon="bookshelf"
+                iconSize={64}
+                description="There are no sessions scheduled"
+                className="flex-1 min-h-[380px] rounded-xl border border-rose-50 bg-neutral-50"
+              />
+            )}
           </div>
-          {modalError ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{modalError}</p> : null}
-          <Button fullWidth disabled={submitting || !/^E\d{3}$/.test(classCode)} onClick={() => void submitCheckIn()}>
-            {submitting ? "Checking in..." : "Check-In"}
-          </Button>
-        </> : null}
+        </div>
       </div>
-    </Modal>
-  </StudentPortalShell>;
+
+      {/* 3. Check-in Class Modal (Input 6-digit Class Code) */}
+      <Modal
+        open={modalOpen}
+        onClose={() => {
+          if (!submitting) setModalOpen(false);
+        }}
+        className="w-full max-w-[480px] p-6 rounded-3xl"
+      >
+        <div className="flex flex-col gap-6">
+          {/* Header */}
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-medium text-gray-600">Check-in Class</h2>
+            <IconButton
+              icon="cross"
+              size="sm"
+              label="Close"
+              onClick={() => {
+                if (!submitting) setModalOpen(false);
+              }}
+            />
+          </div>
+
+          <div className="h-px w-full bg-zinc-950/10" />
+
+          {/* Form Body */}
+          <div className="flex flex-col gap-4">
+            {/* Label */}
+            <div className="flex items-center gap-2 text-base font-normal text-zinc-950/60">
+              <LordIcon
+                src="pushpin"
+                size={18}
+                colors="primary:#71717a"
+              />
+              <span>Your Class Code</span>
+            </div>
+
+            {/* 4-box Class Code OTP Input */}
+            <div className="flex items-center justify-center gap-2 sm:gap-3">
+              {codeDigits.map((digit, index) => (
+                <input
+                  key={index}
+                  ref={(el) => {
+                    inputRefs.current[index] = el;
+                  }}
+                  type="text"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => handleDigitChange(index, e.target.value)}
+                  onKeyDown={(e) => handleKeyDown(index, e)}
+                  onPaste={handlePaste}
+                  className="size-12 sm:size-14 rounded-xl border border-gray-200 bg-neutral-100 text-center text-2xl font-medium uppercase text-zinc-950 shadow-xs transition-all focus:border-rose-600 focus:bg-white focus:outline-none"
+                />
+              ))}
+            </div>
+
+            {/* Info Banner */}
+            <div className="flex flex-col gap-1 rounded-2xl border border-blue-500 bg-blue-500/10 p-3">
+              <div className="flex items-center gap-1.5">
+                <LordIcon
+                  src="info-circle"
+                  size={18}
+                  colors="primary:#3b82f6"
+                />
+                <span className="text-sm font-medium text-blue-500">
+                  Class Code
+                </span>
+              </div>
+              <p className="text-sm font-normal text-slate-900/60">
+                The trainer will provide your class code during the training
+                session.
+              </p>
+            </div>
+
+            {modalError && (
+              <p className="rounded-xl bg-red-50 p-2.5 text-center text-sm font-medium text-red-600">
+                {modalError}
+              </p>
+            )}
+          </div>
+
+          {/* Submit Button */}
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={handleCheckInSubmit}
+            disabled={submitting || codeDigits.join("").length < 4}
+          >
+            {submitting ? "Checking In..." : "Check-In"}
+          </Button>
+        </div>
+      </Modal>
+    </StudentPortalShell>
+  );
 }

@@ -27,7 +27,7 @@ function renderNavLordIcon(name: LordIconName) {
 const studentNavigation: PortalNavigation = {
   dashboard: {
     key: "dashboard",
-    label: "Dashboard",
+    label: "Student Dashboard",
     icon: renderNavLordIcon("home"),
     href: "/dashboard",
   },
@@ -44,44 +44,49 @@ const studentNavigation: PortalNavigation = {
         {
           key: "evaluation-form",
           label: "Evaluation Form",
-          icon: renderNavLordIcon("check-list"),
-          disabled: true,
+          icon: renderNavLordIcon("file-check"),
+          href: "/evaluation-form",
         },
         {
           key: "course-history",
           label: "Course History",
           icon: renderNavLordIcon("book"),
-          disabled: true,
+          href: "/course-history",
         },
         {
-          key: "e-learning",
-          label: "E-Learning",
-          icon: renderNavLordIcon("desktop-alt"),
-          disabled: true,
+          key: "e-courseware",
+          label: "e-Courseware",
+          icon: renderNavLordIcon("student-cap"),
+          href: "/e-courseware",
         },
         {
           key: "remote-lab",
           label: "Remote Lab",
-          icon: renderNavLordIcon("compass"),
-          disabled: true,
+          icon: renderNavLordIcon("desktop-alt"),
+          href: "/remote-lab",
         },
         {
           key: "my-profile",
           label: "My Profile",
           icon: renderNavLordIcon("avatar-circle"),
-          disabled: true,
+          href: "/my-profile",
         },
+      ],
+    },
+    {
+      title: "Other",
+      items: [
         {
           key: "pre-post-test",
           label: "Pre / Post Test",
-          icon: renderNavLordIcon("check-list"),
+          icon: renderNavLordIcon("clipboard"),
           href: "/pre-post-test",
         },
         {
           key: "learning-path",
           label: "Learning Path",
-          icon: renderNavLordIcon("arrow-trending-up"),
-          disabled: true,
+          icon: renderNavLordIcon("compass"),
+          href: "/learning-path",
         },
       ],
     },
@@ -118,7 +123,17 @@ export function StudentPortalShell({ children, title = "Dashboard" }: { children
 
   const navigation: PortalNavigation = {
     ...studentNavigation,
-    sections: studentNavigation.sections.filter((section) => section.title === "Student Portal" ? activeRole === ROLES.STUDENT : activeRole === ROLES.PIC),
+    dashboard: studentNavigation.dashboard
+      ? {
+        ...studentNavigation.dashboard,
+        label: activeRole === ROLES.PIC ? "PIC Dashboard" : "Student Dashboard",
+      }
+      : undefined,
+    sections: studentNavigation.sections.filter((section) =>
+      section.title === "PIC Portal"
+        ? activeRole === ROLES.PIC
+        : activeRole === ROLES.STUDENT
+    ),
   };
 
   return <PortalShell

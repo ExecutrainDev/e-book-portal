@@ -30,3 +30,4 @@ export * from "./tabs";
 export * from "./time-picker";
 export * from "./navbar";
 export * from "./info-box";
+export * from "./description-box";

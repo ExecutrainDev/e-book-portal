@@ -277,6 +277,7 @@ export const LORD_ICON_REGISTRY = {
   "image-mountain": "/lord-icons/system/system-outline-54-image-mountain.json",
   "eye": "/lord-icons/system/system-outline-69-eye.json",
   "pushpin": "/lord-icons/system/system-outline-754-pushpin.json",
+  "pin": "/lord-icons/system/system-outline-754-pushpin.json",
   "phone": "/lord-icons/system/system-outline-140-phone-hover-pinch.json",
   "telephone": "/lord-icons/system/system-outline-140-phone-hover-pinch.json",
   "smartphone": "/lord-icons/system/system-outline-23-smartphone-hover-pinch.json",
@@ -292,6 +293,10 @@ export const LORD_ICON_REGISTRY = {
   "medal-ribbon": "/lord-icons/flat/wired-flat-1349-medal-ribbon-check-hover-pinch.json",
   "handshake": "/lord-icons/flat/wired-flat-456-handshake-hover-pinch.json",
   "file-calculator": "/lord-icons/flat/wired-flat-979-file-calculator-hover-pinch.json",
+  "flat-check-circle": "/lord-icons/flat/wired-flat-24-check-circle-hover-pinch.json",
+  "check-circle-flat": "/lord-icons/flat/wired-flat-24-check-circle-hover-pinch.json",
+  "flat-cross-circle": "/lord-icons/flat/wired-flat-25-cross-circle-hover-pinch.json",
+  "cross-circle-flat": "/lord-icons/flat/wired-flat-25-cross-circle-hover-pinch.json",
 } as const;
 
 export type LordIconName = keyof typeof LORD_ICON_REGISTRY;

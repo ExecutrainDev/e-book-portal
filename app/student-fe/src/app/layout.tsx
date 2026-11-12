@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={dmSans.variable}>
+      <body className={`${dmSans.variable} font-sans`}>
         <StudentPortalAuthProvider>{children}</StudentPortalAuthProvider>
       </body>
     </html>
