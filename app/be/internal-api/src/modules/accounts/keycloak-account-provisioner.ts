@@ -259,6 +259,21 @@ export class KeycloakAccountProvisioner {
     if (!userId) throw new KeycloakProvisioningError("Keycloak created the account without returning its identity");
 
     try {
+      const persistedUser = await this.getUserRepresentation(userId, token);
+      if (this.getAccountSource(persistedUser) !== input.source) {
+        throw new KeycloakProvisioningError(
+          "Keycloak did not persist the MIS account source. Configure the MIS User Profile before creating accounts.",
+        );
+      }
+    } catch (error) {
+      await this.fetchImpl(`${this.realmAdminBase}/users/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${token}` },
+      }).catch(() => undefined);
+      throw error;
+    }
+
+    try {
       const mappingResponse = await this.fetchImpl(
         `${this.realmAdminBase}/users/${encodeURIComponent(userId)}/role-mappings/realm`,
         {

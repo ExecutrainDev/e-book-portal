@@ -194,7 +194,7 @@ export default function AccountCredentialsPage() {
       setNewFirstName("");
       setNewLastName("");
       setNewRole("trainer");
-      showToast("Account created with Manual source.");
+      showToast("Account created successfully.");
       await load();
     } catch (cause) {
       setCreateError(cause instanceof Error ? cause.message : "Could not create account");
@@ -304,7 +304,7 @@ export default function AccountCredentialsPage() {
           ) : (
             <>
               <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
-                <table className="w-full min-w-[1080px] text-left text-sm">
+                <table className="w-full min-w-[940px] text-left text-sm">
                   <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
                     <tr>
                       <th scope="col" className="w-36 px-3 py-3 font-normal uppercase text-zinc-950/40">
@@ -321,9 +321,6 @@ export default function AccountCredentialsPage() {
                       </th>
                       <th scope="col" className="w-36 px-3 py-3 font-normal uppercase text-zinc-950/40">
                         STATUS
-                      </th>
-                      <th scope="col" className="w-36 px-3 py-3 font-normal uppercase text-zinc-950/40">
-                        SOURCE
                       </th>
                       <th scope="col" className="w-64 px-3 py-3 font-normal uppercase text-zinc-950/40">
                         ACTION
@@ -355,11 +352,6 @@ export default function AccountCredentialsPage() {
                           <td className="px-3 py-2.5">
                             <Badge variant={account.enabled ? "success" : "danger"} showDot>
                               {account.enabled ? "Active" : "Inactive"}
-                            </Badge>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <Badge variant={account.source === "AUTOMATIC" ? "neutral" : "info"}>
-                              {account.source === "AUTOMATIC" ? "Automatic" : account.source === "MANUAL" ? "Manual" : "Not recorded"}
                             </Badge>
                           </td>
                           <td className="px-3 py-2.5">
