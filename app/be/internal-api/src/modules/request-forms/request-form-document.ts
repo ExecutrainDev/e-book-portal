@@ -37,12 +37,13 @@ const check = (selected: boolean) => `<span class="check ${selected ? "checked" 
 function buildHtml(input: RequestFormPdfInput) {
   const service = input.serviceType.toUpperCase();
   const classes = ["STANDARD", "CUSTOMIZED", "CEO"];
-  const specialInstructions = [
+  const specialInstructionLines = [
     input.trainingHours.trim() ? `Training Hours: ${input.trainingHours.trim()}` : "",
     input.amountObserver !== null && input.amountObserver > 0 ? `Amount Observer: ${input.amountObserver}` : "",
-    ...input.checklistItems.map((item) => `• ${item}`),
-    input.notes.trim(),
-  ].filter(Boolean).join("\n");
+    ...input.checklistItems,
+    ...input.notes.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+  ].filter(Boolean);
+  const specialInstructions = specialInstructionLines.map((line) => `• ${line}`).join("\n");
   const dateList = input.sessionDates.length ? input.sessionDates.join(", ") : "-";
 
   return `<!doctype html>
@@ -53,6 +54,7 @@ function buildHtml(input: RequestFormPdfInput) {
     @page { size: A4; margin: 13mm 12mm; }
     * { box-sizing: border-box; }
     body { margin: 0; color: #171717; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.35; }
+    .document-title { margin: 0 0 8px; font-size: 16pt; font-weight: 700; }
     .notice { margin: 0 0 12px; padding: 8px 10px; border: 1px solid #777; background: #f4f4f4; font-size: 8pt; font-weight: 600; }
     .meta { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
     .meta div { flex: 1; }
@@ -80,7 +82,8 @@ function buildHtml(input: RequestFormPdfInput) {
   </style>
 </head>
 <body>
-  <p class="notice">Judul training, nama perusahaan, dan alamat mohon diisi sesuai data yang akan dicantumkan pada report, sertifikat, dan dokumen lainnya.</p>
+  <div class="document-title">Request Form</div>
+  <p class="notice">Judul training, Nama company dan Alamat mohon diisi sesuai dengan yang akan dituliskan di report, sertifikat, dll</p>
   <div class="meta">
     <div><span class="label">Date Submitted:</span> ${escapeHtml(displayDate(input.submittedAt))}<br /><span class="label">Sales Rep.:</span> ${escapeHtml(input.salesRep || "-")}</div>
     <div class="rf-number">${escapeHtml(input.requestFormNumber)}</div>
@@ -97,9 +100,9 @@ function buildHtml(input: RequestFormPdfInput) {
   </div>
   <div class="section-title">Training Details</div>
   <div class="info-grid">
-    <div class="info-cell full"><span class="label">Class Type:</span>
+    <div class="info-cell full">
       <div class="checks"><span class="label">Class Format:</span>${["ONLINE", "OFFLINE", "HYBRID"].map((name) => `<span class="check-item">${check(input.classFormat === name)} ${name[0]}${name.slice(1).toLowerCase()}</span>`).join("")}</div>
-      <div class="checks"><span class="label">Class Category:</span>${classes.map((name) => `<span class="check-item">${check(service === name)} ${name[0]}${name.slice(1).toLowerCase()}</span>`).join("")}</div>
+      <div class="checks"><span class="label">Class Type:</span>${classes.map((name) => `<span class="check-item">${check(service === name)} ${name[0]}${name.slice(1).toLowerCase()}</span>`).join("")}</div>
     </div>
     <div class="info-cell full"><span class="label">Language:</span> ${escapeHtml(input.language || "-")}</div>
   </div>

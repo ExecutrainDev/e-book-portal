@@ -393,15 +393,15 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
   const checklistItems: string[] = [];
   if (firstCourse?.room_rental) {
     const pcOption = firstCourse.room_pc === "WITH" ? "With PC" : firstCourse.room_pc === "WITHOUT" ? "Without PC" : "";
-    checklistItems.push(pcOption ? `Room Rental: ${pcOption}` : "Room Rental: Yes");
+    checklistItems.push(pcOption ? `Room Rental: ${pcOption}` : "Room Rental");
   }
   const checklistLabels: Array<[RegExp, string]> = [
-    [/^Has Souvenir:\s*Yes$/i, "Has Souvenir: Yes"],
-    [/^Has Hardcopy Certificate:\s*Yes$/i, "Has Hardcopy Certificate: Yes"],
-    [/^Has Hardcopy Manual Book:\s*Yes$/i, "Has Hardcopy Manual Book: Yes"],
-    [/^Has Training Report:\s*Yes$/i, "Has Training Report: Yes"],
-    [/^(?:Pre-Training Assessment \(Level 1 Evaluation\)|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*Yes$/i, "Pre-Training Assessment (Level 1 Evaluation): Yes"],
-    [/^(?:Pre & Post Test \(Level 2 Evaluation\)|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*Yes$/i, "Pre & Post Test (Level 2 Evaluation): Yes"],
+    [/^Has Souvenir:\s*Yes$/i, "Has Souvenir"],
+    [/^Has Hardcopy Certificate:\s*Yes$/i, "Has Hardcopy Certificate"],
+    [/^Has Hardcopy Manual Book:\s*Yes$/i, "Has Hardcopy Manual Book"],
+    [/^Has Training Report:\s*Yes$/i, "Has Training Report"],
+    [/^(?:Pre-Training Assessment \(Level 1 Evaluation\)|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*Yes$/i, "Pre-Training Assessment (Level 1 Evaluation)"],
+    [/^(?:Pre & Post Test \(Level 2 Evaluation\)|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*Yes$/i, "Pre & Post Test (Level 2 Evaluation)"],
   ];
   for (const [pattern, label] of checklistLabels) {
     if (instructions.some((line) => pattern.test(line))) checklistItems.push(label);
