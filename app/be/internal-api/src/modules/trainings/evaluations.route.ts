@@ -127,7 +127,7 @@ evaluationsRouter.get(
 
     const [trainings, existingEvaluations] = await Promise.all([
       Training.findAll({
-        where: { id: { [Op.in]: trainingIds }, status: { [Op.notIn]: ["DRAFT", "CANCELLED"] } },
+        where: { id: { [Op.in]: trainingIds }, status: "COMPLETED" },
         order: [["created_at", "DESC"]],
       }),
       Evaluation.findAll({
@@ -252,6 +252,10 @@ evaluationsRouter.post(
     });
     if (!participant) {
       throw new AppError(404, "Student is not enrolled in the specified Training");
+    }
+    const training = await Training.findByPk(body.trainingId, { attributes: ["status"] });
+    if (!training || training.status !== "COMPLETED") {
+      throw new AppError(409, "Evaluation is available only after the Training is completed");
     }
 
     // Question 3: instructor_understanding, Question 4: instructor_presentation

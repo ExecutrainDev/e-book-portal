@@ -87,114 +87,6 @@ const RATING_QUESTIONS: RatingQuestion[] = [
   },
 ];
 
-const MOCK_HISTORY_COURSES: HistoryCourse[] = [
-  {
-    id: "1",
-    courseName: "Power BI Fundamental",
-    trainerName: "Bagus Prasetyo",
-    gradient: "from-amber-400 to-orange-500",
-    classId: "ET-2026-PBI-01",
-    ratings: {
-      overall: 5,
-      instructor_understanding: 5,
-      instructor_presentation: 4,
-      class_manual: 4,
-      impression_company: 5,
-      customer_services: 5,
-      online_methodology: 4,
-    },
-    recommend: "Yes",
-    bestThing: "Hands-on labs and practical real-world exercises.",
-    changeThing: "More advanced DAX formulas session.",
-    additionalCourses: "Power Platform & Power Automate.",
-    additionalComments: "Great trainer, very clear explanations!",
-  },
-  {
-    id: "2",
-    courseName: "Power BI Fundamental",
-    trainerName: "Bagus Prasetyo",
-    gradient: "from-cyan-300 to-sky-500",
-    classId: "ET-2026-EXC-02",
-    ratings: {
-      overall: 5,
-      instructor_understanding: 5,
-      instructor_presentation: 5,
-      class_manual: 5,
-      impression_company: 4,
-      customer_services: 4,
-      online_methodology: 5,
-    },
-    recommend: "Yes",
-    bestThing: "In-depth practice with pivot tables and complex formulas.",
-    changeThing: "Add more case studies.",
-    additionalCourses: "SQL for Data Analysts.",
-    additionalComments: "Excellent material and pace.",
-  },
-  {
-    id: "3",
-    courseName: "Power BI Fundamental",
-    trainerName: "Bagus Prasetyo",
-    gradient: "from-indigo-400 to-indigo-700",
-    classId: "ET-2026-PYT-03",
-    ratings: {
-      overall: 4,
-      instructor_understanding: 5,
-      instructor_presentation: 4,
-      class_manual: 4,
-      impression_company: 4,
-      customer_services: 4,
-      online_methodology: 4,
-    },
-    recommend: "Yes",
-    bestThing: "Very comprehensive pandas and matplotlib modules.",
-    changeThing: "Longer QA time at the end.",
-    additionalCourses: "Machine Learning Foundations.",
-    additionalComments: "Helpful assistant and clean slides.",
-  },
-  {
-    id: "4",
-    courseName: "Power BI Fundamental",
-    trainerName: "Bagus Prasetyo",
-    gradient: "from-green-400 to-green-600",
-    classId: "ET-2026-PMP-04",
-    ratings: {
-      overall: 5,
-      instructor_understanding: 5,
-      instructor_presentation: 5,
-      class_manual: 4,
-      impression_company: 5,
-      customer_services: 5,
-      online_methodology: 5,
-    },
-    recommend: "Yes",
-    bestThing: "Practical frameworks applicable to daily project work.",
-    changeThing: "None, it was well balanced.",
-    additionalCourses: "Agile Leadership.",
-    additionalComments: "Highly recommended for corporate teams.",
-  },
-  {
-    id: "5",
-    courseName: "Power BI Fundamental",
-    trainerName: "Bagus Prasetyo",
-    gradient: "from-purple-400 to-fuchsia-600",
-    classId: "ET-2026-AGL-05",
-    ratings: {
-      overall: 5,
-      instructor_understanding: 5,
-      instructor_presentation: 4,
-      class_manual: 5,
-      impression_company: 5,
-      customer_services: 5,
-      online_methodology: 4,
-    },
-    recommend: "Yes",
-    bestThing: "Interactive sprint simulation and backlog grooming.",
-    changeThing: "More time for sprint retrospective discussion.",
-    additionalCourses: "Scrum Master Certification.",
-    additionalComments: "Engaging and very practical session.",
-  },
-];
-
 export default function EvaluationFormPage() {
   // Recently finished course awaiting evaluation
   const { keycloak, activeRole } = useStudentPortalAuth();
@@ -205,13 +97,7 @@ export default function EvaluationFormPage() {
     trainerName: string;
     classType?: string;
     classId?: string;
-  } | null>({
-    id: "10000000-0000-4000-8000-000000000011",
-    courseName: "Power BI Fundamental",
-    trainerName: "Sarah Jenkins",
-    classType: "Public",
-    classId: "E001",
-  });
+  } | null>(null);
 
   // Form State
   const [classId, setClassId] = useState("");
@@ -231,6 +117,7 @@ export default function EvaluationFormPage() {
   const [additionalComments, setAdditionalComments] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [evaluationError, setEvaluationError] = useState("");
 
   // Modals State
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
@@ -240,8 +127,7 @@ export default function EvaluationFormPage() {
   );
 
   // Evaluation history
-  const [historyCourses, setHistoryCourses] =
-    useState<HistoryCourse[]>(MOCK_HISTORY_COURSES);
+  const [historyCourses, setHistoryCourses] = useState<HistoryCourse[]>([]);
 
   // Fetch live course evaluation data from backend
   useEffect(() => {
@@ -262,18 +148,16 @@ export default function EvaluationFormPage() {
         }>("/api/v1/internal/evaluations/me", keycloak.token, activeRole);
 
         if (active && res) {
-          if (res.awaitingCourse) {
-            setCourse(res.awaitingCourse);
-            setClassId(res.awaitingCourse.classId);
-          } else if (res.awaitingCourse === null && res.history?.length) {
-            setCourse(null);
-          }
-          if (res.history?.length) {
-            setHistoryCourses(res.history);
-          }
+          setCourse(res.awaitingCourse);
+          setClassId(res.awaitingCourse?.classId ?? "");
+          setHistoryCourses(res.history ?? []);
+          setEvaluationError("");
         }
-      } catch {
-        // Fallback gracefully to high-fidelity dummy state
+      } catch (cause) {
+        if (active) {
+          setCourse(null);
+          setEvaluationError(cause instanceof Error ? cause.message : "Could not load evaluations");
+        }
       }
     }
     void loadData();
@@ -292,7 +176,9 @@ export default function EvaluationFormPage() {
   };
 
   const handleConfirmSend = async () => {
+    if (!keycloak?.token || !activeRole || !course?.id) return;
     setSubmitting(true);
+    setEvaluationError("");
     // Question 3: instructor_understanding, Question 4: instructor_presentation
     const q3 = Number(ratings.instructor_understanding) || 5;
     const q4 = Number(ratings.instructor_presentation) || 5;
@@ -300,9 +186,8 @@ export default function EvaluationFormPage() {
     const trainerScore = Number(((q3 + q4) / 2).toFixed(2));
 
     try {
-      if (keycloak?.token && activeRole && course?.id) {
-        await keycloak.updateToken(30);
-        await apiRequest(
+      await keycloak.updateToken(30);
+      await apiRequest(
           "/api/v1/internal/evaluations/me",
           keycloak.token,
           activeRole,
@@ -318,10 +203,12 @@ export default function EvaluationFormPage() {
               additionalComments,
             }),
           },
-        );
-      }
+      );
     } catch (err) {
-      console.warn("Backend evaluation sync failed, falling back to local state", err);
+      setEvaluationError(err instanceof Error ? err.message : "Could not send evaluation");
+      setSubmitting(false);
+      setConfirmModalOpen(false);
+      return;
     }
 
     setSubmitting(false);
@@ -357,6 +244,7 @@ export default function EvaluationFormPage() {
   return (
     <StudentPortalShell title="Evaluation Form">
       <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
+        {evaluationError && <p role="alert" className="w-full rounded-xl bg-red-50 p-3 text-sm text-red-600">{evaluationError}</p>}
         {/* 1. Header Card */}
         <div className="flex w-full items-center justify-between rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
           <div className="flex max-w-2xl flex-col gap-1.5">
