@@ -28,17 +28,18 @@ export function participantEligibility(
   attendance: Array<{ session_id: string; status: string }>,
   assessments: Array<{ id: string; kind: string; questions?: unknown[] }>,
   submittedAssessmentIds: string[],
+  testsRequired = true,
 ) {
   const present = new Set(attendance.filter((a) => a.status === "PRESENT" || a.status === "LATE").map((a) => a.session_id));
   const submitted = new Set(submittedAssessmentIds);
   const attendanceCount = sessionIds.filter((id) => present.has(id)).length;
   const submittedCount = assessments.filter((a) => submitted.has(a.id)).length;
-  const testsConfigured = assessments.some((a) => a.kind === "PRE_TEST" && (a.questions?.length ?? 0) > 0) && assessments.some((a) => a.kind === "POST_TEST" && (a.questions?.length ?? 0) > 0);
+  const testsConfigured = !testsRequired || (assessments.some((a) => a.kind === "PRE_TEST" && (a.questions?.length ?? 0) > 0) && assessments.some((a) => a.kind === "POST_TEST" && (a.questions?.length ?? 0) > 0));
   const reasons: string[] = [];
   if (!rfReady) reasons.push("All Training batches in this Request Form must be fully allocated and completed.");
   if (!sessionIds.length || attendanceCount * 2 < sessionIds.length) reasons.push("At least 50% session attendance is required.");
   if (!testsConfigured) reasons.push("Pre-test and post-test records are not available for this Training.");
-  else if (submittedCount !== assessments.length) reasons.push("Complete every pre-test and post-test.");
+  else if (testsRequired && submittedCount !== assessments.length) reasons.push("Complete every pre-test and post-test.");
   return { eligible: reasons.length === 0, reasons, attendanceCount, sessionCount: sessionIds.length, submittedCount, assessmentCount: assessments.length, testsConfigured };
 }
 

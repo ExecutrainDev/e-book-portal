@@ -3,11 +3,12 @@ import PDFDocument from "pdfkit";
 import { Op, QueryTypes, type Transaction } from "sequelize";
 import { sequelize } from "../../database/sequelize";
 import { Account, Attendance, Certificate, CertificateCourseAlias, CertificateTemplate, Course, Participant, StudentMasterProfile, Training, TrainingAssessment, TrainingAssessmentSubmission } from "../../database/models";
+import { requiresPrePostTest } from "../trainings/assessment-requirement";
 import { AppError } from "../../errors/app-error";
 import { participantEligibility } from "../trainings/training-completion.policy";
 import { refreshRequestFormCompletion } from "../trainings/training-completion.service";
 
-export const CERTIFICATE_CRITERIA = "All RF Training batches completed; at least 50% session attendance; every pre-test and post-test submitted";
+export const CERTIFICATE_CRITERIA = "All RF Training batches completed; at least 50% session attendance; RF-required pre-test and post-test submitted";
 export const jakartaDate = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 export function formatCertificateSerial(format: string, date: Date, sequence: string) {
   if (!/\{seq[1-9]\}/.test(format) || /\{(?!YYYY\}|MM\}|seq[1-9]\})/.test(format)) throw new AppError(400, "Serial format must include {seq4} or another width from 1 to 9; optional {YYYY} and {MM} are supported");
@@ -21,6 +22,7 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
   const group = await refreshRequestFormCompletion(selected.request_form_id, transaction, now);
   if (!group) throw new AppError(409, "Training must be linked to its Request Form");
   const training = group.trainings.find(t => t.id === trainingId)!;
+  const testsRequired = await requiresPrePostTest(selected);
   const participants = await Participant.findAll({ where: { training_id: trainingId }, order: [["full_name", "ASC"]], transaction, lock: transaction.LOCK.UPDATE });
   const sessions = group.sessions.filter(s => s.training_id === trainingId);
   const assessments = await TrainingAssessment.findAll({ where: { training_id: trainingId }, transaction, lock: transaction.LOCK.UPDATE });
@@ -42,7 +44,7 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
       const cert = certificates.find(c => c.participant_id === p.id);
       return { id: p.id, name: p.full_name, accountId: profile?.account_id ?? null, accountName: accounts.find(a => a.id === profile?.account_id)?.name ?? null,
         certificateId: cert?.id ?? null, serialNumber: cert?.serial_number ?? null,
-        ...participantEligibility(group.ready, sessions.map(s => s.id), attendance.filter(a => a.participant_id === p.id), assessments, submissions.filter(s => s.participant_id === p.id).map(s => s.assessment_id)) };
+        ...participantEligibility(group.ready, sessions.map(s => s.id), attendance.filter(a => a.participant_id === p.id), assessments, submissions.filter(s => s.participant_id === p.id).map(s => s.assessment_id), testsRequired) };
     }),
   };
 }

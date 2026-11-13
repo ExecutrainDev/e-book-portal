@@ -92,6 +92,8 @@ export function SessionPlanModal({
 
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<TrainingDetailResponse | null>(null);
+  const [testRequired, setTestRequired] = useState(false);
+  const [testReady, setTestReady] = useState(false);
 
   const [resources, setResources] = useState<TrainingMaterial[]>([]);
   const [resourcesLoading, setResourcesLoading] = useState(false);
@@ -138,6 +140,15 @@ export function SessionPlanModal({
     return () => {
       isCancelled = true;
     };
+  }, [open, item?.id, api]);
+
+  useEffect(() => {
+    if (!open || !item?.id) { setTestRequired(false); setTestReady(false); return; }
+    let cancelled = false;
+    api<{ required: boolean; assessments: Array<{ id: string | null }> }>(`/api/v1/internal/assessments/trainings/${item.id}`)
+      .then(result => { if (!cancelled) { setTestRequired(result.required); setTestReady(result.assessments.every(test => Boolean(test.id))); } })
+      .catch(() => { if (!cancelled) { setTestRequired(false); setTestReady(false); } });
+    return () => { cancelled = true; };
   }, [open, item?.id, api]);
 
   const loadResources = useCallback(async () => {
@@ -776,11 +787,11 @@ export function SessionPlanModal({
                   </div>
 
                   {/* Pre & Post Test Section with leftIcon="pen" */}
-                  <div className="flex flex-col gap-3">
+                  {testRequired && <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <span className="text-base font-medium text-rose-600 font-sans">Pre &amp; Post Test</span>
                       <Badge variant="success" showDot>
-                        Question Is Set
+                        {testReady ? "Questions Are Set" : "Questions Needed"}
                       </Badge>
                     </div>
                     <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
@@ -794,7 +805,7 @@ export function SessionPlanModal({
                         Manage Pre &amp; Post Test
                       </Button>
                     </div>
-                  </div>
+                  </div>}
                 </div>
               )}
             </>

@@ -42,6 +42,8 @@ test("certificates require at least half of sessions and every test; absent test
   assert.equal(check(true, attendance, assessments, ["pre1", "post"]).eligible, false);
   assert.equal(check(true, attendance, [], []).eligible, false);
   assert.equal(check(true, attendance, [assessments[0]], ["pre1"]).eligible, false);
+  assert.equal(participantEligibility(true, sessions.map(s => s.id), attendance, [], [], false).eligible, true);
+  assert.equal(participantEligibility(true, sessions.map(s => s.id), [], [], [], false).eligible, false);
   assert.equal(check(true, [attendance[0], attendance[0]], assessments, ["pre1", "pre2", "post"]).eligible, true);
 });
 test("invoice arithmetic preserves DECIMAL precision and rejects overflow", () => {
