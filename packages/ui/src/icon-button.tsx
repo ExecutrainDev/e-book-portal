@@ -33,7 +33,7 @@ export function IconButton({
 
     destructive: "group bg-red-500/10 text-red-500 hover:bg-red-500/20 disabled:opacity-40 disabled:pointer-events-none",
 
-    profile: "bg-radial-[at_50%_0%] from-sky-200 to-sky-500 text-white",
+    profile: "bg-radial-[at_50%_0%] from-cyan-300 to-sky-500 text-white",
 
     "ghost-red": "group bg-transparent text-rose-600 hover:bg-rose-50 hover:text-rose-700",
   };

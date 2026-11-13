@@ -127,7 +127,7 @@ export function PicDetailsDialog({
             ) : filteredStudents.length ? (
               <ul className="divide-y divide-rose-50">{visibleStudents.map((student, index) => (
                 <li key={student.subject} className="flex items-center gap-3 py-3">
-                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${["from-red-400 to-orange-600", "from-purple-400 to-fuchsia-600", "from-green-400 to-green-600", "from-indigo-400 to-indigo-700", "from-cyan-300 to-sky-500"][index % 5]} text-sm font-medium text-white`}>{student.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span>
+                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${["from-cyan-300 to-sky-500", "from-indigo-400 to-indigo-700", "from-green-400 to-green-600", "from-purple-400 to-fuchsia-600", "from-amber-400 to-orange-500"][index % 5]} text-sm font-medium text-white`}>{student.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span>
                   <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-gray-600">{student.name}</p><p className="truncate text-sm text-zinc-600">{student.ongoingTrainings.join(", ") || "No ongoing course"}</p></div>
                 </li>
               ))}</ul>

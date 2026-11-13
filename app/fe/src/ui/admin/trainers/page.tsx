@@ -12,6 +12,7 @@ import { Input } from "@mis/ui/input";
 import { Pagination } from "@mis/ui/pagination";
 import { useApi } from "@/hooks/use-api";
 import { useToast } from "@mis/ui/toast";
+import { LordIcon } from "@mis/ui/lord-icon";
 import { TrainerDetailsDialog } from "./dialog/trainer-details-dialog";
 import { TrainerDialog, type TrainerSubmitValue, type TrainerValue } from "./dialog/trainer-dialog";
 import { TrainerBookingDialog } from "./dialog/trainer-booking-dialog";
@@ -310,7 +311,16 @@ export default function TrainersPage() {
                           </div>
                         </td>
                         <td className="px-3 py-3">{row.yearly_class_count}</td>
-                        <td className="px-3 py-3">{row.rating == null ? "—" : `${row.rating.toFixed(1)} / 5`}</td>
+                        <td className="px-3 py-3">
+                          {row.rating == null ? (
+                            "—"
+                          ) : (
+                            <span className="inline-flex items-center gap-1 font-medium text-orange-500">
+                              <LordIcon src="star" size={14} colors="primary:#f97316,secondary:#f97316" />
+                              <span>{row.rating.toFixed(1)} / 5</span>
+                            </span>
+                          )}
+                        </td>
                         <td className="px-3 py-3">{badge(row.status)}</td>
                         <td className="w-44 whitespace-nowrap px-6 py-2">
                           <div className="flex items-center gap-1">

@@ -411,7 +411,7 @@ export default function AttendancePage() {
                 <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-3">
                   {/* Course Title Row */}
                   <div className="flex items-center gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-amber-400 to-orange-500">
                       <LordIcon
                         src="book"
                         size={20}
@@ -472,26 +472,6 @@ export default function AttendancePage() {
                       </div>
                       <div className="flex-1 text-base font-medium text-gray-600">
                         {runningCourse.allSession}
-                      </div>
-                    </div>
-
-                    {/* Total Session Hours */}
-                    <div className="flex items-start gap-4">
-                      <div className="flex w-36 shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon
-                          src="clock"
-                          size={18}
-                          colors="primary:#de1641,secondary:#de1641"
-                        />
-                        <span className="text-base font-normal">
-                          Total Session Hours
-                        </span>
-                      </div>
-                      <div className="flex-1 text-base font-medium text-gray-600 flex items-center gap-2">
-                        <span>{runningCourse.totalSessionHours} Hours</span>
-                        <span className="text-xs font-normal text-zinc-500">
-                          ({runningCourse.finishedSessionsCount} of {runningCourse.totalSessionsCount} sessions completed)
-                        </span>
                       </div>
                     </div>
 
@@ -621,7 +601,7 @@ export default function AttendancePage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <LordIcon
-                  src="calendar-dots"
+                  src="pin"
                   size={20}
                   trigger="hover"
                   colors="primary:#4b5563,secondary:#9ca3af"
@@ -646,7 +626,7 @@ export default function AttendancePage() {
                 {/* Sessions Table */}
                 <div className="flex w-full flex-col gap-1">
                   {/* Table Header */}
-                  <div className="grid w-full grid-cols-12 items-center rounded-xl border border-rose-50 bg-neutral-100 p-3 text-sm font-medium text-gray-600">
+                  <div className="grid w-full grid-cols-12 items-center rounded-xl border border-rose-50 bg-neutral-100 p-3 text-sm font-normal text-zinc-950/40 uppercase">
                     <div className="col-span-3">SESSIONS</div>
                     <div className="col-span-5">Date</div>
                     <div className="col-span-4 text-right">CHECK-IN</div>

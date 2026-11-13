@@ -468,7 +468,7 @@ export default function TrainerMonitorClassPage() {
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             {/* Course Identity & Class Code */}
             <div className="flex flex-wrap items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600 text-white shadow-sm">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-amber-400 to-orange-500 text-white shadow-sm">
                 <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
               </span>
               <div className="flex flex-col gap-0.5">
@@ -549,12 +549,12 @@ export default function TrainerMonitorClassPage() {
             ) : activeTab === "attendance" ? (
               /* Participant Attendance Table */
               <table className="w-full min-w-[950px] text-left text-sm font-sans">
-                <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-medium text-gray-600">
+                <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
                   <tr>
-                    <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">
+                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       PARTICIPANT
                     </th>
-                    <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">
+                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       ACCOUNT
                     </th>
                     {sessions.map((s) => {
@@ -570,20 +570,20 @@ export default function TrainerMonitorClassPage() {
                       return (
                         <th
                           key={s.id}
-                          className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600"
+                          className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase"
                         >
-                          <span className="text-zinc-950/60 text-[11px] font-medium">
+                          <span className="text-zinc-950/40 text-[11px] font-normal">
                             SESSION {s.sessionNumber}
                           </span>
                           <br />
-                          <span className="text-gray-600 text-sm font-medium">{dateFormatted}</span>
+                          <span className="text-zinc-950/60 text-sm font-normal">{dateFormatted}</span>
                         </th>
                       );
                     })}
-                    <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">
+                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       EVALUATION
                     </th>
-                    <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">
+                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       ACTION
                     </th>
                   </tr>
@@ -649,21 +649,21 @@ export default function TrainerMonitorClassPage() {
             ) : (
               /* Pre / Post Test Table */
               <table className="w-full min-w-[750px] text-left text-sm font-sans">
-                <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-medium text-gray-600">
+                <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
                   <tr>
-                    <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">
+                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       PARTICIPANT
                     </th>
-                    <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">
+                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       ACCOUNT
                     </th>
-                    <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">
+                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       PRE-TEST
                     </th>
-                    <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">
+                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       POST-TEST
                     </th>
-                    <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">
+                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       KNOWLEDGE GAIN
                     </th>
                   </tr>

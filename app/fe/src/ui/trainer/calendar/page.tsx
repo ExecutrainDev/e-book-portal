@@ -373,7 +373,7 @@ export default function TrainerCalendarPage() {
                               </div>
 
                               <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex items-center gap-3">
-                                <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-[100px] flex justify-center items-center shrink-0">
+                                <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-amber-400 to-orange-500 rounded-[100px] flex justify-center items-center shrink-0">
                                   <LordIcon
                                     src="book"
                                     size={18}

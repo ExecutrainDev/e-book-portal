@@ -27,7 +27,10 @@ export function authContext(req: Request, res: Response, next: NextFunction) {
     || (req.method === "POST" && /^\/api\/v1\/internal\/attendance\/me\/sessions\/[0-9a-f-]+\/check-in$/i.test(requestPath));
   const isStudentAssessmentRequest = (req.method === "GET" && requestPath === "/api/v1/internal/assessments/me")
     || (req.method === "POST" && /^\/api\/v1\/internal\/assessments\/me\/[0-9a-f-]+\/submission$/i.test(requestPath));
-  const isStudentPortalRequest = (activeRole === ROLES.STUDENT && (isStudentAttendanceRequest || isStudentAssessmentRequest));
+  const isStudentEvaluationRequest = (req.method === "GET" && requestPath === "/api/v1/internal/evaluations/me")
+    || (req.method === "POST" && requestPath === "/api/v1/internal/evaluations/me");
+  const isStudentCoursewareRequest = (req.method === "GET" && requestPath === "/api/v1/internal/courseware/me");
+  const isStudentPortalRequest = (activeRole === ROLES.STUDENT && (isStudentAttendanceRequest || isStudentAssessmentRequest || isStudentEvaluationRequest || isStudentCoursewareRequest));
   const activeRoleAllowed = isInternalRole(activeRole)
     || (isTrainerLoginSync && activeRole === ROLES.TRAINER)
     || isStudentPortalRequest;

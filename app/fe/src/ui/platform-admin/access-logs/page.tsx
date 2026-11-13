@@ -140,8 +140,8 @@ export default function AccessLogsPage() {
           <span>{appliedFilters.storage === "active" ? "Database aktif" : "Tabel arsip"}</span>
         </div>
         <table className="w-full min-w-[950px] border-collapse text-left text-sm">
-          <thead className="bg-neutral-100 text-xs font-medium uppercase text-gray-600">
-            <tr>{["Waktu", "Pelaku", "Kejadian", "Objek", "IP address", "Sumber", "Hasil"].map((heading) => <th key={heading} className="px-4 py-3">{heading}</th>)}</tr>
+          <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
+            <tr>{["Waktu", "Pelaku", "Kejadian", "Objek", "IP address", "Sumber", "Hasil"].map((heading) => <th key={heading} className="px-4 py-3 font-normal text-zinc-950/40 uppercase">{heading}</th>)}</tr>
           </thead>
           <tbody>
             {!loading && result.items.length === 0 && <tr><td className="px-4 py-8 text-center text-zinc-500" colSpan={7}>Tidak ada log untuk filter ini.</td></tr>}

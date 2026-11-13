@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { Checkbox } from "@mis/ui/checkbox";
@@ -10,7 +10,13 @@ import { IconButton } from "@mis/ui/icon-button";
 import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
+import { createApiClient } from "@mis/api-client";
+import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 import { StudentPortalShell } from "@/components/student-portal-shell";
+
+const apiRequest = createApiClient(
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000",
+);
 
 type RatingQuestion = {
   id: string;
@@ -32,6 +38,7 @@ type HistoryCourse = {
   changeThing?: string;
   additionalCourses?: string;
   additionalComments?: string;
+  score?: number;
 };
 
 const RATING_QUESTIONS: RatingQuestion[] = [
@@ -85,7 +92,7 @@ const MOCK_HISTORY_COURSES: HistoryCourse[] = [
     id: "1",
     courseName: "Power BI Fundamental",
     trainerName: "Bagus Prasetyo",
-    gradient: "from-red-400 to-orange-600",
+    gradient: "from-amber-400 to-orange-500",
     classId: "ET-2026-PBI-01",
     ratings: {
       overall: 5,
@@ -190,10 +197,20 @@ const MOCK_HISTORY_COURSES: HistoryCourse[] = [
 
 export default function EvaluationFormPage() {
   // Recently finished course awaiting evaluation
-  const [course] = useState({
+  const { keycloak, activeRole } = useStudentPortalAuth();
+
+  const [course, setCourse] = useState<{
+    id?: string;
+    courseName: string;
+    trainerName: string;
+    classType?: string;
+    classId?: string;
+  } | null>({
+    id: "10000000-0000-4000-8000-000000000011",
     courseName: "Power BI Fundamental",
-    trainerName: "Bagus Prasetyo",
+    trainerName: "Sarah Jenkins",
     classType: "Public",
+    classId: "E001",
   });
 
   // Form State
@@ -226,6 +243,45 @@ export default function EvaluationFormPage() {
   const [historyCourses, setHistoryCourses] =
     useState<HistoryCourse[]>(MOCK_HISTORY_COURSES);
 
+  // Fetch live course evaluation data from backend
+  useEffect(() => {
+    let active = true;
+    async function loadData() {
+      if (!keycloak?.token || !activeRole) return;
+      try {
+        await keycloak.updateToken(30);
+        const res = await apiRequest<{
+          awaitingCourse: {
+            id: string;
+            courseName: string;
+            trainerName: string;
+            classId: string;
+            gradient: string;
+          } | null;
+          history: HistoryCourse[];
+        }>("/api/v1/internal/evaluations/me", keycloak.token, activeRole);
+
+        if (active && res) {
+          if (res.awaitingCourse) {
+            setCourse(res.awaitingCourse);
+            setClassId(res.awaitingCourse.classId);
+          } else if (res.awaitingCourse === null && res.history?.length) {
+            setCourse(null);
+          }
+          if (res.history?.length) {
+            setHistoryCourses(res.history);
+          }
+        }
+      } catch {
+        // Fallback gracefully to high-fidelity dummy state
+      }
+    }
+    void loadData();
+    return () => {
+      active = false;
+    };
+  }, [keycloak, activeRole]);
+
   const handleRatingSelect = (questionId: string, value: number) => {
     setRatings((prev) => ({ ...prev, [questionId]: value }));
   };
@@ -235,31 +291,62 @@ export default function EvaluationFormPage() {
     setConfirmModalOpen(true);
   };
 
-  const handleConfirmSend = () => {
+  const handleConfirmSend = async () => {
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      setSubmitted(true);
-      setConfirmModalOpen(false);
+    // Question 3: instructor_understanding, Question 4: instructor_presentation
+    const q3 = Number(ratings.instructor_understanding) || 5;
+    const q4 = Number(ratings.instructor_presentation) || 5;
+    // Trainer score is determined by Q3 and Q4
+    const trainerScore = Number(((q3 + q4) / 2).toFixed(2));
 
-      // Prepend to history courses
-      if (course) {
-        const newHistoryItem: HistoryCourse = {
-          id: Date.now().toString(),
-          courseName: course.courseName,
-          trainerName: course.trainerName,
-          gradient: "from-red-400 to-rose-600",
-          classId: classId || "ET-2026-PBI-NEW",
-          ratings: { ...ratings },
-          recommend,
-          bestThing,
-          changeThing,
-          additionalCourses,
-          additionalComments,
-        };
-        setHistoryCourses((prev) => [newHistoryItem, ...prev]);
+    try {
+      if (keycloak?.token && activeRole && course?.id) {
+        await keycloak.updateToken(30);
+        await apiRequest(
+          "/api/v1/internal/evaluations/me",
+          keycloak.token,
+          activeRole,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              trainingId: course.id,
+              ratings,
+              recommend,
+              bestThing,
+              changeThing,
+              additionalCourses,
+              additionalComments,
+            }),
+          },
+        );
       }
-    }, 500);
+    } catch (err) {
+      console.warn("Backend evaluation sync failed, falling back to local state", err);
+    }
+
+    setSubmitting(false);
+    setSubmitted(true);
+    setConfirmModalOpen(false);
+
+    // Prepend to history courses
+    if (course) {
+      const newHistoryItem: HistoryCourse = {
+        id: Date.now().toString(),
+        courseName: course.courseName,
+        trainerName: course.trainerName,
+        gradient: "from-red-400 to-rose-600",
+        classId: classId || course.classId || "E001",
+        ratings: { ...ratings },
+        recommend,
+        bestThing,
+        changeThing,
+        additionalCourses,
+        additionalComments,
+        score: trainerScore,
+      };
+      setHistoryCourses((prev) => [newHistoryItem, ...prev]);
+      setCourse(null);
+    }
   };
 
   const handleViewEvaluation = (item: HistoryCourse) => {
@@ -290,7 +377,7 @@ export default function EvaluationFormPage() {
             {/* Header */}
             <div className="flex items-center gap-2">
               <LordIcon
-                src="badge-check"
+                src="file-check"
                 size={20}
                 trigger="hover"
                 colors="primary:#4b5563,secondary:#9ca3af"
@@ -306,7 +393,7 @@ export default function EvaluationFormPage() {
               <form onSubmit={handleOpenConfirmModal} className="flex flex-col gap-6">
                 {/* Course Banner */}
                 <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-amber-400 to-orange-500">
                     <LordIcon
                       src="book"
                       size={20}
@@ -468,7 +555,7 @@ export default function EvaluationFormPage() {
                 <InfoBox
                   title="Download Certificate"
                   variant="solid"
-                  icon="badge-check"
+                  icon="file-check"
                   className="self-stretch"
                 >
                   {submitted
@@ -500,7 +587,7 @@ export default function EvaluationFormPage() {
           </div>
 
           {/* Right Card: Review & Evaluation History (Sticky on screen, internal scroll only for items) */}
-          <div className="sticky top-6 flex max-h-[calc(100vh-48px)] flex-col self-start rounded-3xl border border-rose-50 bg-white p-5 shadow-xs lg:col-span-5">
+          <div className="sticky top-[calc(var(--navbar-height,68px)+1.5rem)] flex max-h-[calc(100vh-var(--navbar-height,68px)-3rem)] flex-col self-start rounded-3xl border border-rose-50 bg-white p-5 shadow-xs lg:col-span-5">
             {/* Header */}
             <div className="mb-4 flex shrink-0 items-center gap-2">
               <LordIcon
@@ -541,9 +628,21 @@ export default function EvaluationFormPage() {
                         <h4 className="truncate text-base font-medium text-gray-600">
                           {item.courseName}
                         </h4>
-                        <span className="truncate text-sm font-normal text-rose-600">
-                          {item.trainerName}
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="truncate text-sm font-normal text-rose-600">
+                            {item.trainerName}
+                          </span>
+                          <span className="text-xs text-amber-600 font-medium inline-flex items-center gap-1">
+                            <LordIcon src="star" size={14} colors="primary:#d97706,secondary:#d97706" />
+                            <span>
+                              {(item.score != null
+                                ? Number(item.score).toFixed(1)
+                                : item.ratings
+                                ? (((Number(item.ratings.instructor_understanding) || 5) + (Number(item.ratings.instructor_presentation) || 5)) / 2).toFixed(1)
+                                : "4.5")}
+                            </span>
+                          </span>
+                        </div>
                       </div>
 
                       {/* Action Button: Eye Icon with same hover styling as button component */}
@@ -592,7 +691,7 @@ export default function EvaluationFormPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <LordIcon
-                src="badge-check"
+                src="file-check"
                 size={22}
                 colors="primary:#de1641,secondary:#de1641"
               />
@@ -627,9 +726,21 @@ export default function EvaluationFormPage() {
                   <h4 className="truncate text-base font-medium text-gray-600">
                     {selectedHistory.courseName}
                   </h4>
-                  <span className="truncate text-sm font-normal text-rose-600">
-                    {selectedHistory.trainerName}
-                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="truncate text-sm font-normal text-rose-600">
+                      {selectedHistory.trainerName}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                      <LordIcon src="star" size={14} colors="primary:#b45309,secondary:#b45309" />
+                      <span>
+                        Trainer Score: {(selectedHistory.score != null
+                          ? Number(selectedHistory.score).toFixed(1)
+                          : selectedHistory.ratings
+                          ? (((Number(selectedHistory.ratings.instructor_understanding) || 5) + (Number(selectedHistory.ratings.instructor_presentation) || 5)) / 2).toFixed(1)
+                          : "4.5")} / 5.0
+                      </span>
+                    </span>
+                  </div>
                 </div>
                 <Badge variant="warning" showDot>
                   Public
@@ -678,8 +789,8 @@ export default function EvaluationFormPage() {
                               key={pillVal}
                               className={`flex h-8 flex-1 items-center justify-center rounded-full text-xs font-medium ${
                                 isSelected
-                                  ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-xs"
-                                  : "bg-rose-600/10 text-rose-600 opacity-40"
+                                  ? "bg-zinc-950/40 text-white shadow-xs"
+                                  : "bg-neutral-100 text-zinc-400"
                               }`}
                             >
                               {pillVal}

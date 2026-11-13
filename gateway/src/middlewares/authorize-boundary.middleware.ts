@@ -16,11 +16,15 @@ export function authorizeBoundary(allowedRoles: readonly Role[]) {
 export function authorizeInternalBoundary(req: Request, res: Response, next: NextFunction) {
   const path = req.originalUrl?.split("?")[0] ?? "";
   const isStudentRead = req.method === "GET" && (
-    path === "/api/v1/internal/attendance/me" || path === "/api/v1/internal/assessments/me"
+    path === "/api/v1/internal/attendance/me"
+    || path === "/api/v1/internal/assessments/me"
+    || path === "/api/v1/internal/evaluations/me"
+    || path === "/api/v1/internal/courseware/me"
   );
   const isStudentWrite = req.method === "POST" && (
     /^\/api\/v1\/internal\/attendance\/me\/sessions\/[0-9a-f-]+\/check-in$/i.test(path)
     || /^\/api\/v1\/internal\/assessments\/me\/[0-9a-f-]+\/submission$/i.test(path)
+    || path === "/api/v1/internal/evaluations/me"
   );
   if (req.auth?.activeRole === ROLES.STUDENT && (isStudentRead || isStudentWrite)) return next();
   if (!isRoleWithinBoundary(req.auth?.activeRole, INTERNAL_ROLES)) {

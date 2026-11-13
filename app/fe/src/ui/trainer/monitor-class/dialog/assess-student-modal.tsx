@@ -65,7 +65,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId, isPriv
         const result = await api<{ assessments: Array<{ participantId: string; scores: Record<string, number> }>; trainerReportNote: string | null }>(`/api/v1/internal/trainer-assessments/trainings/${trainingId}`);
         if (cancelled) return;
         const saved = new Map(result.assessments.map(item => [item.participantId, item.scores]));
-        const gradients = ["from-red-400 to-orange-600", "from-purple-400 to-fuchsia-600", "from-blue-400 to-indigo-600", "from-emerald-400 to-teal-600", "from-amber-400 to-rose-600", "from-cyan-300 to-sky-500"];
+        const gradients = ["from-cyan-300 to-sky-500", "from-indigo-400 to-indigo-700", "from-green-400 to-green-600", "from-purple-400 to-fuchsia-600", "from-amber-400 to-orange-500"];
         setParticipants((students ?? []).map((student, index) => {
           const scores = saved.get(student.id) ?? {};
           return {

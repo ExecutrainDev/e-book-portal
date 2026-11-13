@@ -125,7 +125,7 @@ async function shareWindow(trainingId: string) {
   return { available: jakartaDate(new Date()) >= hMinusOne, hMinusOne };
 }
 
-async function materialRows(trainingId: string) {
+export async function materialRows(trainingId: string) {
   const rows = await ClassMaterial.findAll({ where: { training_id: trainingId }, order: [["created_at", "ASC"], ["id", "ASC"]] });
   const urls = rows.map((row) => row.material_url);
   const courseFiles = urls.length
@@ -232,6 +232,7 @@ trainingMaterialsRouter.post("/trainings/:trainingId/share", authorizeActiveRole
       action: "UPDATE",
       objectType: "TRAINING_CLASS_MATERIALS",
       objectId: req.params.trainingId,
+      before: { shared_at: null, material_ids: unshared.map((row) => row.id) },
       after: { shared_at: sharedAt.toISOString(), material_ids: unshared.map((row) => row.id) },
       processName: "trainer-practice-file-share",
     }, transaction);

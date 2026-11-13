@@ -196,15 +196,15 @@ export default function TrainerMyClassListPage() {
       ) : (
       <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
         <table className="w-full min-w-[950px] text-left text-sm font-sans">
-          <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-medium text-gray-600">
+          <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
             <tr>
-              <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">COURSE</th>
-              <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">ACCOUNT</th>
-              <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">CLASS TYPE</th>
-              <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">DATE SESSION</th>
-              <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">ROOM OR PLACE</th>
-              <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">STATUS</th>
-              <th className="px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-gray-600">ACTION</th>
+              <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">COURSE</th>
+              <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">ACCOUNT</th>
+              <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">CLASS TYPE</th>
+              <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">DATE SESSION</th>
+              <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">ROOM OR PLACE</th>
+              <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">STATUS</th>
+              <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">ACTION</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E9E9E9]">

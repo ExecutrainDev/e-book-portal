@@ -79,7 +79,7 @@ const studentNavigation: PortalNavigation = {
         {
           key: "pre-post-test",
           label: "Pre / Post Test",
-          icon: renderNavLordIcon("clipboard"),
+          icon: renderNavLordIcon("pen-nib"),
           href: "/pre-post-test",
         },
         {

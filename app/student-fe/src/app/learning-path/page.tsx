@@ -38,7 +38,7 @@ const LEARNING_PATHS: LearningPathData[] = [
         title: "Power BI Fundamental",
         subtitle: "Currently running",
         status: "running",
-        gradient: "from-red-400 to-orange-600",
+        gradient: "from-amber-400 to-orange-500",
       },
       {
         id: "c-3",
@@ -72,14 +72,14 @@ const LEARNING_PATHS: LearningPathData[] = [
         title: "SQL & Relational Databases",
         subtitle: "Finished 15 Jul 2026",
         status: "finished",
-        gradient: "from-blue-400 to-indigo-600",
+        gradient: "from-indigo-400 to-indigo-700",
       },
       {
         id: "de-3",
         title: "Apache Spark & Databricks",
         subtitle: "Currently running",
         status: "running",
-        gradient: "from-red-400 to-orange-600",
+        gradient: "from-amber-400 to-orange-500",
       },
       {
         id: "de-4",
@@ -106,7 +106,7 @@ const LEARNING_PATHS: LearningPathData[] = [
         title: "Azure Infrastructure & Services",
         subtitle: "Currently running",
         status: "running",
-        gradient: "from-red-400 to-orange-600",
+        gradient: "from-amber-400 to-orange-500",
       },
       {
         id: "csa-3",

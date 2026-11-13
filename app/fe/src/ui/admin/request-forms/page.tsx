@@ -330,6 +330,15 @@ export default function RequestFormReviewPage() {
       ).length,
     [participants]
   );
+  const sortedParticipants = useMemo(() => {
+    return [...participants].sort((a, b) => {
+      const aIsLow = Boolean(a.is_low_attendance || ((a.attendance_percentage ?? 100) < 50 && (a.total_sessions ?? 0) > 0));
+      const bIsLow = Boolean(b.is_low_attendance || ((b.attendance_percentage ?? 100) < 50 && (b.total_sessions ?? 0) > 0));
+      if (aIsLow && !bIsLow) return -1;
+      if (!aIsLow && bIsLow) return 1;
+      return a.name.localeCompare(b.name);
+    });
+  }, [participants]);
   const sessionSummary = useMemo(() => {
     if (!trainingDetail?.sessions?.length) {
       return { completedHours: 0, totalPlannedHours: 0, finishedCount: 0, totalCount: 0 };
@@ -755,7 +764,7 @@ export default function RequestFormReviewPage() {
   const hasTrainerConflict = selectedTrainers.some((trainer) => trainer.booking_conflicts.length || trainer.unavailable_conflicts.length);
   const trainerOptions = [
     { value: "", label: "Pick a Trainer (& Status)" },
-    ...(approvalOptions?.trainers ?? []).map((trainer) => ({ value: trainer.id, label: `${trainer.name} · ${trainer.status} · ★ ${Number(trainer.rating ?? 0).toFixed(1)}` })),
+    ...(approvalOptions?.trainers ?? []).map((trainer) => ({ value: trainer.id, label: `${trainer.name} · ${trainer.status} · Rating: ${Number(trainer.rating ?? 0).toFixed(1)}/5` })),
   ];
 
   const choice = (label: string, selected: boolean) => (
@@ -933,11 +942,6 @@ export default function RequestFormReviewPage() {
                                   {training.expected_students ?? "-"} Participant
                                   {training.expected_students === 1 ? "" : "s"}
                                 </span>
-                                {Number(training.low_attendance_count ?? 0) > 0 && (
-                                  <Badge variant="danger" showDot>
-                                    {training.low_attendance_count} Low Attendance
-                                  </Badge>
-                                )}
                               </div>
                             </td>
                             <td className="px-3 py-3">{deliveryLabel(training.training_type)}</td>
@@ -965,12 +969,19 @@ export default function RequestFormReviewPage() {
                               </Badge>
                             </td>
                             <td className="px-3 py-3">
-                              <IconButton
-                                label={`View ${training.name}`}
-                                icon="eye"
-                                size="sm"
-                                onClick={() => void openTraining(training.id)}
-                              />
+                              <div className="relative inline-flex items-center">
+                                <IconButton
+                                  label={`View ${training.name}`}
+                                  icon="eye"
+                                  size="sm"
+                                  onClick={() => void openTraining(training.id)}
+                                />
+                                {Number(training.low_attendance_count ?? 0) > 0 && (
+                                  <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold leading-none text-white shadow-xs ring-2 ring-white pointer-events-none">
+                                    {Number(training.low_attendance_count) > 99 ? "99+" : training.low_attendance_count}
+                                  </span>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -1170,7 +1181,7 @@ export default function RequestFormReviewPage() {
                 >
                   <LordIcon
                     src="file-text"
-                    size={15}
+                    size={20}
                     colors={trainingDetailTab === "FORM" ? "primary:#ffffff,secondary:#ffffff" : "primary:#de1641,secondary:#de1641"}
                   />
                   Form Details
@@ -1179,25 +1190,20 @@ export default function RequestFormReviewPage() {
                   role="tab"
                   aria-selected={trainingDetailTab === "PARTICIPANT"}
                   onClick={() => setTrainingDetailTab("PARTICIPANT")}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "PARTICIPANT"
+                  className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "PARTICIPANT"
                     ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
                     : "text-rose-600"
                     }`}
                 >
                   <LordIcon
                     src="users"
-                    size={15}
+                    size={20}
                     colors={trainingDetailTab === "PARTICIPANT" ? "primary:#ffffff,secondary:#ffffff" : "primary:#de1641,secondary:#de1641"}
                   />
-                  Participant ({participants.length})
+                  <span>Participant ({participants.length})</span>
                   {lowAttendanceCount > 0 && (
-                    <span
-                      className={`ml-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${trainingDetailTab === "PARTICIPANT"
-                          ? "bg-white text-rose-600"
-                          : "bg-red-500 text-white"
-                        }`}
-                    >
-                      {lowAttendanceCount} &lt;50%
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold leading-none text-white shadow-xs ring-2 ring-white">
+                      {lowAttendanceCount}
                     </span>
                   )}
                 </button>
@@ -1234,23 +1240,25 @@ export default function RequestFormReviewPage() {
                         </div>
                       </div>
                     </div>
-                    <div className="w-full p-3 bg-rose-50/60 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-200 flex flex-col justify-start items-start gap-1">
-                      <div className="w-full flex items-center justify-between">
-                        <div className="inline-flex items-center gap-2">
-                          <LordIcon src="clock" size={20} colors="primary:#de1641,secondary:#de1641" />
-                          <div className="text-gray-700 text-sm font-medium font-sans">Total Session Hours:</div>
+                    <div className="self-stretch h-px bg-zinc-950/10" />
+                    <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
+                      <div className="self-stretch flex justify-between items-center gap-4">
+                        <div className="flex shrink-0 items-center gap-2 text-zinc-950/60">
+                          <LordIcon src="clock" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span className="font-sans">Total Session Hours</span>
                         </div>
-                        <Badge variant={sessionSummary.finishedCount === sessionSummary.totalCount && sessionSummary.totalCount > 0 ? "success" : "info"} showDot>
-                          {sessionSummary.finishedCount}/{sessionSummary.totalCount} Sessions Finished
-                        </Badge>
-                      </div>
-                      <div className="w-full flex items-baseline gap-2 mt-1">
-                        <span className="text-2xl font-semibold text-rose-600 font-sans">
+                        <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
                           {sessionSummary.completedHours} Hours
-                        </span>
-                        <span className="text-xs text-zinc-500 font-sans">
-                          of {sessionSummary.totalPlannedHours} Planned Hours
-                        </span>
+                        </div>
+                      </div>
+                      <div className="self-stretch flex justify-between items-center gap-4">
+                        <div className="flex shrink-0 items-center gap-2 text-zinc-950/60">
+                          <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span className="font-sans">Trainer</span>
+                        </div>
+                        <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                          {trainingDetail.training.trainer_name ?? "-"}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1259,26 +1267,34 @@ export default function RequestFormReviewPage() {
                   <>
                     <section className="space-y-3">
                       <h3 className="font-medium text-rose-600">Training Account</h3>
-                      <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                      <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] flex flex-col gap-3">
                         <div className="flex items-center gap-3">
                           <LordIcon src="building" size={20} colors="primary:#de1641,secondary:#de1641" />
-                          <div>
-                            <p className="font-medium text-gray-600">{trainingDetail.training.account_name}</p>
-                            <p className="text-sm text-zinc-950/60">{trainingDetail.training.industry_name ?? "-"}</p>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium text-gray-600 truncate">{trainingDetail.training.account_name}</p>
+                            <p className="text-sm text-zinc-950/60 truncate">{trainingDetail.training.industry_name ?? "-"}</p>
                           </div>
                         </div>
-                        <div className="mt-3 space-y-1 border-t border-rose-100 pt-3 text-sm text-zinc-600">
-                          <p>
-                            PIC: <span className="font-medium text-gray-700">{trainingDetail.training.pic_name ?? "-"}</span>
-                          </p>
-                          <p className="break-all">
-                            PIC Email:{" "}
-                            <span className="font-medium text-gray-700">{trainingDetail.training.pic_email ?? "-"}</span>
-                          </p>
-                          <p>
-                            Trainer:{" "}
-                            <span className="font-medium text-gray-700">{trainingDetail.training.trainer_name ?? "-"}</span>
-                          </p>
+                        <div className="self-stretch h-px bg-zinc-950/10" />
+                        <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
+                          <div className="self-stretch flex justify-between items-center gap-4">
+                            <div className="flex shrink-0 items-center gap-2 text-zinc-950/60">
+                              <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <span className="font-sans">PIC</span>
+                            </div>
+                            <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                              {trainingDetail.training.pic_name ?? "-"}
+                            </div>
+                          </div>
+                          <div className="self-stretch flex justify-between items-center gap-4">
+                            <div className="flex shrink-0 items-center gap-2 text-zinc-950/60">
+                              <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <span className="font-sans">PIC Email</span>
+                            </div>
+                            <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                              {trainingDetail.training.pic_email ?? "-"}
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </section>
@@ -1301,74 +1317,6 @@ export default function RequestFormReviewPage() {
                         <p className="mt-3 border-t border-rose-100 pt-3 text-xs text-blue-600">
                           {formatDates(datesFromItem({ requested_dates: trainingDetail.training.training_dates } as Item))}
                         </p>
-                      </div>
-                    </section>
-                    <section className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <LordIcon src="clock" size={18} colors="primary:#de1641,secondary:#de1641" />
-                          <h3 className="font-medium text-rose-600">Session Schedule & Duration</h3>
-                        </div>
-                        <span className="text-xs font-semibold text-rose-600">
-                          Total: {sessionSummary.completedHours} Hours
-                        </span>
-                      </div>
-                      <div className="space-y-2">
-                        {trainingDetail.sessions && trainingDetail.sessions.length > 0 ? (
-                          trainingDetail.sessions.map((s) => {
-                            const start = new Date(s.starts_at);
-                            const end = new Date(s.ends_at);
-                            const hours = computeSessionDurationHours(s.starts_at, s.ends_at);
-                            const isFinished = trainingDetail.training.status === "COMPLETED" || end.getTime() <= Date.now();
-                            const isOngoing = !isFinished && start.getTime() <= Date.now() && end.getTime() > Date.now();
-
-                            const dateStr = start.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
-                            const startTimeStr = start.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
-                            const endTimeStr = end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
-
-                            return (
-                              <div
-                                key={s.id}
-                                className={`rounded-xl border p-3 flex items-center justify-between gap-3 ${isFinished
-                                    ? "border-green-200 bg-green-50/40"
-                                    : isOngoing
-                                      ? "border-amber-300 bg-amber-50/50"
-                                      : "border-rose-50 bg-[#FFFAFB]"
-                                  }`}
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-semibold uppercase tracking-wider text-rose-600">
-                                      Session {s.session_number}
-                                    </span>
-                                    <span className="text-xs text-zinc-400">·</span>
-                                    <span className="text-xs text-zinc-600">{dateStr}</span>
-                                  </div>
-                                  <p className="mt-0.5 text-sm font-medium text-gray-700">
-                                    {startTimeStr} - {endTimeStr} WIB ({hours} Hours)
-                                  </p>
-                                </div>
-                                <div className="shrink-0 flex items-center gap-2">
-                                  {isFinished ? (
-                                    <Badge variant="success" showDot>
-                                      Finished (+{hours}h)
-                                    </Badge>
-                                  ) : isOngoing ? (
-                                    <Badge variant="warning" showDot>
-                                      In Progress (Pending)
-                                    </Badge>
-                                  ) : (
-                                    <Badge variant="neutral">
-                                      Upcoming
-                                    </Badge>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })
-                        ) : (
-                          <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">No sessions scheduled.</p>
-                        )}
                       </div>
                     </section>
                     <section className="space-y-3">
@@ -1480,11 +1428,6 @@ export default function RequestFormReviewPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <h3 className="font-medium text-rose-600">All Participant ({participants.length})</h3>
-                        {lowAttendanceCount > 0 && (
-                          <Badge variant="danger" showDot>
-                            {lowAttendanceCount} Low Attendance
-                          </Badge>
-                        )}
                       </div>
                       <button
                         className="text-xs font-medium text-rose-600 hover:underline"
@@ -1494,15 +1437,9 @@ export default function RequestFormReviewPage() {
                       </button>
                     </div>
 
-                    {lowAttendanceCount > 0 && (
-                      <InfoBox variant="destructive" title="Low Attendance Alert" icon="alert">
-                        {lowAttendanceCount} student{lowAttendanceCount > 1 ? "s have" : " has"} an attendance rate lower than 50% in this training.
-                      </InfoBox>
-                    )}
-
                     <div className="space-y-2.5">
-                      {participants.length ? (
-                        participants.map((person, index) => {
+                      {sortedParticipants.length ? (
+                        sortedParticipants.map((person, index) => {
                           const hasSessions = (person.total_sessions ?? 0) > 0;
                           const isLow = Boolean(
                             person.is_low_attendance ||
@@ -1522,11 +1459,11 @@ export default function RequestFormReviewPage() {
                                     className={`flex size-10 shrink-0 items-center justify-center rounded-full ${isLow
                                         ? "bg-red-500 text-white font-bold"
                                         : `bg-gradient-to-br ${[
-                                          "from-red-400 to-orange-600",
-                                          "from-purple-400 to-fuchsia-600",
-                                          "from-green-400 to-green-600",
-                                          "from-indigo-400 to-indigo-700",
                                           "from-cyan-300 to-sky-500",
+                                          "from-indigo-400 to-indigo-700",
+                                          "from-green-400 to-green-600",
+                                          "from-purple-400 to-fuchsia-600",
+                                          "from-amber-400 to-orange-500",
                                         ][index % 5]} text-white`
                                       } text-sm font-medium`}
                                   >
@@ -1569,12 +1506,6 @@ export default function RequestFormReviewPage() {
                                   </div>
                                 )}
                               </div>
-                              {isLow && (
-                                <div className="mt-2.5 flex items-center gap-1.5 border-t border-red-200/80 pt-2 text-[11px] font-medium text-red-600">
-                                  <LordIcon src="alert" size={13} colors="primary:#ef4444,secondary:#ef4444" />
-                                  <span>Attendance is below 50% ({person.attended_sessions ?? 0} of {person.total_sessions ?? 0} sessions attended)</span>
-                                </div>
-                              )}
                             </div>
                           );
                         })
@@ -2185,7 +2116,7 @@ export default function RequestFormReviewPage() {
             {/* Course Summary Card */}
             <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-center items-start gap-3">
               <div className="self-stretch inline-flex justify-start items-center gap-3">
-                <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-full flex justify-center items-center gap-3 shrink-0 shadow-sm">
+                <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-amber-400 to-orange-500 rounded-full flex justify-center items-center gap-3 shrink-0 shadow-sm">
                   <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                 </div>
                 <div className="flex-1 min-w-0 flex flex-col justify-start items-start gap-0.5">

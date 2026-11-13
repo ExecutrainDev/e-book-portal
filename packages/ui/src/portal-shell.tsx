@@ -161,7 +161,7 @@ export function PortalShell({
           </div>
           <div
             aria-label="User profile"
-            className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-sky-200 to-sky-500 rounded-[100px] inline-flex justify-center items-center gap-3 shrink-0 select-none shadow-xs"
+            className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-cyan-300 to-sky-500 rounded-[100px] inline-flex justify-center items-center gap-3 shrink-0 select-none shadow-xs"
           >
             <LordIcon
               src="avatar"

@@ -771,6 +771,49 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     sessions,
     participantRows,
     summaryMetrics,
+    remoteLabUrl: training.remote_lab_url || "https://lab.executrain.co.id/session/powerbi-fund-01",
+  });
+}));
+
+trainersRouter.put("/me/trainings/:id/remote-lab", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
+  let profile = await TrainerProfile.findOne({ where: { keycloak_subject: auth.userId } });
+  if (!profile && auth.email) profile = await TrainerProfile.findOne({ where: { email: auth.email } });
+  if (!profile) throw new AppError(404, "Trainer profile not found");
+  if (profile.status !== "ACTIVE") throw new AppError(403, "Active Trainer profile is required");
+
+  const assignedTrainings = await findTrainingsInTrainerScope(profile.id);
+  if (!assignedTrainings.some((t) => t.id === req.params.id)) {
+    throw new AppError(404, "Assigned Training not found");
+  }
+
+  const rawUrl = typeof req.body?.remoteLabUrl === "string" ? req.body.remoteLabUrl.trim() : "";
+  await Training.update(
+    { remote_lab_url: rawUrl || null },
+    { where: { id: req.params.id } }
+  );
+
+  // Sync to student-api / student_db if student-api is reachable
+  try {
+    await fetch(`http://student-api:4001/api/v1/internal-service/remote-labs/${req.params.id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "x-service-secret": env.serviceSharedSecret,
+        "x-actor-user-id": auth.userId,
+        "x-actor-user-email": auth.email ?? "",
+        "x-actor-roles": auth.roles.join(","),
+        "x-actor-active-role": auth.activeRole,
+      },
+      body: JSON.stringify({ labUrl: rawUrl }),
+    });
+  } catch (err) {
+    console.warn("Could not sync remote lab to student-api:", err);
+  }
+
+  return res.json({
+    success: true,
+    trainingId: req.params.id,
+    remoteLabUrl: rawUrl,
   });
 }));
 
@@ -848,7 +891,7 @@ trainersRouter.get(
             identity?.username ||
             null),
         email: row.email ?? identity?.email ?? null,
-        rating: ratingMap.get(String(row.id)) ?? 0,
+        rating: ratingMap.get(String(row.id)) || Number(row.rating ?? 0),
         yearly_class_count: counts?.yearly.size ?? 0,
         monthly_class_count: counts?.monthly.size ?? 0,
         training_history_count: counts?.history.size ?? 0,
@@ -1088,7 +1131,7 @@ trainersRouter.get(
           ([identity.firstName, identity.lastName].filter(Boolean).join(" ") || identity.username),
         email: profile.email ?? identity.email ?? null,
         specialization: profile.specialization,
-        rating: ratingMap.get(profile.id) ?? 0,
+        rating: ratingMap.get(profile.id) || Number(profile.rating ?? 0),
         status: profile.status,
         first_login_at: profile.first_login_at,
         activation_expires_at: profile.activation_expires_at,
@@ -1189,7 +1232,7 @@ trainersRouter.put(
           name,
           email: profile.email,
           specialization,
-          rating: ratingMap.get(profile.id) ?? 0,
+          rating: ratingMap.get(profile.id) || Number(profile.rating ?? 0),
           status: nextStatus,
           first_login_at: profile.first_login_at,
         },
@@ -1262,7 +1305,7 @@ trainersRouter.put(
         name,
         email: profile.email,
         specialization,
-        rating: ratingMap.get(profile.id) ?? 0,
+        rating: ratingMap.get(profile.id) || Number(profile.rating ?? 0),
         status: nextStatus,
         first_login_at: profile.first_login_at,
       },

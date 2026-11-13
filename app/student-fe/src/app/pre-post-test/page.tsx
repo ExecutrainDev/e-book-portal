@@ -311,7 +311,7 @@ export default function PrePostTestPage() {
             <div className="self-stretch h-px bg-zinc-950/20"></div>
             <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-center items-center gap-4">
               <div className="self-stretch inline-flex justify-start items-center gap-3">
-                <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-[100px] flex justify-center items-center gap-3 shrink-0">
+                <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-amber-400 to-orange-500 rounded-[100px] flex justify-center items-center gap-3 shrink-0">
                   <LordIcon src="desktop-alt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                 </div>
                 <div className="flex-1 inline-flex flex-col justify-start items-start gap-0.5">
@@ -662,7 +662,7 @@ export default function PrePostTestPage() {
           <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-center items-start gap-4">
             {/* Course info row */}
             <div className="self-stretch inline-flex justify-start items-center gap-3 flex-wrap">
-              <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-[100px] flex justify-center items-center gap-3 shrink-0">
+              <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-amber-400 to-orange-500 rounded-[100px] flex justify-center items-center gap-3 shrink-0">
                 <LordIcon src="desktop-alt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
               </div>
               <div className="flex-1 min-w-[200px] inline-flex flex-col justify-start items-start gap-0.5">

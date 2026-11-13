@@ -13,11 +13,11 @@ import type { AccountValue } from "./account-dialog";
 export type AccountStudent = { subject: string; name: string; ongoingTrainings: string[] };
 
 const avatarStyles = [
-  "from-red-400 to-orange-600",
-  "from-purple-400 to-fuchsia-600",
-  "from-green-400 to-green-600",
-  "from-indigo-400 to-indigo-700",
   "from-cyan-300 to-sky-500",
+  "from-indigo-400 to-indigo-700",
+  "from-green-400 to-green-600",
+  "from-purple-400 to-fuchsia-600",
+  "from-amber-400 to-orange-500",
 ];
 
 const initials = (name: string) =>

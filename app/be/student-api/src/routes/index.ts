@@ -6,11 +6,15 @@ import { serviceAuth } from "../middlewares/service-auth.middleware";
 import { picDomainRouter } from "../modules/pics/pic-domain.route";
 import { studentTrainingMaterialsRouter } from "../modules/trainings/training-materials.route";
 import { picTrainingReportsRouter } from "../modules/pics/pic-training-reports.route";
+import { remoteLabRouter } from "../modules/remote-lab/remote-lab.route";
+import { serviceRemoteLabRouter } from "../modules/remote-lab/service-remote-lab.route";
 
 export const routes = Router();
 routes.use(healthRouter);
 routes.use("/api/v1/internal-service/pics", serviceAuth, picDomainRouter);
+routes.use("/api/v1/internal-service/remote-labs", serviceAuth, serviceRemoteLabRouter);
 routes.use("/api/v1/external", authContext, ensureStudentIdentityForActiveRole);
 routes.use("/api/v1/external", studentTrainingMaterialsRouter);
+routes.use("/api/v1/external", remoteLabRouter);
 routes.use("/api/v1/external", picTrainingReportsRouter);
 routes.get("/api/v1/external/me", (req, res) => res.json({ service: "student-api", auth: req.auth }));

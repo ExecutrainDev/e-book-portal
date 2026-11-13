@@ -100,6 +100,7 @@ export function SessionPlanModal({
   const [shareAvailable, setShareAvailable] = useState(false);
   const [shareAvailableDate, setShareAvailableDate] = useState("");
   const [remoteLabUrl, setRemoteLabUrl] = useState("");
+  const [saveBusy, setSaveBusy] = useState(false);
 
   // Expanded account accordion to view participant/student names
   const [expandedAccount, setExpandedAccount] = useState<string | null>(null);
@@ -119,6 +120,7 @@ export function SessionPlanModal({
       .then((res) => {
         if (!isCancelled) {
           setDetail(res);
+          setRemoteLabUrl((res as { remoteLabUrl?: string }).remoteLabUrl ?? "https://lab.executrain.co.id/session/powerbi-fund-01");
           if (res.accounts && res.accounts.length > 0) {
             setExpandedAccount(res.accounts[0].name);
           }
@@ -231,9 +233,23 @@ export function SessionPlanModal({
     showToast(`Downloading ${filename}...`);
   };
 
-  const handleSave = () => {
-    showToast("Session Plan saved successfully.");
-    handleClose();
+  const handleSave = async () => {
+    if (!item?.id || saveBusy) return;
+    setSaveBusy(true);
+    try {
+      await api(`/api/v1/internal/trainers/me/trainings/${item.id}/remote-lab`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ remoteLabUrl: remoteLabUrl.trim() }),
+      });
+      showToast("Session Plan & Remote Lab URL saved successfully.");
+      handleClose();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Failed to save Remote Lab URL.";
+      showToast(message);
+    } finally {
+      setSaveBusy(false);
+    }
   };
 
   const handleShareResource = async () => {
@@ -787,8 +803,8 @@ export function SessionPlanModal({
 
         {/* Footer Action */}
         <div className="pt-4 mt-auto">
-          <Button variant="primary" fullWidth rightIcon="floppy-disk" onClick={handleSave}>
-            Save Session Plan
+          <Button variant="primary" fullWidth rightIcon="floppy-disk" onClick={handleSave} disabled={saveBusy}>
+            {saveBusy ? "Saving..." : "Save Session Plan"}
           </Button>
         </div>
       </aside>
