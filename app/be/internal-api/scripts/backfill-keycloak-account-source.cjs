@@ -17,7 +17,7 @@ function historicalSource(roleMappings) {
   return roleMappings.some(({ name }) => name === "pic" || name === "student") ? "AUTOMATIC" : "MANUAL";
 }
 
-async function backfill({ baseUrl, realm, clientId, clientSecret, apply = false, fetchImpl = fetch }) {
+async function backfill({ baseUrl, realm, clientId, clientSecret, apply = false, username, fetchImpl = fetch }) {
   if (!baseUrl || !realm || !clientId || !clientSecret) throw new Error("Keycloak URL, realm, client ID, and client secret are required");
   const root = baseUrl.replace(/\/$/, "");
   const adminBase = `${root}/admin/realms/${encodeURIComponent(realm)}`;
@@ -38,14 +38,21 @@ async function backfill({ baseUrl, realm, clientId, clientSecret, apply = false,
 
   // Collect IDs first so a write cannot change the pagination of the user list.
   const userIds = [];
-  for (let first = 0; ; first += BATCH_SIZE) {
-    const page = await getJson(`${adminBase}/users?first=${first}&max=${BATCH_SIZE}`);
-    if (!Array.isArray(page)) throw new Error("Keycloak returned an invalid user list");
-    for (const user of page) {
-      if (!user.id) throw new Error("Keycloak returned a user without an ID");
-      userIds.push(user.id);
+  if (username) {
+    const matches = await getJson(`${adminBase}/users?username=${encodeURIComponent(username)}&exact=true`);
+    if (!Array.isArray(matches)) throw new Error("Keycloak returned an invalid user search result");
+    if (matches.length !== 1 || !matches[0].id) throw new Error(`Expected one Keycloak user for username ${username}, found ${matches.length}`);
+    userIds.push(matches[0].id);
+  } else {
+    for (let first = 0; ; first += BATCH_SIZE) {
+      const page = await getJson(`${adminBase}/users?first=${first}&max=${BATCH_SIZE}`);
+      if (!Array.isArray(page)) throw new Error("Keycloak returned an invalid user list");
+      for (const user of page) {
+        if (!user.id) throw new Error("Keycloak returned a user without an ID");
+        userIds.push(user.id);
+      }
+      if (page.length < BATCH_SIZE) break;
     }
-    if (page.length < BATCH_SIZE) break;
   }
 
   const counts = { scanned: 0, existing: 0, serviceAccounts: 0, automatic: 0, manual: 0, updated: 0 };
@@ -78,8 +85,17 @@ async function backfill({ baseUrl, realm, clientId, clientSecret, apply = false,
 
 if (require.main === module) {
   const args = process.argv.slice(2);
-  if (args.some((arg) => arg !== "--apply")) {
-    console.error("Usage: node scripts/backfill-keycloak-account-source.cjs [--apply]");
+  const options = { apply: false, username: undefined };
+  let invalidArgs = false;
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === "--apply") options.apply = true;
+    else if (args[index] === "--username" && args[index + 1] && !args[index + 1].startsWith("--")) {
+      options.username = args[index + 1];
+      index += 1;
+    } else invalidArgs = true;
+  }
+  if (invalidArgs) {
+    console.error("Usage: node scripts/backfill-keycloak-account-source.cjs [--apply] [--username <username>]");
     process.exitCode = 1;
   } else {
     backfill({
@@ -87,9 +103,10 @@ if (require.main === module) {
       realm: process.env.KEYCLOAK_REALM || "mis-student-portal",
       clientId: process.env.KEYCLOAK_PROVISIONER_CLIENT_ID || "mis-account-provisioner",
       clientSecret: process.env.KEYCLOAK_PROVISIONER_CLIENT_SECRET,
-      apply: args.includes("--apply"),
+      apply: options.apply,
+      username: options.username,
     }).then((counts) => {
-      console.info(`${args.includes("--apply") ? "Applied" : "Dry run"}: ${JSON.stringify(counts)}`);
+      console.info(`${options.apply ? "Applied" : "Dry run"}: ${JSON.stringify(counts)}`);
     }).catch((error) => {
       console.error(error.message);
       process.exitCode = 1;
