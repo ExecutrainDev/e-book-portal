@@ -375,6 +375,27 @@ export class KeycloakAccountProvisioner {
     if (!response.ok) throw new KeycloakProvisioningError("Unable to update Keycloak required actions");
   }
 
+  async ensureAccountSource(userId: string, source: AccountSource): Promise<void> {
+    const token = await this.accessToken();
+    const user = await this.getUserRepresentation(userId, token);
+    if (this.getAccountSource(user) === source) return;
+
+    const response = await this.fetchImpl(`${this.realmAdminBase}/users/${encodeURIComponent(userId)}`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        ...user,
+        attributes: { ...user.attributes, mis_account_source: [source] },
+      }),
+    });
+    if (!response.ok) throw new KeycloakProvisioningError("Unable to persist the MIS account source", 502, response.status);
+
+    const persistedUser = await this.getUserRepresentation(userId, token);
+    if (this.getAccountSource(persistedUser) !== source) {
+      throw new KeycloakProvisioningError("Keycloak did not persist the MIS account source. Configure the MIS User Profile before creating accounts.");
+    }
+  }
+
   async sendRequiredActionsEmail(userId: string, actions: string[], lifespanSeconds: number, clientId?: string, redirectUri?: string): Promise<void> {
     const token = await this.accessToken();
     const query = new URLSearchParams({ lifespan: String(lifespanSeconds) });

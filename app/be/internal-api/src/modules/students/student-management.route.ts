@@ -158,6 +158,7 @@ async function provisionStudentProfile(
       lastName,
     });
     await keycloakAccountProvisioner.setRequiredActions(identityId, ["UPDATE_PASSWORD"]);
+    await keycloakAccountProvisioner.ensureAccountSource(identityId, ACCOUNT_SOURCES.AUTOMATIC);
     await keycloakAccountProvisioner.sendRequiredActionsEmail(
       identityId,
       ["UPDATE_PASSWORD"],

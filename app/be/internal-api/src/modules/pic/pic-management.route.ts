@@ -189,6 +189,7 @@ picManagementRouter.post(
         lastName,
       });
       await keycloakAccountProvisioner.setRequiredActions(created.userId, ["UPDATE_PASSWORD"]);
+      await keycloakAccountProvisioner.ensureAccountSource(created.userId, ACCOUNT_SOURCES.AUTOMATIC);
       await keycloakAccountProvisioner.sendRequiredActionsEmail(
         created.userId,
         ["UPDATE_PASSWORD"],

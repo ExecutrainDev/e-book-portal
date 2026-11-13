@@ -988,6 +988,7 @@ trainersRouter.post(
           lastName,
         });
         await keycloakAccountProvisioner.setRequiredActions(subject, ["UPDATE_PASSWORD"]);
+        await keycloakAccountProvisioner.ensureAccountSource(subject, ACCOUNT_SOURCES.AUTOMATIC);
         await activateRequiredActionsEmail(subject);
         status = "PENDING";
         firstLoginAt = null;
