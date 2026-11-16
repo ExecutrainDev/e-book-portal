@@ -13,6 +13,8 @@ import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { KeycloakProvisioningError, keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { findSessionsInTrainerScope, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
 import Joi from "joi";
+import { getRecapData } from "./recap-report/recap-report.service";
+import { generateRecapPdf } from "./recap-report/recap-report.pdf";
 
 export const trainersRouter = Router();
 const ACTIVATION_LIFESPAN_SECONDS = 24 * 60 * 60;
@@ -816,6 +818,25 @@ trainersRouter.put("/me/trainings/:id/remote-lab", authorizeActiveRole(ROLES.TRA
     remoteLabUrl: rawUrl,
   });
 }));
+
+trainersRouter.get(
+  "/me/trainings/:id/recap-pdf",
+  authorizeActiveRole(ROLES.TRAINER, ROLES.ADMIN),
+  authorizedBusinessHandler({ roles: ["trainer", "admin"] }, async (auth, req, res) => {
+    res.set("Cache-Control", "no-store");
+    const training = await Training.findByPk(req.params.id);
+    if (!training) throw new AppError(404, "Training not found");
+
+    const recapData = await getRecapData(req.params.id);
+    const pdfBuffer = await generateRecapPdf(recapData);
+
+    const safeFilename = `Training_Report_${recapData.courseName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${safeFilename}"`);
+    res.setHeader("Content-Length", pdfBuffer.length);
+    return res.end(pdfBuffer);
+  })
+);
 
 trainersRouter.get(
   "/",

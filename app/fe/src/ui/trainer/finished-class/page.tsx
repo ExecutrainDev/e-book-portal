@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useApi } from "@/hooks/use-api";
+import { useAuth } from "@/providers/keycloak-provider";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { DatePicker } from "@mis/ui/date-picker";
@@ -46,9 +47,11 @@ const DUMMY_FINISHED_CLASS: FinishedClassItem[] = [
 
 export default function TrainerFinishedClassPage() {
   const api = useApi();
+  const { keycloak, activeRole } = useAuth();
   const { showToast } = useToast();
 
-  const [loading, setLoading] = useState(true);
+  const [_loading, setLoading] = useState(true);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [classes, setClasses] = useState<FinishedClassItem[]>(DUMMY_FINISHED_CLASS);
   const [searchQuery, setSearchQuery] = useState("");
   const [dateSessionFilter, setDateSessionFilter] = useState("");
@@ -139,8 +142,54 @@ export default function TrainerFinishedClassPage() {
   const totalPages = Math.ceil(filteredClasses.length / pageSize) || 1;
   const paginatedClasses = filteredClasses.slice((page - 1) * pageSize, page * pageSize);
 
-  const handleDownloadRecap = (item: FinishedClassItem) => {
-    showToast(`Downloading recap for ${item.courseName}...`);
+  const handleDownloadRecap = async (item: FinishedClassItem) => {
+    try {
+      setDownloadingId(item.id);
+      showToast(`Generating recap report for ${item.courseName}...`);
+
+      try {
+        await keycloak.updateToken(30);
+      } catch {
+        await keycloak.login();
+        return;
+      }
+
+      const token = keycloak.token;
+      if (!token) throw new Error("No Keycloak token available");
+
+      const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000";
+      const response = await fetch(
+        `${apiBaseUrl}/api/v1/internal/trainers/me/trainings/${item.id}/recap-pdf`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "X-Active-Role": activeRole ?? "trainer",
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to download recap report (status ${response.status})`);
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const cleanName = item.courseName.replace(/[^a-zA-Z0-9_-]/g, "_");
+      a.download = `Training_Report_${cleanName}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      showToast(`Recap report downloaded successfully!`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to download recap report";
+      showToast(msg);
+    } finally {
+      setDownloadingId(null);
+    }
   };
 
   return (
@@ -271,10 +320,11 @@ export default function TrainerFinishedClassPage() {
                           variant="ghost"
                           size="sm"
                           leftIcon="download"
-                          className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
+                          disabled={downloadingId === item.id}
+                          className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer disabled:opacity-50"
                           onClick={() => handleDownloadRecap(item)}
                         >
-                          Download Recap
+                          {downloadingId === item.id ? "Generating..." : "Download Recap"}
                         </Button>
                       </td>
                     </tr>

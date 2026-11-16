@@ -269,6 +269,15 @@ evaluationsRouter.post(
       body.bestThing?.trim() ||
       "Student evaluation submitted.";
 
+    const feedbackData = {
+      ratings: body.ratings,
+      recommend: body.recommend || "Yes",
+      bestThing: body.bestThing?.trim() || "",
+      changeThing: body.changeThing?.trim() || "",
+      additionalCourses: body.additionalCourses?.trim() || "",
+      additionalComments: body.additionalComments?.trim() || "",
+    };
+
     // Save or update evaluation
     let evaluation = await Evaluation.findOne({
       where: { participant_id: participant.id, training_id: body.trainingId },
@@ -278,6 +287,7 @@ evaluationsRouter.post(
       await evaluation.update({
         score: trainerScore,
         comment,
+        feedback: feedbackData,
         submitted_at: new Date(),
       });
     } else {
@@ -287,6 +297,7 @@ evaluationsRouter.post(
         training_id: body.trainingId,
         score: trainerScore,
         comment,
+        feedback: feedbackData,
         submitted_at: new Date(),
       });
     }
