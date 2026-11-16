@@ -20,11 +20,13 @@ export function authorizeInternalBoundary(req: Request, res: Response, next: Nex
     || path === "/api/v1/internal/assessments/me"
     || path === "/api/v1/internal/evaluations/me"
     || path === "/api/v1/internal/courseware/me"
+    || path === "/api/v1/internal/student-profile/me"
   );
   const isStudentWrite = req.method === "POST" && (
     /^\/api\/v1\/internal\/attendance\/me\/sessions\/[0-9a-f-]+\/check-in$/i.test(path)
     || /^\/api\/v1\/internal\/assessments\/me\/[0-9a-f-]+\/submission$/i.test(path)
     || path === "/api/v1/internal/evaluations/me"
+    || path === "/api/v1/internal/student-profile/me/password"
   );
   if (req.auth?.activeRole === ROLES.STUDENT && (isStudentRead || isStudentWrite)) return next();
   if (!isRoleWithinBoundary(req.auth?.activeRole, INTERNAL_ROLES)) {
