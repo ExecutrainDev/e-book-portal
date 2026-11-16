@@ -186,8 +186,8 @@ export default function AccountCredentialsPage() {
           role: newRole,
         }),
       });
-      const body = await response.json().catch(() => ({})) as { message?: string };
-      if (!response.ok) throw new Error(body.message || `Failed to create account (${response.status})`);
+      const body = await response.json().catch(() => ({})) as { message?: string; error?: { message?: string } };
+      if (!response.ok) throw new Error(body.error?.message || body.message || `Failed to create account (${response.status})`);
       setCreateOpen(false);
       setNewUsername("");
       setNewEmail("");

@@ -251,7 +251,7 @@ export class KeycloakAccountProvisioner {
         attributes: { mis_account_source: [input.source] },
       }),
     });
-    if (createResponse.status === 409) throw new KeycloakProvisioningError("A Keycloak account with this username or email already exists", 409);
+    if (createResponse.status === 409) throw new KeycloakProvisioningError("An account with this username or email already exists. Check the existing Keycloak users or use a different username and email.", 409);
     if (createResponse.status !== 201) throw new KeycloakProvisioningError("Keycloak could not create the account");
 
     const location = createResponse.headers.get("location");
