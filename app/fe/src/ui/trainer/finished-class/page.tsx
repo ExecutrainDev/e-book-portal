@@ -12,6 +12,7 @@ import { EmptyState } from "@mis/ui/empty-state";
 import { Input } from "@mis/ui/input";
 import { Pagination } from "@mis/ui/pagination";
 import { useToast } from "@mis/ui/toast";
+import { LordIcon } from "@mis/ui/lord-icon";
 
 export type FinishedClassItem = {
   id: string;
@@ -52,6 +53,7 @@ export default function TrainerFinishedClassPage() {
 
   const [_loading, setLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [classes, setClasses] = useState<FinishedClassItem[]>(DUMMY_FINISHED_CLASS);
   const [searchQuery, setSearchQuery] = useState("");
   const [dateSessionFilter, setDateSessionFilter] = useState("");
@@ -142,10 +144,11 @@ export default function TrainerFinishedClassPage() {
   const totalPages = Math.ceil(filteredClasses.length / pageSize) || 1;
   const paginatedClasses = filteredClasses.slice((page - 1) * pageSize, page * pageSize);
 
-  const handleDownloadRecap = async (item: FinishedClassItem) => {
+  const handleDownloadRecap = async (item: FinishedClassItem, lang: "en" | "id") => {
     try {
       setDownloadingId(item.id);
-      showToast(`Generating recap report for ${item.courseName}...`);
+      const langLabel = lang === "en" ? "English" : "Bahasa Indonesia";
+      showToast(`Generating ${langLabel} recap report for ${item.courseName}...`);
 
       try {
         await keycloak.updateToken(30);
@@ -159,7 +162,7 @@ export default function TrainerFinishedClassPage() {
 
       const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000";
       const response = await fetch(
-        `${apiBaseUrl}/api/v1/internal/trainers/me/trainings/${item.id}/recap-pdf`,
+        `${apiBaseUrl}/api/v1/internal/trainers/me/trainings/${item.id}/recap-pdf?lang=${lang}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -177,13 +180,13 @@ export default function TrainerFinishedClassPage() {
       const a = document.createElement("a");
       a.href = url;
       const cleanName = item.courseName.replace(/[^a-zA-Z0-9_-]/g, "_");
-      a.download = `Training_Report_${cleanName}.pdf`;
+      a.download = `Training_Report_${lang.toUpperCase()}_${cleanName}.pdf`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
 
-      showToast(`Recap report downloaded successfully!`);
+      showToast(`${langLabel} recap report downloaded successfully!`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to download recap report";
       showToast(msg);
@@ -261,7 +264,7 @@ export default function TrainerFinishedClassPage() {
           {filteredClasses.length === 0 ? (
             <EmptyState description="No Finished Classes Found" />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
+            <div className="overflow-x-auto rounded-xl border border-[#E9E9E9] min-h-[260px]">
               <table className="w-full min-w-[950px] text-left text-sm font-sans">
                 <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
                   <tr>
@@ -316,16 +319,71 @@ export default function TrainerFinishedClassPage() {
                         </Badge>
                       </td>
                       <td className="whitespace-nowrap px-3.5 py-3">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          leftIcon="download"
-                          disabled={downloadingId === item.id}
-                          className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer disabled:opacity-50"
-                          onClick={() => handleDownloadRecap(item)}
-                        >
-                          {downloadingId === item.id ? "Generating..." : "Download Recap"}
-                        </Button>
+                        <div className="relative inline-block text-left">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            leftIcon="download"
+                            disabled={downloadingId === item.id}
+                            className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer disabled:opacity-50"
+                            onClick={() =>
+                              setOpenMenuId((prev) => (prev === item.id ? null : item.id))
+                            }
+                          >
+                            {downloadingId === item.id ? "Generating..." : "Download Recap"}
+                          </Button>
+
+                          {/* Dropdown Menu matching the More Menu style in monitor-class */}
+                          {openMenuId === item.id && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-20"
+                                onClick={() => setOpenMenuId(null)}
+                              />
+                              <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-[28px] shadow-[0px_10px_36px_0px_rgba(0,0,0,0.12)] border border-rose-100 p-3 flex flex-col gap-1.5 z-30 animate-in fade-in slide-in-from-top-1 duration-150">
+                                <button
+                                  type="button"
+                                  disabled={downloadingId === item.id}
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    void handleDownloadRecap(item, "en");
+                                  }}
+                                  className="group self-stretch h-10 px-3.5 py-2 rounded-2xl inline-flex justify-start items-center gap-3 text-gray-600 hover:bg-rose-50 hover:text-rose-600 transition-colors text-xs font-medium font-sans cursor-pointer disabled:opacity-50"
+                                >
+                                  <LordIcon
+                                    src="file-text"
+                                    size={18}
+                                    trigger="hover"
+                                    target="button"
+                                    colors="primary:#de1641,secondary:#de1641"
+                                    className="transition-colors group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"
+                                  />
+                                  <span>English</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={downloadingId === item.id}
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    void handleDownloadRecap(item, "id");
+                                  }}
+                                  className="group self-stretch h-10 px-3.5 py-2 rounded-2xl inline-flex justify-start items-center gap-3 text-gray-600 hover:bg-rose-50 hover:text-rose-600 transition-colors text-xs font-medium font-sans cursor-pointer disabled:opacity-50"
+                                >
+                                  <LordIcon
+                                    src="file-text"
+                                    size={18}
+                                    trigger="hover"
+                                    target="button"
+                                    colors="primary:#de1641,secondary:#de1641"
+                                    className="transition-colors group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"
+                                  />
+                                  <span>Bahasa Indonesia</span>
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

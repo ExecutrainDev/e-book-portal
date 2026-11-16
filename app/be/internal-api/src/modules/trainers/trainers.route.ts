@@ -827,10 +827,11 @@ trainersRouter.get(
     const training = await Training.findByPk(req.params.id);
     if (!training) throw new AppError(404, "Training not found");
 
+    const lang = (req.query.lang as string)?.toLowerCase() === "id" ? "id" : "en";
     const recapData = await getRecapData(req.params.id);
-    const pdfBuffer = await generateRecapPdf(recapData);
+    const pdfBuffer = await generateRecapPdf(recapData, lang);
 
-    const safeFilename = `Training_Report_${recapData.courseName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+    const safeFilename = `Training_Report_${lang.toUpperCase()}_${recapData.courseName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${safeFilename}"`);
     res.setHeader("Content-Length", pdfBuffer.length);

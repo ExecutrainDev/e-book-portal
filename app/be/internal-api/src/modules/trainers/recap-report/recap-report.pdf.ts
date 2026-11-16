@@ -65,7 +65,8 @@ function drawPageHeader(
 function drawPageFooter(
   doc: PDFKit.PDFDocument,
   pageNum: number,
-  isLandscape = false
+  isLandscape = false,
+  lang: "en" | "id" = "en"
 ) {
   const width = isLandscape ? 841.89 : 595.28;
   const height = isLandscape ? 595.28 : 841.89;
@@ -84,11 +85,12 @@ function drawPageFooter(
     .fillColor(COLOR_MUTED)
     .text("PT ExecuTrain Nusantara Jaya  •  www.executrain.co.id", left, y + 6, { lineBreak: false });
 
+  const pageLabel = lang === "id" ? "Halaman" : "Page";
   doc
     .font("Helvetica")
     .fontSize(8)
     .fillColor(COLOR_MUTED)
-    .text(`Halaman ${pageNum}`, right - 100, y + 6, { width: 100, align: "right", lineBreak: false });
+    .text(`${pageLabel} ${pageNum}`, right - 100, y + 6, { width: 100, align: "right", lineBreak: false });
 
   doc.page.margins.bottom = oldBottom;
 }
@@ -97,7 +99,11 @@ function drawDividerPage(
   doc: PDFKit.PDFDocument,
   tag: string,
   title: string,
-  logoPath: string | null
+  courseName: string,
+  logoPath: string | null,
+  accountName?: string,
+  dateStr?: string,
+  lang: "en" | "id" = "en"
 ) {
   doc.addPage({ size: "A4", layout: "portrait", margins: { top: 40, bottom: 40, left: 40, right: 40 } });
 
@@ -113,31 +119,48 @@ function drawDividerPage(
   }
 
   // Centered divider card
-  const boxY = 320;
+  const boxY = 270;
+  const boxHeight = 220;
   doc
-    .roundedRect(60, boxY, 475.28, 160, 8)
+    .roundedRect(60, boxY, 475.28, boxHeight, 8)
     .fillAndStroke(COLOR_BG_LIGHT, COLOR_BORDER);
 
-  doc.rect(60, boxY, 6, 160).fill(COLOR_PRIMARY);
+  doc.rect(60, boxY, 6, boxHeight).fill(COLOR_PRIMARY);
 
   doc
     .font("Helvetica-Bold")
     .fontSize(14)
     .fillColor(COLOR_PRIMARY)
-    .text(tag.toUpperCase(), 85, boxY + 40, { width: 430, align: "center" });
+    .text(tag.toUpperCase(), 85, boxY + 30, { width: 430, align: "center" });
 
   doc
     .strokeColor(COLOR_PRIMARY)
     .lineWidth(2)
-    .moveTo(247, boxY + 65)
-    .lineTo(347, boxY + 65)
+    .moveTo(247, boxY + 54)
+    .lineTo(347, boxY + 54)
     .stroke();
 
   doc
     .font("Helvetica-Bold")
     .fontSize(18)
     .fillColor(COLOR_SECONDARY)
-    .text(title, 85, boxY + 80, { width: 430, align: "center" });
+    .text(title, 85, boxY + 68, { width: 430, align: "center" });
+
+  // Course name prominently displayed
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(14)
+    .fillColor(COLOR_PRIMARY)
+    .text(courseName, 85, boxY + 115, { width: 430, align: "center" });
+
+  if (accountName || dateStr) {
+    const sub = [accountName, dateStr].filter(Boolean).join("  •  ");
+    doc
+      .font("Helvetica")
+      .fontSize(10)
+      .fillColor(COLOR_MUTED)
+      .text(sub, 85, boxY + 150, { width: 430, align: "center" });
+  }
 
   doc.rect(0, 841.89 - 8, 595.28, 8).fill(COLOR_PRIMARY);
 }
@@ -223,8 +246,9 @@ function drawPieChart(
   }
 }
 
-export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
+export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"): Promise<Buffer> {
   const logoPath = findLogoPath();
+  const isId = lang === "id";
 
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
@@ -292,7 +316,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica-Bold")
       .fontSize(9)
       .fillColor(COLOR_PRIMARY)
-      .text("PREPARED FOR :", 75, clientBoxY + 20);
+      .text(isId ? "DIPERSIAPKAN UNTUK :" : "PREPARED FOR :", 75, clientBoxY + 20);
 
     doc
       .font("Helvetica-Bold")
@@ -304,7 +328,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica-Bold")
       .fontSize(9)
       .fillColor(COLOR_MUTED)
-      .text("DATE :", 75, clientBoxY + 70);
+      .text(isId ? "TANGGAL :" : "DATE :", 75, clientBoxY + 70);
 
     doc
       .font("Helvetica")
@@ -316,7 +340,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica-Bold")
       .fontSize(9)
       .fillColor(COLOR_MUTED)
-      .text("LOCATION :", 75, clientBoxY + 95);
+      .text(isId ? "LOKASI :" : "LOCATION :", 75, clientBoxY + 95);
 
     doc
       .font("Helvetica")
@@ -328,7 +352,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica-Bold")
       .fontSize(9)
       .fillColor(COLOR_MUTED)
-      .text("INSTRUCTOR :", 75, clientBoxY + 120);
+      .text(isId ? "INSTRUKTUR :" : "INSTRUCTOR :", 75, clientBoxY + 120);
 
     doc
       .font("Helvetica")
@@ -408,13 +432,13 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
     // PAGE 3: EXECUTIVE SUMMARY
     // ==========================================
     doc.addPage({ size: "A4", layout: "portrait" });
-    drawPageHeader(doc, "Executive Summary", logoPath);
+    drawPageHeader(doc, isId ? "Ringkasan Eksekutif" : "Executive Summary", logoPath);
 
     doc
       .font("Helvetica-Bold")
       .fontSize(15)
       .fillColor(COLOR_PRIMARY)
-      .text("EXECUTIVE SUMMARY", 40, 75);
+      .text(isId ? "RINGKASAN EKSEKUTIF" : "EXECUTIVE SUMMARY", 40, 75);
 
     // Metadata Box
     const metaBoxY = 100;
@@ -423,11 +447,11 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .fillAndStroke(COLOR_BG_LIGHT, COLOR_BORDER);
 
     const labels = [
-      { label: "Topic", val: data.courseName },
-      { label: "Date", val: data.dateDisplay },
-      { label: "Location", val: `${data.locationName} - ${data.locationAddress}` },
+      { label: isId ? "Topik" : "Topic", val: data.courseName },
+      { label: isId ? "Tanggal" : "Date", val: data.dateDisplay },
+      { label: isId ? "Lokasi" : "Location", val: `${data.locationName} - ${data.locationAddress}` },
       {
-        label: "Participants",
+        label: isId ? "Partisipan" : "Participants",
         val: data.participants.map((p) => p.name).join(", "),
       },
     ];
@@ -452,7 +476,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
         .fillColor(COLOR_TEXT)
         .text(item.val, 145, currentMetaY, { width: 395 });
 
-      currentMetaY += item.label === "Participants" ? 28 : 20;
+      currentMetaY += item.label.includes("Partisipan") || item.label.includes("Participants") ? 28 : 20;
     }
 
     // Comments & Suggestions
@@ -461,7 +485,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica-Bold")
       .fontSize(12)
       .fillColor(COLOR_PRIMARY)
-      .text("Comments & Suggestions", 40, commentsY);
+      .text(isId ? "Komentar & Saran" : "Comments & Suggestions", 40, commentsY);
 
     doc
       .roundedRect(40, commentsY + 20, printableWidth, 140, 6)
@@ -512,7 +536,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica-Bold")
       .fontSize(10)
       .fillColor(COLOR_SECONDARY)
-      .text("Instructor", 40 + halfWidth, sigY + 25);
+      .text(isId ? "Instruktur" : "Instructor", 40 + halfWidth, sigY + 25);
 
     doc
       .strokeColor(COLOR_BORDER)
@@ -537,14 +561,14 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica-Bold")
       .fontSize(11)
       .fillColor(COLOR_PRIMARY)
-      .text("DAFTAR LAMPIRAN (ATTACHMENTS INDEX)", 55, attachBoxY + 14);
+      .text(isId ? "DAFTAR LAMPIRAN (ATTACHMENTS INDEX)" : "ATTACHMENTS INDEX", 55, attachBoxY + 14);
 
     const attachmentsList = [
-      { code: "Attachment 1", name: "Hasil Pre dan Post Test" },
-      { code: "Attachment 2", name: "Course Outline dan Agenda" },
-      { code: "Attachment 3", name: "Daftar Kehadiran Partisipan" },
-      { code: "Attachment 4", name: "Evaluasi Pelatihan Partisipan" },
-      { code: "Attachment 5", name: "Evaluasi Kelas" },
+      { code: "Attachment 1", name: isId ? "Hasil Pre dan Post Test" : "Pre and Post Test Results" },
+      { code: "Attachment 2", name: isId ? "Course Outline dan Agenda" : "Course Outline and Agenda" },
+      { code: "Attachment 3", name: isId ? "Daftar Kehadiran Partisipan" : "Participant Attendance List" },
+      { code: "Attachment 4", name: isId ? "Evaluasi Pelatihan Partisipan" : "Participant Training Evaluation" },
+      { code: "Attachment 5", name: isId ? "Evaluasi Kelas" : "Class Evaluation" },
     ];
 
     let attachRowY = attachBoxY + 38;
@@ -573,19 +597,28 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
     // ==========================================
     // PAGE 4: ATTACHMENT 1 DIVIDER
     // ==========================================
-    drawDividerPage(doc, "Attachment 1", "Hasil Pre dan Post Test", logoPath);
+    drawDividerPage(
+      doc,
+      "Attachment 1",
+      isId ? "Hasil Pre dan Post Test" : "Pre and Post Test Results",
+      data.courseName,
+      logoPath,
+      data.accountName,
+      data.dateDisplay,
+      lang
+    );
 
     // ==========================================
     // PAGE 5: ATTACHMENT 1 - HASIL PRE & POST TEST
     // ==========================================
     doc.addPage({ size: "A4", layout: "portrait" });
-    drawPageHeader(doc, "Attachment 1: Hasil Pre dan Post Test", logoPath);
+    drawPageHeader(doc, `Attachment 1: ${isId ? "Hasil Pre dan Post Test" : "Pre and Post Test Results"}`, logoPath);
 
     doc
       .font("Helvetica-Bold")
       .fontSize(14)
       .fillColor(COLOR_PRIMARY)
-      .text("HASIL PRE DAN POST TEST", 40, 75);
+      .text(isId ? "HASIL PRE DAN POST TEST" : "PRE AND POST TEST RESULTS", 40, 75);
 
     // Table
     const tableTop = 100;
@@ -601,10 +634,10 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
 
     doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#FFFFFF");
     doc.text("NO", colNo + 5, tableTop + 6, { width: 25, align: "center" });
-    doc.text("NAMA PESERTA", colName + 5, tableTop + 6, { width: 175 });
+    doc.text(isId ? "NAMA PESERTA" : "PARTICIPANT NAME", colName + 5, tableTop + 6, { width: 175 });
     doc.text("PRE TEST", colPre, tableTop + 6, { width: 70, align: "center" });
     doc.text("POST TEST", colPost, tableTop + 6, { width: 70, align: "center" });
-    doc.text("KETERANGAN", colDiff, tableTop + 6, { width: 85, align: "center" });
+    doc.text(isId ? "KETERANGAN" : "REMARKS", colDiff, tableTop + 6, { width: 85, align: "center" });
 
     let currentY = tableTop + rowHeight;
     data.participants.forEach((p, idx) => {
@@ -634,7 +667,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
     doc.strokeColor(COLOR_BORDER).lineWidth(1).rect(40, currentY, printableWidth, rowHeight + 2).stroke();
 
     doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR_SECONDARY);
-    doc.text("RATA - RATA (AVERAGE)", colName + 5, currentY + 6, { width: 175 });
+    doc.text(isId ? "RATA - RATA (AVERAGE)" : "AVERAGE", colName + 5, currentY + 6, { width: 175 });
     doc.text(String(data.preTestAvg), colPre, currentY + 6, { width: 70, align: "center" });
     doc.text(String(data.postTestAvg), colPost, currentY + 6, { width: 70, align: "center" });
 
@@ -648,7 +681,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica-Bold")
       .fontSize(11)
       .fillColor(COLOR_SECONDARY)
-      .text("Grafik Perbandingan Nilai Pre-Test dan Post-Test", 40, currentY);
+      .text(isId ? "Grafik Perbandingan Nilai Pre-Test dan Post-Test" : "Pre-Test vs Post-Test Score Comparison Chart", 40, currentY);
 
     // Chart Legend
     doc.rect(340, currentY + 2, 12, 10).fill(COLOR_BAR_PRE);
@@ -694,7 +727,16 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
     // ==========================================
     // PAGE 6: ATTACHMENT 2 DIVIDER
     // ==========================================
-    drawDividerPage(doc, "Attachment 2", "Course Outline dan Agenda", logoPath);
+    drawDividerPage(
+      doc,
+      "Attachment 2",
+      isId ? "Course Outline dan Agenda" : "Course Outline and Agenda",
+      data.courseName,
+      logoPath,
+      data.accountName,
+      data.dateDisplay,
+      lang
+    );
 
     // ==========================================
     // PAGE 7: ATTACHMENT 2 - COURSE OUTLINE (PART 1)
@@ -971,26 +1013,35 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
     // ==========================================
     // PAGE 11: ATTACHMENT 3 DIVIDER
     // ==========================================
-    drawDividerPage(doc, "Attachment 3", "Daftar Kehadiran Partisipan", logoPath);
+    drawDividerPage(
+      doc,
+      "Attachment 3",
+      isId ? "Daftar Kehadiran Partisipan" : "Participant Attendance List",
+      data.courseName,
+      logoPath,
+      data.accountName,
+      data.dateDisplay,
+      lang
+    );
 
     // ==========================================
     // PAGE 12: ATTACHMENT 3 - DAFTAR KEHADIRAN
     // ==========================================
     doc.addPage({ size: "A4", layout: "portrait" });
-    drawPageHeader(doc, "Attachment 3: Daftar Kehadiran Partisipan", logoPath);
+    drawPageHeader(doc, `Attachment 3: ${isId ? "Daftar Kehadiran Partisipan" : "Participant Attendance List"}`, logoPath);
 
     doc
       .font("Helvetica-Bold")
       .fontSize(14)
       .fillColor(COLOR_PRIMARY)
-      .text("DAFTAR KEHADIRAN PARTISIPAN", 40, 75);
+      .text(isId ? "DAFTAR KEHADIRAN PARTISIPAN" : "PARTICIPANT ATTENDANCE LIST", 40, 75);
 
     doc
       .font("Helvetica")
       .fontSize(9)
       .fillColor(COLOR_MUTED)
       .text(
-        `Course: ${data.courseName}  •  Class Code: ${data.courseCode}  •  Total: ${data.participants.length} Peserta`,
+        `Course: ${data.courseName}  •  Class Code: ${data.courseCode}  •  Total: ${data.participants.length} ${isId ? "Peserta" : "Participants"}`,
         40,
         95
       );
@@ -1002,8 +1053,8 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
 
     doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#FFFFFF");
     doc.text("NO", 45, attTop + 7, { width: 30, align: "center" });
-    doc.text("WAKTU SUBMIT (CHECK-IN TIME)", 85, attTop + 7, { width: 170 });
-    doc.text("NAMA LENGKAP (FULL NAME)", 265, attTop + 7, { width: 200 });
+    doc.text(isId ? "WAKTU SUBMIT (CHECK-IN TIME)" : "CHECK-IN TIME", 85, attTop + 7, { width: 170 });
+    doc.text(isId ? "NAMA LENGKAP (FULL NAME)" : "PARTICIPANT FULL NAME", 265, attTop + 7, { width: 200 });
     doc.text("STATUS", 475, attTop + 7, { width: 70, align: "center" });
 
     let attY = attTop + attRowH;
@@ -1022,7 +1073,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
 
       // Status pill
       doc.roundedRect(480, attY + 4, 60, 16, 4).fill("#DCFCE7");
-      doc.font("Helvetica-Bold").fontSize(7.5).fillColor("#15803D").text("Hadir", 480, attY + 7, {
+      doc.font("Helvetica-Bold").fontSize(7.5).fillColor("#15803D").text(isId ? "Hadir" : "Attended", 480, attY + 7, {
         width: 60,
         align: "center",
       });
@@ -1033,7 +1084,16 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
     // ==========================================
     // PAGE 13: ATTACHMENT 4 DIVIDER
     // ==========================================
-    drawDividerPage(doc, "Attachment 4", "Evaluasi Pelatihan Partisipan", logoPath);
+    drawDividerPage(
+      doc,
+      "Attachment 4",
+      isId ? "Evaluasi Pelatihan Partisipan" : "Participant Training Evaluation",
+      data.courseName,
+      logoPath,
+      data.accountName,
+      data.dateDisplay,
+      lang
+    );
 
     // ==========================================
     // PAGES 14+: INDIVIDUAL STUDENT EVALUATION (1 PAGE PER PARTICIPANT)
@@ -1053,7 +1113,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       doc.addPage({ size: "A4", layout: "portrait" });
       drawPageHeader(
         doc,
-        `Attachment 4: Evaluasi Partisipan (${sIdx + 1}/${data.participants.length})`,
+        `Attachment 4: ${isId ? "Evaluasi Partisipan" : "Participant Evaluation"} (${sIdx + 1}/${data.participants.length})`,
         logoPath
       );
 
@@ -1061,7 +1121,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
         .font("Helvetica-Bold")
         .fontSize(14)
         .fillColor(COLOR_PRIMARY)
-        .text("EVALUASI PELATIHAN PARTISIPAN", 40, 75);
+        .text(isId ? "EVALUASI PELATIHAN PARTISIPAN" : "PARTICIPANT TRAINING EVALUATION", 40, 75);
 
       // Student Card
       const sCardY = 100;
@@ -1072,10 +1132,10 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       doc.rect(40, sCardY, 5, 80).fill(COLOR_PRIMARY);
 
       const sInfo = [
-        { l: "Nama Peserta", v: student.name },
-        { l: "Materi / Kelas", v: data.courseName },
-        { l: "Tanggal Pelatihan", v: data.dateDisplay },
-        { l: "Instruktur", v: data.trainerName },
+        { l: isId ? "Nama Peserta" : "Participant Name", v: student.name },
+        { l: isId ? "Materi / Kelas" : "Course", v: data.courseName },
+        { l: isId ? "Tanggal Pelatihan" : "Training Date", v: data.dateDisplay },
+        { l: isId ? "Instruktur" : "Instructor", v: data.trainerName },
       ];
 
       doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR_SECONDARY);
@@ -1107,12 +1167,12 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
 
       doc.font("Helvetica-Bold").fontSize(8).fillColor("#FFFFFF");
       doc.text("NO", 45, cTableTop + 8, { width: 25, align: "center" });
-      doc.text("KRITERIA PENILAIAN", 75, cTableTop + 8, { width: 220 });
-      doc.text("KURANG\n(1)", 300, cTableTop + 4, { width: cColW, align: "center" });
-      doc.text("CUKUP\n(2)", 342, cTableTop + 4, { width: cColW, align: "center" });
-      doc.text("BAIK\n(3)", 384, cTableTop + 4, { width: cColW, align: "center" });
-      doc.text("S. BAIK\n(4)", 426, cTableTop + 4, { width: cColW, align: "center" });
-      doc.text("ISTIMEWA\n(5)", 468, cTableTop + 4, { width: cColW + 15, align: "center" });
+      doc.text(isId ? "KRITERIA PENILAIAN" : "ASSESSMENT CRITERIA", 75, cTableTop + 8, { width: 220 });
+      doc.text(isId ? "KURANG\n(1)" : "POOR\n(1)", 300, cTableTop + 4, { width: cColW, align: "center" });
+      doc.text(isId ? "CUKUP\n(2)" : "FAIR\n(2)", 342, cTableTop + 4, { width: cColW, align: "center" });
+      doc.text(isId ? "BAIK\n(3)" : "GOOD\n(3)", 384, cTableTop + 4, { width: cColW, align: "center" });
+      doc.text(isId ? "S. BAIK\n(4)" : "V. GOOD\n(4)", 426, cTableTop + 4, { width: cColW, align: "center" });
+      doc.text(isId ? "ISTIMEWA\n(5)" : "EXCELLENT\n(5)", 468, cTableTop + 4, { width: cColW + 15, align: "center" });
 
       let cCurrentY = cTableTop + cRowH + 6;
       criteriaLabels.forEach((cr, cIdx) => {
@@ -1155,7 +1215,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
         .font("Helvetica-Bold")
         .fontSize(10.5)
         .fillColor(COLOR_PRIMARY)
-        .text("Catatan & Masukan Instruktur untuk Peserta :", 40, sNoteY);
+        .text(isId ? "Catatan & Masukan Instruktur untuk Peserta :" : "Instructor's Notes & Recommendations for Participant :", 40, sNoteY);
 
       doc
         .roundedRect(40, sNoteY + 16, printableWidth, 80, 6)
@@ -1177,7 +1237,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
         .font("Helvetica")
         .fontSize(8.5)
         .fillColor(COLOR_MUTED)
-        .text("Instruktur Pengajar,", 380, sSigY);
+        .text(isId ? "Instruktur Pengajar," : "Course Instructor,", 380, sSigY);
 
       doc
         .strokeColor(COLOR_BORDER)
@@ -1196,28 +1256,37 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
     // ==========================================
     // PAGE: ATTACHMENT 5 DIVIDER
     // ==========================================
-    drawDividerPage(doc, "Attachment 5", "Evaluasi Kelas", logoPath);
+    drawDividerPage(
+      doc,
+      "Attachment 5",
+      isId ? "Evaluasi Kelas" : "Class Evaluation",
+      data.courseName,
+      logoPath,
+      data.accountName,
+      data.dateDisplay,
+      lang
+    );
 
     // ==========================================
     // PAGE: ATTACHMENT 5 - EVALUASI KELAS SUMMARY
     // ==========================================
     doc.addPage({ size: "A4", layout: "portrait" });
-    drawPageHeader(doc, "Attachment 5: Evaluasi Kelas", logoPath);
+    drawPageHeader(doc, `Attachment 5: ${isId ? "Evaluasi Kelas" : "Class Evaluation"}`, logoPath);
 
     doc
       .font("Helvetica-Bold")
       .fontSize(16)
       .fillColor(COLOR_PRIMARY)
-      .text("Evaluasi Kelas ExecuTrain", 40, 75);
+      .text(isId ? "Evaluasi Kelas ExecuTrain" : "ExecuTrain Class Evaluation", 40, 75);
 
     // Metadata lines
     const evalMeta = [
-      { l: "Judul Training", v: data.courseName },
-      { l: "Lembaga Training", v: "PT. ExecuTrain Nusantara Jaya" },
-      { l: "Tanggal", v: data.dateDisplay },
-      { l: "Perusahaan", v: data.accountName },
-      { l: "Total Partisipan", v: String(data.participants.length) },
-      { l: "Total Feedback Form", v: String(data.participants.length) },
+      { l: isId ? "Judul Training" : "Course Title", v: data.courseName },
+      { l: isId ? "Lembaga Training" : "Training Provider", v: "PT. ExecuTrain Nusantara Jaya" },
+      { l: isId ? "Tanggal" : "Date", v: data.dateDisplay },
+      { l: isId ? "Perusahaan" : "Company", v: data.accountName },
+      { l: isId ? "Total Partisipan" : "Total Participants", v: String(data.participants.length) },
+      { l: isId ? "Total Feedback Form" : "Total Feedback Forms", v: String(data.participants.length) },
     ];
 
     let emY = 100;
@@ -1233,7 +1302,12 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica-Oblique")
       .fontSize(8.5)
       .fillColor(COLOR_MUTED)
-      .text("Note : 1 = Very Disappointing; 5 = Satisfying", 250, emY + 3, { width: 265, align: "right", lineBreak: false });
+      .text(
+        isId ? "Note : 1 = Sangat Mengecewakan; 5 = Sangat Memuaskan" : "Note : 1 = Very Disappointing; 5 = Satisfying",
+        220,
+        emY + 3,
+        { width: 295, align: "right", lineBreak: false }
+      );
 
     // Table of Questions & Ratings (1 to 5 counts)
     const eTableTop = emY + 16;
@@ -1243,7 +1317,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
 
     doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#FFFFFF");
     doc.text("No", 45, eTableTop + 6, { width: 25, align: "center", lineBreak: false });
-    doc.text("Questions", 75, eTableTop + 6, { width: 275, lineBreak: false });
+    doc.text(isId ? "Pertanyaan" : "Questions", 75, eTableTop + 6, { width: 275, lineBreak: false });
     doc.text("1", 355, eTableTop + 6, { width: 30, align: "center", lineBreak: false });
     doc.text("2", 387, eTableTop + 6, { width: 30, align: "center", lineBreak: false });
     doc.text("3", 419, eTableTop + 6, { width: 30, align: "center", lineBreak: false });
@@ -1293,7 +1367,9 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .fontSize(8)
       .fillColor(COLOR_MUTED)
       .text(
-        "Note: Semua komentar yang tercantum di bawah ini adalah Komentar asli dari formulir evaluasi Partisipan",
+        isId
+          ? "Note: Semua komentar yang tercantum di bawah ini adalah Komentar asli dari formulir evaluasi Partisipan"
+          : "Note: All comments listed below are original comments from Participants' evaluation forms.",
         40,
         qFY,
         { width: printableWidth, lineBreak: false }
@@ -1301,24 +1377,43 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
 
     qFY += 15;
 
-    const feedbackSections = [
-      {
-        title: "The best thing about this course was:",
-        items: data.evaluationSummary.bestThingComments,
-      },
-      {
-        title: "If I could change one thing about this course, I would...",
-        items: data.evaluationSummary.changeThingComments,
-      },
-      {
-        title: "What additional courses or what type of trainings would you like to have available in the future?",
-        items: data.evaluationSummary.additionalCoursesComments,
-      },
-      {
-        title: "Additional comments:",
-        items: data.evaluationSummary.additionalGeneralComments,
-      },
-    ];
+    const feedbackSections = isId
+      ? [
+          {
+            title: "Hal terbaik dari pelatihan ini:",
+            items: data.evaluationSummary.bestThingComments,
+          },
+          {
+            title: "Jika ada satu hal yang dapat diubah dari pelatihan ini, saya akan...",
+            items: data.evaluationSummary.changeThingComments,
+          },
+          {
+            title: "Pelatihan atau topik tambahan apa yang ingin diikuti di masa mendatang?",
+            items: data.evaluationSummary.additionalCoursesComments,
+          },
+          {
+            title: "Komentar tambahan:",
+            items: data.evaluationSummary.additionalGeneralComments,
+          },
+        ]
+      : [
+          {
+            title: "The best thing about this course was:",
+            items: data.evaluationSummary.bestThingComments,
+          },
+          {
+            title: "If I could change one thing about this course, I would...",
+            items: data.evaluationSummary.changeThingComments,
+          },
+          {
+            title: "What additional courses or what type of trainings would you like to have available in the future?",
+            items: data.evaluationSummary.additionalCoursesComments,
+          },
+          {
+            title: "Additional comments:",
+            items: data.evaluationSummary.additionalGeneralComments,
+          },
+        ];
 
     for (const sec of feedbackSections) {
       doc
@@ -1357,7 +1452,12 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica")
       .fontSize(9.5)
       .fillColor(COLOR_MUTED)
-      .text("5 = Sangat Puas; 1 = Sangat Mengecewakan", 40, 93, { width: printableWidth, align: "center", lineBreak: false });
+      .text(
+        isId ? "5 = Sangat Puas; 1 = Sangat Mengecewakan" : "5 = Very Satisfied; 1 = Very Disappointing",
+        40,
+        93,
+        { width: printableWidth, align: "center", lineBreak: false }
+      );
 
     const totalParticipants = data.participants.length || 1;
 
@@ -1391,7 +1491,12 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica")
       .fontSize(9.5)
       .fillColor(COLOR_MUTED)
-      .text("5 = Sangat Puas; 1 = Sangat Mengecewakan", 40, 93, { width: printableWidth, align: "center", lineBreak: false });
+      .text(
+        isId ? "5 = Sangat Puas; 1 = Sangat Mengecewakan" : "5 = Very Satisfied; 1 = Very Disappointing",
+        40,
+        93,
+        { width: printableWidth, align: "center", lineBreak: false }
+      );
 
     // Top row with 2 Pie Charts
     const q5Dist = data.evaluationSummary.questionDistribution["impression_company"]?.counts || { 3: 1, 4: 3, 5: 3 };
@@ -1412,7 +1517,14 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       .font("Helvetica-Bold")
       .fontSize(13)
       .fillColor(COLOR_PRIMARY)
-      .text("TABEL EVALUASI KELAS KESELURUHAN (RAW FEEDBACK DATA MATRIX)", 30, 65, { lineBreak: false });
+      .text(
+        isId
+          ? "TABEL EVALUASI KELAS KESELURUHAN (RAW FEEDBACK DATA MATRIX)"
+          : "OVERALL CLASS EVALUATION TABLE (RAW FEEDBACK DATA MATRIX)",
+        30,
+        65,
+        { lineBreak: false }
+      );
 
     const mTop = 85;
     const mRowH = 34;
@@ -1422,18 +1534,18 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
 
     doc.font("Helvetica-Bold").fontSize(7).fillColor("#FFFFFF");
     doc.text("NO", 31, mTop + 8, { width: 18, align: "center", lineBreak: false });
-    doc.text("NAMA PESERTA", 50, mTop + 8, { width: 70, lineBreak: false });
+    doc.text(isId ? "NAMA PESERTA" : "PARTICIPANT NAME", 50, mTop + 8, { width: 70, lineBreak: false });
     doc.text("Q1", 121, mTop + 8, { width: 22, align: "center", lineBreak: false });
     doc.text("Q2", 143, mTop + 8, { width: 22, align: "center", lineBreak: false });
     doc.text("Q3", 165, mTop + 8, { width: 22, align: "center", lineBreak: false });
     doc.text("Q4", 187, mTop + 8, { width: 22, align: "center", lineBreak: false });
     doc.text("Q5", 209, mTop + 8, { width: 22, align: "center", lineBreak: false });
     doc.text("Q6", 231, mTop + 8, { width: 22, align: "center", lineBreak: false });
-    doc.text("REKOMENDASI", 254, mTop + 8, { width: 34, align: "center", lineBreak: false });
-    doc.text("THE BEST THING", 290, mTop + 8, { width: 140, lineBreak: false });
-    doc.text("IF I COULD CHANGE", 432, mTop + 8, { width: 125, lineBreak: false });
-    doc.text("ADDITIONAL COURSES", 559, mTop + 8, { width: 125, lineBreak: false });
-    doc.text("ADDITIONAL COMMENTS", 686, mTop + 8, { width: 122, lineBreak: false });
+    doc.text(isId ? "REKOMENDASI" : "RECOMMEND", 254, mTop + 8, { width: 34, align: "center", lineBreak: false });
+    doc.text(isId ? "HAL TERBAIK" : "THE BEST THING", 290, mTop + 8, { width: 140, lineBreak: false });
+    doc.text(isId ? "JIKA BISA DIUBAH" : "IF I COULD CHANGE", 432, mTop + 8, { width: 125, lineBreak: false });
+    doc.text(isId ? "PELATIHAN TAMBAHAN" : "ADDITIONAL COURSES", 559, mTop + 8, { width: 125, lineBreak: false });
+    doc.text(isId ? "KOMENTAR TAMBAHAN" : "ADDITIONAL COMMENTS", 686, mTop + 8, { width: 122, lineBreak: false });
 
     let mY = mTop + 24;
     data.participants.forEach((p, idx) => {
@@ -1545,7 +1657,7 @@ export async function generateRecapPdf(data: RecapData): Promise<Buffer> {
       doc.switchToPage(i);
       const isLandscape = doc.page.layout === "landscape";
       if (i !== 0 && i !== 1 && i !== totalPages - 1) {
-        drawPageFooter(doc, i + 1, isLandscape);
+        drawPageFooter(doc, i + 1, isLandscape, lang);
       }
     }
 
