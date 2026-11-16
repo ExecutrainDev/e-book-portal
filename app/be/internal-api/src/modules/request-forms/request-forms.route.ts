@@ -423,6 +423,13 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
     trainingHours: valueAfter(/^Training Hours:\s*(.+)$/i),
     amountObserver: firstCourse?.amount_observer != null && Number(firstCourse.amount_observer) > 0 ? Number(firstCourse.amount_observer) : null,
     checklistItems,
+    requirements: {
+      roomRental: firstCourse?.room_rental === true,
+      roomPc: firstCourse?.room_pc === "WITH" || firstCourse?.room_pc === "WITHOUT" ? firstCourse.room_pc : null,
+      roomServices: Array.isArray(firstCourse?.room_services) ? firstCourse.room_services : [],
+      prePostTest: checklistItems.includes("Pre & Post Test (Level 2 Evaluation)"),
+      trainingReport: checklistItems.includes("Has Training Report"),
+    },
     notes: notes.join("\n"),
   });
   const attachments: MailAttachment[] = [{ filename: `${item.request_form_number}.pdf`, content: pdf, contentType: "application/pdf" }];
