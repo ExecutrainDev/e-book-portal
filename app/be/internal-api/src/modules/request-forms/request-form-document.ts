@@ -17,6 +17,13 @@ export type RequestFormPdfInput = {
   trainingHours: string;
   amountObserver: number | null;
   checklistItems: string[];
+  requirements: {
+    roomRental: boolean;
+    roomPc: "WITH" | "WITHOUT" | null;
+    roomServices: string[];
+    prePostTest: boolean;
+    trainingReport: boolean;
+  };
   notes: string;
 };
 
@@ -37,6 +44,8 @@ const check = (selected: boolean) => `<span class="check ${selected ? "checked" 
 function buildHtml(input: RequestFormPdfInput) {
   const service = input.serviceType.toUpperCase();
   const classes = ["STANDARD", "CUSTOMIZED", "CEO"];
+  const requirements = input.requirements;
+  const roomService = (name: string) => requirements.roomRental && requirements.roomServices.includes(name);
   const specialInstructionLines = [
     input.trainingHours.trim() ? `Training Hours: ${input.trainingHours.trim()}` : "",
     input.amountObserver !== null && input.amountObserver > 0 ? `Amount Observer: ${input.amountObserver}` : "",
@@ -73,6 +82,10 @@ function buildHtml(input: RequestFormPdfInput) {
     .format td, .type-heading td, .type-options td { height: 25pt; vertical-align: middle; font-weight: 700; }
     .type-heading td { border-bottom: 0; }
     .type-options td { border-top: 0; }
+    .room-options td { height: 53pt; padding-top: 13pt; font-weight: 700; }
+    .room-grid { display: grid; grid-template-columns: 102pt 124pt 177pt 1fr; align-items: start; }
+    .room-group { display: flex; flex-direction: column; gap: 2pt; }
+    .assessment-options td { height: 32pt; vertical-align: middle; font-weight: 700; }
     .checks { display: flex; flex-wrap: wrap; gap: 6pt 18pt; align-items: center; }
     .check-item { display: inline-flex; align-items: center; gap: 4pt; white-space: nowrap; }
     .check { display: inline-flex; width: 11pt; height: 11pt; border: .5pt solid #000; align-items: center; justify-content: center; font-size: 10pt; line-height: 1; flex-shrink: 0; }
@@ -108,6 +121,26 @@ function buildHtml(input: RequestFormPdfInput) {
       <tr class="type-options">
         ${classes.map((name, index) => `<td colspan="${index === 1 ? 1 : 2}"><span class="check-item">${check(service === name)} ${name === "CEO" ? name : name[0] + name.slice(1).toLowerCase()}</span></td>`).join("")}
         <td colspan="2">Language: ${escapeHtml(input.language || "-")}</td>
+      </tr>
+      <tr class="room-options"><td colspan="7"><div class="room-grid">
+        <span class="check-item">${check(requirements.roomRental)} Room Rental :</span>
+        <div class="room-group">
+          <span class="check-item">${check(requirements.roomRental && requirements.roomPc === "WITH")} With PC</span>
+          <span class="check-item">${check(requirements.roomRental && requirements.roomPc === "WITHOUT")} Without PC</span>
+        </div>
+        <div class="room-group">
+          <span class="check-item">${check(roomService("INTERNET"))} With Internet Connection</span>
+          <span class="check-item">${check(roomService("LAN"))} With LAN</span>
+        </div>
+        <div class="room-group">
+          <span class="check-item">${check(roomService("SNACKS"))} Snacks</span>
+          <span class="check-item">${check(roomService("LUNCH"))} Lunch</span>
+        </div>
+      </div></td></tr>
+      <tr class="assessment-options">
+        <td><span class="check-item">${check(requirements.prePostTest)} Pre-Test</span></td>
+        <td colspan="3"><span class="check-item">${check(requirements.prePostTest)} Post-Test</span></td>
+        <td colspan="3"><span class="check-item">${check(requirements.trainingReport)} Training Report</span></td>
       </tr>
     </tbody>
   </table>
