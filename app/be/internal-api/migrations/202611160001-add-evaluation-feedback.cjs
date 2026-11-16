@@ -7,6 +7,7 @@ module.exports = {
     await queryInterface.addColumn("evaluation", "feedback", {
       type: Sequelize.JSONB,
       allowNull: true,
+      defaultValue: {},
     });
   },
 

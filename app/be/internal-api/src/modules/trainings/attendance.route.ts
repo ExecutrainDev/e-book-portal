@@ -4,7 +4,7 @@ import Joi from "joi";
 import { Op } from "sequelize";
 import { ROLES } from "@mis/shared-types";
 import { sequelize } from "../../database/sequelize";
-import { Attendance, Course, Participant, StudentMasterProfile, Training, TrainingSession } from "../../database/models";
+import { Account, Attendance, BookingRoom, Certificate, Course, Participant, Room, SessionTrainerAssignment, StudentMasterProfile, TrainerProfile, Training, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
 import { AppError } from "../../errors/app-error";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
@@ -20,14 +20,17 @@ const classCodeBody = Joi.object({
 
 attendanceRouter.get("/me", authorizeActiveRole(ROLES.STUDENT), authorizedBusinessHandler({ roles: [ROLES.STUDENT] }, async (auth, _req, res) => {
   res.set("Cache-Control", "no-store");
-  const profile = await StudentMasterProfile.findOne({ where: { keycloak_subject: auth.userId, portal_enabled: true }, attributes: ["id"] });
+  const profile = await StudentMasterProfile.findOne({ where: { keycloak_subject: auth.userId, portal_enabled: true }, include: [{ model: Account, as: "account", attributes: ["name"], required: false }] });
   if (!profile) throw new AppError(404, "Student profile not found");
+  const profileData = { accountName: (profile.get("account") as Account | null)?.name ?? null,
+    companyRole: profile.company_role, createdAt: profile.created_at };
+  const emptySummary = { finishedCourses: 0, certificates: 0, attendedSessions: 0, totalSessions: 0 };
 
   const participants = await Participant.findAll({
     where: { student_subject: auth.userId },
     attributes: ["id", "training_id"],
   });
-  if (!participants.length) return res.json({ items: [] });
+  if (!participants.length) return res.json({ items: [], summary: emptySummary, profile: profileData });
 
   const participantIds = participants.map(item => item.id);
   const trainingIds = [...new Set(participants.map(item => item.training_id))];
@@ -36,27 +39,65 @@ attendanceRouter.get("/me", authorizeActiveRole(ROLES.STUDENT), authorizedBusine
     where: { id: { [Op.in]: trainingIds }, status: { [Op.notIn]: ["DRAFT", "CANCELLED"] } },
     order: [["created_at", "DESC"]],
   });
-  if (!trainings.length) return res.json({ items: [] });
+  if (!trainings.length) return res.json({ items: [], summary: emptySummary, profile: profileData });
 
   const actualTrainingIds = trainings.map(item => item.id);
-  const [sessions, courses] = await Promise.all([
+  const [sessions, courses, trainerAssignments, certificateCount] = await Promise.all([
     TrainingSession.findAll({ where: { training_id: { [Op.in]: actualTrainingIds } }, order: [["starts_at", "ASC"], ["session_number", "ASC"]] }),
     Course.findAll({ where: { id: { [Op.in]: [...new Set(trainings.map(item => item.course_id))] } }, attributes: ["id", "name"] }),
+    TrainingTrainerAssignment.findAll({ where: { training_id: { [Op.in]: actualTrainingIds }, ended_at: null }, attributes: ["training_id", "trainer_profile_id", "assignment_type"], order: [["assigned_at", "DESC"]] }),
+    Certificate.count({ where: { participant_id: { [Op.in]: participantIds }, publish_date: { [Op.ne]: null } } }),
   ]);
+  const sessionIds = sessions.map(item => item.id);
+  const [sessionTrainerAssignments, bookings] = await Promise.all([
+    sessionIds.length ? SessionTrainerAssignment.findAll({ where: { session_id: { [Op.in]: sessionIds }, ended_at: null }, attributes: ["session_id", "trainer_profile_id", "assignment_type"], order: [["assigned_at", "DESC"]] }) : [],
+    sessionIds.length ? BookingRoom.findAll({ where: { session_id: { [Op.in]: sessionIds } }, attributes: ["session_id", "room_id"] }) : [],
+  ]);
+  const trainerIds = [...new Set([...trainerAssignments, ...sessionTrainerAssignments].map(item => item.trainer_profile_id))];
+  const trainers = trainerIds.length ? await TrainerProfile.findAll({ where: { id: { [Op.in]: trainerIds } }, attributes: ["id", "name"] }) : [];
+  const rooms = bookings.length ? await Room.findAll({ where: { id: { [Op.in]: [...new Set(bookings.map(item => item.room_id))] } }, attributes: ["id", "name"] }) : [];
   const attendances = sessions.length ? await Attendance.findAll({
     where: { participant_id: { [Op.in]: participantIds }, session_id: { [Op.in]: sessions.map(item => item.id) } },
     attributes: ["participant_id", "session_id", "status", "checkin_time"],
   }) : [];
   const courseNames = new Map(courses.map(item => [item.id, item.name]));
+  const trainerNames = new Map(trainers.map(item => [item.id, item.name]));
+  const primaryTrainerByTraining = new Map<string, string>();
+  for (const assignment of trainerAssignments) {
+    if (assignment.assignment_type === "PRIMARY" && !primaryTrainerByTraining.has(assignment.training_id)) {
+      primaryTrainerByTraining.set(assignment.training_id, trainerNames.get(assignment.trainer_profile_id) ?? "");
+    }
+  }
+  const substituteBySession = new Map<string, string>();
+  for (const assignment of sessionTrainerAssignments) {
+    if (assignment.assignment_type === "SUBSTITUTE" && !substituteBySession.has(assignment.session_id)) {
+      substituteBySession.set(assignment.session_id, trainerNames.get(assignment.trainer_profile_id) ?? "");
+    }
+  }
+  const roomNames = new Map(rooms.map(item => [item.id, item.name]));
+  const roomBySession = new Map<string, string | null>();
+  for (const booking of bookings) {
+    if (!roomBySession.has(booking.session_id)) roomBySession.set(booking.session_id, roomNames.get(booking.room_id) ?? null);
+  }
   const participantByTraining = new Map(participants.map(item => [item.training_id, item.id]));
   const attendanceBySession = new Map(attendances.map(item => [`${item.participant_id}:${item.session_id}`, item]));
+  const completedSessions = sessions.filter(session => new Date(session.ends_at).getTime() <= Date.now());
+  const attendedSessions = completedSessions.filter(session => {
+    const participantId = participantByTraining.get(session.training_id);
+    const status = attendanceBySession.get(`${participantId}:${session.id}`)?.status;
+    return status === "PRESENT" || status === "LATE";
+  }).length;
 
-  return res.json({ items: trainings.map(training => ({
+  return res.json({ summary: { finishedCourses: trainings.filter(training => training.status === "COMPLETED").length,
+    certificates: certificateCount, attendedSessions, totalSessions: completedSessions.length }, profile: profileData,
+    items: trainings.map(training => ({
     trainingId: training.id,
     name: training.name,
     courseName: courseNames.get(training.course_id) ?? training.name,
     year: training.class_code_year,
     trainingType: training.training_type,
+    trainerName: primaryTrainerByTraining.get(training.id) || sessions.filter(session => session.training_id === training.id).map(session => substituteBySession.get(session.id)).find(Boolean) || null,
+    roomName: sessions.filter(session => session.training_id === training.id).map(session => roomBySession.get(session.id)).find(Boolean) ?? null,
     status: training.status,
     sessions: sessions.filter(session => session.training_id === training.id).map(session => {
       const attendance = attendanceBySession.get(`${participantByTraining.get(training.id)}:${session.id}`);
@@ -65,6 +106,8 @@ attendanceRouter.get("/me", authorizeActiveRole(ROLES.STUDENT), authorizedBusine
         number: session.session_number,
         startsAt: session.starts_at,
         endsAt: session.ends_at,
+        trainerName: substituteBySession.get(session.id) || primaryTrainerByTraining.get(training.id) || null,
+        roomName: roomBySession.get(session.id) ?? null,
         status: attendance?.status ?? "WAITING",
         checkInAt: attendance?.checkin_time ?? null,
       };
