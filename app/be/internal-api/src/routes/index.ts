@@ -26,6 +26,7 @@ import { trainerAssessmentsRouter } from "../modules/trainers/trainer-assessment
 import { attendanceRouter } from "../modules/trainings/attendance.route";
 import { evaluationsRouter } from "../modules/trainings/evaluations.route";
 import { coursewareRouter } from "../modules/trainings/courseware.route";
+import { studentProfileRouter } from "../modules/students/student-profile.route";
 export const routes = Router();
 routes.use(healthRouter);
 routes.use("/api/v1/monitoring/alerts", monitoringAlertRouter);
@@ -50,6 +51,7 @@ routes.use("/api/v1/internal/assessments", trainingAssessmentsRouter);
 routes.use("/api/v1/internal/attendance", attendanceRouter);
 routes.use("/api/v1/internal/evaluations", evaluationsRouter);
 routes.use("/api/v1/internal/courseware", coursewareRouter);
+routes.use("/api/v1/internal/student-profile", studentProfileRouter);
 routes.use("/api/v1/internal/notification-templates", notificationTemplatesRouter);
 routes.use("/api/v1/internal/trainer-assessments", trainerAssessmentsRouter);
 routes.use("/api/v1/internal-service", internalServiceRoutes);
