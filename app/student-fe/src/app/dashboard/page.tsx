@@ -502,6 +502,7 @@ export default function DashboardPage() {
                 fullWidth
                 rightIcon="arrow-right"
                 className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                onClick={() => router.push("/my-profile")}
               >
                 Change My Password
               </Button>
