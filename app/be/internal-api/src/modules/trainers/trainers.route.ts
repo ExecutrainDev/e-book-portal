@@ -10,7 +10,7 @@ import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
-import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
+import { KeycloakProvisioningError, keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { findSessionsInTrainerScope, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
 import Joi from "joi";
 
@@ -1331,17 +1331,28 @@ trainersRouter.delete(
         .json({
           message: `Trainer cannot be deleted because this Trainer has ${historyCount} training record${historyCount === 1 ? "" : "s"}. Deactivate the Trainer instead.`,
         });
-    const roles = await keycloakAccountProvisioner.getBusinessRoles(profile.keycloak_subject);
-    if (roles.some((role) => role !== ROLES.TRAINER))
-      return res
-        .status(409)
-        .json({
-          message:
-            "The account has another business role and cannot be permanently deleted as a Trainer.",
-        });
+    let keycloakAccountMissing = false;
+    try {
+      const roles = await keycloakAccountProvisioner.getBusinessRoles(profile.keycloak_subject);
+      if (roles.some((role) => role !== ROLES.TRAINER))
+        return res
+          .status(409)
+          .json({
+            message:
+              "The account has another business role and cannot be permanently deleted as a Trainer.",
+          });
+    } catch (error) {
+      if (error instanceof KeycloakProvisioningError && error.upstreamStatusCode === 404) {
+        // An administrator may have removed the identity directly in Keycloak.
+        // The MIS profile is now an orphan and should still be removable.
+        keycloakAccountMissing = true;
+      } else {
+        throw error;
+      }
+    }
 
     // Keycloak deletion is idempotent (404 is accepted), so a failed DB transaction can be retried.
-    await keycloakAccountProvisioner.deleteAccount(profile.keycloak_subject);
+    if (!keycloakAccountMissing) await keycloakAccountProvisioner.deleteAccount(profile.keycloak_subject);
     const transaction = await sequelize.transaction();
     try {
       await appendRequestAuditTrail(
