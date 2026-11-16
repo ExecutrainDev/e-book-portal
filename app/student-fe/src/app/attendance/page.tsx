@@ -11,6 +11,7 @@ import { Modal } from "@mis/ui/modal";
 import { StudentPortalShell } from "@/components/student-portal-shell";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 import { createApiClient } from "@mis/api-client";
+import { trainingTypeLabel } from "@/lib/training-type-label";
 
 const apiRequest = createApiClient(
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000",
@@ -30,6 +31,7 @@ type RunningCourse = {
   totalPlannedHours: number;
   finishedSessionsCount: number;
   totalSessionsCount: number;
+  status: string;
 };
 
 type SessionItem = {
@@ -46,6 +48,8 @@ type BackendSession = {
   endsAt: string;
   status: "PRESENT" | "ABSENT" | "WAITING";
   checkInAt: string | null;
+  trainerName: string | null;
+  roomName: string | null;
 };
 
 type BackendTraining = {
@@ -55,6 +59,8 @@ type BackendTraining = {
   year: number;
   trainingType: string;
   status: string;
+  trainerName: string | null;
+  roomName: string | null;
   sessions: BackendSession[];
 };
 
@@ -65,8 +71,8 @@ export default function AttendancePage() {
   const [runningCourse, setRunningCourse] = useState<RunningCourse | null>(null);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string>("");
-  const [sessionStartTimeStr, setSessionStartTimeStr] = useState("07:30");
-  const [sessionEndTimeStr, setSessionEndTimeStr] = useState("16:30");
+  const [sessionStartTimeStr, setSessionStartTimeStr] = useState("—");
+  const [sessionEndTimeStr, setSessionEndTimeStr] = useState("—");
 
   // Attendance State:
   // "not_started" -> Session is not started yet (disabled button)
@@ -81,7 +87,7 @@ export default function AttendancePage() {
   const [codeDigits, setCodeDigits] = useState<string[]>(["", "", "", ""]);
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState("");
-  const [userCheckInTime, setUserCheckInTime] = useState("07:30");
+  const [userCheckInTime, setUserCheckInTime] = useState("—");
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
@@ -97,7 +103,7 @@ export default function AttendancePage() {
 
       const ongoing =
         (res.items || []).find((t) => t.status === "ONGOING") ||
-        (res.items || [])[0];
+        (res.items || []).find((t) => t.status === "SCHEDULED");
 
       if (!ongoing || !ongoing.sessions || ongoing.sessions.length === 0) {
         setRunningCourse(null);
@@ -180,14 +186,14 @@ export default function AttendancePage() {
       });
 
       setRunningCourse({
-        courseName: ongoing.courseName || ongoing.name,
-        trainerName: "Sarah Jenkins",
-        classType:
-          ongoing.trainingType === "PRIVATE" ? "Private Class" : "Public Class",
+        status: ongoing.status,
+        courseName: ongoing.name || ongoing.courseName,
+        trainerName: todaySession.trainerName || ongoing.trainerName || "—",
+        classType: trainingTypeLabel(ongoing.trainingType),
         todaysSession: `Session ${todaySession.number}`,
         todaysSessionTime: `${sStart} - ${sEnd} WIB`,
         allSession: allSessionFormatted,
-        room: "Demo Room",
+        room: todaySession.roomName || ongoing.roomName || "—",
         totalSessionHours: Math.round(completedHours * 10) / 10,
         totalPlannedHours: Math.round(totalPlannedHours * 10) / 10,
         finishedSessionsCount,
@@ -394,7 +400,7 @@ export default function AttendancePage() {
               </div>
               {runningCourse && (
                 <Badge variant="info" showDot>
-                  Running
+                  {runningCourse.status === "ONGOING" ? "Running" : "Scheduled"}
                 </Badge>
               )}
             </div>
