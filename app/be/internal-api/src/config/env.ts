@@ -17,6 +17,8 @@ export const env = {
   keycloakRealm: process.env.KEYCLOAK_REALM ?? "mis-student-portal",
   keycloakProvisionerClientId: process.env.KEYCLOAK_PROVISIONER_CLIENT_ID ?? "mis-account-provisioner",
   keycloakProvisionerClientSecret: process.env.KEYCLOAK_PROVISIONER_CLIENT_SECRET,
+  keycloakPasswordVerifyClientId: process.env.KEYCLOAK_PASSWORD_VERIFY_CLIENT_ID,
+  keycloakPasswordVerifyClientSecret: process.env.KEYCLOAK_PASSWORD_VERIFY_CLIENT_SECRET,
   keycloakPicActivationClientId: process.env.KEYCLOAK_PIC_ACTIVATION_CLIENT_ID ?? "mis-student-portal-frontend",
   keycloakPicActivationRedirectUri: process.env.KEYCLOAK_PIC_ACTIVATION_REDIRECT_URI ?? "http://localhost:3000/dashboard",
   keycloakTrainerActivationClientId: process.env.KEYCLOAK_TRAINER_ACTIVATION_CLIENT_ID ?? "mis-student-portal-frontend",

@@ -10,6 +10,7 @@ import { StudentPortalShell } from "@/components/student-portal-shell";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 import { DashboardWelcomePanel } from "@mis/ui/dashboard-welcome-panel";
 import { createApiClient } from "@mis/api-client";
+import { trainingTypeLabel } from "@/lib/training-type-label";
 
 const apiRequest = createApiClient(
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000",
@@ -25,6 +26,15 @@ export type RunningCourseData = {
   progressText: string;
 };
 
+type AttendanceOverview = { finishedCourses: number; certificates: number; attendedSessions: number; totalSessions: number };
+type StudentProfile = { accountName: string | null; companyRole: string | null; createdAt: string | null };
+
+function formatJakartaDate(value: string | null | undefined) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const { keycloak, activeRole } = useStudentPortalAuth();
@@ -32,20 +42,24 @@ export default function DashboardPage() {
   const [runningCourse, setRunningCourse] =
     useState<RunningCourseData | null>(null);
   const [loadingCourse, setLoadingCourse] = useState(true);
+  const [overview, setOverview] = useState<AttendanceOverview | null>(null);
+  const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(null);
 
   const loadRunningCourse = useCallback(async () => {
     if (!keycloak.token || !activeRole) return;
     try {
       await keycloak.updateToken(30);
-      const res = await apiRequest<{ items: any[] }>(
+      const res = await apiRequest<{ items: any[]; summary: AttendanceOverview; profile: StudentProfile }>(
         "/api/v1/internal/attendance/me",
         keycloak.token,
         activeRole,
       );
+      setOverview(res.summary);
+      setStudentProfile(res.profile);
 
       const ongoing =
         (res.items || []).find((t: any) => t.status === "ONGOING") ||
-        (res.items || [])[0];
+        (res.items || []).find((t: any) => t.status === "SCHEDULED");
 
       if (!ongoing || !ongoing.sessions || ongoing.sessions.length === 0) {
         setRunningCourse(null);
@@ -75,13 +89,17 @@ export default function DashboardPage() {
           : 0;
       const progressText = `${completedSessions} of ${totalSessions} sessions completed (${progressPercent}%)`;
 
+      const now = Date.now();
+      const currentSession = ongoing.sessions.find((s: any) => new Date(s.startsAt).getTime() <= now && now < new Date(s.endsAt).getTime())
+        ?? ongoing.sessions.find((s: any) => new Date(s.startsAt).getTime() > now)
+        ?? ongoing.sessions[ongoing.sessions.length - 1];
+
       setRunningCourse({
-        courseName: ongoing.courseName || ongoing.name,
-        trainerName: "Sarah Jenkins",
-        classType:
-          ongoing.trainingType === "PRIVATE" ? "Private Class" : "Public Class",
+        courseName: ongoing.name || ongoing.courseName,
+        trainerName: currentSession?.trainerName || ongoing.trainerName || "—",
+        classType: trainingTypeLabel(ongoing.trainingType),
         allSession: allSessionFormatted,
-        room: "Demo Room",
+        room: currentSession?.roomName || ongoing.roomName || "—",
         progressPercent,
         progressText,
       });
@@ -99,8 +117,8 @@ export default function DashboardPage() {
   const userDisplayName =
     keycloak.tokenParsed?.name ||
     keycloak.tokenParsed?.preferred_username ||
-    "Rizky Ananda";
-  const userEmail = keycloak.tokenParsed?.email || "rizky.ananda@hexindo.co";
+    "Student";
+  const userEmail = keycloak.tokenParsed?.email || "—";
 
   const userInitials = useMemo(() => {
     const parts = userDisplayName.trim().split(/\s+/);
@@ -120,11 +138,13 @@ export default function DashboardPage() {
       day: "2-digit",
       month: "short",
       year: "numeric",
+      timeZone: "Asia/Jakarta",
     });
     const timeFormatted = d.toLocaleTimeString("en-GB", {
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
+      timeZone: "Asia/Jakarta",
     });
     return {
       dateFormatted,
@@ -133,7 +153,12 @@ export default function DashboardPage() {
     };
   }, [keycloak.tokenParsed]);
 
-  // Activities list with Login included
+  const profileCreatedDate = formatJakartaDate(studentProfile?.createdAt);
+  const attendancePercent = overview?.totalSessions
+    ? Math.round((overview.attendedSessions / overview.totalSessions) * 100)
+    : 0;
+
+  // Show recorded account creation only when its actual date is available.
   const activities = useMemo(
     () => [
       {
@@ -141,14 +166,13 @@ export default function DashboardPage() {
         title: "Login to Student Portal",
         detail: loginActivityInfo.fullActivityText,
       },
-      {
+      ...(profileCreatedDate ? [{
         id: "account-created",
-        title:
-          "The portal account has been created and the credential email has been sent.",
-        detail: "17 Aug 2026, 16:20 WIB , Create by admin",
-      },
+        title: "Portal account created",
+        detail: profileCreatedDate,
+      }] : []),
     ],
-    [loginActivityInfo.fullActivityText],
+    [loginActivityInfo.fullActivityText, profileCreatedDate],
   );
 
   // If user is logged in as PIC, render PIC view
@@ -226,9 +250,9 @@ export default function DashboardPage() {
                 Course Finished
               </span>
             </div>
-            <div className="text-3xl font-medium text-rose-600">5</div>
+            <div className="text-3xl font-medium text-rose-600">{overview?.finishedCourses ?? "—"}</div>
             <div className="text-sm font-medium text-gray-600">
-              Since Mar 2025
+              Completed trainings
             </div>
           </div>
 
@@ -244,7 +268,7 @@ export default function DashboardPage() {
                 Certificate
               </span>
             </div>
-            <div className="text-3xl font-medium text-rose-600">17</div>
+            <div className="text-3xl font-medium text-rose-600">{overview?.certificates ?? "—"}</div>
             <div className="text-sm font-medium text-gray-600">
               Ready to Download
             </div>
@@ -262,9 +286,9 @@ export default function DashboardPage() {
                 Attendance Average
               </span>
             </div>
-            <div className="text-3xl font-medium text-rose-600">96%</div>
+            <div className="text-3xl font-medium text-rose-600">{overview ? `${attendancePercent}%` : "—"}</div>
             <div className="text-sm font-medium text-gray-600">
-              21 from 22 session
+              {overview ? `${overview.attendedSessions} from ${overview.totalSessions} sessions` : "Attendance unavailable"}
             </div>
           </div>
         </div>
@@ -456,7 +480,7 @@ export default function DashboardPage() {
                       <span className="text-base font-normal">Account</span>
                     </div>
                     <div className="flex-1 text-base font-medium text-gray-600">
-                      PT Hexindo Adiperkasa
+                      {studentProfile?.accountName || "—"}
                     </div>
                   </div>
 
@@ -470,7 +494,7 @@ export default function DashboardPage() {
                       <span className="text-base font-normal">Role</span>
                     </div>
                     <div className="flex-1 text-base font-medium text-gray-600">
-                      Business Analyst
+                      {studentProfile?.companyRole || "—"}
                     </div>
                   </div>
 
@@ -496,9 +520,8 @@ export default function DashboardPage() {
 
                 <div className="h-px w-full bg-zinc-950/10" />
 
-                {/* Justify Center: Created on 12 Aug 2026 */}
                 <div className="flex w-full justify-center text-center text-base font-normal text-zinc-950/60">
-                  Created on 12 Aug 2026
+                  {profileCreatedDate ? `Created on ${profileCreatedDate}` : "Account creation date unavailable"}
                 </div>
               </div>
 

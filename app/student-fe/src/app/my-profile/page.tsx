@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createApiClient } from "@mis/api-client";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { InfoBox } from "@mis/ui/info-box";
@@ -10,15 +11,35 @@ import { Modal } from "@mis/ui/modal";
 import { StudentPortalShell } from "@/components/student-portal-shell";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 
-export default function MyProfilePage() {
-  const { keycloak } = useStudentPortalAuth();
+const apiRequest = createApiClient(process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000");
+type Profile = { name: string; email: string; accountName: string | null; companyRole: string | null;
+  active: boolean; lastLoginAt: string | null; canChangePassword: boolean };
 
-  // Profile data from Keycloak or default student profile
-  const userName =
-    keycloak.tokenParsed?.name ||
-    keycloak.tokenParsed?.preferred_username ||
-    "Rizky Ananda";
-  const userEmail = keycloak.tokenParsed?.email || "rizky.ananda@hexindo.co";
+export default function MyProfilePage() {
+  const { keycloak, activeRole } = useStudentPortalAuth();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [emailSent, setEmailSent] = useState(false);
+
+  useEffect(() => {
+    if (activeRole !== "student") return;
+    let cancelled = false;
+    async function load() {
+      try {
+        await keycloak.updateToken(30);
+        if (!keycloak.token) throw new Error("Session expired");
+        const data = await apiRequest<Profile>("/api/v1/internal/student-profile/me", keycloak.token!, "student");
+        if (!cancelled) setProfile(data);
+      } catch {
+        if (!cancelled) setProfileError("Could not load your profile. Please refresh the page.");
+      }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, [activeRole, keycloak]);
+
+  const userName = profile?.name ?? "—";
+  const userEmail = profile?.email ?? "—";
   const initials = userName
     .split(" ")
     .map((n: string) => n[0])
@@ -50,10 +71,6 @@ export default function MyProfilePage() {
       setErrorMessage("Please enter a new password.");
       return;
     }
-    if (newPassword.length < 8) {
-      setErrorMessage("New password must be at least 8 characters long.");
-      return;
-    }
     if (newPassword !== repeatPassword) {
       setErrorMessage("New password and repeat password do not match.");
       return;
@@ -66,15 +83,20 @@ export default function MyProfilePage() {
     setSubmitting(true);
 
     try {
-      // Simulate network latency / Keycloak API call
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await keycloak.updateToken(30);
+      if (!keycloak.token) throw new Error("Session expired. Please sign in again.");
+      const result = await apiRequest<{ changed: boolean; emailSent: boolean }>(
+        "/api/v1/internal/student-profile/me/password", keycloak.token, "student",
+        { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) },
+      );
+      setEmailSent(result.emailSent);
 
       setSuccessModalOpen(true);
       setCurrentPassword("");
       setNewPassword("");
       setRepeatPassword("");
-    } catch {
-      setErrorMessage("Failed to update password. Please try again.");
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to update password. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -83,6 +105,7 @@ export default function MyProfilePage() {
   return (
     <StudentPortalShell title="My Profile">
       <div className="w-full pr-6 py-6 inline-flex flex-col justify-start items-start gap-6 font-sans">
+        {profileError && <div role="alert" className="text-red-600">{profileError}</div>}
         {/* Header Card */}
         <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 inline-flex justify-between items-center shadow-xs">
           <div className="w-[671px] inline-flex flex-col justify-start items-start gap-1.5">
@@ -137,7 +160,7 @@ export default function MyProfilePage() {
                 {/* User Avatar + Name + Email + Status */}
                 <div className="self-stretch inline-flex justify-start items-center gap-3">
                   <div className="size-12 rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600 flex justify-center items-center text-white text-base font-semibold font-sans shrink-0 shadow-xs">
-                    {initials || "RA"}
+                    {initials || "—"}
                   </div>
                   <div className="flex-1 inline-flex flex-col justify-center items-start gap-0.5 min-w-0">
                     <div className="self-stretch justify-start text-gray-700 text-2xl font-medium truncate font-sans">
@@ -148,8 +171,8 @@ export default function MyProfilePage() {
                     </div>
                   </div>
                   <div className="shrink-0">
-                    <Badge variant="success" showDot>
-                      Active
+                    <Badge variant={profile?.active ? "success" : "neutral"} showDot>
+                      {profile ? (profile.active ? "Active" : "Inactive") : "—"}
                     </Badge>
                   </div>
                 </div>
@@ -185,7 +208,7 @@ export default function MyProfilePage() {
                       <span className="text-sm font-normal font-sans">Account</span>
                     </div>
                     <div className="flex-1 justify-start text-gray-700 text-sm font-medium font-sans">
-                      PT Hexindo Adiperkasa
+                      {profile?.accountName ?? "—"}
                     </div>
                   </div>
 
@@ -200,7 +223,7 @@ export default function MyProfilePage() {
                       <span className="text-sm font-normal font-sans">Role</span>
                     </div>
                     <div className="flex-1 justify-start text-gray-700 text-sm font-medium font-sans">
-                      Business Analyst
+                      {profile?.companyRole ?? "—"}
                     </div>
                   </div>
 
@@ -215,10 +238,9 @@ export default function MyProfilePage() {
                       <span className="text-sm font-normal font-sans">Last Login</span>
                     </div>
                     <div className="flex-1 justify-start text-sm font-sans">
-                      <span className="text-gray-700 font-medium">
-                        19 August 2026,{" "}
-                      </span>
-                      <span className="text-gray-500 font-normal">08:41 WIB</span>
+                      <span className="text-gray-700 font-medium">{profile?.lastLoginAt
+                        ? `${new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", dateStyle: "long", timeStyle: "short" }).format(new Date(profile.lastLoginAt))} WIB`
+                        : "—"}</span>
                     </div>
                   </div>
                 </div>
@@ -238,7 +260,7 @@ export default function MyProfilePage() {
           </div>
 
           {/* Right Column: Change Password (flex-1) */}
-          <form
+          {profile?.canChangePassword && <form
             onSubmit={handleSubmitPassword}
             className="flex-1 w-full p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs"
           >
@@ -333,8 +355,7 @@ export default function MyProfilePage() {
               icon="info"
               className="self-stretch"
             >
-              The system will send a notification to your email to confirm the
-              password change for your portal account.
+              A notification will be sent to your email after your password changes.
             </InfoBox>
 
             {/* Save Button */}
@@ -349,7 +370,8 @@ export default function MyProfilePage() {
                 {submitting ? "Saving..." : "Save New Password"}
               </Button>
             </div>
-          </form>
+          </form>}
+          {profile && !profile.canChangePassword && <InfoBox title="Password managed externally" variant="solid" icon="info">Password changes are available only for Keycloak password accounts.</InfoBox>}
         </div>
       </div>
 
@@ -371,8 +393,9 @@ export default function MyProfilePage() {
             Password Changed Successfully
           </h3>
           <p className="text-xs text-zinc-500 font-sans">
-            Your portal account password has been updated. A confirmation has been sent to
-            your registered email address ({userEmail}).
+            Your portal account password has been updated. {emailSent
+              ? `A confirmation has been sent to your registered email address (${userEmail}).`
+              : "The confirmation email could not be sent. Please contact support if you did not make this change."}
           </p>
         </div>
         <Button
