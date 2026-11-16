@@ -155,13 +155,42 @@ export default function DashboardPage() {
   if (activeRole === "pic") {
     return (
       <StudentPortalShell title="PIC Dashboard">
-        <h1 className="text-3xl font-semibold">PIC Dashboard</h1>
-        <DashboardWelcomePanel title={`Welcome, ${userDisplayName}!`}>
-          <p className="mt-3 text-sm text-zinc-950/60">
-            You are signed in to the Student Portal as PIC. Manage your company
-            training accounts and review training reports.
-          </p>
-        </DashboardWelcomePanel>
+        <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
+          <div className="flex w-full items-center justify-between rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
+            <div className="flex max-w-2xl flex-col gap-1.5">
+              <div className="flex items-center gap-3">
+                <h1 className="text-3xl font-medium text-gray-600">PIC Dashboard</h1>
+                <div className="px-3 py-1 bg-blue-500/20 rounded-[100px] border border-blue-500 text-blue-500 text-xs font-medium font-sans">
+                  PT Hexindo Andiperkasa
+                </div>
+              </div>
+              <p className="text-sm font-normal text-zinc-950/60">
+                Welcome back, {userDisplayName}! Manage your company training accounts and review participant progress.
+              </p>
+            </div>
+          </div>
+          <DashboardWelcomePanel title={`Welcome, ${userDisplayName}!`}>
+            <p className="mt-3 text-sm text-zinc-950/60">
+              You are signed in to the Student Portal as Person In Charge (PIC). Manage your company training accounts, track employee progress, and review training reports.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => router.push("/training-account")}
+                className="px-4 py-2 bg-radial-[at_50%_0%] from-red-400 to-rose-600 hover:to-[#F90237] text-white rounded-[100px] text-sm font-medium transition-all shadow-xs cursor-pointer"
+              >
+                Go to Training Account
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push("/training-report")}
+                className="px-4 py-2 border border-rose-600 text-rose-600 hover:bg-rose-50 rounded-[100px] text-sm font-medium transition-all cursor-pointer"
+              >
+                View Training Reports
+              </button>
+            </div>
+          </DashboardWelcomePanel>
+        </div>
       </StudentPortalShell>
     );
   }

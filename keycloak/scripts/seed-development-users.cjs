@@ -23,6 +23,7 @@ const USERS = [
   ["Nestor Wilke", "NestorW@M365x90527621.OnMicrosoft.com", "student"],
   ["Patti Fernandez", "PattiF@M365x90527621.OnMicrosoft.com", "pic"],
   ["Pradeep Gupta", "PradeepG@M365x90527621.OnMicrosoft.com", "pic"],
+  ["Yudi Prasetya", "pic@executrain.co.id", "pic"],
 ];
 
 function readEnvFile(filePath) {
