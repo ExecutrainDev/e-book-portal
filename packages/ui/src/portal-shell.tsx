@@ -43,6 +43,8 @@ type PortalShellProps = {
   onLogout: () => void;
   roleLabel?: (role: string) => string;
   headerActions?: ReactNode;
+  sidebarFooter?: ReactNode | ((context: { collapsed: boolean }) => ReactNode);
+  sidebarWidth?: string;
 };
 
 function NavigationLink({ item, active, collapsed, onNavigate }: {
@@ -72,13 +74,14 @@ function NavigationLink({ item, active, collapsed, onNavigate }: {
   return <Link href={item.href} title={collapsed ? item.label : undefined} onClick={onNavigate} className={className}>{content}</Link>;
 }
 
-function PortalSidebar({ navigation, activePath, userName, activeRole, collapsed, onNavigate }: {
+function PortalSidebar({ navigation, activePath, userName, activeRole, collapsed, onNavigate, sidebarFooter }: {
   navigation: PortalNavigation;
   activePath: string;
   userName: string;
   activeRole: string | null;
   collapsed: boolean;
   onNavigate?: () => void;
+  sidebarFooter?: ReactNode | ((context: { collapsed: boolean }) => ReactNode);
 }) {
   const renderSection = (title: string | undefined, items: readonly PortalNavigationItem[]) => (
     <section key={title ?? "dashboard"} className={collapsed ? "w-10" : "w-full"}>
@@ -105,7 +108,11 @@ function PortalSidebar({ navigation, activePath, userName, activeRole, collapsed
         {topItems.length > 0 && renderSection(dashboardInSection ? navigation.dashboardSectionTitle : undefined, topItems)}
         {navigation.sections.map((section, index) => renderSection(section.title ?? `section-${index}`, section.items))}
       </div>
-
+      {sidebarFooter && (
+        <div className="mt-auto pt-4 shrink-0 w-full border-t border-rose-50/50">
+          {typeof sidebarFooter === "function" ? sidebarFooter({ collapsed }) : sidebarFooter}
+        </div>
+      )}
     </div>
   );
 }
@@ -122,6 +129,8 @@ export function PortalShell({
   onLogout,
   roleLabel = (role) => role[0]?.toUpperCase() + role.slice(1),
   headerActions,
+  sidebarFooter,
+  sidebarWidth = "w-[260px]",
 }: PortalShellProps) {
   const pathname = usePathname();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -179,7 +188,7 @@ export function PortalShell({
       <aside
         className={[
           "sticky top-[calc(var(--navbar-height,68px)+0.75rem)] h-[calc(100vh-var(--navbar-height,68px)-1.5rem)] self-start hidden shrink-0 rounded-3xl border border-rose-50 bg-white transition-[width] duration-200 md:block",
-          sidebarCollapsed ? "w-20" : "w-[240px]",
+          sidebarCollapsed ? "w-20" : sidebarWidth,
         ].join(" ")}
       >
         <PortalSidebar
@@ -188,12 +197,13 @@ export function PortalShell({
           userName={userName}
           activeRole={activeRole}
           collapsed={sidebarCollapsed}
+          sidebarFooter={sidebarFooter}
         />
       </aside>
       {mobileSidebarOpen && <button type="button" aria-label="Close sidebar" className="fixed inset-0 z-40 bg-black/30 md:hidden" onClick={closeMobileSidebar} />}
-      <aside className={["fixed bottom-3 left-3 top-3 z-50 w-[240px] rounded-3xl border border-rose-50 bg-white shadow-xl transition-transform duration-300 md:hidden", mobileSidebarOpen ? "translate-x-0" : "-translate-x-[120%]"].join(" ")}>
+      <aside className={["fixed bottom-3 left-3 top-3 z-50 rounded-3xl border border-rose-50 bg-white shadow-xl transition-transform duration-300 md:hidden", sidebarWidth, mobileSidebarOpen ? "translate-x-0" : "-translate-x-[120%]"].join(" ")}>
         <div className="absolute right-3 top-3 z-10"><IconButton label="Close menu" icon={<X size={19} />} onClick={closeMobileSidebar} /></div>
-        <PortalSidebar navigation={navigation} activePath={pathname} userName={userName} activeRole={activeRole} collapsed={false} onNavigate={closeMobileSidebar} />
+        <PortalSidebar navigation={navigation} activePath={pathname} userName={userName} activeRole={activeRole} collapsed={false} onNavigate={closeMobileSidebar} sidebarFooter={sidebarFooter} />
       </aside>
       <main className="flex min-w-0 flex-1 flex-col px-4 pt-0 pb-5 md:px-5 lg:px-6">{children}</main>
     </div>
