@@ -50,6 +50,7 @@ const dateOf = (value: string) => {
   return `${part("year")}-${part("month")}-${part("day")}`;
 };
 const displayDate = (value: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
+const displaySessionDate = (value: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
 const statusLabel = (status: TrainingAccountRow["status"]) => ({ SCHEDULED: "Scheduled", ONGOING: "Ongoing", COMPLETED: "Completed", CANCELLED: "Cancelled" })[status];
 
 const CLASS_TYPE_OPTIONS = [
@@ -91,7 +92,7 @@ export default function TrainingAccountPage() {
         if (cancelled) return;
         setAccountName(result.accountName);
         setRows(result.items.map(item => ({ ...item,
-          dateSession: item.sessions.map(session => displayDate(session.startsAt)).join(", "),
+          dateSession: item.sessions.map(session => displaySessionDate(session.startsAt)).join(", "),
           allSessionDates: item.sessions.map(session => displayDate(session.startsAt)).join(", "),
           attendance: `${item.attendancePresent}/${item.attendanceTotal}`,
         })));

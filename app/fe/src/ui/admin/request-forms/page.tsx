@@ -2261,7 +2261,7 @@ export default function RequestFormReviewPage() {
                 <div className="space-y-4">
                   <div>
                     <Dropdown
-                      label="Syllabus (optional)"
+                      label="Syllabus"
                       value={syllabusId}
                       onChange={(value) => setSyllabusId(value)}
                       options={syllabusOptions}
