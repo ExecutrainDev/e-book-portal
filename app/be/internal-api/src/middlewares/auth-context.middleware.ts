@@ -33,9 +33,13 @@ export function authContext(req: Request, res: Response, next: NextFunction) {
   const isStudentProfileRequest = (req.method === "GET" && requestPath === "/api/v1/internal/student-profile/me")
     || (req.method === "POST" && requestPath === "/api/v1/internal/student-profile/me/password");
   const isStudentPortalRequest = (activeRole === ROLES.STUDENT && (isStudentAttendanceRequest || isStudentAssessmentRequest || isStudentEvaluationRequest || isStudentCoursewareRequest || isStudentProfileRequest));
+  const isPicRecapRequest = activeRole === ROLES.PIC
+    && req.method === "GET"
+    && /^\/api\/v1\/internal\/trainers\/me\/trainings\/[0-9a-f-]+\/recap-(pdf|data)$/i.test(requestPath);
   const activeRoleAllowed = isInternalRole(activeRole)
     || (isTrainerLoginSync && activeRole === ROLES.TRAINER)
-    || isStudentPortalRequest;
+    || isStudentPortalRequest
+    || isPicRecapRequest;
   if (!activeRoleAllowed || !roles.includes(activeRole as Role)) {
     return res.status(403).json({ message: "Active role is not allowed for the internal API" });
   }

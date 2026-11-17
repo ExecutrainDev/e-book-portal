@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ROLES } from "@mis/shared-types";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
@@ -95,7 +96,7 @@ export default function RemoteLabPage() {
   useEffect(() => {
     let isMounted = true;
     async function fetchRemoteLabs() {
-      if (!keycloak?.token || !activeRole) return;
+      if (!keycloak?.token || activeRole !== ROLES.STUDENT) return;
       try {
         await keycloak.updateToken(30);
         const res = await apiRequest<{

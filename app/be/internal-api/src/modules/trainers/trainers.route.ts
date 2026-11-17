@@ -828,21 +828,63 @@ trainersRouter.put("/me/trainings/:id/remote-lab", authorizeActiveRole(ROLES.TRA
 
 trainersRouter.get(
   "/me/trainings/:id/recap-pdf",
-  authorizeActiveRole(ROLES.TRAINER, ROLES.ADMIN),
-  authorizedBusinessHandler({ roles: ["trainer", "admin"] }, async (auth, req, res) => {
-    res.set("Cache-Control", "no-store");
-    const training = await Training.findByPk(req.params.id);
-    if (!training) throw new AppError(404, "Training not found");
+  authorizeActiveRole(ROLES.TRAINER, ROLES.ADMIN, ROLES.PIC),
+  authorizedBusinessHandler({ roles: ["trainer", "admin", "pic"] }, async (auth, req, res) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      const training = await Training.findByPk(req.params.id);
+      if (!training) throw new AppError(404, "Training not found");
 
-    const lang = (req.query.lang as string)?.toLowerCase() === "id" ? "id" : "en";
-    const recapData = await getRecapData(req.params.id);
-    const pdfBuffer = await generateRecapPdf(recapData, lang);
+      const lang = (req.query.lang as string)?.toLowerCase() === "id" ? "id" : "en";
+      let sections: {
+        executiveSummary?: boolean;
+        prePostResults?: boolean;
+        courseOutline?: boolean;
+        attendanceList?: boolean;
+        individualEvaluation?: boolean;
+        classEvaluation?: boolean;
+      } | undefined = undefined;
+      if (req.query.sections) {
+        const parts = String(req.query.sections).split(",");
+        sections = {
+          executiveSummary: parts.includes("executiveSummary"),
+          prePostResults: parts.includes("prePostResults"),
+          courseOutline: parts.includes("courseOutline"),
+          attendanceList: parts.includes("attendanceList"),
+          individualEvaluation: parts.includes("individualEvaluation"),
+          classEvaluation: parts.includes("classEvaluation"),
+        };
+      }
+      const recapData = await getRecapData(req.params.id);
+      const pdfBuffer = await generateRecapPdf(recapData, lang, sections);
 
-    const safeFilename = `Training_Report_${lang.toUpperCase()}_${recapData.courseName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${safeFilename}"`);
-    res.setHeader("Content-Length", pdfBuffer.length);
-    return res.end(pdfBuffer);
+      const safeFilename = `Training_Report_${lang.toUpperCase()}_${recapData.courseName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${safeFilename}"`);
+      res.setHeader("Content-Length", pdfBuffer.length);
+      return res.end(pdfBuffer);
+    } catch (err) {
+      console.error("RECAP PDF ERROR:", err);
+      throw err;
+    }
+  })
+);
+
+trainersRouter.get(
+  "/me/trainings/:id/recap-data",
+  authorizeActiveRole(ROLES.TRAINER, ROLES.ADMIN, ROLES.PIC),
+  authorizedBusinessHandler({ roles: ["trainer", "admin", "pic"] }, async (auth, req, res) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      const training = await Training.findByPk(req.params.id);
+      if (!training) throw new AppError(404, "Training not found");
+
+      const recapData = await getRecapData(req.params.id);
+      return res.json(recapData);
+    } catch (err) {
+      console.error("RECAP DATA ERROR:", err);
+      throw err;
+    }
   })
 );
 

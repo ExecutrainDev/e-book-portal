@@ -110,31 +110,31 @@ export function StudentPortalAuthProvider({ children }: { children: ReactNode })
   }, [authenticated, availableRoles, pathname, ready, router]);
 
   useEffect(() => {
-    if (!authenticated || !ready || !availableRoles.includes(ROLES.STUDENT) || !keycloak.token) return;
-    const subject = keycloak.tokenParsed?.sub;
-    if (!subject || syncedStudentSubject.current === subject) return;
+    if (!authenticated || !ready || !activeRole || !keycloak.token) return;
+    const subject = `${keycloak.tokenParsed?.sub}:${activeRole}`;
+    if (!keycloak.tokenParsed?.sub || syncedStudentSubject.current === subject) return;
     let cancelled = false;
     const recordLogin = async () => {
       try {
         await keycloak.updateToken(30);
         if (!cancelled && keycloak.token) {
-          await apiRequest("/api/v1/external/me", keycloak.token, ROLES.STUDENT);
+          await apiRequest("/api/v1/external/me", keycloak.token, activeRole);
           syncedStudentSubject.current = subject;
         }
       } catch (firstError) {
         await new Promise((resolve) => window.setTimeout(resolve, 1000));
         if (cancelled || !keycloak.token) return;
         try {
-          await apiRequest("/api/v1/external/me", keycloak.token, ROLES.STUDENT);
+          await apiRequest("/api/v1/external/me", keycloak.token, activeRole);
           syncedStudentSubject.current = subject;
         } catch (retryError) {
-          console.error("Could not record Student portal login", retryError ?? firstError);
+          console.warn("Could not record portal login", retryError ?? firstError);
         }
       }
     };
     void recordLogin();
     return () => { cancelled = true; };
-  }, [authenticated, availableRoles, ready]);
+  }, [authenticated, activeRole, ready]);
 
   const setActiveRole = useCallback((requestedRole: StudentPortalRole) => {
     const selected = getSelectableActiveRole(availableRoles, requestedRole);

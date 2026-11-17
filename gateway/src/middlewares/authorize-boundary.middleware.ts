@@ -29,6 +29,10 @@ export function authorizeInternalBoundary(req: Request, res: Response, next: Nex
     || path === "/api/v1/internal/student-profile/me/password"
   );
   if (req.auth?.activeRole === ROLES.STUDENT && (isStudentRead || isStudentWrite)) return next();
+  const isPicRecapRead = req.method === "GET" && (
+    /^\/api\/v1\/internal\/trainers\/me\/trainings\/[0-9a-f-]+\/recap-(pdf|data)$/i.test(path)
+  );
+  if (req.auth?.activeRole === ROLES.PIC && isPicRecapRead) return next();
   if (!isRoleWithinBoundary(req.auth?.activeRole, INTERNAL_ROLES)) {
     return res.status(403).json({ message: "Forbidden" });
   }
