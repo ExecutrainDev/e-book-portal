@@ -45,7 +45,7 @@ export function BatchIssuanceDialog({ trainings, templates, onClose, onGenerated
         <div className="rounded-2xl border border-blue-500 bg-blue-50 p-3 text-sm text-slate-600">
           <p className="font-medium text-blue-600">Generate Batch Certificate</p>
           <p>{eligible} of {detail.participants.length} participants are eligible for a new certificate.</p>
-          <p>Required: all RF batches completed, at least 50% session attendance, and every pre-test and post-test submitted.</p>
+          <p>Required: all RF batches completed and at least 50% session attendance.</p>
         </div>
         {!detail.ready && <div role="status" className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">
           <p>Wait until all batches of {detail.requestFormNumber} are fully allocated and completed.</p>

@@ -15,10 +15,9 @@ import { findTrainingsInTrainerScope } from "../trainings/trainer-scope";
 export const trainerAssessmentsRouter = Router();
 
 const criteria = ["participation", "comprehension", "diligence", "attendance", "computer_proficiency", "independence", "detail_oriented", "work_efficiency"] as const;
-const isPrivateTraining = (type: string) => !type.includes("PUBLIC");
 const scoresSchema = Joi.object(Object.fromEntries(criteria.map(key => [key, Joi.number().integer().min(1).max(5).required()]))).length(criteria.length).unknown(false);
 const bodySchema = Joi.object({
-  assessments: Joi.array().items(Joi.object({ participantId: Joi.string().guid().required(), scores: scoresSchema.required() }).unknown(false)).max(500).unique("participantId").optional(),
+  assessments: Joi.array().items(Joi.object({ participantId: Joi.string().guid().required(), scores: scoresSchema.required(), note: Joi.string().allow("").max(5000).optional() }).unknown(false)).max(500).unique("participantId").optional(),
   trainerReportNote: Joi.string().allow("").max(10_000).optional(),
 }).min(1).unknown(false);
 
@@ -40,20 +39,19 @@ trainerAssessmentsRouter.get("/trainings/:id", authorizeActiveRole(ROLES.TRAINER
   ]);
   const participantIds = new Set(participants.map(item => item.id));
   return res.json({
-    trainerReportNote: isPrivateTraining(training.training_type) ? training.trainer_report_note : null,
-    assessments: rows.filter(row => participantIds.has(row.participant_id)).map(row => ({ participantId: row.participant_id, scores: row.scores, assessedAt: row.assessed_at })),
-    canAssess: training.status === "ONGOING",
+    trainerReportNote: training.trainer_report_note,
+    assessments: rows.filter(row => participantIds.has(row.participant_id)).map(row => ({ participantId: row.participant_id, scores: row.scores, note: row.note, assessedAt: row.assessed_at })),
+    canAssess: training.status === "ONGOING" || training.status === "COMPLETED",
   });
 }));
 
 trainerAssessmentsRouter.put("/trainings/:id", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
-  const body = validateBody<{ assessments?: Array<{ participantId: string; scores: Record<(typeof criteria)[number], number> }>; trainerReportNote?: string }>(bodySchema, req.body);
+  const body = validateBody<{ assessments?: Array<{ participantId: string; scores: Record<(typeof criteria)[number], number>; note?: string }>; trainerReportNote?: string }>(bodySchema, req.body);
   const profile = await assignedTrainer(auth.userId, auth.email, req.params.id);
   const saved = await sequelize.transaction(async transaction => {
     const training = await Training.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!training) throw new AppError(404, "Assigned Training not found");
-    if (training.status !== "ONGOING") throw new AppError(409, "Participant assessments are available while Training is ongoing");
-    if (body.trainerReportNote !== undefined && !isPrivateTraining(training.training_type)) throw new AppError(409, "Trainer report notes are available for Private Training only");
+    if (training.status !== "ONGOING" && training.status !== "COMPLETED") throw new AppError(409, "Participant assessments are available for ongoing and completed Training");
 
     const ids = body.assessments?.map(item => item.participantId) ?? [];
     if (ids.length) {
@@ -64,10 +62,11 @@ trainerAssessmentsRouter.put("/trainings/:id", authorizeActiveRole(ROLES.TRAINER
     const results = [];
     for (const input of body.assessments ?? []) {
       let row = await TrainerParticipantAssessment.findOne({ where: { training_id: training.id, participant_id: input.participantId }, transaction, lock: transaction.LOCK.UPDATE });
-      const before = row ? { scores: row.scores } : undefined;
-      if (row) await row.update({ scores: input.scores, trainer_profile_id: profile.id, assessed_at: new Date() }, { transaction });
-      else row = await TrainerParticipantAssessment.create({ id: randomUUID(), training_id: training.id, participant_id: input.participantId, trainer_profile_id: profile.id, scores: input.scores, assessed_at: new Date() }, { transaction });
-      await appendRequestAuditTrail(req, { action: before ? "UPDATE" : "CREATE", objectType: "TRAINER_PARTICIPANT_ASSESSMENT", objectId: row.id, before, after: { training_id: training.id, participant_id: input.participantId, scores: input.scores } }, transaction);
+      const before = row ? { scores: row.scores, note: row.note } : undefined;
+      const note = input.note === undefined ? row?.note ?? null : input.note.trim() || null;
+      if (row) await row.update({ scores: input.scores, note, trainer_profile_id: profile.id, assessed_at: new Date() }, { transaction });
+      else row = await TrainerParticipantAssessment.create({ id: randomUUID(), training_id: training.id, participant_id: input.participantId, trainer_profile_id: profile.id, scores: input.scores, note, assessed_at: new Date() }, { transaction });
+      await appendRequestAuditTrail(req, { action: before ? "UPDATE" : "CREATE", objectType: "TRAINER_PARTICIPANT_ASSESSMENT", objectId: row.id, before, after: { training_id: training.id, participant_id: input.participantId, scores: input.scores, note } }, transaction);
       results.push(row);
     }
 
@@ -77,7 +76,7 @@ trainerAssessmentsRouter.put("/trainings/:id", authorizeActiveRole(ROLES.TRAINER
       await training.update({ trainer_report_note: note }, { transaction });
       if (before !== note) await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "TRAINING_REPORT_NOTE", objectId: training.id, before: { note: before }, after: { note }, processName: "trainer-training-report-note" }, transaction);
     }
-    return { assessments: results.map(row => ({ participantId: row.participant_id, scores: row.scores, assessedAt: row.assessed_at })), trainerReportNote: body.trainerReportNote === undefined ? training.trainer_report_note : (body.trainerReportNote.trim() || null) };
+    return { assessments: results.map(row => ({ participantId: row.participant_id, scores: row.scores, note: row.note, assessedAt: row.assessed_at })), trainerReportNote: body.trainerReportNote === undefined ? training.trainer_report_note : (body.trainerReportNote.trim() || null) };
   });
   return res.json(saved);
 }));

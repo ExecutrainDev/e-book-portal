@@ -8,7 +8,7 @@ import { AppError } from "../../errors/app-error";
 import { participantEligibility } from "../trainings/training-completion.policy";
 import { refreshRequestFormCompletion } from "../trainings/training-completion.service";
 
-export const CERTIFICATE_CRITERIA = "All RF Training batches completed; at least 50% session attendance; RF-required pre-test and post-test submitted";
+export const CERTIFICATE_CRITERIA = "All RF Training batches completed; at least 50% session attendance";
 export const jakartaDate = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 export function formatCertificateSerial(format: string, date: Date, sequence: string) {
   if (!/\{seq[1-9]\}/.test(format) || /\{(?!YYYY\}|MM\}|seq[1-9]\})/.test(format)) throw new AppError(400, "Serial format must include {seq4} or another width from 1 to 9; optional {YYYY} and {MM} are supported");

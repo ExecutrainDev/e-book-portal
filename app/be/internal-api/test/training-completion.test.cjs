@@ -28,20 +28,20 @@ test("RF requires complete allocation and every batch completed, with valid past
   assert.equal(rfCompletionReady("APPROVED", [course], batches, new Date("2026-11-15")), false);
   assert.equal(rfCompletionReady("APPROVED", [course], [{ ...batches[0], sessions: [] }, batches[1]], now), false);
 });
-test("certificates require at least half of sessions and every test; absent test definitions never count as completion", () => {
+test("participant graduation requires at least half of sessions; tests remain informational", () => {
   const attendance = sessions.map(s => ({ session_id: s.id, status: "PRESENT" }));
   const questions = [{ id: "q", prompt: "Question", choices: ["A", "B"] }];
   const assessments = [{ id: "pre1", kind: "PRE_TEST", questions }, { id: "pre2", kind: "PRE_TEST", questions }, { id: "post", kind: "POST_TEST", questions }];
   const check = (ready, a, tests, submitted) => participantEligibility(ready, sessions.map(s => s.id), a, tests, submitted);
   assert.equal(check(true, attendance, assessments, ["pre1", "pre2", "post"]).eligible, true);
-  assert.equal(check(false, attendance, assessments, ["pre1", "pre2", "post"]).eligible, false);
+  assert.equal(check(false, attendance, assessments, ["pre1", "pre2", "post"]).eligible, true);
   assert.equal(check(true, [attendance[0]], assessments, ["pre1", "pre2", "post"]).eligible, true);
   assert.equal(check(true, [{ ...attendance[0], status: "LATE" }, attendance[1]], assessments, ["pre1", "pre2", "post"]).eligible, true);
   assert.equal(check(true, [{ ...attendance[0], status: "EXCUSED" }, attendance[1]], assessments, ["pre1", "pre2", "post"]).eligible, true);
   assert.equal(check(true, [], assessments, ["pre1", "pre2", "post"]).eligible, false);
-  assert.equal(check(true, attendance, assessments, ["pre1", "post"]).eligible, false);
-  assert.equal(check(true, attendance, [], []).eligible, false);
-  assert.equal(check(true, attendance, [assessments[0]], ["pre1"]).eligible, false);
+  assert.equal(check(true, attendance, assessments, ["pre1", "post"]).eligible, true);
+  assert.equal(check(true, attendance, [], []).eligible, true);
+  assert.equal(check(true, attendance, [assessments[0]], ["pre1"]).eligible, true);
   assert.equal(participantEligibility(true, sessions.map(s => s.id), attendance, [], [], false).eligible, true);
   assert.equal(participantEligibility(true, sessions.map(s => s.id), [], [], [], false).eligible, false);
   assert.equal(check(true, [attendance[0], attendance[0]], assessments, ["pre1", "pre2", "post"]).eligible, true);

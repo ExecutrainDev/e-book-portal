@@ -17,6 +17,7 @@ type Participant = {
   gradient: string;
   isAssessed: boolean;
   scores: Record<string, number>;
+  note: string;
 };
 
 const ASSESSMENT_CRITERIA = [
@@ -34,7 +35,6 @@ type AssessStudentModalProps = {
   open: boolean;
   onClose: () => void;
   trainingId?: string;
-  isPrivate?: boolean;
   students?: Array<{
     id: string;
     name: string;
@@ -43,13 +43,14 @@ type AssessStudentModalProps = {
   }>;
 };
 
-export function AssessStudentModal({ open, onClose, students, trainingId, isPrivate }: AssessStudentModalProps) {
+export function AssessStudentModal({ open, onClose, students, trainingId }: AssessStudentModalProps) {
   const { showToast } = useToast();
   const api = useApi();
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "assess">("list");
   const [currentScores, setCurrentScores] = useState<Record<string, number>>({});
+  const [currentNote, setCurrentNote] = useState("");
   const [trainerReportNote, setTrainerReportNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -62,12 +63,12 @@ export function AssessStudentModal({ open, onClose, students, trainingId, isPriv
       setLoading(true);
       setError("");
       try {
-        const result = await api<{ assessments: Array<{ participantId: string; scores: Record<string, number> }>; trainerReportNote: string | null }>(`/api/v1/internal/trainer-assessments/trainings/${trainingId}`);
+        const result = await api<{ assessments: Array<{ participantId: string; scores: Record<string, number>; note: string | null }>; trainerReportNote: string | null }>(`/api/v1/internal/trainer-assessments/trainings/${trainingId}`);
         if (cancelled) return;
-        const saved = new Map(result.assessments.map(item => [item.participantId, item.scores]));
+        const saved = new Map(result.assessments.map(item => [item.participantId, item]));
         const gradients = ["from-cyan-300 to-sky-500", "from-indigo-400 to-indigo-700", "from-green-400 to-green-600", "from-purple-400 to-fuchsia-600", "from-amber-400 to-orange-500"];
         setParticipants((students ?? []).map((student, index) => {
-          const scores = saved.get(student.id) ?? {};
+          const scores = saved.get(student.id)?.scores ?? {};
           return {
             id: student.id,
             name: student.name,
@@ -76,6 +77,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId, isPriv
             gradient: gradients[index % gradients.length],
             isAssessed: Object.keys(scores).length === ASSESSMENT_CRITERIA.length,
             scores,
+            note: saved.get(student.id)?.note ?? "",
           };
         }));
         setTrainerReportNote(result.trainerReportNote ?? "");
@@ -101,6 +103,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId, isPriv
       initialScores[c.id] = student.scores[c.id] ?? 3;
     }
     setCurrentScores(initialScores);
+    setCurrentNote(student.note);
     setView("assess");
   };
 
@@ -118,9 +121,9 @@ export function AssessStudentModal({ open, onClose, students, trainingId, isPriv
     try {
       await api(`/api/v1/internal/trainer-assessments/trainings/${trainingId}`, {
         method: "PUT",
-        body: JSON.stringify({ assessments: [{ participantId: selectedStudent.id, scores: currentScores }] }),
+        body: JSON.stringify({ assessments: [{ participantId: selectedStudent.id, scores: currentScores, note: currentNote }] }),
       });
-      setParticipants(prev => prev.map(p => p.id === selectedStudent.id ? { ...p, isAssessed: true, scores: { ...currentScores } } : p));
+      setParticipants(prev => prev.map(p => p.id === selectedStudent.id ? { ...p, isAssessed: true, scores: { ...currentScores }, note: currentNote } : p));
       showToast(`Assessment saved for ${selectedStudent.name}!`);
       setView("list");
     } catch (saveError) {
@@ -242,19 +245,17 @@ export function AssessStudentModal({ open, onClose, students, trainingId, isPriv
             </div>
           </div>
 
-          {isPrivate && (
-            <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-600">
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-600">
               Training Report Note
               <textarea
                 value={trainerReportNote}
                 onChange={event => setTrainerReportNote(event.target.value)}
                 maxLength={10000}
                 rows={4}
-                placeholder="Add a general note about this Private Training"
+                placeholder="Add a general note about this Training"
                 className="w-full resize-y rounded-2xl border border-rose-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-rose-400"
               />
-            </label>
-          )}
+          </label>
           {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
 
           {/* Stripped 10px dashed separator line */}
@@ -284,12 +285,12 @@ export function AssessStudentModal({ open, onClose, students, trainingId, isPriv
             </Button>
             <Button
               variant="primary"
-              rightIcon={isPrivate ? "floppy-disk" : undefined}
-              onClick={isPrivate ? () => void handleSaveReportNote() : handleCloseAll}
+              rightIcon="floppy-disk"
+              onClick={() => void handleSaveReportNote()}
               disabled={saving || loading}
               className="font-sans"
             >
-              {saving ? "Saving..." : isPrivate ? "Save Training Report Note" : "Close"}
+              {saving ? "Saving..." : "Save Training Report Note"}
             </Button>
           </div>
         </div>
@@ -347,6 +348,18 @@ export function AssessStudentModal({ open, onClose, students, trainingId, isPriv
               );
             })}
           </div>
+
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-600">
+            Instructor&apos;s Notes &amp; Recommendations for Participant
+            <textarea
+              value={currentNote}
+              onChange={event => setCurrentNote(event.target.value)}
+              maxLength={5000}
+              rows={3}
+              placeholder="Add a note for this participant"
+              className="w-full resize-y rounded-2xl border border-rose-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-rose-400"
+            />
+          </label>
 
           {/* Stripped 10px dashed separator line */}
           <div className="flex w-full items-center py-1">

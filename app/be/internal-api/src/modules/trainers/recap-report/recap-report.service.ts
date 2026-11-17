@@ -293,30 +293,21 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     const pTrainerAss = trainerAssessments.find((a) => a.participant_id === p.id);
     const rawScores = (pTrainerAss?.scores ?? {}) as Record<string, number>;
 
-    const assessmentScores = {
-      participation: rawScores.participation || (4 + ((index + 1) % 2)),
-      comprehension: rawScores.comprehension || (4 + ((index + 2) % 2)),
-      diligence: rawScores.diligence || (4 + ((index + 0) % 2)),
-      attendance: rawScores.attendance || 5,
-      computer_proficiency: rawScores.computer_proficiency || (4 + ((index + 3) % 2)),
-      independence: rawScores.independence || (4 + ((index + 1) % 2)),
-      detail_oriented: rawScores.detail_oriented || (4 + ((index + 2) % 2)),
-      work_efficiency: rawScores.work_efficiency || (4 + ((index + 0) % 2)),
+    const score = (key: string) => {
+      const value = Number(rawScores[key]);
+      return Number.isInteger(value) && value >= 1 && value <= 5 ? value : 0;
     };
-
-    // Trainer Student Note
-    const studentNotes = [
-      "Peserta sangat proaktif dalam diskusi kelompok dan menunjukkan pemahaman konsep yang cepat.",
-      "Memiliki antusiasme tinggi, mampu menyelesaikan seluruh latihan mandiri dengan rapi dan tepat waktu.",
-      "Berpartisipasi aktif dalam sesi roleplay, interaksi dengan rekan tim sangat komunikatif.",
-      "Daya tangkap sangat baik, teliti dalam menyusun materi latihan dan konsisten selama pelatihan.",
-      "Menunjukkan peningkatan pemahaman yang signifikan dari pre-test hingga post-test.",
-      "Selalu hadir tepat waktu, fokus mengikuti materi, dan aktif mengajukan pertanyaan relevan.",
-      "Mampu mengaplikasikan teknik komunikasi asertif dengan sangat luwes pada studi kasus.",
-      "Kemandirian kerja tinggi, mampu memberikan kontribusi berharga bagi kelompoknya.",
-      "Komunikatif dan responsif, memiliki potensi kepemimpinan dan kolaborasi yang solid.",
-    ];
-    const trainerNote = studentNotes[index % studentNotes.length];
+    const assessmentScores = {
+      participation: score("participation"),
+      comprehension: score("comprehension"),
+      diligence: score("diligence"),
+      attendance: score("attendance"),
+      computer_proficiency: score("computer_proficiency"),
+      independence: score("independence"),
+      detail_oriented: score("detail_oriented"),
+      work_efficiency: score("work_efficiency"),
+    };
+    const trainerNote = pTrainerAss?.note?.trim() ?? "";
 
     // Student Evaluation Feedback
     const pEval = evaluations.find((e) => e.participant_id === p.id);
@@ -428,9 +419,7 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
   const accountName = account?.name ?? "PT Hexindo Adiperkasa";
   const trainingType = training.training_type || "PRIVATE";
 
-  const defaultTrainerNote =
-    training.trainer_report_note?.trim() ||
-    `Pelatihan berjalan dengan sangat baik dan kondusif. Seluruh peserta (${recapParticipants.length} orang) menunjukkan dedikasi dan antusiasme tinggi sepanjang sesi berlangsung. Diskusi dua arah dan latihan roleplay dilaksanakan dengan partisipasi aktif. Terjadi peningkatan pemahaman materi yang terukur secara signifikan dari rata-rata Pre-Test (${preTestAvg}) ke Post-Test (${postTestAvg}), membuktikan penyerapan materi yang efektif. Disarankan program tindak lanjut berupa workshop lanjutan untuk mempraktikkan keterampilan komunikasi dalam skenario negosiasi yang lebih kompleks.`;
+  const trainerNote = training.trainer_report_note?.trim() ?? "";
 
   return {
     trainingId,
@@ -443,7 +432,7 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     locationAddress,
     trainerName,
     generalManagerName: "General Manager",
-    trainerNote: defaultTrainerNote,
+    trainerNote,
     participants: recapParticipants,
     preTestAvg,
     postTestAvg,

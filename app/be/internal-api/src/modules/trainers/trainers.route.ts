@@ -699,13 +699,14 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
 
     const sessionAttendance = sessionList.map((s) => {
       const recorded = attendanceMap.get(`${p.id}:${s.id}`);
-      let status: "Present" | "Absent" | "-";
+      let status: "Present" | "Late" | "Absent" | "-";
       if (recorded === "PRESENT") status = "Present";
+      else if (recorded === "LATE") status = "Late";
       else if (recorded === "ABSENT") status = "Absent";
       else status = "-";
 
       if (s.id === currentSessionId) {
-        if (status === "Present") currentSessionPresentCount += 1;
+        if (status === "Present" || status === "Late") currentSessionPresentCount += 1;
         else if (status === "Absent") currentSessionAbsentCount += 1;
       }
 

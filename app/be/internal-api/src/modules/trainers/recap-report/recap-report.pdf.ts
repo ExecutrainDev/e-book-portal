@@ -1187,7 +1187,7 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
         doc.text(String(cIdx + 1), 45, cCurrentY + 7, { width: 25, align: "center" });
         doc.text(cr.label, 75, cCurrentY + 7, { width: 220 });
 
-        const score = (student.assessmentScores as any)[cr.key] || 4;
+        const score = (student.assessmentScores as any)[cr.key] as number | undefined;
 
         // Draw checkmark "X" in appropriate score column
         const scoreColMap: Record<number, number> = {
@@ -1197,14 +1197,15 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
           4: 426,
           5: 468,
         };
-        const checkX = scoreColMap[score] || 426;
-        const checkW = score === 5 ? cColW + 15 : cColW;
-
-        doc
-          .font("Helvetica-Bold")
-          .fontSize(10)
-          .fillColor(COLOR_PRIMARY)
-          .text("X", checkX, cCurrentY + 6, { width: checkW, align: "center" });
+        if (score && scoreColMap[score]) {
+          const checkX = scoreColMap[score];
+          const checkW = score === 5 ? cColW + 15 : cColW;
+          doc
+            .font("Helvetica-Bold")
+            .fontSize(10)
+            .fillColor(COLOR_PRIMARY)
+            .text("X", checkX, cCurrentY + 6, { width: checkW, align: "center" });
+        }
 
         cCurrentY += cRowH;
       });

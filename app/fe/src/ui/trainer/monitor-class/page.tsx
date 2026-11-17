@@ -26,7 +26,7 @@ type ParticipantRow = {
     sessionId: string;
     sessionNumber: number;
     date: string;
-    status: "Present" | "Absent" | "-";
+    status: "Present" | "Late" | "Absent" | "-";
   }>;
   evaluation: "Taken" | "Not Taken";
   evaluationScore?: number | null;
@@ -262,7 +262,7 @@ export default function TrainerMonitorClassPage() {
           </div>
 
           {/* Action Buttons */}
-          {detail?.training.status === "ONGOING" && <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
             <div className="relative">
               <Button
                 variant="ghost"
@@ -352,7 +352,7 @@ export default function TrainerMonitorClassPage() {
             >
               Present Code
             </Button>
-          </div>}
+          </div>
         </section>
 
         {/* Dynamic Metric Cards depending on Tab */}
@@ -610,6 +610,8 @@ export default function TrainerMonitorClassPage() {
                               variant={
                                 status === "Present"
                                   ? "success"
+                                  : status === "Late"
+                                    ? "warning"
                                   : status === "Absent"
                                     ? "orange"
                                     : "neutral"
@@ -716,7 +718,6 @@ export default function TrainerMonitorClassPage() {
           onClose={() => setAssessStudentOpen(false)}
           students={participantRows}
           trainingId={selectedClassId}
-          isPrivate={Boolean(detail?.training.trainingType && !detail.training.trainingType.includes("PUBLIC"))}
         />
 
         {/* Session Plan Modal */}

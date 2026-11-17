@@ -36,11 +36,8 @@ export function participantEligibility(
   const submittedCount = assessments.filter((a) => submitted.has(a.id)).length;
   const testsConfigured = !testsRequired || (assessments.some((a) => a.kind === "PRE_TEST" && (a.questions?.length ?? 0) > 0) && assessments.some((a) => a.kind === "POST_TEST" && (a.questions?.length ?? 0) > 0));
   const reasons: string[] = [];
-  if (!rfReady) reasons.push("All Training batches in this Request Form must be fully allocated and completed.");
   if (!sessionIds.length || attendanceCount * 2 < sessionIds.length) reasons.push("At least 50% session attendance is required.");
-  if (!testsConfigured) reasons.push("Pre-test and post-test records are not available for this Training.");
-  else if (testsRequired && submittedCount !== assessments.length) reasons.push("Complete every pre-test and post-test.");
-  return { eligible: reasons.length === 0, reasons, attendanceCount, sessionCount: sessionIds.length, submittedCount, assessmentCount: assessments.length, testsConfigured };
+  return { eligible: reasons.length === 0, reasons, attendanceCount, sessionCount: sessionIds.length, submittedCount, assessmentCount: assessments.length, testsConfigured, rfReady };
 }
 
 // DECIMAL(19,4) arithmetic: preserve rupiah precision without floating-point multiplication.
