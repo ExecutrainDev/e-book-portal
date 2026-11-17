@@ -144,32 +144,6 @@ const DEFAULT_COURSE_SYLLABUS = {
   ],
 };
 
-const DEFAULT_QUALITATIVE_COMMENTS = {
-  bestThing: [
-    "Penyampaian materi oleh instruktur sangat jelas, komunikatif, dan mudah dipahami.",
-    "Banyak simulasi studi kasus dan roleplay praktis yang sangat relevan dengan pekerjaan sehari-hari.",
-    "Suasana kelas sangat interaktif, trainer selalu merespons pertanyaan dengan ramah dan solutif.",
-    "Materi pembelajaran sangat aplikatif, terutama mengenai teknik mendengarkan aktif dan komunikasi asertif.",
-    "Diskusi kelompok berjalan dinamis dan fasilitas lab serta materi sangat mendukung.",
-  ],
-  changeThing: [
-    "Waktu praktik dan simulasi roleplay bisa diperpanjang agar semua peserta dapat giliran lebih lama.",
-    "Bisa ditambahkan lebih banyak contoh studi kasus khusus industri perbankan/korporasi.",
-    "Ruang kelas kadang agak dingin, pengaturan suhu AC bisa lebih disesuaikan.",
-  ],
-  additionalCourses: [
-    "Advanced Negotiation and Persuasion Skills",
-    "Leadership & Strategic Communication for Managers",
-    "Presentation and Public Speaking Mastery",
-    "Emotional Intelligence & Conflict Management",
-  ],
-  additionalComments: [
-    "Pelatihan yang sangat bermanfaat untuk meningkatkan efektivitas kerja tim. Terima kasih ExecuTrain!",
-    "Instruktur sangat menguasai materi dan mampu menjaga energi kelas tetap positif sampai akhir sesi.",
-    "Sangat merekomendasikan pelatihan ini untuk karyawan di departemen lainnya.",
-  ],
-};
-
 export async function getRecapData(trainingId: string): Promise<RecapData> {
   const training = await Training.findByPk(trainingId);
   if (!training) {
@@ -349,43 +323,28 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     const rawFeedback = (pEval?.feedback ?? {}) as any;
     const rawRatings = rawFeedback.ratings || {};
 
+    const rating = (key: string) => {
+      const value = Number(rawRatings[key]);
+      return Number.isFinite(value) && value >= 1 && value <= 5 ? value : 0;
+    };
     const evaluationFeedback = {
-      overall: Number(rawRatings.overall) || (4 + ((index + 1) % 2)),
-      instructor_understanding:
-        Number(rawRatings.instructor_understanding) || (4 + ((index + 2) % 2)),
-      instructor_presentation:
-        Number(rawRatings.instructor_presentation) || (4 + ((index + 0) % 2)),
-      class_manual: Number(rawRatings.class_manual) || (4 + ((index + 3) % 2)),
-      impression_company:
-        Number(rawRatings.impression_company) || (4 + ((index + 1) % 2)),
-      customer_services:
-        Number(rawRatings.customer_services) || (4 + ((index + 2) % 2)),
-      recommend: rawFeedback.recommend || "YES",
-      bestThing:
-        rawFeedback.bestThing ||
-        DEFAULT_QUALITATIVE_COMMENTS.bestThing[
-          index % DEFAULT_QUALITATIVE_COMMENTS.bestThing.length
-        ],
-      changeThing:
-        rawFeedback.changeThing ||
-        DEFAULT_QUALITATIVE_COMMENTS.changeThing[
-          index % DEFAULT_QUALITATIVE_COMMENTS.changeThing.length
-        ],
-      additionalCourses:
-        rawFeedback.additionalCourses ||
-        DEFAULT_QUALITATIVE_COMMENTS.additionalCourses[
-          index % DEFAULT_QUALITATIVE_COMMENTS.additionalCourses.length
-        ],
-      additionalComments:
-        rawFeedback.additionalComments ||
-        DEFAULT_QUALITATIVE_COMMENTS.additionalComments[
-          index % DEFAULT_QUALITATIVE_COMMENTS.additionalComments.length
-        ],
+      overall: rating("overall"),
+      instructor_understanding: rating("instructor_understanding"),
+      instructor_presentation: rating("instructor_presentation"),
+      class_manual: rating("class_manual"),
+      impression_company: rating("impression_company"),
+      customer_services: rating("customer_services"),
+      recommend: pEval ? String(rawFeedback.recommend ?? "") : "",
+      bestThing: pEval ? String(rawFeedback.bestThing ?? "") : "",
+      changeThing: pEval ? String(rawFeedback.changeThing ?? "") : "",
+      additionalCourses: pEval ? String(rawFeedback.additionalCourses ?? "") : "",
+      additionalComments: pEval ? String(rawFeedback.additionalComments ?? "") : "",
     };
 
     return {
       id: p.id,
       name: p.full_name,
+      hasEvaluation: Boolean(pEval),
       checkinTime,
       preTestScore,
       postTestScore,
@@ -405,11 +364,11 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     (p) => p.postTestScore >= p.preTestScore
   ).length;
 
-  const overallRatingSum = recapParticipants.reduce(
-    (sum, p) => sum + p.evaluationFeedback.overall,
-    0
-  );
-  const overallRatingAvg = Math.round((overallRatingSum / totalCount) * 10) / 10;
+  const evaluatedParticipants = recapParticipants.filter((p) => p.hasEvaluation);
+  const overallRatings = evaluatedParticipants.map((p) => p.evaluationFeedback.overall).filter((score) => score > 0);
+  const overallRatingAvg = overallRatings.length
+    ? Math.round((overallRatings.reduce((sum, score) => sum + score, 0) / overallRatings.length) * 10) / 10
+    : 0;
 
   // Evaluation Question Distribution
   const questionsMeta: Array<{ key: keyof RecapParticipant["evaluationFeedback"]; label: string }> = [
@@ -428,34 +387,37 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
 
   for (const q of questionsMeta) {
     const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    for (const p of recapParticipants) {
-      const val = Number(p.evaluationFeedback[q.key]) || 5;
+    let answeredCount = 0;
+    for (const p of evaluatedParticipants) {
+      const val = Number(p.evaluationFeedback[q.key]);
+      if (!Number.isFinite(val) || val < 1 || val > 5) continue;
+      answeredCount += 1;
       const clamped = Math.max(1, Math.min(5, Math.round(val)));
       counts[clamped] = (counts[clamped] || 0) + 1;
     }
     const percentages: Record<number, number> = {};
     for (let s = 1; s <= 5; s++) {
-      percentages[s] = Math.round(((counts[s] || 0) / totalCount) * 100);
+      percentages[s] = answeredCount ? Math.round(((counts[s] || 0) / answeredCount) * 100) : 0;
     }
     questionDistribution[q.key] = { label: q.label, counts, percentages };
   }
 
   const bestThingComments = Array.from(
-    new Set(recapParticipants.map((p) => p.evaluationFeedback.bestThing).filter(Boolean))
+    new Set(evaluatedParticipants.map((p) => p.evaluationFeedback.bestThing).filter(Boolean))
   );
   const changeThingComments = Array.from(
-    new Set(recapParticipants.map((p) => p.evaluationFeedback.changeThing).filter(Boolean))
+    new Set(evaluatedParticipants.map((p) => p.evaluationFeedback.changeThing).filter(Boolean))
   );
   const additionalCoursesComments = Array.from(
     new Set(
-      recapParticipants
+      evaluatedParticipants
         .map((p) => p.evaluationFeedback.additionalCourses)
         .filter(Boolean)
     )
   );
   const additionalGeneralComments = Array.from(
     new Set(
-      recapParticipants
+      evaluatedParticipants
         .map((p) => p.evaluationFeedback.additionalComments)
         .filter(Boolean)
     )
@@ -490,7 +452,7 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     syllabus: DEFAULT_COURSE_SYLLABUS,
     evaluationSummary: {
       totalParticipants: recapParticipants.length,
-      totalFeedbackForms: recapParticipants.length,
+      totalFeedbackForms: evaluatedParticipants.length,
       questionDistribution,
       bestThingComments,
       changeThingComments,

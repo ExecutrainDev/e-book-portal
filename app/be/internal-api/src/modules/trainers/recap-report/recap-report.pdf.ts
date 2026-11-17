@@ -1286,7 +1286,7 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
       { l: isId ? "Tanggal" : "Date", v: data.dateDisplay },
       { l: isId ? "Perusahaan" : "Company", v: data.accountName },
       { l: isId ? "Total Partisipan" : "Total Participants", v: String(data.participants.length) },
-      { l: isId ? "Total Feedback Form" : "Total Feedback Forms", v: String(data.participants.length) },
+      { l: isId ? "Total Feedback Form" : "Total Feedback Forms", v: String(data.evaluationSummary.totalFeedbackForms) },
     ];
 
     let emY = 100;
@@ -1459,20 +1459,20 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
         { width: printableWidth, align: "center", lineBreak: false }
       );
 
-    const totalParticipants = data.participants.length || 1;
+    const totalParticipants = data.evaluationSummary.totalFeedbackForms || 1;
 
     // Row 1
-    const q1Dist = data.evaluationSummary.questionDistribution["overall"]?.counts || { 3: 1, 4: 3, 5: 3 };
+    const q1Dist = data.evaluationSummary.questionDistribution["overall"]?.counts ?? {};
     drawPieChart(doc, 160, 225, 55, "Overall rating of this training", q1Dist, totalParticipants);
 
-    const q2Dist = data.evaluationSummary.questionDistribution["instructor_understanding"]?.counts || { 4: 4, 5: 3 };
+    const q2Dist = data.evaluationSummary.questionDistribution["instructor_understanding"]?.counts ?? {};
     drawPieChart(doc, 395, 225, 55, "Instructor’s understanding of subject", q2Dist, totalParticipants);
 
     // Row 2
-    const q3Dist = data.evaluationSummary.questionDistribution["instructor_presentation"]?.counts || { 4: 3, 5: 4 };
+    const q3Dist = data.evaluationSummary.questionDistribution["instructor_presentation"]?.counts ?? {};
     drawPieChart(doc, 160, 445, 55, "Instructor’s presentation", q3Dist, totalParticipants);
 
-    const q4Dist = data.evaluationSummary.questionDistribution["class_manual"]?.counts || { 3: 1, 4: 3, 5: 3 };
+    const q4Dist = data.evaluationSummary.questionDistribution["class_manual"]?.counts ?? {};
     drawPieChart(doc, 395, 445, 55, "Class manual", q4Dist, totalParticipants);
 
     // ==========================================
@@ -1499,10 +1499,10 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
       );
 
     // Top row with 2 Pie Charts
-    const q5Dist = data.evaluationSummary.questionDistribution["impression_company"]?.counts || { 3: 1, 4: 3, 5: 3 };
+    const q5Dist = data.evaluationSummary.questionDistribution["impression_company"]?.counts ?? {};
     drawPieChart(doc, 160, 225, 55, "Overall impression of ExecuTrain as a Company", q5Dist, totalParticipants);
 
-    const q6Dist = data.evaluationSummary.questionDistribution["customer_services"]?.counts || { 3: 1, 4: 3, 5: 3 };
+    const q6Dist = data.evaluationSummary.questionDistribution["customer_services"]?.counts ?? {};
     drawPieChart(doc, 395, 225, 55, "Customer Service and Technical Support", q6Dist, totalParticipants);
 
     // ==========================================
@@ -1561,15 +1561,16 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
       doc.font("Helvetica-Bold").text(p.name, 50, mY + 6, { width: 70, ellipsis: true, lineBreak: false });
 
       doc.font("Helvetica").fontSize(7.5);
-      doc.text(String(p.evaluationFeedback.overall), 121, mY + 6, { width: 22, align: "center", lineBreak: false });
-      doc.text(String(p.evaluationFeedback.instructor_understanding), 143, mY + 6, { width: 22, align: "center", lineBreak: false });
-      doc.text(String(p.evaluationFeedback.instructor_presentation), 165, mY + 6, { width: 22, align: "center", lineBreak: false });
-      doc.text(String(p.evaluationFeedback.class_manual), 187, mY + 6, { width: 22, align: "center", lineBreak: false });
-      doc.text(String(p.evaluationFeedback.impression_company), 209, mY + 6, { width: 22, align: "center", lineBreak: false });
-      doc.text(String(p.evaluationFeedback.customer_services), 231, mY + 6, { width: 22, align: "center", lineBreak: false });
+      const scoreText = (score: number) => p.hasEvaluation && score > 0 ? String(score) : "-";
+      doc.text(scoreText(p.evaluationFeedback.overall), 121, mY + 6, { width: 22, align: "center", lineBreak: false });
+      doc.text(scoreText(p.evaluationFeedback.instructor_understanding), 143, mY + 6, { width: 22, align: "center", lineBreak: false });
+      doc.text(scoreText(p.evaluationFeedback.instructor_presentation), 165, mY + 6, { width: 22, align: "center", lineBreak: false });
+      doc.text(scoreText(p.evaluationFeedback.class_manual), 187, mY + 6, { width: 22, align: "center", lineBreak: false });
+      doc.text(scoreText(p.evaluationFeedback.impression_company), 209, mY + 6, { width: 22, align: "center", lineBreak: false });
+      doc.text(scoreText(p.evaluationFeedback.customer_services), 231, mY + 6, { width: 22, align: "center", lineBreak: false });
 
       // Recommend (Yes)
-      doc.text(p.evaluationFeedback.recommend || "Yes", 254, mY + 6, { width: 34, align: "center", lineBreak: false });
+      doc.text(p.evaluationFeedback.recommend || "-", 254, mY + 6, { width: 34, align: "center", lineBreak: false });
 
       doc.text(p.evaluationFeedback.bestThing, 290, mY + 4, { width: 140, height: 26, ellipsis: true });
       doc.text(p.evaluationFeedback.changeThing, 432, mY + 4, { width: 125, height: 26, ellipsis: true });

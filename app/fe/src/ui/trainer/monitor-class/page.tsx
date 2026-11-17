@@ -103,7 +103,7 @@ export default function TrainerMonitorClassPage() {
   const [sessionPlanOpen, setSessionPlanOpen] = useState(false);
   const [manageTestOpen, setManageTestOpen] = useState(false);
 
-  // 1. Fetch all assigned classes for this trainer (only running classes for monitoring)
+  // 1. Fetch running and finished classes for monitoring.
   const loadClasses = useCallback(async () => {
     setLoadingTrainings(true);
     try {
@@ -117,6 +117,8 @@ export default function TrainerMonitorClassPage() {
         } else {
           setSelectedClassId(monitorItems.find((t) => t.status === "Running")?.id ?? monitorItems[0].id);
         }
+      } else {
+        setSelectedClassId("");
       }
     } catch (err) {
       console.error("Failed to load classes:", err);
@@ -178,12 +180,11 @@ export default function TrainerMonitorClassPage() {
     showToast(`Reminder notification sent to ${participantName}`);
   };
 
-  // Dropdown options (strictly only show Running classes)
+  // The existing picker also shows finished classes for evaluation review.
   const classOptions = useMemo(() => {
     return trainings
-      .filter((t) => t.status === "Running")
       .map((t) => ({
-        label: `${t.courseName} | ${t.classCode || t.courseCode || "Class"}`,
+        label: `${t.courseName} | ${t.classCode || t.courseCode || "Class"}${t.status === "Finished" ? " (Finished)" : ""}`,
         value: t.id,
       }));
   }, [trainings]);
@@ -244,7 +245,7 @@ export default function TrainerMonitorClassPage() {
           <div className="flex flex-wrap items-center gap-6">
             <h1 className="text-3xl font-medium text-gray-600 font-sans">Monitor Class</h1>
 
-            {/* Pick Active Class Dropdown */}
+            {/* Pick a running or finished class */}
             {loadingTrainings ? (
               <div className="h-10 w-80 animate-pulse rounded-full bg-neutral-100" />
             ) : classOptions.length === 0 ? (
