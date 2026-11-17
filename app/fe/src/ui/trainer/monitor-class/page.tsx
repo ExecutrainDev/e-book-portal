@@ -47,7 +47,7 @@ type SummaryMetrics = {
   postTestCount: number;
   averagePreTest: number;
   averagePostTest: number;
-  averageGain: number;
+  averageGain: number | null;
 };
 
 type TrainingDetailResponse = {
@@ -108,14 +108,14 @@ export default function TrainerMonitorClassPage() {
     setLoadingTrainings(true);
     try {
       const res = await api<{ items: AssignedClass[] }>("/api/v1/internal/trainers/me/classes");
-      const runningItems = (res.items || []).filter((t) => t.status === "Running");
-      setTrainings(runningItems);
+      const monitorItems = (res.items || []).filter((t) => t.status === "Running" || t.status === "Finished");
+      setTrainings(monitorItems);
 
-      if (runningItems.length > 0) {
-        if (queryTrainingId && runningItems.some((t) => t.id === queryTrainingId)) {
+      if (monitorItems.length > 0) {
+        if (queryTrainingId && monitorItems.some((t) => t.id === queryTrainingId)) {
           setSelectedClassId(queryTrainingId);
         } else {
-          setSelectedClassId(runningItems[0].id);
+          setSelectedClassId(monitorItems.find((t) => t.status === "Running")?.id ?? monitorItems[0].id);
         }
       }
     } catch (err) {
@@ -206,7 +206,7 @@ export default function TrainerMonitorClassPage() {
         .map((s) => new Date(s.startsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }))
         .join(", "),
       roomOrPlace: "ExecuTrain Center",
-      status: detail.training.status === "ONGOING" ? "Running" : "Incoming",
+      status: detail.training.status === "COMPLETED" ? "Finished" : detail.training.status === "ONGOING" ? "Running" : "Incoming",
     };
   }, [trainings, selectedClassId, detail]);
 
@@ -251,7 +251,7 @@ export default function TrainerMonitorClassPage() {
               <div className="text-sm text-zinc-400 font-sans">No assigned classes found</div>
             ) : (
               <Dropdown
-                label="Pick Active Class"
+                label="Pick Class"
                 value={selectedClassId}
                 onChange={handleSelectClass}
                 options={classOptions}
@@ -261,7 +261,7 @@ export default function TrainerMonitorClassPage() {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-3">
+          {detail?.training.status === "ONGOING" && <div className="flex items-center gap-3">
             <div className="relative">
               <Button
                 variant="ghost"
@@ -351,7 +351,7 @@ export default function TrainerMonitorClassPage() {
             >
               Present Code
             </Button>
-          </div>
+          </div>}
         </section>
 
         {/* Dynamic Metric Cards depending on Tab */}
@@ -453,10 +453,10 @@ export default function TrainerMonitorClassPage() {
                 <span className="text-sm font-medium text-slate-900/60 font-sans">Knowledge Gain</span>
               </div>
               <div className="text-3xl font-medium text-rose-600 font-sans">
-                {metrics?.averageGain ? `+${metrics.averageGain}` : "-"}
+                {metrics?.averageGain == null ? "-" : `${metrics.averageGain > 0 ? "+" : ""}${metrics.averageGain}`}
               </div>
               <div className="text-sm font-medium text-slate-900 font-sans">
-                {metrics?.averageGain ? "Calculated from Tests" : "Available After Post-Test"}
+                {metrics?.averageGain != null ? "Calculated from Tests" : "Available After Post-Test"}
               </div>
             </div>
           </div>
@@ -688,7 +688,7 @@ export default function TrainerMonitorClassPage() {
                             variant={row.gainType === "high" ? "info" : "orange"}
                             showDot={false}
                           >
-                            +{row.knowledgeGain}
+                            {row.knowledgeGain}
                           </Badge>
                         ) : (
                           <span className="text-zinc-400 font-medium">-</span>

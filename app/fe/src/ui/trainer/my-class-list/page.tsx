@@ -28,7 +28,7 @@ export type AssignedClass = {
   dateSession: string[];
   dateSessionDisplay: string;
   roomOrPlace: string;
-  status: "Running" | "Incoming";
+  status: "Running" | "Incoming" | "Finished";
 };
 
 export default function TrainerMyClassListPage() {

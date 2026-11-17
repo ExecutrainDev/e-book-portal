@@ -5,7 +5,7 @@ import { Router } from "express";
 import { ACCESS_ACTIONS, ACCOUNT_SOURCES, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
-import { Account, Attendance, BookingRoom, ClassMaterial, Course, CoursePracticeFile, Evaluation, Participant, RequestForm, Room, SessionTrainerAssignment, StudentMasterProfile, Syllabus, TrainerBooking, TrainerCertification, TrainerProfile, TrainerUnavailableDate, Training, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
+import { Account, Attendance, BookingRoom, ClassMaterial, Course, CoursePracticeFile, Evaluation, Participant, RequestForm, Room, SessionTrainerAssignment, StudentMasterProfile, Syllabus, TrainerBooking, TrainerCertification, TrainerProfile, TrainerUnavailableDate, Training, TrainingAssessment, TrainingAssessmentSubmission, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
@@ -15,6 +15,7 @@ import { findSessionsInTrainerScope, findTrainingsInTrainerScope } from "../trai
 import Joi from "joi";
 import { getRecapData } from "./recap-report/recap-report.service";
 import { generateRecapPdf } from "./recap-report/recap-report.pdf";
+import { summarizeTrainingTests } from "./training-test-monitor";
 
 export const trainersRouter = Router();
 const ACTIVATION_LIFESPAN_SECONDS = 24 * 60 * 60;
@@ -655,10 +656,18 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     .sort((a, b) => a.session_number - b.session_number);
   const sessionIds = sessionList.map((s) => s.id);
 
-  const [attendances, evaluations] = await Promise.all([
+  const [attendances, evaluations, assessments] = await Promise.all([
     sessionIds.length ? Attendance.findAll({ where: { session_id: { [Op.in]: sessionIds } } }) : [],
     Evaluation.findAll({ where: { training_id: training.id } }),
+    TrainingAssessment.findAll({ where: { training_id: training.id, status: "PUBLISHED" }, attributes: ["id", "kind", "status"] }),
   ]);
+  const submissions = assessments.length && participants.length
+    ? await TrainingAssessmentSubmission.findAll({
+        where: { assessment_id: { [Op.in]: assessments.map((item) => item.id) }, participant_id: { [Op.in]: participants.map((item) => item.id) } },
+        attributes: ["assessment_id", "participant_id", "score"],
+      })
+    : [];
+  const testResults = summarizeTrainingTests(participants.map((item) => item.id), assessments, submissions);
 
   const attendanceMap = new Map<string, string>();
   for (const a of attendances) {
@@ -717,10 +726,7 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
       sessionAttendance,
       evaluation: ev ? ("Taken" as const) : ("Not Taken" as const),
       evaluationScore: ev?.score ?? null,
-      preTest: "-",
-      postTest: "-",
-      knowledgeGain: "-",
-      gainType: "moderate" as const,
+      ...testResults.byParticipant.get(p.id)!,
     };
   });
 
@@ -734,11 +740,11 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     presentCount: currentSessionPresentCount,
     notCheckOutCount: currentSessionAbsentCount,
     evaluationCount,
-    preTestCount: 0,
-    postTestCount: 0,
-    averagePreTest: 0,
-    averagePostTest: 0,
-    averageGain: 0,
+    preTestCount: testResults.preTestCount,
+    postTestCount: testResults.postTestCount,
+    averagePreTest: testResults.averagePreTest,
+    averagePostTest: testResults.averagePostTest,
+    averageGain: testResults.averageGain,
   };
 
   const sessions = sessionList.map((session) => ({
