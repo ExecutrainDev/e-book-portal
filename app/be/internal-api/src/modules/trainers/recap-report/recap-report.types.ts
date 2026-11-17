@@ -2,9 +2,8 @@ export type RecapParticipant = {
   id: string;
   name: string;
   hasEvaluation: boolean;
-  checkinTime: string; // e.g. "09/10/2026 09:08"
-  preTestScore: number;
-  postTestScore: number;
+  preTestScore: number | null;
+  postTestScore: number | null;
   assessmentScores: {
     participation: number; // 1-5
     comprehension: number;
@@ -31,6 +30,14 @@ export type RecapParticipant = {
   };
 };
 
+export type RecapAttendanceRow = {
+  participantId: string;
+  participantName: string;
+  sessionDate: string;
+  checkinTime: string | null;
+  status: "PRESENT" | "LATE" | "ABSENT" | "EXCUSED" | "-";
+};
+
 export type RecapData = {
   trainingId: string;
   courseName: string;
@@ -44,8 +51,9 @@ export type RecapData = {
   generalManagerName: string;
   trainerNote: string;
   participants: RecapParticipant[];
-  preTestAvg: number;
-  postTestAvg: number;
+  attendanceRows: RecapAttendanceRow[];
+  preTestAvg: number | null;
+  postTestAvg: number | null;
   improvedCount: number;
   overallRatingAvg: number;
   syllabus: {

@@ -11,10 +11,11 @@ import { authorizedBusinessHandler } from "../../utils/authorized-business-handl
 import { validateBody } from "../../utils/joi-validation";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { findTrainingsInTrainerScope } from "../trainings/trainer-scope";
+import { TRAINER_ASSESSMENT_CRITERIA } from "./recap-report/recap-report-readiness";
 
 export const trainerAssessmentsRouter = Router();
 
-const criteria = ["participation", "comprehension", "diligence", "attendance", "computer_proficiency", "independence", "detail_oriented", "work_efficiency"] as const;
+const criteria = TRAINER_ASSESSMENT_CRITERIA;
 const scoresSchema = Joi.object(Object.fromEntries(criteria.map(key => [key, Joi.number().integer().min(1).max(5).required()]))).length(criteria.length).unknown(false);
 const bodySchema = Joi.object({
   assessments: Joi.array().items(Joi.object({ participantId: Joi.string().guid().required(), scores: scoresSchema.required(), note: Joi.string().allow("").max(5000).optional() }).unknown(false)).max(500).unique("participantId").optional(),

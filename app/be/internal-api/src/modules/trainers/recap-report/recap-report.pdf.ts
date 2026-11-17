@@ -509,7 +509,7 @@ export async function generateRecapPdf(
       .font("Helvetica")
       .fontSize(9.5)
       .fillColor(COLOR_TEXT)
-      .text(data.trainerNote, 52, commentsY + 32, {
+      .text(data.trainerNote || "-", 52, commentsY + 32, {
         width: printableWidth - 24,
         align: "justify",
         lineGap: 4,
@@ -667,12 +667,12 @@ export async function generateRecapPdf(
       doc.font("Helvetica").fontSize(8.5).fillColor(COLOR_TEXT);
       doc.text(String(idx + 1), colNo + 5, currentY + 6, { width: 25, align: "center" });
       doc.text(p.name, colName + 5, currentY + 6, { width: 175 });
-      doc.text(String(p.preTestScore), colPre, currentY + 6, { width: 70, align: "center" });
-      doc.text(String(p.postTestScore), colPost, currentY + 6, { width: 70, align: "center" });
+      doc.text(p.preTestScore === null ? "-" : String(p.preTestScore), colPre, currentY + 6, { width: 70, align: "center" });
+      doc.text(p.postTestScore === null ? "-" : String(p.postTestScore), colPost, currentY + 6, { width: 70, align: "center" });
 
-      const diff = p.postTestScore - p.preTestScore;
-      const diffText = diff > 0 ? `+${diff}%` : diff === 0 ? "0%" : `${diff}%`;
-      doc.font("Helvetica-Bold").fillColor(diff >= 0 ? "#16A34A" : "#DC2626");
+      const diff = p.preTestScore === null || p.postTestScore === null ? null : p.postTestScore - p.preTestScore;
+      const diffText = diff === null ? "-" : diff > 0 ? `+${diff}%` : diff === 0 ? "0%" : `${diff}%`;
+      doc.font("Helvetica-Bold").fillColor(diff === null ? COLOR_MUTED : diff >= 0 ? "#16A34A" : "#DC2626");
       doc.text(diffText, colDiff, currentY + 6, { width: 85, align: "center" });
 
       currentY += rowHeight;
@@ -684,11 +684,11 @@ export async function generateRecapPdf(
 
     doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR_SECONDARY);
     doc.text(isId ? "RATA - RATA (AVERAGE)" : "AVERAGE", colName + 5, currentY + 6, { width: 175 });
-    doc.text(String(data.preTestAvg), colPre, currentY + 6, { width: 70, align: "center" });
-    doc.text(String(data.postTestAvg), colPost, currentY + 6, { width: 70, align: "center" });
+    doc.text(data.preTestAvg === null ? "-" : String(data.preTestAvg), colPre, currentY + 6, { width: 70, align: "center" });
+    doc.text(data.postTestAvg === null ? "-" : String(data.postTestAvg), colPost, currentY + 6, { width: 70, align: "center" });
 
-    const avgDiff = Math.round((data.postTestAvg - data.preTestAvg) * 10) / 10;
-    doc.fillColor("#16A34A").text(`+${avgDiff}%`, colDiff, currentY + 6, { width: 85, align: "center" });
+    const avgDiff = data.preTestAvg === null || data.postTestAvg === null ? null : Math.round((data.postTestAvg - data.preTestAvg) * 10) / 10;
+    doc.fillColor(avgDiff === null ? COLOR_MUTED : avgDiff >= 0 ? "#16A34A" : "#DC2626").text(avgDiff === null ? "-" : `${avgDiff > 0 ? "+" : ""}${avgDiff}%`, colDiff, currentY + 6, { width: 85, align: "center" });
 
     currentY += rowHeight + 25;
 
@@ -720,22 +720,22 @@ export async function generateRecapPdf(
         .text(p.name, 40, currentY + 4, { width: 120, ellipsis: true });
 
       // Pre-test bar
-      const preWidth = Math.max(8, (p.preTestScore / maxScore) * barMaxWidth);
-      doc.rect(165, currentY + 2, preWidth, 8).fill(COLOR_BAR_PRE);
-      doc
-        .font("Helvetica-Bold")
-        .fontSize(7)
-        .fillColor(COLOR_BAR_PRE)
-        .text(String(p.preTestScore), 170 + preWidth, currentY + 2);
+      if (p.preTestScore !== null) {
+        const preWidth = Math.max(8, (p.preTestScore / maxScore) * barMaxWidth);
+        doc.rect(165, currentY + 2, preWidth, 8).fill(COLOR_BAR_PRE);
+        doc.font("Helvetica-Bold").fontSize(7).fillColor(COLOR_BAR_PRE).text(String(p.preTestScore), 170 + preWidth, currentY + 2);
+      } else {
+        doc.font("Helvetica-Bold").fontSize(7).fillColor(COLOR_MUTED).text("-", 170, currentY + 2);
+      }
 
       // Post-test bar
-      const postWidth = Math.max(8, (p.postTestScore / maxScore) * barMaxWidth);
-      doc.rect(165, currentY + 12, postWidth, 8).fill(COLOR_BAR_POST);
-      doc
-        .font("Helvetica-Bold")
-        .fontSize(7)
-        .fillColor(COLOR_BAR_POST)
-        .text(String(p.postTestScore), 170 + postWidth, currentY + 12);
+      if (p.postTestScore !== null) {
+        const postWidth = Math.max(8, (p.postTestScore / maxScore) * barMaxWidth);
+        doc.rect(165, currentY + 12, postWidth, 8).fill(COLOR_BAR_POST);
+        doc.font("Helvetica-Bold").fontSize(7).fillColor(COLOR_BAR_POST).text(String(p.postTestScore), 170 + postWidth, currentY + 12);
+      } else {
+        doc.font("Helvetica-Bold").fontSize(7).fillColor(COLOR_MUTED).text("-", 170, currentY + 12);
+      }
 
       currentY += 24;
     });
@@ -1068,17 +1068,24 @@ export async function generateRecapPdf(
 
     const attTop = 120;
     const attRowH = 24;
-
-    doc.rect(40, attTop, printableWidth, attRowH).fill(COLOR_PRIMARY);
-
-    doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#FFFFFF");
-    doc.text("NO", 45, attTop + 7, { width: 30, align: "center" });
-    doc.text(isId ? "WAKTU SUBMIT (CHECK-IN TIME)" : "CHECK-IN TIME", 85, attTop + 7, { width: 170 });
-    doc.text(isId ? "NAMA LENGKAP (FULL NAME)" : "PARTICIPANT FULL NAME", 265, attTop + 7, { width: 200 });
-    doc.text("STATUS", 475, attTop + 7, { width: 70, align: "center" });
+    const drawAttendanceHeader = () => {
+      doc.rect(40, attTop, printableWidth, attRowH).fill(COLOR_PRIMARY);
+      doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#FFFFFF");
+      doc.text("NO", 45, attTop + 7, { width: 30, align: "center" });
+      doc.text(isId ? "TANGGAL / CHECK-IN" : "SESSION DATE / CHECK-IN", 85, attTop + 7, { width: 170 });
+      doc.text(isId ? "NAMA LENGKAP (FULL NAME)" : "PARTICIPANT FULL NAME", 265, attTop + 7, { width: 200 });
+      doc.text("STATUS", 475, attTop + 7, { width: 70, align: "center" });
+    };
+    drawAttendanceHeader();
 
     let attY = attTop + attRowH;
-    data.participants.forEach((p, idx) => {
+    data.attendanceRows.forEach((row, idx) => {
+      if (attY + attRowH > 785) {
+        doc.addPage({ size: "A4", layout: "portrait" });
+        drawPageHeader(doc, `Attachment 3: ${isId ? "Daftar Kehadiran Partisipan" : "Participant Attendance List"}`, logoPath);
+        attY = attTop + attRowH;
+        drawAttendanceHeader();
+      }
       const isEven = idx % 2 === 0;
       doc
         .rect(40, attY, printableWidth, attRowH)
@@ -1088,12 +1095,16 @@ export async function generateRecapPdf(
 
       doc.font("Helvetica").fontSize(8.5).fillColor(COLOR_TEXT);
       doc.text(String(idx + 1), 45, attY + 7, { width: 30, align: "center" });
-      doc.text(p.checkinTime, 85, attY + 7, { width: 170 });
-      doc.font("Helvetica-Bold").text(p.name, 265, attY + 7, { width: 200 });
+      doc.text(`${row.sessionDate}${row.checkinTime ? ` ${row.checkinTime}` : " -"}`, 85, attY + 7, { width: 170 });
+      doc.font("Helvetica-Bold").text(row.participantName, 265, attY + 7, { width: 200 });
 
-      // Status pill
-      doc.roundedRect(480, attY + 4, 60, 16, 4).fill("#DCFCE7");
-      doc.font("Helvetica-Bold").fontSize(7.5).fillColor("#15803D").text(isId ? "Hadir" : "Attended", 480, attY + 7, {
+      const statusLabel = row.status === "PRESENT" ? (isId ? "Hadir" : "Present")
+        : row.status === "LATE" ? (isId ? "Terlambat" : "Late")
+        : row.status === "ABSENT" ? (isId ? "Absen" : "Absent")
+        : row.status === "EXCUSED" ? (isId ? "Izin" : "Excused") : "-";
+      const isPresent = row.status === "PRESENT";
+      doc.roundedRect(480, attY + 4, 60, 16, 4).fill(isPresent ? "#DCFCE7" : "#F3F4F6");
+      doc.font("Helvetica-Bold").fontSize(7.5).fillColor(isPresent ? "#15803D" : COLOR_TEXT).text(statusLabel, 480, attY + 7, {
         width: 60,
         align: "center",
       });
@@ -1227,6 +1238,8 @@ export async function generateRecapPdf(
             .fontSize(10)
             .fillColor(COLOR_PRIMARY)
             .text("X", checkX, cCurrentY + 6, { width: checkW, align: "center" });
+        } else {
+          doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR_MUTED).text("-", 300, cCurrentY + 6, { width: 225, align: "center" });
         }
 
         cCurrentY += cRowH;
@@ -1248,7 +1261,7 @@ export async function generateRecapPdf(
         .font("Helvetica")
         .fontSize(9)
         .fillColor(COLOR_TEXT)
-        .text(student.trainerNote, 52, sNoteY + 26, {
+        .text(student.trainerNote || "-", 52, sNoteY + 26, {
           width: printableWidth - 24,
           align: "justify",
           lineGap: 3,
@@ -1597,10 +1610,10 @@ export async function generateRecapPdf(
       // Recommend (Yes)
       doc.text(p.evaluationFeedback.recommend || "-", 254, mY + 6, { width: 34, align: "center", lineBreak: false });
 
-      doc.text(p.evaluationFeedback.bestThing, 290, mY + 4, { width: 140, height: 26, ellipsis: true });
-      doc.text(p.evaluationFeedback.changeThing, 432, mY + 4, { width: 125, height: 26, ellipsis: true });
-      doc.text(p.evaluationFeedback.additionalCourses, 559, mY + 4, { width: 125, height: 26, ellipsis: true });
-      doc.text(p.evaluationFeedback.additionalComments, 686, mY + 4, { width: 122, height: 26, ellipsis: true });
+      doc.text(p.evaluationFeedback.bestThing || "-", 290, mY + 4, { width: 140, height: 26, ellipsis: true });
+      doc.text(p.evaluationFeedback.changeThing || "-", 432, mY + 4, { width: 125, height: 26, ellipsis: true });
+      doc.text(p.evaluationFeedback.additionalCourses || "-", 559, mY + 4, { width: 125, height: 26, ellipsis: true });
+      doc.text(p.evaluationFeedback.additionalComments || "-", 686, mY + 4, { width: 122, height: 26, ellipsis: true });
 
       mY += mRowH;
     });
