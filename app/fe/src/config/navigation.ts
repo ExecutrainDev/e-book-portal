@@ -199,7 +199,9 @@ export const FEATURE_ACCESS_MATRIX: readonly FeatureAccessEntry[] = [
   feature("due-date", "Due Date", "calendar", [ROLES.FINANCE], {
     [ROLES.FINANCE]: { kind: "dashboard-item" },
   }, "/finance/due-date"),
-  comingSoon("invoice-list", "Invoice List", "file", [ROLES.FINANCE], "Invoice"),
+  feature("invoice-list", "Invoice List", "file", [ROLES.FINANCE], {
+    [ROLES.FINANCE]: { kind: "section", title: "Invoice" },
+  }, "/finance/invoice-list"),
   comingSoon("private-invoice", "Private Invoice", "file", [ROLES.FINANCE], "Invoice"),
   comingSoon("public-invoice", "Public Invoice", "file", [ROLES.FINANCE], "Invoice"),
 
