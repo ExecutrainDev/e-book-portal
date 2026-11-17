@@ -103,20 +103,22 @@ export default function TrainerMonitorClassPage() {
   const [sessionPlanOpen, setSessionPlanOpen] = useState(false);
   const [manageTestOpen, setManageTestOpen] = useState(false);
 
-  // 1. Fetch all assigned classes for this trainer (only running classes for monitoring)
+  // 1. Fetch running and finished classes for monitoring.
   const loadClasses = useCallback(async () => {
     setLoadingTrainings(true);
     try {
       const res = await api<{ items: AssignedClass[] }>("/api/v1/internal/trainers/me/classes");
-      const runningItems = (res.items || []).filter((t) => t.status === "Running");
-      setTrainings(runningItems);
+      const visibleItems = (res.items || []).filter((t) => t.status === "Running" || t.status === "Finished");
+      setTrainings(visibleItems);
 
-      if (runningItems.length > 0) {
-        if (queryTrainingId && runningItems.some((t) => t.id === queryTrainingId)) {
+      if (visibleItems.length > 0) {
+        if (queryTrainingId && visibleItems.some((t) => t.id === queryTrainingId)) {
           setSelectedClassId(queryTrainingId);
         } else {
-          setSelectedClassId(runningItems[0].id);
+          setSelectedClassId(visibleItems.find((t) => t.status === "Running")?.id ?? visibleItems[0].id);
         }
+      } else {
+        setSelectedClassId("");
       }
     } catch (err) {
       console.error("Failed to load classes:", err);
@@ -178,12 +180,11 @@ export default function TrainerMonitorClassPage() {
     showToast(`Reminder notification sent to ${participantName}`);
   };
 
-  // Dropdown options (strictly only show Running classes)
+  // The existing picker also shows finished classes for evaluation review.
   const classOptions = useMemo(() => {
     return trainings
-      .filter((t) => t.status === "Running")
       .map((t) => ({
-        label: `${t.courseName} | ${t.classCode || t.courseCode || "Class"}`,
+        label: `${t.courseName} | ${t.classCode || t.courseCode || "Class"}${t.status === "Finished" ? " (Finished)" : ""}`,
         value: t.id,
       }));
   }, [trainings]);
@@ -206,7 +207,7 @@ export default function TrainerMonitorClassPage() {
         .map((s) => new Date(s.startsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }))
         .join(", "),
       roomOrPlace: "ExecuTrain Center",
-      status: detail.training.status === "ONGOING" ? "Running" : "Incoming",
+      status: detail.training.status === "COMPLETED" ? "Finished" : detail.training.status === "ONGOING" ? "Running" : "Incoming",
     };
   }, [trainings, selectedClassId, detail]);
 

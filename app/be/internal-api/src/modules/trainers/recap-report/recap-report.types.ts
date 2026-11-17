@@ -1,6 +1,7 @@
 export type RecapParticipant = {
   id: string;
   name: string;
+  hasEvaluation: boolean;
   checkinTime: string; // e.g. "09/10/2026 09:08"
   preTestScore: number;
   postTestScore: number;
