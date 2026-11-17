@@ -30,6 +30,9 @@ export async function createCompletionInvoice(group: NonNullable<Awaited<ReturnT
   const existing = await Invoice.findOne({ where: { request_form_id: group.form.id }, transaction });
   if (existing) return existing; // Historical invoices and retries never create another bill.
   const { form, courses } = group;
+  // Quotation-less RF invoices are created by Finance after reviewing the
+  // completed batches and entering the agreed price in the Finance workspace.
+  if (!form.quotation_id) return null;
   const account = form.account_id ? await Account.findByPk(form.account_id, { transaction }) : null;
   if (!account) throw new Error(`RF ${form.request_form_number}: Account required before creating its invoice`);
   const quotation = form.quotation_id ? await Quotation.findByPk(form.quotation_id, { transaction }) : null;
