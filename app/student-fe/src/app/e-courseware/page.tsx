@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ROLES } from "@mis/shared-types";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
@@ -154,7 +155,10 @@ export default function ECoursewarePage() {
   useEffect(() => {
     let isMounted = true;
     async function fetchCourseware() {
-      if (!keycloak?.token || !activeRole) return;
+      if (!keycloak?.token || activeRole !== ROLES.STUDENT) {
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
         await keycloak.updateToken(30);

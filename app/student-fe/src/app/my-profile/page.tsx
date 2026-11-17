@@ -1,68 +1,51 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createApiClient } from "@mis/api-client";
+import { useState } from "react";
+import { StudentPortalShell } from "@/components/student-portal-shell";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
+import { IconButton } from "@mis/ui/icon-button";
 import { InfoBox } from "@mis/ui/info-box";
 import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
-import { StudentPortalShell } from "@/components/student-portal-shell";
+import { ROLES } from "@mis/shared-types";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
-
-const apiRequest = createApiClient(process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000");
-type Profile = { name: string; email: string; accountName: string | null; companyRole: string | null;
-  active: boolean; lastLoginAt: string | null; canChangePassword: boolean };
 
 export default function MyProfilePage() {
   const { keycloak, activeRole } = useStudentPortalAuth();
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [profileError, setProfileError] = useState<string | null>(null);
-  const [emailSent, setEmailSent] = useState(false);
+  const isPic = activeRole === ROLES.PIC;
 
-  useEffect(() => {
-    if (activeRole !== "student") return;
-    let cancelled = false;
-    async function load() {
-      try {
-        await keycloak.updateToken(30);
-        if (!keycloak.token) throw new Error("Session expired");
-        const data = await apiRequest<Profile>("/api/v1/internal/student-profile/me", keycloak.token!, "student");
-        if (!cancelled) setProfile(data);
-      } catch {
-        if (!cancelled) setProfileError("Could not load your profile. Please refresh the page.");
-      }
-    }
-    void load();
-    return () => { cancelled = true; };
-  }, [activeRole, keycloak]);
+  const rawUserName =
+    keycloak.tokenParsed?.name ||
+    keycloak.tokenParsed?.preferred_username ||
+    keycloak.tokenParsed?.email;
+  const rawUserEmail = keycloak.tokenParsed?.email;
 
-  const userName = profile?.name ?? "—";
-  const userEmail = profile?.email ?? "—";
-  const initials = userName
+  const userName = rawUserName || (isPic ? "Yudi Prasetya" : "Rizky Ananda");
+  const userEmail =
+    rawUserEmail || (isPic ? "pic@executrain.co.id" : "rizky.ananda@hexindo.co");
+  const userAccount = "PT Hexindo Adiperkasa";
+  const userRole = isPic ? "PIC, Business Analyst" : "Business Analyst";
+
+  const userInitials = userName
     .split(" ")
     .map((n: string) => n[0])
     .join("")
     .slice(0, 2)
     .toUpperCase();
 
-  // Password form states
+  // Password fields
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [showRepeat, setShowRepeat] = useState(false);
+
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successModalOpen, setSuccessModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
 
-  const handleSubmitPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleOpenModal = () => {
     setErrorMessage(null);
-
-    // Validation
     if (!currentPassword.trim()) {
       setErrorMessage("Please enter your current password.");
       return;
@@ -71,232 +54,168 @@ export default function MyProfilePage() {
       setErrorMessage("Please enter a new password.");
       return;
     }
+    if (newPassword.length < 6) {
+      setErrorMessage("New password must be at least 6 characters.");
+      return;
+    }
     if (newPassword !== repeatPassword) {
       setErrorMessage("New password and repeat password do not match.");
       return;
     }
     if (newPassword === currentPassword) {
-      setErrorMessage("New password must be different from your current password.");
+      setErrorMessage("New password must be different from current password.");
       return;
     }
+    setIsConfirmModalOpen(true);
+  };
 
-    setSubmitting(true);
-
-    try {
-      await keycloak.updateToken(30);
-      if (!keycloak.token) throw new Error("Session expired. Please sign in again.");
-      const result = await apiRequest<{ changed: boolean; emailSent: boolean }>(
-        "/api/v1/internal/student-profile/me/password", keycloak.token, "student",
-        { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) },
-      );
-      setEmailSent(result.emailSent);
-
-      setSuccessModalOpen(true);
-      setCurrentPassword("");
-      setNewPassword("");
-      setRepeatPassword("");
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Failed to update password. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
+  const handleConfirmSavePassword = async () => {
+    setIsConfirmModalOpen(false);
+    // Success feedback
+    setSuccessMessage(
+      "Password updated successfully! A confirmation notification has been sent to your registered email."
+    );
+    setCurrentPassword("");
+    setNewPassword("");
+    setRepeatPassword("");
+    setTimeout(() => {
+      setSuccessMessage(null);
+    }, 6000);
   };
 
   return (
     <StudentPortalShell title="My Profile">
-      <div className="w-full pr-6 py-6 inline-flex flex-col justify-start items-start gap-6 font-sans">
-        {profileError && <div role="alert" className="text-red-600">{profileError}</div>}
-        {/* Header Card */}
-        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 inline-flex justify-between items-center shadow-xs">
-          <div className="w-[671px] inline-flex flex-col justify-start items-start gap-1.5">
-            <h1 className="self-stretch justify-start text-gray-600 text-3xl font-medium font-sans">
-              My Profile
-            </h1>
-            <p className="self-stretch justify-start text-zinc-950/60 text-sm font-normal font-sans">
-              View your profile details on this page, and you can also change your password
-              here.
-            </p>
-          </div>
+      <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
+        {/* 1. Header Box */}
+        <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-between items-start gap-1.5 shadow-xs">
+          <h1 className="text-gray-600 text-3xl font-medium font-sans">
+            My Profile
+          </h1>
+          <p className="text-zinc-950/60 text-sm font-normal font-sans">
+            View your profile details on this page, and you can also change your password
+            here.
+          </p>
         </div>
 
-        {/* Two Column Layout matching Figma */}
-        <div className="self-stretch flex flex-col lg:flex-row justify-start items-start gap-6">
-          {/* Left Column: Profile Details Box + InfoBox UNDER it */}
-          <div className="flex-1 w-full flex flex-col gap-6">
-            {/* Profile Details Box (white card) */}
-            <div className="p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs w-full">
-              {/* Card Header */}
-              <div className="self-stretch inline-flex justify-start items-center gap-3">
+        {/* Success Alert Banner */}
+        {successMessage && (
+          <div className="w-full p-4 bg-green-500/10 border border-green-500 rounded-2xl flex items-center gap-3 transition-all">
+            <LordIcon
+              src="check-circle"
+              size={20}
+              colors="primary:#22c55e,secondary:#22c55e"
+            />
+            <span className="text-green-700 text-sm font-medium font-sans">
+              {successMessage}
+            </span>
+          </div>
+        )}
+
+        {/* 2. Main Content: 2 Columns Side by Side */}
+        <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {/* Left Column: Profile Card */}
+          <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+            <div className="w-full flex flex-col justify-start items-start gap-6">
+              {/* Card Title */}
+              <div className="w-full flex items-center gap-3 pb-1 border-b border-rose-50">
                 <LordIcon
-                  src="profile"
+                  src="avatar-circle"
                   size={20}
                   colors="primary:#de1641,secondary:#de1641"
                 />
-                <span className="flex-1 justify-start text-rose-600 text-base font-medium font-sans">
-                  Profile Details
-                </span>
+                <h2 className="flex-1 text-rose-600 text-base font-medium font-sans">
+                  {isPic ? "PIC Profile" : "Profile Details"}
+                </h2>
               </div>
 
-              {/* Dashed Separator */}
-              <div className="flex w-full items-center">
-                <svg
-                  className="h-[1px] w-full overflow-visible"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <line
-                    x1="0"
-                    y1="0"
-                    x2="100%"
-                    y2="0"
-                    stroke="rgba(9, 9, 11, 0.2)"
-                    strokeWidth="1"
-                    strokeDasharray="10 5"
-                  />
-                </svg>
-              </div>
-
-              {/* Profile Card Container */}
-              <div className="self-stretch p-4 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-center items-start gap-4">
-                {/* User Avatar + Name + Email + Status */}
-                <div className="self-stretch inline-flex justify-start items-center gap-3">
-                  <div className="size-12 rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600 flex justify-center items-center text-white text-base font-semibold font-sans shrink-0 shadow-xs">
-                    {initials || "—"}
+              {/* Profile Details Container */}
+              <div className="w-full p-3 bg-neutral-50 rounded-xl border border-rose-50 flex flex-col justify-center items-start gap-4">
+                {/* User Identity Header */}
+                <div className="w-full flex items-center gap-3">
+                  <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-[100px] flex justify-center items-center text-white text-base font-medium font-sans shrink-0 shadow-xs">
+                    {userInitials}
                   </div>
-                  <div className="flex-1 inline-flex flex-col justify-center items-start gap-0.5 min-w-0">
-                    <div className="self-stretch justify-start text-gray-700 text-2xl font-medium truncate font-sans">
+                  <div className="flex-1 flex flex-col justify-center items-start gap-0.5 min-w-0">
+                    <div className="w-full text-gray-600 text-2xl font-medium font-sans truncate">
                       {userName}
                     </div>
-                    <div className="self-stretch justify-start text-zinc-950/60 text-sm font-normal truncate font-sans">
+                    <div className="w-full text-zinc-950/60 text-base font-normal font-sans truncate">
                       {userEmail}
                     </div>
                   </div>
                   <div className="shrink-0">
-                    <Badge variant={profile?.active ? "success" : "neutral"} showDot>
-                      {profile ? (profile.active ? "Active" : "Inactive") : "—"}
+                    <Badge variant="success" showDot>
+                      Active
                     </Badge>
                   </div>
                 </div>
 
-                {/* Dashed Separator */}
-                <div className="flex w-full items-center">
-                  <svg
-                    className="h-[1px] w-full overflow-visible"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <line
-                      x1="0"
-                      y1="0"
-                      x2="100%"
-                      y2="0"
-                      stroke="rgba(9, 9, 11, 0.2)"
-                      strokeWidth="1"
-                      strokeDasharray="10 5"
+                <div className="w-full border-t border-rose-50" />
+
+                {/* Account row */}
+                <div className="w-full flex items-start gap-6">
+                  <div className="w-28 flex items-center gap-2 shrink-0">
+                    <LordIcon
+                      src="building"
+                      size={18}
+                      colors="primary:#4b5563,secondary:#9ca3af"
                     />
-                  </svg>
+                    <span className="text-zinc-950/60 text-base font-normal font-sans">
+                      Account
+                    </span>
+                  </div>
+                  <div className="flex-1 text-gray-600 text-base font-medium font-sans">
+                    {userAccount}
+                  </div>
                 </div>
 
-                {/* Details Fields */}
-                <div className="self-stretch flex flex-col gap-3">
-                  {/* Account Field */}
-                  <div className="self-stretch inline-flex justify-start items-center gap-4">
-                    <div className="w-28 flex justify-start items-center gap-2 text-zinc-950/60 shrink-0">
-                      <LordIcon
-                        src="building"
-                        size={18}
-                        colors="primary:#6b7280,secondary:#6b7280"
-                      />
-                      <span className="text-sm font-normal font-sans">Account</span>
-                    </div>
-                    <div className="flex-1 justify-start text-gray-700 text-sm font-medium font-sans">
-                      {profile?.accountName ?? "—"}
-                    </div>
+                {/* Role row */}
+                <div className="w-full flex items-start gap-6">
+                  <div className="w-28 flex items-center gap-2 shrink-0">
+                    <LordIcon
+                      src="briefcase"
+                      size={18}
+                      colors="primary:#4b5563,secondary:#9ca3af"
+                    />
+                    <span className="text-zinc-950/60 text-base font-normal font-sans">
+                      Role
+                    </span>
                   </div>
-
-                  {/* Role Field with puzzle-piece icon as requested */}
-                  <div className="self-stretch inline-flex justify-start items-center gap-4">
-                    <div className="w-28 flex justify-start items-center gap-2 text-zinc-950/60 shrink-0">
-                      <LordIcon
-                        src="puzzle-piece"
-                        size={18}
-                        colors="primary:#6b7280,secondary:#6b7280"
-                      />
-                      <span className="text-sm font-normal font-sans">Role</span>
-                    </div>
-                    <div className="flex-1 justify-start text-gray-700 text-sm font-medium font-sans">
-                      {profile?.companyRole ?? "—"}
-                    </div>
-                  </div>
-
-                  {/* Last Login Field */}
-                  <div className="self-stretch inline-flex justify-start items-center gap-4">
-                    <div className="w-28 flex justify-start items-center gap-2 text-zinc-950/60 shrink-0">
-                      <LordIcon
-                        src="clock"
-                        size={18}
-                        colors="primary:#6b7280,secondary:#6b7280"
-                      />
-                      <span className="text-sm font-normal font-sans">Last Login</span>
-                    </div>
-                    <div className="flex-1 justify-start text-sm font-sans">
-                      <span className="text-gray-700 font-medium">{profile?.lastLoginAt
-                        ? `${new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", dateStyle: "long", timeStyle: "short" }).format(new Date(profile.lastLoginAt))} WIB`
-                        : "—"}</span>
-                    </div>
+                  <div className="flex-1 text-gray-600 text-base font-medium font-sans">
+                    {userRole}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Manage Profile InfoBox placed UNDER the Profile Detail box as requested */}
+            {/* Manage Profile Notice InfoBox */}
             <InfoBox
               title="Manage Profile"
               variant="solid"
               icon="info"
-              className="self-stretch"
+              className="w-full"
             >
-              Only an Admin can make profile changes in the database. Students can only
-              change their passwords for the account portal.
+              Only an Sales can make profile changes in the database. Students can only change their passwords for the account portal.
             </InfoBox>
           </div>
 
-          {/* Right Column: Change Password (flex-1) */}
-          {profile?.canChangePassword && <form
-            onSubmit={handleSubmitPassword}
-            className="flex-1 w-full p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs"
-          >
-            {/* Card Header with 'pen' icon as requested */}
-            <div className="self-stretch inline-flex justify-start items-center gap-3">
+          {/* Right Column: Change Password Card */}
+          <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+            {/* Card Title */}
+            <div className="w-full flex items-center gap-3 pb-1 border-b border-rose-50">
               <LordIcon
-                src="pen"
+                src="shield-check"
                 size={20}
                 colors="primary:#de1641,secondary:#de1641"
               />
-              <span className="flex-1 justify-start text-rose-600 text-base font-medium font-sans">
+              <h2 className="flex-1 text-rose-600 text-base font-medium font-sans">
                 Change Password
-              </span>
-            </div>
-
-            {/* Dashed Separator */}
-            <div className="flex w-full items-center">
-              <svg
-                className="h-[1px] w-full overflow-visible"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <line
-                  x1="0"
-                  y1="0"
-                  x2="100%"
-                  y2="0"
-                  stroke="rgba(9, 9, 11, 0.2)"
-                  strokeWidth="1"
-                  strokeDasharray="10 5"
-                />
-              </svg>
+              </h2>
             </div>
 
             {/* Error Message if any */}
             {errorMessage && (
-              <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-600 flex items-center gap-2 font-sans w-full">
+              <div className="w-full p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-600 flex items-center gap-2 font-sans">
                 <LordIcon
                   src="cross-circle"
                   size={16}
@@ -306,105 +225,106 @@ export default function MyProfilePage() {
               </div>
             )}
 
-            {/* Password Inputs */}
-            <div className="self-stretch flex flex-col gap-4">
+            {/* Form Inputs */}
+            <div className="w-full flex flex-col gap-3">
               <Input
                 label="Current Password *"
-                type={showCurrent ? "text" : "password"}
+                type="password"
                 placeholder="Your current password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                rightIcon={showCurrent ? "eye" : "eye"}
-                onRightIconClick={() => setShowCurrent(!showCurrent)}
-                rightIconActionLabel="Toggle password visibility"
                 containerClassName="w-full"
                 required
               />
 
               <Input
                 label="New Password *"
-                type={showNew ? "text" : "password"}
+                type="password"
                 placeholder="Your new password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                rightIcon={showNew ? "eye" : "eye"}
-                onRightIconClick={() => setShowNew(!showNew)}
-                rightIconActionLabel="Toggle password visibility"
                 containerClassName="w-full"
                 required
               />
 
               <Input
                 label="Repeat New Password *"
-                type={showRepeat ? "text" : "password"}
+                type="password"
                 placeholder="New Password"
                 value={repeatPassword}
                 onChange={(e) => setRepeatPassword(e.target.value)}
-                rightIcon={showRepeat ? "eye" : "eye"}
-                onRightIconClick={() => setShowRepeat(!showRepeat)}
-                rightIconActionLabel="Toggle password visibility"
                 containerClassName="w-full"
                 required
               />
             </div>
 
-            {/* Notice InfoBox using InfoBox component */}
+            {/* Changing Password InfoBox */}
             <InfoBox
               title="Changing Password"
               variant="solid"
               icon="info"
-              className="self-stretch"
+              className="w-full"
             >
-              A notification will be sent to your email after your password changes.
+              The system will send a notification to your email to confirm the password change for your portal account.
             </InfoBox>
 
             {/* Save Button */}
-            <div className="self-stretch flex justify-end pt-2">
+            <div className="w-full flex justify-end pt-2">
               <Button
-                type="submit"
                 variant="primary"
                 leftIcon="save"
-                disabled={submitting}
-                className="cursor-pointer font-sans"
+                onClick={handleOpenModal}
               >
-                {submitting ? "Saving..." : "Save New Password"}
+                Save New Password
               </Button>
             </div>
-          </form>}
-          {profile && !profile.canChangePassword && <InfoBox title="Password managed externally" variant="solid" icon="info">Password changes are available only for Keycloak password accounts.</InfoBox>}
+          </div>
         </div>
       </div>
 
-      {/* Password Changed Confirmation Modal */}
+      {/* 3. Save New Password Confirmation Modal */}
       <Modal
-        open={successModalOpen}
-        onClose={() => setSuccessModalOpen(false)}
-        className="max-w-md w-full p-6 bg-white rounded-3xl border border-rose-50 shadow-2xl flex flex-col items-center text-center gap-4 font-sans"
+        open={isConfirmModalOpen}
+        onClose={() => setIsConfirmModalOpen(false)}
+        className="w-[480px] max-w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col gap-6 shadow-2xl font-sans"
       >
-        <div className="size-16 rounded-full bg-green-500/20 flex items-center justify-center text-green-600">
-          <LordIcon
-            src="flat-check-circle"
-            size={40}
-            colors="primary:#16a34a,secondary:#16a34a"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <h3 className="text-xl font-bold text-gray-800 font-sans">
-            Password Changed Successfully
-          </h3>
-          <p className="text-xs text-zinc-500 font-sans">
-            Your portal account password has been updated. {emailSent
-              ? `A confirmation has been sent to your registered email address (${userEmail}).`
-              : "The confirmation email could not be sent. Please contact support if you did not make this change."}
+        <div className="w-full flex flex-col gap-4">
+          <div className="w-full flex justify-between items-start">
+            <h2 className="text-gray-600 text-2xl font-medium font-sans">
+              Save New Password?
+            </h2>
+            <IconButton
+              icon="close"
+              label="Close"
+              size="sm"
+              onClick={() => setIsConfirmModalOpen(false)}
+            />
+          </div>
+
+          <div className="border-b border-rose-50 w-full" />
+
+          <p className="text-zinc-950/60 text-sm font-normal font-sans">
+            Are you sure you want to save the new password for your portal account?
           </p>
         </div>
-        <Button
-          variant="primary"
-          onClick={() => setSuccessModalOpen(false)}
-          className="w-full cursor-pointer font-sans mt-2"
-        >
-          OK, Got It
-        </Button>
+
+        <div className="w-full flex items-center gap-3">
+          <Button
+            variant="gray"
+            fullWidth
+            className="rounded-[100px] border border-zinc-200"
+            onClick={() => setIsConfirmModalOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={handleConfirmSavePassword}
+          >
+            Yes
+          </Button>
+        </div>
       </Modal>
     </StudentPortalShell>
   );

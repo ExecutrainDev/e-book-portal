@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ROLES } from "@mis/shared-types";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { EmptyState } from "@mis/ui/empty-state";
@@ -46,7 +47,10 @@ export default function DashboardPage() {
   const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(null);
 
   const loadRunningCourse = useCallback(async () => {
-    if (!keycloak.token || !activeRole) return;
+    if (!keycloak.token || activeRole !== ROLES.STUDENT) {
+      setLoadingCourse(false);
+      return;
+    }
     try {
       await keycloak.updateToken(30);
       const res = await apiRequest<{ items: any[]; summary: AttendanceOverview; profile: StudentProfile }>(
@@ -104,7 +108,7 @@ export default function DashboardPage() {
         progressText,
       });
     } catch (err) {
-      console.error("Failed to load dashboard course:", err);
+      console.warn("Failed to load dashboard course:", err instanceof Error ? err.message : err);
     } finally {
       setLoadingCourse(false);
     }

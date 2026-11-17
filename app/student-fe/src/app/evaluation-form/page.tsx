@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ROLES } from "@mis/shared-types";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { Checkbox } from "@mis/ui/checkbox";
@@ -133,7 +134,7 @@ export default function EvaluationFormPage() {
   useEffect(() => {
     let active = true;
     async function loadData() {
-      if (!keycloak?.token || !activeRole) return;
+      if (!keycloak?.token || activeRole !== ROLES.STUDENT) return;
       try {
         await keycloak.updateToken(30);
         const res = await apiRequest<{

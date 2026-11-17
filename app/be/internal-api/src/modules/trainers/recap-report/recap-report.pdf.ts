@@ -246,7 +246,20 @@ function drawPieChart(
   }
 }
 
-export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"): Promise<Buffer> {
+export type RecapSections = {
+  executiveSummary?: boolean;
+  prePostResults?: boolean;
+  courseOutline?: boolean;
+  attendanceList?: boolean;
+  individualEvaluation?: boolean;
+  classEvaluation?: boolean;
+};
+
+export async function generateRecapPdf(
+  data: RecapData,
+  lang: "en" | "id" = "en",
+  sections?: RecapSections
+): Promise<Buffer> {
   const logoPath = findLogoPath();
   const isId = lang === "id";
 
@@ -431,8 +444,9 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
     // ==========================================
     // PAGE 3: EXECUTIVE SUMMARY
     // ==========================================
-    doc.addPage({ size: "A4", layout: "portrait" });
-    drawPageHeader(doc, isId ? "Ringkasan Eksekutif" : "Executive Summary", logoPath);
+    if (!sections || sections.executiveSummary !== false) {
+      doc.addPage({ size: "A4", layout: "portrait" });
+      drawPageHeader(doc, isId ? "Ringkasan Eksekutif" : "Executive Summary", logoPath);
 
     doc
       .font("Helvetica-Bold")
@@ -593,13 +607,15 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
 
       attachRowY += 22;
     }
+  }
 
     // ==========================================
     // PAGE 4: ATTACHMENT 1 DIVIDER
     // ==========================================
-    drawDividerPage(
-      doc,
-      "Attachment 1",
+    if (!sections || sections.prePostResults !== false) {
+      drawDividerPage(
+        doc,
+        "Attachment 1",
       isId ? "Hasil Pre dan Post Test" : "Pre and Post Test Results",
       data.courseName,
       logoPath,
@@ -723,13 +739,15 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
 
       currentY += 24;
     });
+  }
 
     // ==========================================
     // PAGE 6: ATTACHMENT 2 DIVIDER
     // ==========================================
-    drawDividerPage(
-      doc,
-      "Attachment 2",
+    if (!sections || sections.courseOutline !== false) {
+      drawDividerPage(
+        doc,
+        "Attachment 2",
       isId ? "Course Outline dan Agenda" : "Course Outline and Agenda",
       data.courseName,
       logoPath,
@@ -1009,13 +1027,15 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
 
       aCurrentY += aRowH;
     });
+  }
 
     // ==========================================
     // PAGE 11: ATTACHMENT 3 DIVIDER
     // ==========================================
-    drawDividerPage(
-      doc,
-      "Attachment 3",
+    if (!sections || sections.attendanceList !== false) {
+      drawDividerPage(
+        doc,
+        "Attachment 3",
       isId ? "Daftar Kehadiran Partisipan" : "Participant Attendance List",
       data.courseName,
       logoPath,
@@ -1080,13 +1100,15 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
 
       attY += attRowH;
     });
+  }
 
     // ==========================================
     // PAGE 13: ATTACHMENT 4 DIVIDER
     // ==========================================
-    drawDividerPage(
-      doc,
-      "Attachment 4",
+    if (!sections || sections.individualEvaluation !== false) {
+      drawDividerPage(
+        doc,
+        "Attachment 4",
       isId ? "Evaluasi Pelatihan Partisipan" : "Participant Training Evaluation",
       data.courseName,
       logoPath,
@@ -1253,13 +1275,15 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
         .fillColor(COLOR_TEXT)
         .text(data.trainerName, 380, sSigY + 60);
     });
+  }
 
     // ==========================================
     // PAGE: ATTACHMENT 5 DIVIDER
     // ==========================================
-    drawDividerPage(
-      doc,
-      "Attachment 5",
+    if (!sections || sections.classEvaluation !== false) {
+      drawDividerPage(
+        doc,
+        "Attachment 5",
       isId ? "Evaluasi Kelas" : "Class Evaluation",
       data.courseName,
       logoPath,
@@ -1580,6 +1604,7 @@ export async function generateRecapPdf(data: RecapData, lang: "en" | "id" = "en"
 
       mY += mRowH;
     });
+  }
 
     // ==========================================
     // PAGE: BACK COVER

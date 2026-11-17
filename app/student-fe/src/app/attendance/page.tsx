@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { ROLES } from "@mis/shared-types";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { EmptyState } from "@mis/ui/empty-state";
@@ -92,7 +93,10 @@ export default function AttendancePage() {
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const loadAttendance = useCallback(async () => {
-    if (!keycloak.token || !activeRole) return;
+    if (!keycloak.token || activeRole !== ROLES.STUDENT) {
+      setLoading(false);
+      return;
+    }
     try {
       await keycloak.updateToken(30);
       const res = await apiRequest<{ items: BackendTraining[] }>(
