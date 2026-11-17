@@ -145,7 +145,7 @@ export const FEATURE_ACCESS_MATRIX: readonly FeatureAccessEntry[] = [
     placementByRole: { [ROLES.SALES]: { kind: "section", title: "Manage" } },
   },
 
-  // Admin QPD
+  // Admin 
   { key: "student", label: "Student", icon: "student", roles: [ROLES.ADMIN], route: "/admin/students", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } } },
   { key: "personal-account-links", label: "Personal Student", icon: "people", roles: [ROLES.ADMIN], route: "/admin/personal-account-links", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } } },
   { key: "course", label: "Course", icon: "course", roles: [ROLES.ADMIN], route: "/admin/courses", placementByRole: { [ROLES.ADMIN]: { kind: "section", title: "Master Data" } } },

@@ -191,14 +191,14 @@ test("no-access requires the absence of an active business role", () => {
   assert.equal(isRegisteredFrontendRoute("/unknown"), false);
 });
 
-test("Access Logs is a separate Keycloak-admin-only route, not an Admin QPD business feature", () => {
+test("Access Logs is a separate Keycloak-admin-only route, not an Admin business feature", () => {
   assert.equal(isRegisteredFrontendRoute("/admin/access-logs"), true);
   assert.equal(canActiveRoleAccessRoute("/admin/access-logs", ROLES.ADMIN), false);
   assert.equal(canActiveRoleAccessRoute("/admin/access-logs", null, undefined, false), false);
   assert.equal(canActiveRoleAccessRoute("/admin/access-logs", null, undefined, true), true);
 });
 
-test("Audit Trail is a business Admin QPD route and respects activeRole", () => {
+test("Audit Trail is a business Admin route and respects activeRole", () => {
   assert.equal(isRegisteredFrontendRoute("/admin/audit-trail"), true);
   assert.equal(canActiveRoleAccessRoute("/admin/audit-trail", ROLES.ADMIN), true);
   assert.equal(canActiveRoleAccessRoute("/admin/audit-trail", ROLES.SALES), false);

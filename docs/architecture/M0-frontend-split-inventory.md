@@ -23,7 +23,7 @@ The repository currently has one Next.js workspace, `app/fe`, named `@mis/fronte
 | `/dashboard` | Shared dashboard route for all seven business roles | Student and PIC versions to Student Portal; Trainer and other roles to MIS Internal |
 | `/no-access` | Shared post-login access page | Present in both frontends and may use shared auth UI |
 | `/sales/accounts`, `/sales/industry`, `/sales/person-in-charge`, `/sales/quotation`, `/sales/request-form`, `/sales/registration-form` | Sales pages | MIS Internal |
-| `/admin/access-logs`, `/admin/audit-trail`, `/admin/course-categories`, `/admin/courses`, `/admin/personal-account-links`, `/admin/request-forms`, `/admin/students`, `/admin/trainers`, `/admin/training-rooms`, `/admin/trainings` | Admin/QPD pages; access logs also has a separate Keycloak admin-role check | MIS Internal |
+| `/admin/access-logs`, `/admin/audit-trail`, `/admin/course-categories`, `/admin/courses`, `/admin/personal-account-links`, `/admin/request-forms`, `/admin/students`, `/admin/trainers`, `/admin/training-rooms`, `/admin/trainings` | Admin/ pages; access logs also has a separate Keycloak admin-role check | MIS Internal |
 
 The navigation registry also declares Student features such as attendance, evaluation, course history, e-learning, remote lab, profile, tests, and learning path. They currently have no implemented routes. Trainer and PIC navigation entries are also mostly marked as coming soon. The only implemented shared page applicable to Student is the generic dashboard; there is no separate Student Portal UI workspace yet.
 

@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createApiClient } from "@mis/api-client";
+import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 import { StudentPortalShell } from "@/components/student-portal-shell";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
@@ -14,15 +16,18 @@ import { Pagination } from "@mis/ui/pagination";
 
 export type TrainingAccountRow = {
   id: string;
+  trainingId: string;
   participantName: string;
-  participantDivision?: string;
+  participantDivision?: string | null;
   courseName: string;
-  courseCode?: string;
-  courseCategory?: string;
+  courseCode?: string | null;
+  courseCategory?: string | null;
   classType: "Public" | "Private";
+  status: "SCHEDULED" | "ONGOING" | "COMPLETED" | "CANCELLED";
+  sessions: Array<{ startsAt: string; endsAt: string }>;
   dateSession: string;
   allSessionDates?: string;
-  roomName?: string;
+  roomName?: string | null;
   attendance: string;
   evaluation: "Waiting" | "Filled" | "Not Filled";
   certificate: "Issued" | "Waiting Evaluation" | "-";
@@ -34,161 +39,18 @@ export type TrainingAccountRow = {
   }>;
 };
 
-const DEFAULT_ROWS: TrainingAccountRow[] = [
-  {
-    id: "1",
-    participantName: "Rizky Ananda",
-    participantDivision: "Finance",
-    courseName: "Power BI Fundamental",
-    courseCode: "Power BI Fundamental | 002",
-    courseCategory: "Data Analytics",
-    classType: "Public",
-    dateSession: "14, 19 Aug 2026",
-    allSessionDates: "Fri 14 Aug, Wed 19 Aug 2026",
-    roomName: "Bright",
-    attendance: "2/3",
-    evaluation: "Waiting",
-    certificate: "-",
-  },
-  {
-    id: "2",
-    participantName: "Rizky Ananda",
-    participantDivision: "Data & BI",
-    courseName: "Power BI Fundamental",
-    courseCode: "Power BI Fundamental | 002",
-    courseCategory: "Data Analytics",
-    classType: "Public",
-    dateSession: "14, 19 Aug 2026",
-    allSessionDates: "Fri 14 Aug, Wed 19 Aug 2026",
-    roomName: "Bright",
-    attendance: "2/3",
-    evaluation: "Waiting",
-    certificate: "-",
-  },
-  {
-    id: "3",
-    participantName: "Rizky Ananda",
-    participantDivision: "Operations",
-    courseName: "Power BI Fundamental",
-    courseCode: "Power BI Fundamental | 002",
-    courseCategory: "Data Analytics",
-    classType: "Private",
-    dateSession: "14, 19 Aug 2026",
-    allSessionDates: "Fri 14 Aug, Wed 19 Aug 2026",
-    roomName: "Bright",
-    attendance: "3/3",
-    evaluation: "Filled",
-    certificate: "Issued",
-  },
-  {
-    id: "4",
-    participantName: "Rizky Ananda",
-    participantDivision: "Logistics",
-    courseName: "Power BI Fundamental",
-    courseCode: "Power BI Fundamental | 002",
-    courseCategory: "Data Analytics",
-    classType: "Public",
-    dateSession: "14, 19 Aug 2026",
-    allSessionDates: "Fri 14 Aug, Wed 19 Aug 2026",
-    roomName: "Bright",
-    attendance: "3/3",
-    evaluation: "Not Filled",
-    certificate: "Waiting Evaluation",
-  },
-  {
-    id: "5",
-    participantName: "Rizky Ananda",
-    participantDivision: "Supply Chain",
-    courseName: "Power BI Fundamental",
-    courseCode: "Power BI Fundamental | 002",
-    courseCategory: "Data Analytics",
-    classType: "Public",
-    dateSession: "14, 19 Aug 2026",
-    allSessionDates: "Fri 14 Aug, Wed 19 Aug 2026",
-    roomName: "Bright",
-    attendance: "2/3",
-    evaluation: "Waiting",
-    certificate: "-",
-  },
-  {
-    id: "6",
-    participantName: "Rizky Ananda",
-    participantDivision: "Finance",
-    courseName: "Power BI Fundamental",
-    courseCode: "Power BI Fundamental | 002",
-    courseCategory: "Data Analytics",
-    classType: "Public",
-    dateSession: "14, 19 Aug 2026",
-    allSessionDates: "Fri 14 Aug, Wed 19 Aug 2026",
-    roomName: "Bright",
-    attendance: "2/3",
-    evaluation: "Waiting",
-    certificate: "-",
-  },
-  {
-    id: "7",
-    participantName: "Rizky Ananda",
-    participantDivision: "Information Tech",
-    courseName: "Power BI Fundamental",
-    courseCode: "Power BI Fundamental | 002",
-    courseCategory: "Data Analytics",
-    classType: "Public",
-    dateSession: "14, 19 Aug 2026",
-    allSessionDates: "Fri 14 Aug, Wed 19 Aug 2026",
-    roomName: "Bright",
-    attendance: "2/3",
-    evaluation: "Waiting",
-    certificate: "-",
-  },
-  {
-    id: "8",
-    participantName: "Rizky Ananda",
-    participantDivision: "Accounting",
-    courseName: "Power BI Fundamental",
-    courseCode: "Power BI Fundamental | 002",
-    courseCategory: "Data Analytics",
-    classType: "Public",
-    dateSession: "14, 19 Aug 2026",
-    allSessionDates: "Fri 14 Aug, Wed 19 Aug 2026",
-    roomName: "Bright",
-    attendance: "2/3",
-    evaluation: "Waiting",
-    certificate: "-",
-  },
-];
-
-const DEFAULT_DRAWER_PARTICIPANTS = [
-  {
-    name: "Damian Surya",
-    division: "Finance",
-    initials: "DS",
-    gradient: "from-red-400 to-orange-600",
-  },
-  {
-    name: "Damian Surya",
-    division: "Finance",
-    initials: "DS",
-    gradient: "from-purple-400 to-fuchsia-600",
-  },
-  {
-    name: "Damian Surya",
-    division: "Finance",
-    initials: "DS",
-    gradient: "from-green-400 to-green-600",
-  },
-  {
-    name: "Damian Surya",
-    division: "Finance",
-    initials: "DS",
-    gradient: "from-indigo-400 to-indigo-700",
-  },
-  {
-    name: "Damian Surya",
-    division: "Finance",
-    initials: "DS",
-    gradient: "from-cyan-300 to-sky-500",
-  },
-];
+const apiRequest = createApiClient(process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000");
+type ApiTrainingRow = Omit<TrainingAccountRow, "dateSession" | "allSessionDates" | "attendance" | "participantsList"> & {
+  attendancePresent: number;
+  attendanceTotal: number;
+};
+const dateOf = (value: string) => {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(value));
+  const part = (type: string) => parts.find(item => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
+const displayDate = (value: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
+const statusLabel = (status: TrainingAccountRow["status"]) => ({ SCHEDULED: "Scheduled", ONGOING: "Ongoing", COMPLETED: "Completed", CANCELLED: "Cancelled" })[status];
 
 const CLASS_TYPE_OPTIONS = [
   { label: "All Type", value: "All Type" },
@@ -197,12 +59,51 @@ const CLASS_TYPE_OPTIONS = [
 ] as const;
 
 export default function TrainingAccountPage() {
+  const { keycloak, activeRole } = useStudentPortalAuth();
+  const [rows, setRows] = useState<TrainingAccountRow[]>([]);
+  const [accountName, setAccountName] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchCourse, setSearchCourse] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [classTypeFilter, setClassTypeFilter] = useState("All Type");
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedTraining, setSelectedTraining] = useState<TrainingAccountRow | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (activeRole !== "pic") {
+      setRows([]);
+      setAccountName(null);
+      setLoading(false);
+      setLoadError("Switch to the PIC role to view Training Account.");
+      return;
+    }
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        await keycloak.updateToken(30);
+        if (!keycloak.token) throw new Error("Session expired");
+        const result = await apiRequest<{ accountName: string | null; items: ApiTrainingRow[] }>("/api/v1/external/me/training-account", keycloak.token, "pic");
+        if (cancelled) return;
+        setAccountName(result.accountName);
+        setRows(result.items.map(item => ({ ...item,
+          dateSession: item.sessions.map(session => displayDate(session.startsAt)).join(", "),
+          allSessionDates: item.sessions.map(session => displayDate(session.startsAt)).join(", "),
+          attendance: `${item.attendancePresent}/${item.attendanceTotal}`,
+        })));
+      } catch (error) {
+        if (!cancelled) setLoadError(error instanceof Error ? error.message : "Unable to load Training Account");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, [activeRole, keycloak]);
 
   const handleOpenDrawer = (row: TrainingAccountRow) => {
     setSelectedTraining(row);
@@ -220,7 +121,7 @@ export default function TrainingAccountPage() {
   };
 
   const filteredRows = useMemo(() => {
-    return DEFAULT_ROWS.filter((row) => {
+    return rows.filter((row) => {
       const matchSearch =
         !searchCourse.trim() ||
         row.courseName.toLowerCase().includes(searchCourse.toLowerCase()) ||
@@ -229,27 +130,26 @@ export default function TrainingAccountPage() {
       const matchType =
         classTypeFilter === "All Type" || row.classType === classTypeFilter;
 
-      const matchDate =
-        !dateFilter.trim() ||
-        (() => {
-          const parts = dateFilter.split("-");
-          if (parts.length === 3) {
-            const dayNum = parseInt(parts[2], 10).toString();
-            return row.dateSession.includes(dayNum);
-          }
-          return row.dateSession.toLowerCase().includes(dateFilter.toLowerCase());
-        })();
+      const matchDate = (!startDate && !endDate) || row.sessions.some(session => {
+        const date = dateOf(session.startsAt);
+        return (!startDate || date >= startDate) && (!endDate || date <= endDate);
+      });
 
       return matchSearch && matchType && matchDate;
     });
-  }, [searchCourse, classTypeFilter, dateFilter]);
+  }, [rows, searchCourse, classTypeFilter, startDate, endDate]);
 
   const itemsPerPage = 5;
-  const totalCount = filteredRows.length > 0 ? 150 : 0; // Match Figma design "Showing 5 from 150 data."
+  const totalCount = filteredRows.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / itemsPerPage));
   const currentItems = filteredRows.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  const drawerParticipants = selectedTraining?.participantsList ?? DEFAULT_DRAWER_PARTICIPANTS;
+  const drawerParticipants = rows.filter(row => row.trainingId === selectedTraining?.trainingId).map(row => ({
+    name: row.participantName,
+    division: row.participantDivision ?? "—",
+    initials: row.participantName.split(/\s+/).map(part => part[0]).join("").slice(0, 2).toUpperCase(),
+    gradient: "from-red-400 to-orange-600",
+  }));
 
   return (
     <StudentPortalShell title="Training Account">
@@ -267,7 +167,7 @@ export default function TrainingAccountPage() {
                   size={14}
                   colors="primary:#3b82f6,secondary:#3b82f6"
                 />
-                PT Hexindo Andiperkasa
+                {accountName ?? "Account unavailable"}
               </Badge>
             </div>
             <p className="text-zinc-950/60 text-sm font-normal font-sans">
@@ -280,10 +180,10 @@ export default function TrainingAccountPage() {
         <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
           {/* Filters Bar */}
           <div className="w-full flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
-            {/* Search Course Name */}
+            {/* Search Course or Participant Name */}
             <div className="w-full md:w-60">
               <Input
-                label="Search Course Name"
+                label="Search Course / Participant"
                 leftIcon="search"
                 placeholder="Example: Data Analytics"
                 value={searchCourse}
@@ -296,16 +196,29 @@ export default function TrainingAccountPage() {
 
             {/* Right Filters */}
             <div className="flex flex-wrap items-center gap-4">
-              {/* Date Session */}
+              {/* Session Date Range */}
               <div className="w-full sm:w-44">
                 <DatePicker
-                  label="Date Session"
-                  placeholder="Pick Date"
+                  label="From Date"
+                  placeholder="Start Date"
                   mode="single"
                   clearable
-                  value={dateFilter}
+                  value={startDate}
                   onChange={(val) => {
-                    setDateFilter(typeof val === "string" ? val : val[0] ?? "");
+                    setStartDate(typeof val === "string" ? val : val[0] ?? "");
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+              <div className="w-full sm:w-44">
+                <DatePicker
+                  label="To Date"
+                  placeholder="End Date"
+                  mode="single"
+                  clearable
+                  value={endDate}
+                  onChange={(val) => {
+                    setEndDate(typeof val === "string" ? val : val[0] ?? "");
                     setCurrentPage(1);
                   }}
                 />
@@ -329,7 +242,11 @@ export default function TrainingAccountPage() {
 
           {/* Table Container */}
           <div className="w-full overflow-x-auto">
-            {filteredRows.length === 0 ? (
+            {loading ? (
+              <div className="py-12 text-center text-sm text-gray-500">Loading training...</div>
+            ) : loadError ? (
+              <div role="alert" className="py-12 text-center text-sm text-red-600">{loadError}</div>
+            ) : filteredRows.length === 0 ? (
               <div className="py-12">
                 <EmptyState
                   description="No training found matching your search or filter."
@@ -337,12 +254,13 @@ export default function TrainingAccountPage() {
                 />
               </div>
             ) : (
-              <div className="min-w-[900px] flex flex-col gap-1">
+              <div className="min-w-[1040px] flex flex-col gap-1">
                 {/* Table Header */}
-                <div className="grid grid-cols-[1.4fr_1.8fr_1fr_1.3fr_1.1fr_1.2fr_1.4fr_60px] items-center p-3 bg-neutral-100 rounded-xl border border-rose-50 text-gray-600 text-sm font-medium font-sans">
+                <div className="grid grid-cols-[1.4fr_1.8fr_1fr_1fr_1.3fr_1.1fr_1.2fr_1.4fr_60px] items-center p-3 bg-neutral-100 rounded-xl border border-rose-50 text-gray-600 text-sm font-medium font-sans">
                   <div>PARTICIPANT</div>
                   <div>COURSE</div>
                   <div>CLASS TYPE</div>
+                  <div>STATUS</div>
                   <div>DATE SESSION</div>
                   <div>ATTENDANCE</div>
                   <div>EVALUATION</div>
@@ -355,7 +273,7 @@ export default function TrainingAccountPage() {
                   {currentItems.map((row) => (
                     <div
                       key={row.id}
-                      className="grid grid-cols-[1.4fr_1.8fr_1fr_1.3fr_1.1fr_1.2fr_1.4fr_60px] items-center px-3 py-3 border-b border-rose-50 hover:bg-neutral-50/80 transition-colors"
+                      className="grid grid-cols-[1.4fr_1.8fr_1fr_1fr_1.3fr_1.1fr_1.2fr_1.4fr_60px] items-center px-3 py-3 border-b border-rose-50 hover:bg-neutral-50/80 transition-colors"
                     >
                       {/* Participant */}
                       <div className="text-zinc-950/60 text-sm font-medium font-sans truncate">
@@ -376,6 +294,8 @@ export default function TrainingAccountPage() {
                           {row.classType}
                         </Badge>
                       </div>
+
+                      <div><Badge variant={row.status === "COMPLETED" ? "success" : row.status === "ONGOING" ? "info" : row.status === "CANCELLED" ? "danger" : "neutral"} showDot>{statusLabel(row.status)}</Badge></div>
 
                       {/* Date Session */}
                       <div className="text-zinc-950/60 text-sm font-medium font-sans">
@@ -511,10 +431,10 @@ export default function TrainingAccountPage() {
                       </div>
                       <div className="flex-1 flex flex-col min-w-0">
                         <div className="text-gray-600 text-sm font-medium font-sans truncate">
-                          {selectedTraining.courseCode ?? `${selectedTraining.courseName} | 002`}
+                          {selectedTraining.courseCode ? `${selectedTraining.courseName} | ${selectedTraining.courseCode}` : selectedTraining.courseName}
                         </div>
                         <div className="text-rose-600 text-xs font-medium font-sans">
-                          {selectedTraining.courseCategory ?? "Data Analytics"}
+                          {selectedTraining.courseCategory ?? "—"}
                         </div>
                       </div>
                     </div>
@@ -538,6 +458,14 @@ export default function TrainingAccountPage() {
                       </div>
                     </div>
 
+                    <div className="flex items-center gap-6">
+                      <div className="flex w-36 shrink-0 items-center gap-2">
+                        <LordIcon src="clock" size={18} colors="primary:#4b5563,secondary:#9ca3af" />
+                        <span className="text-zinc-950/60 text-sm font-medium font-sans">Status</span>
+                      </div>
+                      <Badge variant={selectedTraining.status === "COMPLETED" ? "success" : selectedTraining.status === "ONGOING" ? "info" : selectedTraining.status === "CANCELLED" ? "danger" : "neutral"} showDot>{statusLabel(selectedTraining.status)}</Badge>
+                    </div>
+
                     {/* All Session */}
                     <div className="flex items-center gap-6">
                       <div className="w-36 flex items-center gap-2 shrink-0">
@@ -551,7 +479,7 @@ export default function TrainingAccountPage() {
                         </span>
                       </div>
                       <div className="text-gray-600 text-sm font-normal font-sans">
-                        {selectedTraining.allSessionDates ?? "Fri 14 Aug, Wed 19 Aug 2026"}
+                        {selectedTraining.allSessionDates || "—"}
                       </div>
                     </div>
 
@@ -568,7 +496,7 @@ export default function TrainingAccountPage() {
                         </span>
                       </div>
                       <div className="text-gray-600 text-sm font-normal font-sans">
-                        {selectedTraining.roomName ?? "Bright"}
+                        {selectedTraining.roomName ?? "—"}
                       </div>
                     </div>
                   </div>

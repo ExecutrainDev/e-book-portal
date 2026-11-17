@@ -247,7 +247,7 @@ accountsRouter.delete("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapabil
   }
 }));
 
-// Admin QPD may link a Student Portal identity to a Personal Account. This does not create student_profile.
+// Admin may link a Student Portal identity to a Personal Account. This does not create student_profile.
 accountsRouter.get("/admin/personal-links", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, _req, res) => {
   const [accounts, students, linked] = await Promise.all([
     Account.findAll({ where: { account_type: "PERSONAL" }, attributes: ["id", "account_code", "name", "status", "personal_student_subject"], order: [["name", "ASC"]], raw: true }),

@@ -91,7 +91,7 @@ auditTrailIngestionRouter.post("/", asyncHandler(async (req, res) => {
   return res.status(created ? 201 : 200).json({ eventId: entry.id, recorded: true });
 }));
 
-/** Admin QPD can review business changes made by all roles; no mutation routes are exposed. */
+/** Admin can review business changes made by all roles; no mutation routes are exposed. */
 auditTrailRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizedBusinessHandler({ roles: ["admin"] }, async (auth, req, res) => {
   const page = positiveInteger(req.query.page, 1, 100_000);
   const pageSize = positiveInteger(req.query.pageSize, 8, 100);
