@@ -13,7 +13,7 @@ picTrainingReportsRouter.get("/me/training-reports", authorizedBusinessHandler([
   const assignments = await PicAccountAssignment.findAll({ where: { pic_profile_id: profile.id, ended_at: null }, attributes: ["account_id"] });
   const accountIds = [...new Set(assignments.map(assignment => assignment.account_id))];
   if (!accountIds.length) return res.json({ items: [] });
-  const result = await requestGatewayService<{ items: Array<{ trainingId: string; classCode: string; year: number; courseName: string; requestFormNumber: string | null; trainerNote: string }> }>(
+  const result = await requestGatewayService<{ items: Array<{ trainingId: string; classCode: string; year: number; courseName: string; requestFormNumber: string | null; trainerNote: string; accountName: string | null; sessions: Array<{ startsAt: string; endsAt: string }> }> }>(
     "/api/v1/internal-service/training-reports/me",
     auth,
     { method: "POST", body: { accountIds } },

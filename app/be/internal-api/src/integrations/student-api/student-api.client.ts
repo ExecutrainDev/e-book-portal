@@ -71,6 +71,9 @@ async function requestStudentApi<T>(path: string, actor: ActiveRoleAuthContext, 
 }
 
 export const studentPicClient = {
+  async myAssignedAccountIds(actor: ActiveRoleAuthContext) {
+    return requestStudentApi<{ accountIds: string[] }>(`${STUDENT_SERVICE_PREFIX}/me/assigned-accounts`, actor);
+  },
   async list(actor: ActiveRoleAuthContext, filters: { id?: string; profileIds?: string[]; accountId?: string; accountIds?: string[]; status?: string; search?: string } = {}) {
     const query = new URLSearchParams();
     if (filters.id) query.set("id", filters.id);

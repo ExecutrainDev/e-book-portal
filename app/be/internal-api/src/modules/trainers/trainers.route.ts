@@ -14,6 +14,7 @@ import { KeycloakProvisioningError, keycloakAccountProvisioner } from "../accoun
 import { findSessionsInTrainerScope, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
 import Joi from "joi";
 import { getRecapData } from "./recap-report/recap-report.service";
+import { assertPicReportAccess } from "./recap-report/recap-report-access";
 import { generateRecapPdf } from "./recap-report/recap-report.pdf";
 import { summarizeTrainingTests } from "./training-test-monitor";
 
@@ -834,6 +835,7 @@ trainersRouter.get(
       res.set("Cache-Control", "no-store");
       const training = await Training.findByPk(req.params.id);
       if (!training) throw new AppError(404, "Training not found");
+      await assertPicReportAccess(auth, training.id, training.account_id, training.status);
 
       const lang = (req.query.lang as string)?.toLowerCase() === "id" ? "id" : "en";
       let sections: {
@@ -878,6 +880,7 @@ trainersRouter.get(
       res.set("Cache-Control", "no-store");
       const training = await Training.findByPk(req.params.id);
       if (!training) throw new AppError(404, "Training not found");
+      await assertPicReportAccess(auth, training.id, training.account_id, training.status);
 
       const recapData = await getRecapData(req.params.id);
       return res.json(recapData);

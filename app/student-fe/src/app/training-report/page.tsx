@@ -20,12 +20,28 @@ const apiRequest = createApiClient(
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000",
 );
 
+async function downloadRealReport(trainingId: string, filename: string, sections: string, token: string, role: string) {
+  const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000";
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/internal/trainers/me/trainings/${trainingId}/recap-pdf?lang=en&sections=${sections}`,
+    { headers: { Authorization: `Bearer ${token}`, "X-Active-Role": role } },
+  );
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error?.message ?? `Report download failed (HTTP ${response.status}).`);
+  }
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("The report PDF is empty.");
+  downloadBlob(blob, filename);
+}
+
 export type DownloadLogItem = {
   id: string;
   reportName: string;
   createdDate: string;
   format: "PDF";
   trainingId?: string;
+  isDemo?: boolean;
 };
 
 export type TrainingOption = {
@@ -34,6 +50,8 @@ export type TrainingOption = {
   courseName: string;
   dateSession?: string;
   month: string;
+  accountName?: string;
+  isDemo?: boolean;
 };
 
 // Default trainings for PT Hexindo Adiperkasa PIC.
@@ -74,7 +92,7 @@ const DEFAULT_TRAINING_OPTIONS: TrainingOption[] = [
     dateSession: "2 - 6 Jun 2026",
     month: "June 2026",
   },
-];
+].map(option => ({ ...option, isDemo: true }));
 
 const MONTH_OPTIONS = [
   { label: "October 2026", value: "October 2026" },
@@ -125,7 +143,7 @@ const INITIAL_LOGS: DownloadLogItem[] = [
     format: "PDF",
     trainingId: "CRS-SQL-001",
   },
-];
+].map(item => ({ ...item, format: "PDF" as const, isDemo: true }));
 
 export default function TrainingReportPage() {
   const { keycloak, activeRole } = useStudentPortalAuth();
@@ -133,7 +151,7 @@ export default function TrainingReportPage() {
   const [trainingOptions, setTrainingOptions] = useState<TrainingOption[]>(
     DEFAULT_TRAINING_OPTIONS,
   );
-  const [selectedMonth, setSelectedMonth] = useState<string>("October 2026");
+  const [selectedMonth, setSelectedMonth] = useState<string>("ALL");
   const [selectedTrainingId, setSelectedTrainingId] = useState<string>(
     DEFAULT_TRAINING_OPTIONS[0].value,
   );
@@ -152,7 +170,7 @@ export default function TrainingReportPage() {
 
   const [logs, setLogs] = useState<DownloadLogItem[]>(INITIAL_LOGS);
 
-  // Sync with live completed trainings for PIC if available
+  // Load only reports that the backend has made available to this PIC.
   useEffect(() => {
     if (activeRole !== "pic" || !keycloak?.token) return;
     let isMounted = true;
@@ -161,15 +179,15 @@ export default function TrainingReportPage() {
         await keycloak.updateToken(30);
         if (!keycloak.token) return;
         const result = await apiRequest<{
-          accountName: string | null;
           items: Array<{
-            id: string;
+            trainingId: string;
             courseName: string;
+            accountName: string | null;
             sessions?: Array<{ startsAt: string }>;
           }>;
-        }>("/api/v1/external/me/training-account", keycloak.token, "pic");
+        }>("/api/v1/external/me/training-reports", keycloak.token, "pic");
 
-        if (isMounted && result?.items && result.items.length > 0) {
+        if (isMounted && result?.items) {
           const mapped: TrainingOption[] = result.items.map((item) => {
             const dateStr = item.sessions?.length
               ? item.sessions
@@ -191,13 +209,15 @@ export default function TrainingReportPage() {
                     timeZone: "Asia/Jakarta",
                   },
                 )
-              : "October 2026";
+              : "Unknown";
             return {
               label: dateStr ? `${item.courseName} (${dateStr})` : item.courseName,
-              value: item.id || item.courseName,
+              value: item.trainingId,
               courseName: item.courseName,
               dateSession: dateStr,
               month: monthStr,
+              accountName: item.accountName ?? undefined,
+              isDemo: false,
             };
           });
 
@@ -209,9 +229,11 @@ export default function TrainingReportPage() {
             ),
           ];
           setTrainingOptions(combined);
+          if (mapped.length) setSelectedTrainingId(mapped[0].value);
         }
-      } catch {
-        // Fallback to DEFAULT_TRAINING_OPTIONS
+      } catch (error) {
+        console.error("Failed to load available training reports:", error);
+        if (isMounted) setDownloadSuccess("Unable to load available training reports. Please try again.");
       }
     }
     void loadTrainings();
@@ -226,14 +248,22 @@ export default function TrainingReportPage() {
     return trainingOptions.filter((t) => t.month === selectedMonth);
   }, [trainingOptions, selectedMonth]);
 
+  const monthOptions = useMemo(() => {
+    const existing = new Set<string>();
+    return [
+      ...trainingOptions.filter(option => option.month !== "Unknown").map(option => option.month).filter(month => {
+        if (existing.has(month)) return false;
+        existing.add(month);
+        return true;
+      }).map(month => ({ label: month, value: month })),
+      ...MONTH_OPTIONS.filter(option => option.value === "ALL"),
+    ];
+  }, [trainingOptions]);
+
   // Current selected training object
   const selectedTraining = useMemo(() => {
-    return (
-      filteredTrainingOptions.find((t) => t.value === selectedTrainingId) ||
-      filteredTrainingOptions[0] ||
-      trainingOptions[0]
-    );
-  }, [filteredTrainingOptions, selectedTrainingId, trainingOptions]);
+    return filteredTrainingOptions.find((t) => t.value === selectedTrainingId) ?? filteredTrainingOptions[0];
+  }, [filteredTrainingOptions, selectedTrainingId]);
 
   const handleMonthChange = (val: string | null) => {
     const nextMonth = val ?? "ALL";
@@ -289,42 +319,13 @@ export default function TrainingReportPage() {
       .map(([k]) => k)
       .join(",");
 
-    const apiBaseUrl =
-      process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000";
-
     try {
       if (keycloak) {
         await keycloak.updateToken(30).catch(() => {});
       }
       const token = keycloak?.token;
 
-      let downloaded = false;
-      // Attempt authentic backend PDF download using actual database records
-      if (token && selectedTraining.value) {
-        try {
-          const res = await fetch(
-            `${apiBaseUrl}/api/v1/internal/trainers/me/trainings/${selectedTraining.value}/recap-pdf?lang=en&sections=${activeSectionsList}`,
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-                "X-Active-Role": activeRole ?? "pic",
-              },
-            },
-          );
-          if (res.ok) {
-            const blob = await res.blob();
-            if (blob.size > 500) {
-              downloadBlob(blob, `Training_Report_${cleanCourseName}.pdf`);
-              downloaded = true;
-            }
-          }
-        } catch (e) {
-          console.warn("Backend recap PDF fetch failed, using fallback:", e);
-        }
-      }
-
-      // Reliable fallback if offline or mock training
-      if (!downloaded) {
+      if (selectedTraining.isDemo) {
         const reportData = {
           courseName: selectedTraining.courseName,
           dateSession: selectedTraining.dateSession,
@@ -334,6 +335,9 @@ export default function TrainingReportPage() {
         };
         const blob = generateTrainingReportPdf(reportData);
         downloadBlob(blob, `Training_Report_${cleanCourseName}.pdf`);
+      } else {
+        if (!token) throw new Error("Please sign in again before downloading the report.");
+        await downloadRealReport(selectedTraining.value, `Training_Report_${cleanCourseName}.pdf`, activeSectionsList, token, activeRole ?? "pic");
       }
 
       const newItem: DownloadLogItem = {
@@ -346,6 +350,7 @@ export default function TrainingReportPage() {
         }),
         format: "PDF",
         trainingId: selectedTraining.value,
+        isDemo: selectedTraining.isDemo,
       };
       setLogs((prev) => [newItem, ...prev]);
       setDownloadSuccess(
@@ -356,7 +361,7 @@ export default function TrainingReportPage() {
       }, 4500);
     } catch (err) {
       console.error("Download error:", err);
-      setDownloadSuccess("Download failed. Please try again.");
+      setDownloadSuccess(err instanceof Error ? err.message : "Download failed. Please try again.");
       setTimeout(() => {
         setDownloadSuccess(null);
       }, 4500);
@@ -369,9 +374,6 @@ export default function TrainingReportPage() {
       /^Training Report\s*\|\s*/i,
       "",
     );
-
-    const apiBaseUrl =
-      process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000";
 
     const targetTrainingId =
       item.trainingId ||
@@ -388,31 +390,7 @@ export default function TrainingReportPage() {
       }
       const token = keycloak?.token;
 
-      let downloaded = false;
-      if (token && targetTrainingId) {
-        try {
-          const res = await fetch(
-            `${apiBaseUrl}/api/v1/internal/trainers/me/trainings/${targetTrainingId}/recap-pdf?lang=en&sections=${activeSectionsList}`,
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-                "X-Active-Role": activeRole ?? "pic",
-              },
-            },
-          );
-          if (res.ok) {
-            const blob = await res.blob();
-            if (blob.size > 500) {
-              downloadBlob(blob, `${cleanCourseName}.pdf`);
-              downloaded = true;
-            }
-          }
-        } catch (e) {
-          console.warn("Backend recap PDF re-download failed:", e);
-        }
-      }
-
-      if (!downloaded) {
+      if (item.isDemo) {
         const reportData = {
           courseName: rawCourseName,
           accountName: "PT Hexindo Adiperkasa",
@@ -420,6 +398,9 @@ export default function TrainingReportPage() {
         };
         const blob = generateTrainingReportPdf(reportData);
         downloadBlob(blob, `${cleanCourseName}.pdf`);
+      } else {
+        if (!token || !targetTrainingId) throw new Error("Please sign in again before downloading the report.");
+        await downloadRealReport(targetTrainingId, `${cleanCourseName}.pdf`, activeSectionsList, token, activeRole ?? "pic");
       }
 
       setDownloadSuccess(
@@ -430,6 +411,7 @@ export default function TrainingReportPage() {
       }, 3000);
     } catch (err) {
       console.error("Re-download error:", err);
+      setDownloadSuccess(err instanceof Error ? err.message : "Download failed. Please try again.");
     }
   };
 
@@ -449,7 +431,7 @@ export default function TrainingReportPage() {
                   size={14}
                   colors="primary:#3b82f6,secondary:#3b82f6"
                 />
-                PT Hexindo Andiperkasa
+                {selectedTraining?.isDemo ? "PT Hexindo Andiperkasa" : selectedTraining?.accountName ?? "Account"}
               </Badge>
             </div>
             <p className="text-zinc-950/60 text-sm font-normal font-sans">
@@ -458,15 +440,15 @@ export default function TrainingReportPage() {
           </div>
         </div>
 
-        {/* Success Alert Banner */}
+        {/* Download status */}
         {downloadSuccess && (
-          <div className="w-full p-4 bg-green-500/10 border border-green-500 rounded-2xl flex items-center gap-3 transition-all">
+          <div className={`w-full p-4 rounded-2xl flex items-center gap-3 transition-all ${downloadSuccess.includes("successfully") ? "bg-green-500/10 border border-green-500" : "bg-red-500/10 border border-red-500"}`}>
             <LordIcon
               src="check-circle"
               size={20}
               colors="primary:#22c55e,secondary:#22c55e"
             />
-            <span className="text-green-700 text-sm font-medium font-sans">
+            <span className={`${downloadSuccess.includes("successfully") ? "text-green-700" : "text-red-700"} text-sm font-medium font-sans`}>
               {downloadSuccess}
             </span>
           </div>
@@ -496,7 +478,7 @@ export default function TrainingReportPage() {
                   label="Month"
                   placeholder="Select Month"
                   value={selectedMonth}
-                  options={MONTH_OPTIONS}
+                  options={monthOptions}
                   onChange={(val) => handleMonthChange(val)}
                 />
               </div>

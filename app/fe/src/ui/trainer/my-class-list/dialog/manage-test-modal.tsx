@@ -5,6 +5,7 @@ import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { Modal } from "@mis/ui/modal";
+import { useToast } from "@mis/ui/toast";
 import { useApi } from "@/hooks/use-api";
 
 type Kind = "PRE_TEST" | "POST_TEST";
@@ -39,6 +40,7 @@ const fileBase64 = (file: File) => new Promise<string>((resolve, reject) => {
 
 export function ManageTestModal({ open, trainingId, onClose }: { open: boolean; trainingId: string | undefined; onClose: () => void }) {
   const api = useApi();
+  const { showToast } = useToast();
   const [required, setRequired] = useState(false);
   const [hours, setHours] = useState<Hours>(null);
   const [assessments, setAssessments] = useState<Assessment[]>([]);
@@ -48,11 +50,10 @@ export function ManageTestModal({ open, trainingId, onClose }: { open: boolean; 
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
 
   const load = useCallback(async () => {
     if (!trainingId) return;
-    setLoading(true); setError(""); setMessage("");
+    setLoading(true); setError("");
     try {
       const result = await api<{ required: boolean; trainingHours: Hours; assessments: Assessment[] }>(`/api/v1/internal/assessments/trainings/${trainingId}`);
       setRequired(result.required);
@@ -102,13 +103,14 @@ export function ManageTestModal({ open, trainingId, onClose }: { open: boolean; 
     const dates = schedules.flatMap(item => [item.opensAt, item.closesAt]).map(value => value ? new Date(value) : null);
     if (schedules.some(item => !item.title || !item.opensAt || !item.closesAt) || dates.some(value => !value || !Number.isFinite(value.getTime())) || dates[0]! >= dates[1]! || dates[2]! >= dates[3]! || dates[2]! < dates[1]!) { setError("Set complete pre-test and post-test schedules in order."); return; }
     if (!questions.length || questions.some(q => !q.prompt.trim() || q.choices.length < 2 || q.choices.some(choice => !choice.trim()) || q.correctChoiceIndex === null || q.correctChoiceIndex >= q.choices.length || new Set(q.choices.map(choice => choice.trim().toLowerCase())).size !== q.choices.length)) { setError("Every question needs distinct answers and one correct answer."); return; }
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError("");
     try {
       const result = await api<{ assessments: Assessment[] }>(`/api/v1/internal/assessments/trainings/${trainingId}/publish`, { method: "PUT", body: JSON.stringify({ questions: questions.map(({ imageUrl: _url, ...question }) => question), pre: schedules[0], post: schedules[1] }) });
       setAssessments(result.assessments);
       setLockedAt(result.assessments.find(item => item.kind === "PRE_TEST")?.opensAt ?? null);
       setQuestions(result.assessments.find(item => item.kind === "PRE_TEST")?.questions ?? questions);
-      setMessage("Both tests are published. Students can start each test when its schedule opens.");
+      showToast("Both tests are published. Students can start each test when its schedule opens.");
+      onClose();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not publish tests"); }
     finally { setBusy(false); }
   };
@@ -120,7 +122,7 @@ export function ManageTestModal({ open, trainingId, onClose }: { open: boolean; 
 
   return <Modal open onClose={() => { if (!busy) onClose(); }} className="max-h-[90vh] w-full max-w-[902px] overflow-y-auto p-5"><div className="flex flex-col gap-6">
     <header className="flex items-start justify-between gap-4"><div><h2 className="text-2xl font-medium text-gray-600">Manage Pre / Post Test</h2><p className="mt-2 text-sm text-zinc-950/60">One question set is used for both tests. Question and answer order varies for each student.</p></div><IconButton label="Close" icon="cross" onClick={onClose} disabled={busy} /></header>
-    {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}{message && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-700">{message}</p>}
+    {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
     {loading ? <p role="status">Loading tests...</p> : !required ? !error && <p className="rounded-xl bg-neutral-50 p-4 text-sm text-gray-600">This Request Form does not require a pre-test or post-test.</p> : current ? <>
       <div className="flex w-fit gap-2 rounded-full border border-rose-600 bg-neutral-50 p-1">{(["PRE_TEST", "POST_TEST"] as const).map(kind => <Button key={kind} size="sm" variant={active === kind ? "primary" : "ghost"} onClick={() => { setActive(kind); setError(""); }}>{kind === "PRE_TEST" ? "Pre-Test" : "Post-Test"}</Button>)}</div>
       <p className="text-sm text-gray-600">{locked ? "Questions are locked because the pre-test has opened." : "Questions can be changed until the pre-test opens."} {hours ? `RF Training Hours: ${hours.start} - ${hours.end} WIB.` : "Times are shown in WIB (24-hour format)."}</p>

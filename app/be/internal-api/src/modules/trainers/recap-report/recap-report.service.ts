@@ -39,26 +39,23 @@ function formatDateDisplay(dates: Date[]): string {
   return uniqueDates.join(" & ");
 }
 
-function formatCheckinTime(d: Date | null, fallbackDate: string, index: number): string {
-  if (!d) {
-    const min = String(45 + (index % 12)).padStart(2, "0");
-    const sec = String((index * 7) % 60).padStart(2, "0");
-    return `${fallbackDate} 08:${min}:${sec}`;
-  }
-  const dateStr = new Intl.DateTimeFormat("en-GB", {
+function formatAttendanceDate(d: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
     timeZone: JAKARTA_TZ,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   }).format(d);
-  const timeStr = new Intl.DateTimeFormat("en-GB", {
+}
+
+function formatCheckinTime(d: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
     timeZone: JAKARTA_TZ,
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
   }).format(d);
-  return `${dateStr} ${timeStr}`;
 }
 
 const DEFAULT_COURSE_SYLLABUS = {
@@ -232,42 +229,22 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
   // Calculate Dates
   const sessionDates = sessions.map((s) => new Date(s.starts_at));
   const dateDisplay = formatDateDisplay(sessionDates);
-  const defaultDateStr = sessionDates.length
-    ? new Intl.DateTimeFormat("en-GB", {
-        timeZone: JAKARTA_TZ,
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      }).format(sessionDates[0])
-    : "24/10/2026";
+  const attendanceByParticipantSession = new Map(attendanceRows.map(row => [`${row.participant_id}:${row.session_id}`, row]));
+  const recapAttendanceRows = sessions.flatMap(session => participants.map(participant => {
+    const attendance = attendanceByParticipantSession.get(`${participant.id}:${session.id}`);
+    return {
+      participantId: participant.id,
+      participantName: participant.full_name,
+      sessionDate: formatAttendanceDate(new Date(session.starts_at)),
+      checkinTime: attendance?.checkin_time ? formatCheckinTime(new Date(attendance.checkin_time)) : null,
+      status: attendance?.status ?? "-" as const,
+    };
+  }));
 
   // Build Participant Recaps
-  const prePostScorePresets = [
-    { pre: 50, post: 85 },
-    { pre: 60, post: 90 },
-    { pre: 55, post: 80 },
-    { pre: 65, post: 95 },
-    { pre: 45, post: 85 },
-    { pre: 70, post: 90 },
-    { pre: 50, post: 75 },
-    { pre: 60, post: 85 },
-    { pre: 55, post: 90 },
-    { pre: 65, post: 85 },
-  ];
-
-  const recapParticipants: RecapParticipant[] = participants.map((p, index) => {
-    // Attendance
-    const pAttendance = attendanceRows.find((a) => a.participant_id === p.id);
-    const checkinTime = formatCheckinTime(
-      pAttendance?.checkin_time ?? null,
-      defaultDateStr,
-      index
-    );
+  const recapParticipants: RecapParticipant[] = participants.map((p) => {
 
     // Scores
-    let preTestScore: number;
-    let postTestScore: number;
-
     const preSub = submissions.find(
       (s) => s.participant_id === p.id && s.assessment_id === preTestAssessment?.id
     );
@@ -275,19 +252,8 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
       (s) => s.participant_id === p.id && s.assessment_id === postTestAssessment?.id
     );
 
-    if (preSub && typeof preSub.score === "number") {
-      preTestScore = preSub.score;
-    } else {
-      const preset = prePostScorePresets[index % prePostScorePresets.length];
-      preTestScore = preset.pre;
-    }
-
-    if (postSub && typeof postSub.score === "number") {
-      postTestScore = postSub.score;
-    } else {
-      const preset = prePostScorePresets[index % prePostScorePresets.length];
-      postTestScore = preset.post;
-    }
+    const preTestScore = typeof preSub?.score === "number" ? preSub.score : null;
+    const postTestScore = typeof postSub?.score === "number" ? postSub.score : null;
 
     // Trainer Assessment
     const pTrainerAss = trainerAssessments.find((a) => a.participant_id === p.id);
@@ -336,7 +302,6 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
       id: p.id,
       name: p.full_name,
       hasEvaluation: Boolean(pEval),
-      checkinTime,
       preTestScore,
       postTestScore,
       assessmentScores,
@@ -346,13 +311,12 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
   });
 
   // Calculate Averages
-  const totalCount = recapParticipants.length || 1;
-  const preTotal = recapParticipants.reduce((sum, p) => sum + p.preTestScore, 0);
-  const postTotal = recapParticipants.reduce((sum, p) => sum + p.postTestScore, 0);
-  const preTestAvg = Math.round((preTotal / totalCount) * 10) / 10;
-  const postTestAvg = Math.round((postTotal / totalCount) * 10) / 10;
+  const preScores = recapParticipants.map(participant => participant.preTestScore).filter((score): score is number => score !== null);
+  const postScores = recapParticipants.map(participant => participant.postTestScore).filter((score): score is number => score !== null);
+  const preTestAvg = preScores.length ? Math.round((preScores.reduce((sum, score) => sum + score, 0) / preScores.length) * 10) / 10 : null;
+  const postTestAvg = postScores.length ? Math.round((postScores.reduce((sum, score) => sum + score, 0) / postScores.length) * 10) / 10 : null;
   const improvedCount = recapParticipants.filter(
-    (p) => p.postTestScore >= p.preTestScore
+    (participant) => participant.preTestScore !== null && participant.postTestScore !== null && participant.postTestScore >= participant.preTestScore
   ).length;
 
   const evaluatedParticipants = recapParticipants.filter((p) => p.hasEvaluation);
@@ -434,6 +398,7 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     generalManagerName: "General Manager",
     trainerNote,
     participants: recapParticipants,
+    attendanceRows: recapAttendanceRows,
     preTestAvg,
     postTestAvg,
     improvedCount,

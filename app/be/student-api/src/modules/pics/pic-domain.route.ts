@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Op, type WhereOptions } from "sequelize";
 import Joi from "joi";
 import { Router } from "express";
+import { ROLES } from "@mis/shared-types";
 import { PicAccountAssignment, PicProfile } from "../../database/models";
 import { sequelize } from "../../database/sequelize";
 import { AppError } from "../../errors/app-error";
@@ -33,6 +34,13 @@ const itemShape = async (profile: PicProfile) => ({
   updated_at: profile.updated_at,
   assignments: (await PicAccountAssignment.findAll({ where: { pic_profile_id: profile.id }, order: [["assigned_at", "ASC"]] })).map(assignmentShape),
 });
+
+picDomainRouter.get("/me/assigned-accounts", authorizedBusinessHandler([ROLES.PIC], async (auth, _req, res) => {
+  const profile = await PicProfile.findOne({ where: { keycloak_subject: auth.userId, status: "ACTIVE" }, attributes: ["id"] });
+  if (!profile) throw new AppError(404, "Active PIC profile not found");
+  const assignments = await PicAccountAssignment.findAll({ where: { pic_profile_id: profile.id, ended_at: null }, attributes: ["account_id"] });
+  return res.json({ accountIds: [...new Set(assignments.map(assignment => assignment.account_id))] });
+}));
 
 picDomainRouter.get("/", authorizedBusinessHandler(["sales", "admin"], async (auth, req, res) => {
   const schema = Joi.object({ id: uuid.optional(), profileIds: Joi.string().max(20000).allow("").optional(), accountId: uuid.optional(), accountIds: Joi.string().max(20000).allow("").optional(), status: statusSchema.optional(), search: Joi.string().max(150).allow("").optional() }).unknown(false);
