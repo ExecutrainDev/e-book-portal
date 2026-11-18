@@ -1,17 +1,27 @@
 import { BUSINESS_ROLES, isRole, type Role } from "@mis/shared-types";
+import { NotificationTemplate } from "../../database/models";
 import { AppError } from "../../errors/app-error";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
+import type { Transaction } from "sequelize";
 
 export type TemplateRecipientType = "ROLE" | "EMAIL" | "GROUP";
 export type TemplateRecipient = { type: TemplateRecipientType; value: string; label?: string };
 
 export const REQUEST_FORM_SUBMITTED_TRIGGER = "REQUEST_FORM_SUBMITTED";
 export const REQUEST_FORM_UPDATED_TRIGGER = "REQUEST_FORM_UPDATED";
+export const PORTAL_ACCOUNT_ACTIVATION_TRIGGER = "PORTAL_ACCOUNT_ACTIVATION";
+export const REQUEST_FORM_SUBMITTED_IN_APP_TRIGGER = "REQUEST_FORM_SUBMITTED_IN_APP";
+export const REQUEST_FORM_SLA_IN_APP_TRIGGER = "REQUEST_FORM_SLA_IN_APP";
+export const INVOICE_PUBLISHED_IN_APP_TRIGGER = "INVOICE_PUBLISHED_IN_APP";
 
 type TriggerDefinition = { variables: readonly string[]; requiredVariables: readonly string[] };
 
 /** Code-owned catalog: a trigger only accepts the variables its sender actually provides. */
 export const TRIGGER_DEFINITIONS: Record<string, TriggerDefinition> = {
+  [PORTAL_ACCOUNT_ACTIVATION_TRIGGER]: {
+    variables: ["user_name", "username", "portal_role", "activation_url", "activation_expires_in", "portal_url"],
+    requiredVariables: ["activation_url"],
+  },
   [REQUEST_FORM_SUBMITTED_TRIGGER]: {
     variables: [
       "request_form_number",
@@ -37,6 +47,18 @@ export const TRIGGER_DEFINITIONS: Record<string, TriggerDefinition> = {
       "request_form_url",
     ],
     requiredVariables: ["request_form_url"],
+  },
+  [REQUEST_FORM_SUBMITTED_IN_APP_TRIGGER]: {
+    variables: ["form_type", "request_form_number", "account_name", "training_title", "submitted_at"],
+    requiredVariables: ["request_form_number"],
+  },
+  [REQUEST_FORM_SLA_IN_APP_TRIGGER]: {
+    variables: ["request_form_number", "account_name", "training_title", "submitted_at"],
+    requiredVariables: ["request_form_number"],
+  },
+  [INVOICE_PUBLISHED_IN_APP_TRIGGER]: {
+    variables: ["invoice_number", "bill_to_name"],
+    requiredVariables: ["invoice_number"],
   },
 };
 
@@ -145,6 +167,22 @@ export function renderText(template: string, variables: Record<string, string>):
 
 export function renderSubject(template: string, variables: Record<string, string>): string {
   return renderText(template, variables).replace(/[\r\n]+/g, " ").trim();
+}
+
+export async function renderInAppNotification(
+  triggerKey: string,
+  variables: Record<string, string>,
+  transaction?: Transaction,
+): Promise<{ title: string; message: string } | null> {
+  const template = await NotificationTemplate.findOne({
+    where: { trigger_key: triggerKey, channel: "IN_APP" },
+    ...(transaction ? { transaction } : {}),
+  });
+  if (!template?.is_active) return null;
+  return {
+    title: renderSubject(template.subject_email, variables),
+    message: renderText(template.content, variables),
+  };
 }
 
 /** Escapes all content; variables ending in `_url` become clickable links. */

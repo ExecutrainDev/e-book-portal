@@ -408,6 +408,27 @@ export class KeycloakAccountProvisioner {
     if (!response.ok) throw new KeycloakProvisioningError("Unable to send the Keycloak account activation email", 502, response.status);
   }
 
+  async createRequiredActionsToken(
+    userId: string,
+    actions: string[],
+    lifespanSeconds: number,
+    clientId: string,
+    redirectUri?: string,
+  ): Promise<string> {
+    const token = await this.accessToken();
+    const response = await this.fetchImpl(`${this.realmAdminBase}/mis-action-tokens/users/${encodeURIComponent(userId)}/execute-actions`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ actions, lifespanSeconds, clientId, redirectUri }),
+    });
+    if (!response.ok) throw new KeycloakProvisioningError("Unable to create the Keycloak account activation link", 502, response.status);
+    const payload = await response.json() as { token?: unknown };
+    if (typeof payload.token !== "string" || !payload.token) {
+      throw new KeycloakProvisioningError("Keycloak returned an invalid account activation token");
+    }
+    return payload.token;
+  }
+
   async suspendSessions(userId: string): Promise<void> {
     const token = await this.accessToken();
     const response = await this.fetchImpl(`${this.realmAdminBase}/users/${encodeURIComponent(userId)}/logout`, {

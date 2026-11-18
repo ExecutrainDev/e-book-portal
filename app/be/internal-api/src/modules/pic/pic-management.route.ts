@@ -15,9 +15,9 @@ import {
   keycloakAccountProvisioner,
 } from "../accounts/keycloak-account-provisioner";
 import { studentPicClient, type PicRecord } from "../../integrations/student-api/student-api.client";
+import { sendPortalActivationEmail } from "../notifications/portal-activation-email.service";
 
 export const picManagementRouter = Router();
-const ACTIVATION_LIFESPAN_SECONDS = 24 * 60 * 60;
 const parsePage = (value: unknown, fallback: number, maximum: number) => {
   if (value === undefined) return fallback;
   if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
@@ -190,18 +190,19 @@ picManagementRouter.post(
       });
       await keycloakAccountProvisioner.setRequiredActions(created.userId, ["UPDATE_PASSWORD"]);
       await keycloakAccountProvisioner.ensureAccountSource(created.userId, ACCOUNT_SOURCES.AUTOMATIC);
-      await keycloakAccountProvisioner.sendRequiredActionsEmail(
-        created.userId,
-        ["UPDATE_PASSWORD"],
-        ACTIVATION_LIFESPAN_SECONDS,
-        env.keycloakPicActivationClientId,
-        env.keycloakPicActivationRedirectUri
-      );
-      const expiresAt = new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000);
+      const activation = await sendPortalActivationEmail({
+        userId: created.userId,
+        email: normalizedEmail,
+        name,
+        role: "PIC",
+        clientId: env.keycloakPicActivationClientId,
+        redirectUri: env.keycloakPicActivationRedirectUri,
+      });
+      const expiresAt = activation.expiresAt;
       const profile = await studentPicClient.create(req.auth!, {
         id: profileId, keycloakSubject: created.userId, name: name.trim(), email: normalizedEmail,
         phoneNumber: resolvedPhone || null,
-        status: "PENDING", activationExpiresAt: expiresAt.toISOString(), position: "PIC",
+        status: "PENDING", activationExpiresAt: expiresAt?.toISOString() ?? null, position: "PIC",
         accountId, assignedBySubject: req.auth!.userId,
       });
       await appendRequestAuditTrail(req, {
@@ -380,25 +381,26 @@ picManagementRouter.post(
     await keycloakAccountProvisioner.setRequiredActions(profile.keycloak_subject, [
       "UPDATE_PASSWORD",
     ]);
-    await keycloakAccountProvisioner.sendRequiredActionsEmail(
-      profile.keycloak_subject,
-      ["UPDATE_PASSWORD"],
-      ACTIVATION_LIFESPAN_SECONDS,
-      env.keycloakPicActivationClientId,
-      env.keycloakPicActivationRedirectUri
-    );
-    const expiresAt = new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000);
+    const activation = await sendPortalActivationEmail({
+      userId: profile.keycloak_subject,
+      email: profile.email,
+      name: profile.name,
+      role: "PIC",
+      clientId: env.keycloakPicActivationClientId,
+      redirectUri: env.keycloakPicActivationRedirectUri,
+    });
+    const expiresAt = activation.expiresAt;
     const before = { activation_expires_at: profile.activation_expires_at ? new Date(profile.activation_expires_at).toISOString() : null };
-    await studentPicClient.update(req.auth!, profile.id, { activationExpiresAt: expiresAt.toISOString() });
+    await studentPicClient.update(req.auth!, profile.id, { activationExpiresAt: expiresAt?.toISOString() ?? null });
     await appendRequestAuditTrail(req, {
       action: "UPDATE",
       objectType: "PIC_PROFILE",
       objectId: profile.id,
       before,
-      after: { activation_expires_at: expiresAt.toISOString() },
+      after: { activation_expires_at: expiresAt?.toISOString() ?? null },
       processName: "pic-activation-resend",
     });
-    return res.status(202).json({ message: "Activation email sent", expiresAt });
+    return res.status(202).json({ message: activation.sent ? "Activation email sent" : "Activation email template is inactive", expiresAt });
   })
 );
 

@@ -5,6 +5,7 @@ import { sequelize } from "../../database/sequelize";
 import { Account, InAppNotification, RequestForm } from "../../database/models";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { backgroundFailure } from "../monitoring/background-failure";
+import { REQUEST_FORM_SLA_IN_APP_TRIGGER, renderInAppNotification } from "../notifications/notification-template.service";
 // Notify Admin when a waiting Request Form has been untouched for one minute.
 const SLA_DURATION_MS = 60 * 1000;
 const INTERVAL_MS = 60 * 1000;
@@ -64,15 +65,6 @@ export async function processRequestFormSla(now = new Date()) {
   for (const { form, dueAt } of dueForms) {
     const submittedAt = new Date(dueAt.getTime() - SLA_DURATION_MS);
     const eventKey = `REQUEST_FORM_SLA:${form.id}:${submittedAt.toISOString()}`;
-    const details = [
-      form.request_form_number,
-      form.training_title,
-      form.account?.name,
-      `Dikirim ${SENT_AT_FORMATTER.format(submittedAt)} WIB`,
-    ]
-      .filter(Boolean)
-      .join(" · ")
-      .slice(0, 500);
     await sequelize.transaction(async (transaction) => {
       const [claimedCount] = await RequestForm.update(
         { sla_notified_at: now },
@@ -87,21 +79,29 @@ export async function processRequestFormSla(now = new Date()) {
         }
       );
       if (!claimedCount) return;
-      await InAppNotification.bulkCreate(
-        admins.map((admin) => ({
-          id: randomUUID(),
-          recipient_subject: admin.userId,
-          event_key: eventKey,
-          title: "Request Form belum diproses",
-          message: details,
-          target_path: "/admin/trainings?tab=requested",
-          created_at: now,
-          read_at: null,
-          action_taken_at: null,
-        })),
-        { transaction }
-      );
-      notifiedCount += admins.length;
+      const notification = await renderInAppNotification(REQUEST_FORM_SLA_IN_APP_TRIGGER, {
+        request_form_number: form.request_form_number,
+        account_name: form.account?.name ?? "",
+        training_title: form.training_title ?? "",
+        submitted_at: `Dikirim ${SENT_AT_FORMATTER.format(submittedAt)} WIB`,
+      }, transaction);
+      if (notification) {
+        await InAppNotification.bulkCreate(
+          admins.map((admin) => ({
+            id: randomUUID(),
+            recipient_subject: admin.userId,
+            event_key: eventKey,
+            title: notification.title,
+            message: notification.message.slice(0, 500),
+            target_path: "/admin/trainings?tab=requested",
+            created_at: now,
+            read_at: null,
+            action_taken_at: null,
+          })),
+          { transaction }
+        );
+        notifiedCount += admins.length;
+      }
     });
   }
   return notifiedCount;

@@ -16,105 +16,14 @@ import {
   type NotificationTemplate,
 } from "./dialog/notification-preview-dialog";
 
-const MOCK_NOTIFICATION_TEMPLATES: NotificationTemplate[] = [
-  {
-    id: "tpl-1",
-    trigger: "When Training Participant created",
-    channel: "Email",
-    templateName: "Kredensial akun portal",
-    status: "ACTIVE",
-    subject: "Selamat Datang di ExecuTrain - Informasi Akun Portal Siswa",
-    description: "Dikirim otomatis kepada peserta ketika didaftarkan ke dalam sistem pelatihan.",
-    bodyPreview: `Halo {{participant_name}},\n\nSelamat datang di ExecuTrain Indonesia! Akun portal pembelajaran Anda telah dibuat.\n\nUsername: {{username}}\nPassword Sementara: {{temporary_password}}\n\nSilakan masuk melalui tautan berikut: {{portal_url}}\n\nTerima kasih,\nTim ExecuTrain`,
-    variables: ["{{participant_name}}", "{{username}}", "{{temporary_password}}", "{{portal_url}}"],
-    updatedAt: "12 Agu 2026",
-  },
-  {
-    id: "tpl-2",
-    trigger: "H-1 before class",
-    channel: "Email + Whatsapp",
-    templateName: "Pengingat kelas",
-    status: "ACTIVE",
-    subject: "Pengingat: Kelas {{course_name}} Dimulai Besok",
-    description: "Pengingat jadwal kelas dan link akses online/ruangan training dikirim 24 jam sebelum kelas dimulai.",
-    bodyPreview: `Halo {{participant_name}},\n\nIni adalah pengingat bahwa kelas "{{course_name}}" Anda dijadwalkan besok:\n\nTanggal: {{start_date}}\nWaktu: {{time_range}} WIB\nRuangan/Link: {{room_or_link}}\nTrainer: {{trainer_name}}\n\nMohon hadir 10 menit lebih awal.\n\nSalam,\nExecuTrain`,
-    variables: [
-      "{{participant_name}}",
-      "{{course_name}}",
-      "{{start_date}}",
-      "{{time_range}}",
-      "{{room_or_link}}",
-      "{{trainer_name}}",
-    ],
-    updatedAt: "14 Agu 2026",
-  },
-  {
-    id: "tpl-3",
-    trigger: "Class completed",
-    channel: "Email",
-    templateName: "Pengingat isi evaluasi",
-    status: "ACTIVE",
-    subject: "Evaluasi Pelatihan: {{course_name}}",
-    description: "Permohonan pengisian form evaluasi dan feedback setelah sesi pelatihan berakhir.",
-    bodyPreview: `Halo {{participant_name}},\n\nTerima kasih telah mengikuti pelatihan "{{course_name}}". Masukan Anda sangat berharga bagi kami untuk terus meningkatkan kualitas pelatihan.\n\nMohon luangkan 3 menit untuk mengisi formulir evaluasi:\n{{evaluation_link}}\n\nSalam hangat,\nExecuTrain Training Team`,
-    variables: ["{{participant_name}}", "{{course_name}}", "{{evaluation_link}}"],
-    updatedAt: "15 Agu 2026",
-  },
-  {
-    id: "tpl-4",
-    trigger: "Certificate Issuance",
-    channel: "Email",
-    templateName: "Sertifikat siap diunduh",
-    status: "ACTIVE",
-    subject: "Sertifikat Kelulusan Pelatihan: {{course_name}}",
-    description: "Pemberitahuan bahwa sertifikat resmi telah diterbitkan dan dapat diunduh di portal siswa.",
-    bodyPreview: `Selamat {{participant_name}}!\n\nSertifikat penyelesaian pelatihan "{{course_name}}" Anda telah resmi diterbitkan.\n\nNo. Sertifikat: {{certificate_no}}\nTanggal Terbit: {{issue_date}}\n\nUnduh sertifikat Anda di: {{certificate_download_url}}\n\nSukses selalu dalam karier Anda!\nExecuTrain Indonesia`,
-    variables: [
-      "{{participant_name}}",
-      "{{course_name}}",
-      "{{certificate_no}}",
-      "{{issue_date}}",
-      "{{certificate_download_url}}",
-    ],
-    updatedAt: "16 Agu 2026",
-  },
-  {
-    id: "tpl-5",
-    trigger: "Invoice due H-3",
-    channel: "Email",
-    templateName: "Pengingat pembayaran ke PIC",
-    status: "ACTIVE",
-    subject: "Pengingat Jatuh Tempo Invoice #{{invoice_number}} - {{company_name}}",
-    description: "Pengingat tagihan invoice pelatihan yang akan jatuh tempo dalam 3 hari ke depan kepada PIC perusahaan.",
-    bodyPreview: `Kepada Yth. Bapak/Ibu {{pic_name}},\n\nKami menginformasikan bahwa Invoice #{{invoice_number}} untuk pelatihan "{{course_name}}" akan jatuh tempo pada {{due_date}}.\n\nJumlah Tagihan: {{total_amount}}\nRekening Pembayaran: BCA 123-456-7890 a.n. PT ExecuTrain Indonesia\n\nAbaikan pesan ini jika pembayaran telah dilakukan.\n\nHormat kami,\nFinance ExecuTrain`,
-    variables: [
-      "{{pic_name}}",
-      "{{invoice_number}}",
-      "{{company_name}}",
-      "{{course_name}}",
-      "{{due_date}}",
-      "{{total_amount}}",
-    ],
-    updatedAt: "17 Agu 2026",
-  },
-  {
-    id: "tpl-6",
-    trigger: "Class canceled / rescheduled",
-    channel: "Email + Whatsapp",
-    templateName: "Perubahan jadwal",
-    status: "ACTIVE",
-    subject: "Pemberitahuan Perubahan Jadwal: {{course_name}}",
-    description: "Pemberitahuan mendesak terkait penjadwalan ulang atau pembatalan kelas pelatihan.",
-    bodyPreview: `Halo {{participant_name}},\n\nKami menginformasikan adanya penyesuaian jadwal pada pelatihan "{{course_name}}".\n\nJadwal Baru:\nTanggal: {{new_date}}\nWaktu: {{new_time}} WIB\n\nKami memohon maaf atas ketidaknyamanan ini. Untuk pertanyaan lebih lanjut, hubungi tim support kami di support@executrain.co.id.\n\nTerima kasih,\nExecuTrain Management`,
-    variables: ["{{participant_name}}", "{{course_name}}", "{{new_date}}", "{{new_time}}"],
-    updatedAt: "18 Agu 2026",
-  },
-];
-
 type ApiTemplate = Omit<NotificationTemplate, "channel" | "updatedAt"> & { channel: string; updatedAt: string };
 
 function fromApi(item: ApiTemplate): NotificationTemplate {
-  return { ...item, channel: "Email", updatedAt: formatDate(item.updatedAt) };
+  return {
+    ...item,
+    channel: item.channel === "IN_APP" ? "In-app" : "Email",
+    updatedAt: formatDate(item.updatedAt),
+  };
 }
 
 export default function ManageNotificationsPage() {
@@ -153,7 +62,7 @@ export default function ManageNotificationsPage() {
     showToast("Notification template saved");
   }
 
-  const templates = [...systemTemplates, ...MOCK_NOTIFICATION_TEMPLATES];
+  const templates = systemTemplates;
 
   return (
     <AppShell title="Document & System | Manage Notifications">
@@ -163,8 +72,7 @@ export default function ManageNotificationsPage() {
           <div className="max-w-2xl">
             <h1 className="text-3xl font-medium text-gray-600">Manage Notification</h1>
             <p className="mt-1 text-sm text-zinc-950/60">
-              All emails and messages sent by the system are managed as templates, so changes to
-              the wording do not require deployment.
+              Manage the email templates currently connected to system notifications.
             </p>
           </div>
         </section>

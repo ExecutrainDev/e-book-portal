@@ -17,9 +17,9 @@ import { getRecapData } from "./recap-report/recap-report.service";
 import { assertPicReportAccess } from "./recap-report/recap-report-access";
 import { generateRecapPdf } from "./recap-report/recap-report.pdf";
 import { summarizeTrainingTests } from "./training-test-monitor";
+import { sendPortalActivationEmail } from "../notifications/portal-activation-email.service";
 
 export const trainersRouter = Router();
-const ACTIVATION_LIFESPAN_SECONDS = 24 * 60 * 60;
 const pageNumber = (value: unknown, fallback: number, max: number) => {
   if (value === undefined) return fallback;
   if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
@@ -173,14 +173,15 @@ async function scheduledTrainerIds(dates: string[], transaction?: import("sequel
   return new Set([...trainingAssignments, ...sessionAssignments].map((assignment) => assignment.trainer_profile_id));
 }
 
-const activateRequiredActionsEmail = (subject: string) =>
-  keycloakAccountProvisioner.sendRequiredActionsEmail(
-    subject,
-    ["UPDATE_PASSWORD"],
-    ACTIVATION_LIFESPAN_SECONDS,
-    env.keycloakTrainerActivationClientId,
-    env.keycloakTrainerActivationRedirectUri
-  );
+const activateRequiredActionsEmail = (subject: string, email: string, name: string) =>
+  sendPortalActivationEmail({
+    userId: subject,
+    email,
+    name,
+    role: "Trainer",
+    clientId: env.keycloakTrainerActivationClientId,
+    redirectUri: env.keycloakTrainerActivationRedirectUri,
+  });
 
 trainersRouter.get(
   "/specializations",
@@ -1063,10 +1064,10 @@ trainersRouter.post(
         });
         await keycloakAccountProvisioner.setRequiredActions(subject, ["UPDATE_PASSWORD"]);
         await keycloakAccountProvisioner.ensureAccountSource(subject, ACCOUNT_SOURCES.AUTOMATIC);
-        await activateRequiredActionsEmail(subject);
+        const activation = await activateRequiredActionsEmail(subject, email, name);
         status = "PENDING";
         firstLoginAt = null;
-        expiresAt = new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000);
+        expiresAt = activation.expiresAt;
       }
       const transaction = await sequelize.transaction();
       try {
@@ -1236,8 +1237,8 @@ trainersRouter.post(
     await keycloakAccountProvisioner.setRequiredActions(profile.keycloak_subject, [
       "UPDATE_PASSWORD",
     ]);
-    await activateRequiredActionsEmail(profile.keycloak_subject);
-    const expiresAt = new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000);
+    const activation = await activateRequiredActionsEmail(profile.keycloak_subject, profile.email, profile.name);
+    const expiresAt = activation.expiresAt;
     const before = { activation_expires_at: profile.activation_expires_at?.toISOString() ?? null };
     await profile.update({ activation_expires_at: expiresAt });
     await appendRequestAuditTrail(req, {
@@ -1245,10 +1246,10 @@ trainersRouter.post(
       objectType: "TRAINER_PROFILE",
       objectId: profile.id,
       before,
-      after: { activation_expires_at: expiresAt.toISOString() },
+      after: { activation_expires_at: expiresAt?.toISOString() ?? null },
       processName: "trainer-activation-resend",
     });
-    return res.status(202).json({ message: "Activation email sent", expiresAt });
+    return res.status(202).json({ message: activation.sent ? "Activation email sent" : "Activation email template is inactive", expiresAt });
   })
 );
 

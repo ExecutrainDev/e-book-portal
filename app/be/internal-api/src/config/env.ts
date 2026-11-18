@@ -14,6 +14,7 @@ export const env = {
   serviceSharedSecret: required("SERVICE_SHARED_SECRET"),
   apiGatewayUrl: process.env.API_GATEWAY_URL ?? "http://api-gateway:4000",
   keycloakUrl: process.env.KEYCLOAK_INTERNAL_URL ?? "http://keycloak:8080",
+  keycloakPublicUrl: (process.env.KEYCLOAK_PUBLIC_URL ?? "http://auth.localhost:4000").replace(/\/$/, ""),
   keycloakRealm: process.env.KEYCLOAK_REALM ?? "mis-student-portal",
   keycloakProvisionerClientId: process.env.KEYCLOAK_PROVISIONER_CLIENT_ID ?? "mis-account-provisioner",
   keycloakProvisionerClientSecret: process.env.KEYCLOAK_PROVISIONER_CLIENT_SECRET,

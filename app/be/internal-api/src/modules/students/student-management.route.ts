@@ -10,9 +10,9 @@ import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
+import { sendPortalActivationEmail } from "../notifications/portal-activation-email.service";
 
 export const studentManagementRouter = Router();
-const ACTIVATION_LIFESPAN_SECONDS = 24 * 60 * 60;
 const MAX_BULK_STUDENT_ROWS = 1000;
 const parsePage = (value: unknown, fallback: number, maximum: number) => {
   if (value === undefined) return fallback;
@@ -159,14 +159,15 @@ async function provisionStudentProfile(
     });
     await keycloakAccountProvisioner.setRequiredActions(identityId, ["UPDATE_PASSWORD"]);
     await keycloakAccountProvisioner.ensureAccountSource(identityId, ACCOUNT_SOURCES.AUTOMATIC);
-    await keycloakAccountProvisioner.sendRequiredActionsEmail(
-      identityId,
-      ["UPDATE_PASSWORD"],
-      ACTIVATION_LIFESPAN_SECONDS,
-      env.keycloakPicActivationClientId,
-      env.keycloakPicActivationRedirectUri
-    );
-    const expiresAt = new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000);
+    const activation = await sendPortalActivationEmail({
+      userId: identityId,
+      email: normalizedEmail,
+      name: input.name,
+      role: "Student",
+      clientId: env.keycloakPicActivationClientId,
+      redirectUri: env.keycloakPicActivationRedirectUri,
+    });
+    const expiresAt = activation.expiresAt;
     const transaction = await sequelize.transaction();
     try {
       const profile = await StudentMasterProfile.create(
@@ -495,14 +496,15 @@ studentManagementRouter.post(
     await keycloakAccountProvisioner.setRequiredActions(profile.keycloak_subject, [
       "UPDATE_PASSWORD",
     ]);
-    await keycloakAccountProvisioner.sendRequiredActionsEmail(
-      profile.keycloak_subject,
-      ["UPDATE_PASSWORD"],
-      ACTIVATION_LIFESPAN_SECONDS,
-      env.keycloakPicActivationClientId,
-      env.keycloakPicActivationRedirectUri
-    );
-    const expiresAt = new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000);
+    const activation = await sendPortalActivationEmail({
+      userId: profile.keycloak_subject,
+      email: profile.email,
+      name: profile.name,
+      role: "Student",
+      clientId: env.keycloakPicActivationClientId,
+      redirectUri: env.keycloakPicActivationRedirectUri,
+    });
+    const expiresAt = activation.expiresAt;
     const before = { activation_expires_at: profile.activation_expires_at?.toISOString() ?? null };
     await profile.update({ activation_expires_at: expiresAt });
     await appendRequestAuditTrail(req, {
@@ -510,10 +512,10 @@ studentManagementRouter.post(
       objectType: "STUDENT_PROFILE",
       objectId: profile.id,
       before,
-      after: { activation_expires_at: expiresAt.toISOString() },
+      after: { activation_expires_at: expiresAt?.toISOString() ?? null },
       processName: "student-activation-resend",
     });
-    return res.status(202).json({ message: "Activation email sent", expiresAt });
+    return res.status(202).json({ message: activation.sent ? "Activation email sent" : "Activation email template is inactive", expiresAt });
   })
 );
 

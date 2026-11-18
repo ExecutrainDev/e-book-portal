@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@mis/ui/button";
 import { Checkbox } from "@mis/ui/checkbox";
 import { IconButton } from "@mis/ui/icon-button";
@@ -133,6 +133,41 @@ export function NotificationEditDialog({
   const [ccRecipients, setCcRecipients] = useState(template.ccRecipients ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const subjectRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
+  const activeField = useRef<"subject" | "content">("subject");
+  const subjectSelection = useRef<[number, number]>([template.subject.length, template.subject.length]);
+  const contentSelection = useRef<[number, number]>([template.bodyPreview.length, template.bodyPreview.length]);
+  const isPortalActivation = template.triggerKey === "PORTAL_ACCOUNT_ACTIVATION";
+
+  function rememberSelection(field: "subject" | "content") {
+    const element = field === "subject" ? subjectRef.current : contentRef.current;
+    if (!element) return;
+    activeField.current = field;
+    const selection: [number, number] = [element.selectionStart, element.selectionEnd];
+    if (field === "subject") subjectSelection.current = selection;
+    else contentSelection.current = selection;
+  }
+
+  function insertVariable(tag: string) {
+    const field = activeField.current;
+    const element = field === "subject" ? subjectRef.current : contentRef.current;
+    const value = field === "subject" ? subject : content;
+    const [start, end] = field === "subject" ? subjectSelection.current : contentSelection.current;
+    const next = `${value.slice(0, start)}${tag}${value.slice(end)}`;
+    const caret = start + tag.length;
+    if (field === "subject") {
+      setSubject(next);
+      subjectSelection.current = [caret, caret];
+    } else {
+      setContent(next);
+      contentSelection.current = [caret, caret];
+    }
+    requestAnimationFrame(() => {
+      element?.focus();
+      element?.setSelectionRange(caret, caret);
+    });
+  }
 
   async function save() {
     setBusy(true);
@@ -163,21 +198,37 @@ export function NotificationEditDialog({
 
       <Checkbox label="Template active (send notification)" checked={isActive} onChange={setIsActive} />
 
-      <RecipientEditor label="To" value={toRecipients} onChange={setToRecipients} disabled={busy} />
-      <RecipientEditor label="CC" value={ccRecipients} onChange={setCcRecipients} disabled={busy} />
+      {!isPortalActivation && template.channel === "Email" && (
+        <>
+          <RecipientEditor label="To" value={toRecipients} onChange={setToRecipients} disabled={busy} />
+          <RecipientEditor label="CC" value={ccRecipients} onChange={setCcRecipients} disabled={busy} />
+        </>
+      )}
 
       <Input
-        label="Subject *"
+        ref={subjectRef}
+        label={template.channel === "In-app" ? "Title *" : "Subject *"}
         value={subject}
         maxLength={150}
         disabled={busy}
+        onFocus={() => rememberSelection("subject")}
+        onSelect={() => rememberSelection("subject")}
+        onClick={() => rememberSelection("subject")}
+        onKeyUp={() => rememberSelection("subject")}
+        onBlur={() => rememberSelection("subject")}
         onChange={(event) => setSubject(event.target.value)}
       />
       <Textarea
+        ref={contentRef}
         label="Body *"
         className="min-h-56 font-sans"
         value={content}
         disabled={busy}
+        onFocus={() => rememberSelection("content")}
+        onSelect={() => rememberSelection("content")}
+        onClick={() => rememberSelection("content")}
+        onKeyUp={() => rememberSelection("content")}
+        onBlur={() => rememberSelection("content")}
         onChange={(event) => setContent(event.target.value)}
       />
 
@@ -185,15 +236,26 @@ export function NotificationEditDialog({
         <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Available Dynamic Tags</span>
         <div className="flex flex-wrap gap-1.5">
           {template.variables.map((tag) => (
-            <span
+            <button
               key={tag}
-              className="inline-flex rounded-lg border border-rose-100 bg-[#FFFAFB] px-2.5 py-1 font-mono text-xs font-medium text-rose-600"
+              type="button"
+              className="inline-flex rounded-lg border border-rose-100 bg-[#FFFAFB] px-2.5 py-1 font-mono text-xs font-medium text-rose-600 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-200"
+              title={`Insert ${tag}`}
+              disabled={busy}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => insertVariable(tag)}
             >
               {tag}
-            </span>
+            </button>
           ))}
         </div>
-        <p className="text-xs text-zinc-500">The body must contain {"{{request_form_url}}"} so the email links to the Request Form detail.</p>
+        <p className="text-xs text-zinc-500">
+          {isPortalActivation
+            ? "Click a variable to insert it at the cursor. Keep {{activation_url}} in the body so users can activate their account."
+            : template.channel === "In-app"
+              ? "Click a variable to insert it at the cursor."
+              : "Click a variable to insert it at the cursor. The body must contain {{request_form_url}} so the email links to the Request Form detail."}
+        </p>
       </div>
 
       {error && (

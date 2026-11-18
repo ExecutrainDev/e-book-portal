@@ -51,6 +51,7 @@ import { trainingDates } from "./training-dates";
 import { studentPicClient } from "../../integrations/student-api/student-api.client";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { sendRequestFormSubmissionEmail, sendRequestFormUpdateEmail, type RequestFormUpdateEvent } from "./request-form-email.service";
+import { REQUEST_FORM_SUBMITTED_IN_APP_TRIGGER, renderInAppNotification } from "../notifications/notification-template.service";
 import { generateRequestFormPdf } from "./request-form-document";
 import type { MailAttachment } from "../quotations/sales-mailbox.service";
 import { recordExpiredAttendance } from "../trainings/attendance.service";
@@ -1545,31 +1546,30 @@ requestFormsRouter.post(
             const formNumber = item.request_form_number;
             const accountName = (detail as any).account?.name || item.account_name || "";
             const trainingTitle = item.training_title || "";
-            const details = [
-              formNumber,
-              trainingTitle,
-              accountName,
-              `Submitted ${SENT_AT_FORMATTER.format(now)} WIB`,
-            ]
-              .filter(Boolean)
-              .join(" · ")
-              .slice(0, 500);
-
             const eventKey = `REQUEST_FORM_SUBMITTED:${item.id}:${now.toISOString()}`;
-            await InAppNotification.bulkCreate(
-              admins.map((admin) => ({
-                id: randomUUID(),
-                recipient_subject: admin.userId,
-                event_key: eventKey,
-                title: `${formTypeName} Baru Perlu Diproses`,
-                message: details,
-                target_path: "/admin/trainings?tab=requested",
-                created_at: now,
-                read_at: null,
-                action_taken_at: null,
-              })),
-              { transaction }
-            );
+            const notification = await renderInAppNotification(REQUEST_FORM_SUBMITTED_IN_APP_TRIGGER, {
+              form_type: formTypeName,
+              request_form_number: formNumber,
+              account_name: accountName,
+              training_title: trainingTitle,
+              submitted_at: `${SENT_AT_FORMATTER.format(now)} WIB`,
+            }, transaction);
+            if (notification) {
+              await InAppNotification.bulkCreate(
+                admins.map((admin) => ({
+                  id: randomUUID(),
+                  recipient_subject: admin.userId,
+                  event_key: eventKey,
+                  title: notification.title,
+                  message: notification.message.slice(0, 500),
+                  target_path: "/admin/trainings?tab=requested",
+                  created_at: now,
+                  read_at: null,
+                  action_taken_at: null,
+                })),
+                { transaction }
+              );
+            }
           }
         } catch (notifErr) {
           console.error("Failed to notify admins of request form submission:", notifErr);

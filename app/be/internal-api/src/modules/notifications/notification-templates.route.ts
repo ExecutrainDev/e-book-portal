@@ -6,7 +6,7 @@ import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { sequelize } from "../../database/sequelize";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
-import { parseRecipients, validateTemplateText } from "./notification-template.service";
+import { parseRecipients, PORTAL_ACCOUNT_ACTIVATION_TRIGGER, validateTemplateText } from "./notification-template.service";
 
 export const notificationTemplatesRouter = Router();
 notificationTemplatesRouter.use(authorizeActiveRole(ROLES.ADMIN));
@@ -33,7 +33,7 @@ notificationTemplatesRouter.get(
   "/",
   authorizedBusinessHandler({ roles: [ROLES.ADMIN] }, async (_auth, _req, res) => {
     const templates = await NotificationTemplate.findAll({
-      where: { channel: "EMAIL" },
+      where: { channel: ["EMAIL", "IN_APP"] },
       order: [["created_at", "ASC"]],
     });
     return res.json({ items: templates.filter((template) => template.trigger_key).map(serialize) });
@@ -52,8 +52,6 @@ notificationTemplatesRouter.put(
 
     const toRecipients = parseRecipients(body.toRecipients, "To recipients");
     const ccRecipients = parseRecipients(body.ccRecipients, "CC recipients");
-    if (body.isActive && !toRecipients.length) throw new AppError(400, "At least one To recipient is required");
-
     const transaction = await sequelize.transaction();
     try {
       const template = await NotificationTemplate.findByPk(req.params.id, {
@@ -61,6 +59,9 @@ notificationTemplatesRouter.put(
         lock: transaction.LOCK.UPDATE,
       });
       if (!template || !template.trigger_key) throw new AppError(404, "Notification template not found");
+      if (body.isActive && template.channel === "EMAIL" && template.trigger_key !== PORTAL_ACCOUNT_ACTIVATION_TRIGGER && !toRecipients.length) {
+        throw new AppError(400, "At least one To recipient is required");
+      }
       validateTemplateText(template.trigger_key, subject, content);
 
       const before = serialize(template);

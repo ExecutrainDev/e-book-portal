@@ -11,6 +11,7 @@ import { AppError } from "../../errors/app-error";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
+import { INVOICE_PUBLISHED_IN_APP_TRIGGER, renderInAppNotification } from "../notifications/notification-template.service";
 import { multiplyPrice } from "../trainings/training-completion.policy";
 import { nextInvoiceNumber } from "./invoice-number.service";
 
@@ -250,7 +251,25 @@ invoicesRouter.post("/:id/publish", authorizedBusinessHandler(financePermission(
     const details = await InvoiceDetail.findAll({ where: { invoice_id: invoice.id }, transaction, lock: transaction.LOCK.UPDATE });
     if (!invoice.due_date || !details.length || Number(invoice.grand_total) <= 0 || details.some((detail) => Number(detail.unit_price) <= 0)) throw new AppError(409, "Complete the due date and enter a price for every invoice line before publishing");
     await invoice.update({ status: "PUBLISHED", publish_date: new Date() }, { transaction });
-    if (invoice.sales_subject) await InAppNotification.create({ id: randomUUID(), recipient_subject: invoice.sales_subject, event_key: `invoice-published:${invoice.id}`, title: "Invoice ready for Sales", message: `Invoice ${invoice.invoice_number ?? ""} for ${invoice.bill_to_name} is ready.`, target_path: "/sales/invoice-list", created_at: new Date(), read_at: null, action_taken_at: null }, { transaction });
+    if (invoice.sales_subject) {
+      const notification = await renderInAppNotification(INVOICE_PUBLISHED_IN_APP_TRIGGER, {
+        invoice_number: invoice.invoice_number ?? "",
+        bill_to_name: invoice.bill_to_name,
+      }, transaction);
+      if (notification) {
+        await InAppNotification.create({
+          id: randomUUID(),
+          recipient_subject: invoice.sales_subject,
+          event_key: `invoice-published:${invoice.id}`,
+          title: notification.title,
+          message: notification.message,
+          target_path: "/sales/invoice-list",
+          created_at: new Date(),
+          read_at: null,
+          action_taken_at: null,
+        }, { transaction });
+      }
+    }
     await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "INVOICE", objectId: invoice.id, before: { status: "DRAFT", publish_date: null }, after: { status: "PUBLISHED", publish_date: invoice.publish_date?.toISOString() ?? new Date().toISOString() }, processName: "finance-publish-invoice" }, transaction);
     return invoice;
   });

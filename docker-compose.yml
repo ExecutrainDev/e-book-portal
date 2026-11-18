@@ -213,6 +213,7 @@ services:
       API_GATEWAY_URL: http://api-gateway:4000
       KEYCLOAK_TRAINER_ACTIVATION_CLIENT_ID: ${KEYCLOAK_TRAINER_ACTIVATION_CLIENT_ID:-mis-student-portal-frontend}
       KEYCLOAK_TRAINER_ACTIVATION_REDIRECT_URI: ${KEYCLOAK_TRAINER_ACTIVATION_REDIRECT_URI:-http://localhost:3000/dashboard}
+      KEYCLOAK_PUBLIC_URL: http://auth.localhost:4000
 
     expose:
       - "4002"

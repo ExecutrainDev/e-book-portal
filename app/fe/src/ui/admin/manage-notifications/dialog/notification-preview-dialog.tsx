@@ -5,7 +5,7 @@ import { Badge } from "@mis/ui/badge";
 import { IconButton } from "@mis/ui/icon-button";
 import { LordIcon } from "@mis/ui/lord-icon";
 
-export type NotificationChannel = "Email" | "Email + Whatsapp" | "Whatsapp";
+export type NotificationChannel = "Email" | "In-app" | "Email + Whatsapp" | "Whatsapp";
 export type NotificationStatus = "ACTIVE" | "INACTIVE";
 
 export type NotificationRecipient = {
@@ -35,6 +35,53 @@ export function describeRecipient(recipient: NotificationRecipient): string {
   if (recipient.type === "ROLE") return `Role: ${recipient.value}`;
   if (recipient.type === "GROUP") return `Group: ${recipient.label || recipient.value} (${recipient.value})`;
   return recipient.value;
+}
+
+const PREVIEW_VARIABLE_EXAMPLES: Record<string, string> = {
+  request_form_number: "RF-2026-0001",
+  form_type: "Request Form",
+  account_name: "PT Contoh Indonesia",
+  training_title: "Power BI Fundamental",
+  submitted_by: "Adele Vance",
+  submitted_at: "18 Nov 2026, 09:00 WIB",
+  request_form_url: "https://mis.executrain.co.id/sales/request-forms/RF-2026-0001",
+  user_name: "Megan Bowen",
+  portal_role: "Student",
+  activation_url: "https://auth.executrain.co.id/realms/mis-student-portal/login-actions/action-token?key=contoh-token-aktivasi",
+  activation_expires_in: "24",
+  portal_url: "https://student-portal.executrain.co.id",
+  update_title: "Perubahan Request Form",
+  update_detail: "Jadwal training telah diperbarui.",
+  updated_by: "Admin MIS",
+  updated_at: "18 Nov 2026, 10:30 WIB",
+  participant_name: "Megan Bowen",
+  username: "megan.bowen@example.com",
+  temporary_password: "ContohPassword123!",
+  portal_url: "https://student-portal.executrain.co.id",
+  course_name: "Power BI Fundamental",
+  start_date: "19 Nov 2026",
+  time_range: "09:00–16:00",
+  room_or_link: "Training Room A",
+  trainer_name: "Adele Vance",
+  evaluation_link: "https://student-portal.executrain.co.id/evaluation",
+  certificate_no: "CERT-2026-0001",
+  issue_date: "18 Nov 2026",
+  certificate_download_url: "https://student-portal.executrain.co.id/certificates/CERT-2026-0001",
+  invoice_number: "INV-2026-0001",
+  bill_to_name: "PT Contoh Indonesia",
+  company_name: "PT Contoh Indonesia",
+  pic_name: "Budi Santoso",
+  due_date: "25 Nov 2026",
+  total_amount: "Rp 10.000.000",
+  new_date: "20 Nov 2026",
+  new_time: "09:00–16:00",
+};
+
+function renderPreviewText(template: string): string {
+  return template.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (match, rawName: string) => {
+    const name = rawName.toLowerCase();
+    return PREVIEW_VARIABLE_EXAMPLES[name] ?? `Contoh ${name.replace(/_/g, " ")}`;
+  });
 }
 
 
@@ -81,7 +128,7 @@ export function NotificationPreviewDialog({
             <div className="min-w-0 flex-1">
               <h2 className="pt-0.5 text-2xl font-medium text-gray-600">Template Preview</h2>
               <p className="mt-1 text-sm text-zinc-500">
-                View notification content and trigger parameters
+                Example notification content with sample values
               </p>
             </div>
           </header>
@@ -127,7 +174,7 @@ export function NotificationPreviewDialog({
               </div>
             </div>
 
-            {template.toRecipients && (
+            {template.channel === "Email" && template.triggerKey !== "PORTAL_ACCOUNT_ACTIVATION" && template.toRecipients && (
               <div className="flex flex-col gap-3 rounded-2xl bg-neutral-50 p-4 text-sm">
                 {(
                   [
@@ -159,10 +206,10 @@ export function NotificationPreviewDialog({
             {/* Subject */}
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-                Subject Line
+                {template.channel === "In-app" ? "Notification Title" : "Subject Line"}
               </span>
               <div className="rounded-xl border border-zinc-200 bg-neutral-50 p-3 text-sm font-medium text-gray-800">
-                {template.subject}
+                {renderPreviewText(template.subject)}
               </div>
             </div>
 
@@ -172,7 +219,7 @@ export function NotificationPreviewDialog({
                 Message Body Content
               </span>
               <div className="whitespace-pre-line rounded-xl border border-zinc-200 bg-neutral-50 p-3.5 text-sm leading-relaxed text-zinc-700 font-sans">
-                {template.bodyPreview}
+                {renderPreviewText(template.bodyPreview)}
               </div>
             </div>
 
