@@ -39,13 +39,46 @@ const displayDate = (value: Date | string) => {
   }).format(date);
 };
 
+const displaySessionDates = (values: string[]) => {
+  if (!values.length) return "-";
+  const monthYearFormatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC", month: "long", year: "numeric",
+  });
+  const groups: string[] = [];
+  let monthKey = "";
+  let monthYear = "";
+  let days: string[] = [];
+  const finishGroup = () => {
+    if (days.length) groups.push(`${days.join(", ")} ${monthYear}`);
+    days = [];
+  };
+
+  for (const value of values) {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00.000Z`) : null;
+    if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+      finishGroup();
+      monthKey = "";
+      groups.push(value);
+      continue;
+    }
+    const nextMonthKey = value.slice(0, 7);
+    if (nextMonthKey !== monthKey) {
+      finishGroup();
+      monthKey = nextMonthKey;
+      monthYear = monthYearFormatter.format(date);
+    }
+    days.push(String(date.getUTCDate()));
+  }
+  finishGroup();
+  return groups.join(", ");
+};
+
 const check = (selected: boolean) => `<span class="check ${selected ? "checked" : ""}"></span>`;
 
 function buildHtml(input: RequestFormPdfInput) {
   const service = input.serviceType.toUpperCase();
   const classes = ["STANDARD", "CUSTOMIZED", "CEO"];
   const requirements = input.requirements;
-  const roomService = (name: string) => requirements.roomRental && requirements.roomServices.includes(name);
   const specialInstructionLines = [
     input.trainingHours.trim() ? `Training Hours: ${input.trainingHours.trim()}` : "",
     input.amountObserver !== null && input.amountObserver > 0 ? `Amount Observer: ${input.amountObserver}` : "",
@@ -53,7 +86,7 @@ function buildHtml(input: RequestFormPdfInput) {
     ...input.notes.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
   ].filter(Boolean);
   const specialInstructions = specialInstructionLines.map((line) => `<li>${escapeHtml(line)}</li>`).join("");
-  const dateList = input.sessionDates.length ? input.sessionDates.join(", ") : "-";
+  const dateList = displaySessionDates(input.sessionDates);
 
   return `<!doctype html>
 <html lang="en">
@@ -79,11 +112,9 @@ function buildHtml(input: RequestFormPdfInput) {
     .pic-heading { height: 32pt; }
     .pic-details { height: 76pt; font-weight: 700; }
     .pic-line { display: grid; grid-template-columns: 62pt 7pt 1fr; }
-    .format td, .type-heading td, .type-options td { height: 25pt; vertical-align: middle; font-weight: 700; }
-    .type-heading td { border-bottom: 0; }
-    .type-options td { border-top: 0; }
+    .format td, .type-options td { height: 25pt; vertical-align: middle; font-weight: 700; }
     .room-options td { height: 53pt; padding-top: 13pt; font-weight: 700; }
-    .room-grid { display: grid; grid-template-columns: 102pt 124pt 177pt 1fr; align-items: start; }
+    .room-grid { display: grid; grid-template-columns: 102pt 1fr; align-items: start; }
     .room-group { display: flex; flex-direction: column; gap: 2pt; }
     .assessment-options td { height: 32pt; vertical-align: middle; font-weight: 700; }
     .checks { display: flex; flex-wrap: wrap; gap: 6pt 18pt; align-items: center; }
@@ -116,8 +147,7 @@ function buildHtml(input: RequestFormPdfInput) {
         <td colspan="2"><div class="pic-line"><span>Name</span><span>:</span><span>${escapeHtml(input.fieldPicName || "-")}</span></div><div class="pic-line"><span>Phone no</span><span>:</span><span>${escapeHtml(input.fieldPicPhone || "-")}</span></div></td>
         <td colspan="5">Location:<br />${escapeHtml(input.location || "-")}</td>
       </tr>
-      <tr class="format"><td colspan="7"><div class="checks"><span>Class Format:</span>${["ONLINE", "OFFLINE", "HYBRID"].map((name) => `<span class="check-item">${check(input.classFormat === name)} ${name[0]}${name.slice(1).toLowerCase()}</span>`).join("")}</div></td></tr>
-      <tr class="type-heading"><td colspan="7">Class Type: <span>(pilih salah satu)</span></td></tr>
+      <tr class="format"><td colspan="7"><div class="checks"><span>Class Type:</span>${["ONLINE", "OFFLINE", "HYBRID"].map((name) => `<span class="check-item">${check(input.classFormat === name)} ${name[0]}${name.slice(1).toLowerCase()}</span>`).join("")}</div></td></tr>
       <tr class="type-options">
         ${classes.map((name, index) => `<td colspan="${index === 1 ? 1 : 2}"><span class="check-item">${check(service === name)} ${name === "CEO" ? name : name[0] + name.slice(1).toLowerCase()}</span></td>`).join("")}
         <td colspan="2">Language: ${escapeHtml(input.language || "-")}</td>
@@ -127,14 +157,6 @@ function buildHtml(input: RequestFormPdfInput) {
         <div class="room-group">
           <span class="check-item">${check(requirements.roomRental && requirements.roomPc === "WITH")} With PC</span>
           <span class="check-item">${check(requirements.roomRental && requirements.roomPc === "WITHOUT")} Without PC</span>
-        </div>
-        <div class="room-group">
-          <span class="check-item">${check(roomService("INTERNET"))} With Internet Connection</span>
-          <span class="check-item">${check(roomService("LAN"))} With LAN</span>
-        </div>
-        <div class="room-group">
-          <span class="check-item">${check(roomService("SNACKS"))} Snacks</span>
-          <span class="check-item">${check(roomService("LUNCH"))} Lunch</span>
         </div>
       </div></td></tr>
       <tr class="assessment-options">
