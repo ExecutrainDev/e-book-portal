@@ -1234,10 +1234,17 @@ trainersRouter.post(
         });
     if (profile.activation_expires_at && profile.activation_expires_at.getTime() > Date.now())
       return res.status(409).json({ message: "The current activation link is still valid." });
+    const identity = await keycloakAccountProvisioner.getIdentity(profile.keycloak_subject);
+    const activationEmail = profile.email ?? identity.email;
+    if (!activationEmail)
+      return res.status(409).json({ message: "The Trainer account has no email address for activation." });
     await keycloakAccountProvisioner.setRequiredActions(profile.keycloak_subject, [
       "UPDATE_PASSWORD",
     ]);
-    const activation = await activateRequiredActionsEmail(profile.keycloak_subject, profile.email, profile.name);
+    const trainerName =
+      profile.name ??
+      ([identity.firstName, identity.lastName].filter(Boolean).join(" ") || identity.username);
+    const activation = await activateRequiredActionsEmail(profile.keycloak_subject, activationEmail, trainerName);
     const expiresAt = activation.expiresAt;
     const before = { activation_expires_at: profile.activation_expires_at?.toISOString() ?? null };
     await profile.update({ activation_expires_at: expiresAt });
