@@ -38,10 +38,13 @@ export function describeRecipient(recipient: NotificationRecipient): string {
 }
 
 const PREVIEW_VARIABLE_EXAMPLES: Record<string, string> = {
+  email_subject: "(Inhouse) Training for PT Contoh Indonesia 9–10 November 2026 Jakarta",
   request_form_number: "RF-2026-0001",
   form_type: "Request Form",
   account_name: "PT Contoh Indonesia",
   training_title: "Power BI Fundamental",
+  training_dates: "9–10 November 2026",
+  student_count: "14",
   submitted_by: "Adele Vance",
   submitted_at: "18 Nov 2026, 09:00 WIB",
   request_form_url: "https://mis.executrain.co.id/sales/request-forms/RF-2026-0001",

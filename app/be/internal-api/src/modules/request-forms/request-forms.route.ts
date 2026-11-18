@@ -1590,6 +1590,23 @@ requestFormsRouter.post(
         // Fallback if sales identity is not reachable
       }
 
+      const courses = detail.courses as Array<Record<string, any>>;
+      const firstCourse = courses[0];
+      const trainingDates = [...new Set(courses.flatMap((course) =>
+        (course.sessions ?? []).map((session: any) => session.date instanceof Date ? session.date.toISOString().slice(0, 10) : String(session.date).slice(0, 10))
+      ))].sort();
+      const deliveryTypes = [
+        (detail.item as any).quotation_class_type,
+        ...courses.map((course) => course.delivery_type),
+        (detail.item as any).training_type,
+      ].map((value) => String(value ?? "").toUpperCase());
+      const deliveryType = deliveryTypes.find((value) => value.includes("ONLINE"))
+        || deliveryTypes.find((value) => value.startsWith("INHOUSE"))
+        || deliveryTypes.find(Boolean)
+        || "";
+      const studentCount = courses.reduce((sum, course) => sum + Math.max(0, Number(course.amount_student) || 0), 0);
+      const location = firstCourse?.location_name || firstCourse?.location_address || (detail.item as any).account_address || (firstCourse?.location_type === "ONLINE" ? "Online" : "");
+
       void requestFormMailAttachments(detail)
         .then((attachments) => sendRequestFormSubmissionEmail({
           requestFormId: item.id,
@@ -1598,6 +1615,10 @@ requestFormsRouter.post(
           requestFormNumber: item.request_form_number,
           accountName,
           trainingTitle,
+          deliveryType,
+          trainingDates,
+          location,
+          studentCount,
           submittedAt: now,
           attachments,
           submittedBy: { name: submitterName, email: submitterEmail },

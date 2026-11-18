@@ -195,11 +195,11 @@ async function attachMicrosoftFile(accessToken: string, messageId: string, attac
   }
 }
 
-export async function sendMicrosoftMail(userId: string, message: { to: string[]; cc: string[]; subject: string; html: string; attachments?: MailAttachment[] }): Promise<SentMailRef | null> {
+export async function sendMicrosoftMail(userId: string, message: { to: string[]; cc: string[]; subject: string; html?: string; text?: string; attachments?: MailAttachment[] }): Promise<SentMailRef | null> {
   const settings = config();
   const accessToken = await refreshedAccessToken(userId, settings, "notifications");
   const headers = { authorization: bearer(accessToken), "content-type": "application/json" };
-  const graphMessage = { subject: message.subject, body: { contentType: "HTML", content: message.html },
+  const graphMessage = { subject: message.subject, body: { contentType: message.text !== undefined ? "Text" : "HTML", content: message.text ?? message.html ?? "" },
     toRecipients: mailRecipients(message.to), ccRecipients: mailRecipients(message.cc) };
 
   const draft = await fetch("https://graph.microsoft.com/v1.0/me/messages", {
