@@ -32,7 +32,10 @@ export function authContext(req: Request, res: Response, next: NextFunction) {
   const isStudentCoursewareRequest = (req.method === "GET" && requestPath === "/api/v1/internal/courseware/me");
   const isStudentProfileRequest = (req.method === "GET" && requestPath === "/api/v1/internal/student-profile/me")
     || (req.method === "POST" && requestPath === "/api/v1/internal/student-profile/me/password");
-  const isStudentPortalRequest = (activeRole === ROLES.STUDENT && (isStudentAttendanceRequest || isStudentAssessmentRequest || isStudentEvaluationRequest || isStudentCoursewareRequest || isStudentProfileRequest));
+  const isStudentCourseHistoryRequest = req.method === "GET" && requestPath === "/api/v1/internal/course-history/me";
+  const isStudentCertificateDocumentRequest = req.method === "GET"
+    && /^\/api\/v1\/internal\/certificates\/me\/[0-9a-f-]+\/document$/i.test(requestPath);
+  const isStudentPortalRequest = (activeRole === ROLES.STUDENT && (isStudentAttendanceRequest || isStudentAssessmentRequest || isStudentEvaluationRequest || isStudentCoursewareRequest || isStudentProfileRequest || isStudentCourseHistoryRequest || isStudentCertificateDocumentRequest));
   const isPicRecapRequest = activeRole === ROLES.PIC
     && req.method === "GET"
     && /^\/api\/v1\/internal\/trainers\/me\/trainings\/[0-9a-f-]+\/recap-(pdf|data)$/i.test(requestPath);

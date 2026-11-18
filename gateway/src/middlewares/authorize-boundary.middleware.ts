@@ -21,6 +21,7 @@ export function authorizeInternalBoundary(req: Request, res: Response, next: Nex
     || path === "/api/v1/internal/evaluations/me"
     || path === "/api/v1/internal/courseware/me"
     || path === "/api/v1/internal/student-profile/me"
+    || path === "/api/v1/internal/course-history/me"
   );
   const isStudentWrite = req.method === "POST" && (
     /^\/api\/v1\/internal\/attendance\/me\/sessions\/[0-9a-f-]+\/check-in$/i.test(path)
@@ -29,6 +30,9 @@ export function authorizeInternalBoundary(req: Request, res: Response, next: Nex
     || path === "/api/v1/internal/student-profile/me/password"
   );
   if (req.auth?.activeRole === ROLES.STUDENT && (isStudentRead || isStudentWrite)) return next();
+  const isStudentCertificateDocument = req.method === "GET"
+    && /^\/api\/v1\/internal\/certificates\/me\/[0-9a-f-]+\/document$/i.test(path);
+  if (req.auth?.activeRole === ROLES.STUDENT && isStudentCertificateDocument) return next();
   const isPicRecapRead = req.method === "GET" && (
     /^\/api\/v1\/internal\/trainers\/me\/trainings\/[0-9a-f-]+\/recap-(pdf|data)$/i.test(path)
   );
