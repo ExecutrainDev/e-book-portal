@@ -1111,6 +1111,7 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
   const invoiceRows = ids.length ? await Invoice.findAll({ where: { request_form_id: { [Op.in]: ids } }, attributes: ["request_form_id", "status"], raw: true }) : [];
   const invoicesByForm = new Map<string, string[]>();
   for (const invoice of invoiceRows) {
+    if (!invoice.request_form_id) continue;
     const statuses = invoicesByForm.get(invoice.request_form_id) ?? [];
     statuses.push(invoice.status);
     invoicesByForm.set(invoice.request_form_id, statuses);

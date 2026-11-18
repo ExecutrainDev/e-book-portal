@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { ROLES } from "@mis/shared-types";
+import { createApiClient } from "@mis/api-client";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
@@ -12,6 +13,9 @@ import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { Pagination } from "@mis/ui/pagination";
 import { StudentPortalShell } from "@/components/student-portal-shell";
+import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
+
+const apiRequest = createApiClient(process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000");
 
 export type CourseHistoryItem = {
   id: string;
@@ -22,99 +26,31 @@ export type CourseHistoryItem = {
   sessionDates: string;
   type: "Public" | "In-House";
   attendance: string;
+  trainingHours: number | null;
   status: "Running" | "Not Pass" | "Finished";
-  actionType: "none" | "waiting_evaluation" | "certificate";
+  actionType: "none" | "certificate";
   certificateId?: string;
+  certificateSerialNumber?: string;
   certificateDate?: string;
 };
 
-const MOCK_COURSE_HISTORY: CourseHistoryItem[] = [
-  {
-    id: "hist-1",
-    courseName: "Power BI Fundamental",
-    category: "Data & Analytics",
-    trainer: "Bagus Prasetyo",
-    sessionCount: 3,
-    sessionDates: "21, 22, 25 Aug 2026",
-    type: "Public",
-    attendance: "1/3",
-    status: "Running",
-    actionType: "none",
-  },
-  {
-    id: "hist-2",
-    courseName: "Power BI Fundamental",
-    category: "Data & Analytics",
-    trainer: "Bagus Prasetyo",
-    sessionCount: 3,
-    sessionDates: "21, 22, 25 Aug 2026",
-    type: "Public",
-    attendance: "2/3",
-    status: "Not Pass",
-    actionType: "none",
-  },
-  {
-    id: "hist-3",
-    courseName: "Power BI Fundamental",
-    category: "Data & Analytics",
-    trainer: "Bagus Prasetyo",
-    sessionCount: 3,
-    sessionDates: "21, 22, 25 Aug 2026",
-    type: "Public",
-    attendance: "3/3",
-    status: "Finished",
-    actionType: "waiting_evaluation",
-  },
-  {
-    id: "hist-4",
-    courseName: "Power BI Fundamental",
-    category: "Data & Analytics",
-    trainer: "Bagus Prasetyo",
-    sessionCount: 3,
-    sessionDates: "21, 22, 25 Aug 2026",
-    type: "Public",
-    attendance: "3/3",
-    status: "Finished",
-    actionType: "certificate",
-    certificateId: "CERT-MIS-2026-0825-01",
-    certificateDate: "25 Aug 2026",
-  },
-  {
-    id: "hist-5",
-    courseName: "Power BI Fundamental",
-    category: "Data & Analytics",
-    trainer: "Bagus Prasetyo",
-    sessionCount: 3,
-    sessionDates: "21, 22, 25 Aug 2026",
-    type: "Public",
-    attendance: "3/3",
-    status: "Finished",
-    actionType: "certificate",
-    certificateId: "CERT-MIS-2026-0825-02",
-    certificateDate: "25 Aug 2026",
-  },
-  {
-    id: "hist-6",
-    courseName: "Power BI Fundamental",
-    category: "Data & Analytics",
-    trainer: "Bagus Prasetyo",
-    sessionCount: 3,
-    sessionDates: "21, 22, 25 Aug 2026",
-    type: "Public",
-    attendance: "3/3",
-    status: "Finished",
-    actionType: "certificate",
-    certificateId: "CERT-MIS-2026-0825-03",
-    certificateDate: "25 Aug 2026",
-  },
-];
+type CourseHistoryResponse = {
+  items: Array<{
+    id: string;
+    courseName: string;
+    category: string;
+    trainer: string;
+    sessionCount: number;
+    sessionDates: string;
+    type: "Public" | "In-House";
+    attendance: string;
+    trainingHours: number | null;
+    status: CourseHistoryItem["status"];
+    certificate: { id: string; serialNumber: string; date: string | null } | null;
+  }>;
+};
 
-const CATEGORY_OPTIONS = [
-  { label: "All Category", value: "all" },
-  { label: "Data & Analytics", value: "Data & Analytics" },
-  { label: "Information Technology", value: "Information Technology" },
-  { label: "Business Management", value: "Business Management" },
-];
+type CertificateDocument = { fileName: string; url: string };
 
 const STATUS_OPTIONS = [
   { label: "All Status", value: "all" },
@@ -126,6 +62,10 @@ const STATUS_OPTIONS = [
 const PAGE_SIZE = 5;
 
 export default function CourseHistoryPage() {
+  const { keycloak, activeRole } = useStudentPortalAuth();
+  const [courses, setCourses] = useState<CourseHistoryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
@@ -133,10 +73,67 @@ export default function CourseHistoryPage() {
   const [selectedCertCourse, setSelectedCertCourse] =
     useState<CourseHistoryItem | null>(null);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
+  const [certificateDocument, setCertificateDocument] = useState<CertificateDocument | null>(null);
+  const [certificateLoading, setCertificateLoading] = useState(false);
+  const [certificateError, setCertificateError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadHistory = async () => {
+      if (!keycloak.token || activeRole !== ROLES.STUDENT) {
+        setLoading(false);
+        return;
+      }
+      try {
+        await keycloak.updateToken(30);
+        const response = await apiRequest<CourseHistoryResponse>(
+          "/api/v1/internal/course-history/me",
+          keycloak.token!,
+          activeRole,
+        );
+        if (!cancelled) {
+          setCourses(response.items.map((item) => ({
+            id: item.id,
+            courseName: item.courseName,
+            category: item.category,
+            trainer: item.trainer,
+            sessionCount: item.sessionCount,
+            sessionDates: item.sessionDates,
+            type: item.type,
+            attendance: item.attendance,
+            trainingHours: item.trainingHours,
+            status: item.status,
+            actionType: item.certificate ? "certificate" : "none",
+            certificateId: item.certificate?.id,
+            certificateSerialNumber: item.certificate?.serialNumber,
+            certificateDate: item.certificate?.date ?? undefined,
+          })));
+          setLoadError("");
+        }
+      } catch (error) {
+        if (!cancelled) setLoadError(error instanceof Error ? error.message : "Unable to load course history.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void loadHistory();
+    return () => { cancelled = true; };
+  }, [activeRole, keycloak, keycloak.token]);
+
+  useEffect(() => () => {
+    if (certificateDocument?.url) URL.revokeObjectURL(certificateDocument.url);
+  }, [certificateDocument?.url]);
+
+  const categoryOptions = useMemo(() => [
+    { label: "All Category", value: "all" },
+    ...[...new Set(courses.map((course) => course.category).filter((category) => category && category !== "-"))]
+      .sort((a, b) => a.localeCompare(b))
+      .map((category) => ({ label: category, value: category })),
+  ], [courses]);
 
   // Filter courses based on search query, category, and status
   const filteredCourses = useMemo(() => {
-    return MOCK_COURSE_HISTORY.filter((item) => {
+    return courses.filter((item) => {
       const matchSearch =
         searchQuery.trim() === "" ||
         item.courseName.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
@@ -151,7 +148,7 @@ export default function CourseHistoryPage() {
 
       return matchSearch && matchCategory && matchStatus;
     });
-  }, [searchQuery, selectedCategory, selectedStatus]);
+  }, [courses, searchQuery, selectedCategory, selectedStatus]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCourses.length / PAGE_SIZE));
   const safeCurrentPage = Math.min(currentPage, totalPages);
@@ -161,7 +158,43 @@ export default function CourseHistoryPage() {
     return filteredCourses.slice(start, start + PAGE_SIZE);
   }, [filteredCourses, safeCurrentPage]);
 
+  const handleViewCertificate = async (course: CourseHistoryItem) => {
+    if (!course.certificateId || !keycloak.token || !activeRole) return;
+    setSelectedCertCourse(course);
+    setCertificateDocument(null);
+    setCertificateError("");
+    setDownloadSuccess(false);
+    setCertificateLoading(true);
+    try {
+      await keycloak.updateToken(30);
+      const document = await apiRequest<{ fileName: string; contentBase64: string }>(
+        `/api/v1/internal/certificates/me/${course.certificateId}/document`,
+        keycloak.token!,
+        activeRole,
+      );
+      const bytes = Uint8Array.from(atob(document.contentBase64), (character) => character.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      setCertificateDocument({ fileName: document.fileName, url });
+    } catch (error) {
+      setCertificateError(error instanceof Error ? error.message : "Unable to load certificate.");
+    } finally {
+      setCertificateLoading(false);
+    }
+  };
+
+  const closeCertificate = () => {
+    setSelectedCertCourse(null);
+    setCertificateDocument(null);
+    setCertificateError("");
+    setDownloadSuccess(false);
+  };
+
   const handleDownloadCertificate = () => {
+    if (!certificateDocument) return;
+    const link = document.createElement("a");
+    link.href = certificateDocument.url;
+    link.download = certificateDocument.fileName;
+    link.click();
     setDownloadSuccess(true);
     setTimeout(() => {
       setDownloadSuccess(false);
@@ -205,7 +238,7 @@ export default function CourseHistoryPage() {
             <div className="flex items-center gap-4">
               <Dropdown
                 label="Course Category"
-                options={CATEGORY_OPTIONS}
+                options={categoryOptions}
                 value={selectedCategory}
                 onChange={(val) => {
                   setSelectedCategory(val);
@@ -227,13 +260,17 @@ export default function CourseHistoryPage() {
           </div>
 
           {/* Table Container - matching MIS-frontend design */}
-          {filteredCourses.length === 0 ? (
+          {loading ? (
+            <div className="w-full py-12 text-center text-sm text-zinc-950/60">Loading course history...</div>
+          ) : loadError ? (
+            <div className="w-full py-12 text-center text-sm text-rose-600" role="alert">{loadError}</div>
+          ) : filteredCourses.length === 0 ? (
             <div className="w-full py-12 flex justify-center items-center">
               <EmptyState description="No Course History Found" />
             </div>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-[#E9E9E9] self-stretch">
-              <table className="w-full min-w-[950px] text-left text-sm font-sans">
+              <table className="w-full min-w-[1050px] text-left text-sm font-sans">
                 <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
                   <tr>
                     <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
@@ -250,6 +287,9 @@ export default function CourseHistoryPage() {
                     </th>
                     <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       ATTENDANCE
+                    </th>
+                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
+                      TRAINING HOURS
                     </th>
                     <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       STATUS
@@ -310,6 +350,11 @@ export default function CourseHistoryPage() {
                         {course.attendance}
                       </td>
 
+                      {/* Course duration from the Course master */}
+                      <td className="px-3.5 py-3 font-medium text-sm text-zinc-950/70">
+                        {course.trainingHours === null ? "-" : `${Number.isInteger(course.trainingHours) ? course.trainingHours : course.trainingHours.toFixed(1)} Hours`}
+                      </td>
+
                       {/* Status */}
                       <td className="px-3.5 py-3">
                         {course.status === "Running" && (
@@ -337,29 +382,13 @@ export default function CourseHistoryPage() {
                           </span>
                         )}
 
-                        {course.actionType === "waiting_evaluation" && (
-                          <Link href="/evaluation-form">
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              leftIcon="file-check"
-                              className="cursor-pointer font-sans"
-                            >
-                              Make Evaluation
-                            </Button>
-                          </Link>
-                        )}
-
                         {course.actionType === "certificate" && (
                           <Button
                             variant="ghost"
                             size="sm"
                             leftIcon="certificate"
                             className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
-                            onClick={() => {
-                              setSelectedCertCourse(course);
-                              setDownloadSuccess(false);
-                            }}
+                            onClick={() => void handleViewCertificate(course)}
                           >
                             View Certificate
                           </Button>
@@ -388,10 +417,7 @@ export default function CourseHistoryPage() {
       {/* Certificate Modal */}
       <Modal
         open={Boolean(selectedCertCourse)}
-        onClose={() => {
-          setSelectedCertCourse(null);
-          setDownloadSuccess(false);
-        }}
+        onClose={closeCertificate}
         className="max-w-[720px] p-0 border-0 bg-transparent shadow-none"
       >
         <div className="w-[680px] p-6 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col gap-6 font-sans">
@@ -410,80 +436,21 @@ export default function CourseHistoryPage() {
             <IconButton
               label="Close"
               icon="cross"
-              onClick={() => {
-                setSelectedCertCourse(null);
-                setDownloadSuccess(false);
-              }}
+              onClick={closeCertificate}
             />
           </div>
 
-          {/* Certificate Card Content */}
-          <div className="relative p-8 rounded-2xl bg-gradient-to-br from-neutral-50 via-white to-rose-50/30 border-2 border-rose-200 shadow-inner flex flex-col items-center text-center gap-5 overflow-hidden font-sans">
-            {/* Top decorative badge / seal */}
-            <div className="size-16 rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 flex items-center justify-center text-white shadow-md">
-              <LordIcon
-                src="medal-ribbon"
-                size={36}
-                colors="primary:#ffffff,secondary:#ffffff"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <span className="text-xs uppercase tracking-widest text-rose-600 font-semibold font-sans">
-                ExecuTrain Learning Center
-              </span>
-              <h2 className="text-2xl font-bold text-gray-800 tracking-wide font-sans">
-                CERTIFICATE OF COMPLETION
-              </h2>
-            </div>
-
-            <p className="text-xs text-zinc-500 font-sans">
-              This certificate is proudly awarded to:
-            </p>
-
-            <div className="px-6 py-2 border-b-2 border-rose-500 min-w-[280px]">
-              <span className="text-xl font-bold text-gray-900 tracking-wide font-sans">
-                Agus Pratama
-              </span>
-            </div>
-
-            <p className="text-xs text-zinc-600 max-w-md font-sans">
-              for successfully completing the specialized professional training in
-            </p>
-
-            <div className="flex flex-col gap-1 items-center">
-              <span className="text-lg font-semibold text-rose-600 font-sans">
-                {selectedCertCourse?.courseName || "Power BI Fundamental"}
-              </span>
-              <Badge variant="warning" showDot>
-                {selectedCertCourse?.category || "Data & Analytics"}
-              </Badge>
-            </div>
-
-            <div className="w-full grid grid-cols-2 gap-4 pt-4 border-t border-rose-100 text-left mt-2">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-sans">
-                  Trainer
-                </span>
-                <span className="text-xs font-semibold text-gray-700 font-sans">
-                  {selectedCertCourse?.trainer || "Bagus Prasetyo"}
-                </span>
-                <span className="text-[10px] text-zinc-400 font-sans">
-                  Certified Instructor
-                </span>
+          <div className="rounded-2xl border border-rose-100 bg-neutral-50 p-4">
+            <div className="mb-3 flex items-center justify-between gap-4 text-sm">
+              <div className="flex flex-col">
+                <span className="font-medium text-gray-700">{selectedCertCourse?.courseName}</span>
+                <span className="text-xs text-zinc-500">{selectedCertCourse?.certificateSerialNumber}</span>
               </div>
-              <div className="flex flex-col gap-0.5 text-right">
-                <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-sans">
-                  Certificate ID & Date
-                </span>
-                <span className="text-xs font-semibold text-gray-700 font-sans">
-                  {selectedCertCourse?.certificateId || "CERT-MIS-2026-0825"}
-                </span>
-                <span className="text-[10px] text-zinc-400 font-sans">
-                  Issued: {selectedCertCourse?.certificateDate || "25 Aug 2026"}
-                </span>
-              </div>
+              <span className="text-zinc-500">{selectedCertCourse?.certificateDate ? `Issued ${new Date(selectedCertCourse.certificateDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}` : ""}</span>
             </div>
+            {certificateLoading && <div className="flex h-[455px] items-center justify-center text-sm text-zinc-500">Loading certificate...</div>}
+            {certificateError && <div className="flex h-[455px] items-center justify-center text-sm text-rose-600" role="alert">{certificateError}</div>}
+            {certificateDocument && <iframe title="Course certificate preview" src={certificateDocument.url} className="h-[455px] w-full rounded-lg border border-gray-200 bg-white" />}
           </div>
 
           {/* Download Notification if triggered */}
@@ -502,10 +469,7 @@ export default function CourseHistoryPage() {
           <div className="flex justify-end items-center gap-3 pt-2">
             <Button
               variant="gray"
-              onClick={() => {
-                setSelectedCertCourse(null);
-                setDownloadSuccess(false);
-              }}
+              onClick={closeCertificate}
             >
               Close
             </Button>
