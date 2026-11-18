@@ -155,17 +155,12 @@ export async function resolveRecipientEmails(recipients: TemplateRecipient[]): P
   return [...emails];
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 export function renderText(template: string, variables: Record<string, string>): string {
-  return template.replace(VARIABLE_PATTERN, (_match, name: string) => variables[name.toLowerCase()] ?? "");
+  const plainText = template
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/(?:p|div|li|tr|h[1-6])\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, "");
+  return plainText.replace(VARIABLE_PATTERN, (_match, name: string) => variables[name.toLowerCase()] ?? "");
 }
 
 export function renderSubject(template: string, variables: Record<string, string>): string {
@@ -186,35 +181,4 @@ export async function renderInAppNotification(
     title: renderSubject(template.subject_email, variables),
     message: renderText(template.content, variables),
   };
-}
-
-/** Escapes all content; variables ending in `_url` become clickable links. */
-export function renderHtmlBody(template: string, variables: Record<string, string>): string {
-  const inner = template
-    .split(/(\{\{\s*[a-z_]+\s*\}\})/gi)
-    .map((part) => {
-      const match = part.match(/^\{\{\s*([a-z_]+)\s*\}\}$/i);
-      if (!match) return escapeHtml(part);
-      const name = match[1].toLowerCase();
-      const value = variables[name] ?? "";
-      if (name.endsWith("_url") && /^https?:\/\//i.test(value)) {
-        const safe = escapeHtml(value);
-        const linkText = name === "activation_url" ? "Link to account update" : safe;
-        return `<a href="${safe}" style="color:#e11d48;font-weight:600;" target="_blank">${linkText}</a>`;
-      }
-      return escapeHtml(value);
-    })
-    .join("")
-    .replace(/\r?\n/g, "<br>");
-
-  return `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="margin:0;padding:24px;background:#f9fafb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f2937;">
-  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #fee2e2;overflow:hidden;">
-    <div style="background:#e11d48;padding:20px;text-align:center;color:#ffffff;font-size:20px;font-weight:600;">ExecuTrain MIS</div>
-    <div style="padding:24px;font-size:14px;line-height:1.6;">${inner}</div>
-  </div>
-</body>
-</html>`;
 }

@@ -3,7 +3,7 @@ import { NotificationTemplate } from "../../database/models";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/app-error";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
-import { PORTAL_ACCOUNT_ACTIVATION_TRIGGER, renderHtmlBody, renderSubject, renderText } from "./notification-template.service";
+import { PORTAL_ACCOUNT_ACTIVATION_TRIGGER, renderSubject, renderText } from "./notification-template.service";
 
 const ACTIVATION_LIFESPAN_SECONDS = 24 * 60 * 60;
 
@@ -66,7 +66,6 @@ export async function sendPortalActivationEmail(input: {
     to: input.email,
     subject: renderSubject(template.subject_email, variables),
     text: renderText(template.content, variables),
-    html: renderHtmlBody(template.content, variables),
   });
 
   return { sent: true, expiresAt: new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000) };

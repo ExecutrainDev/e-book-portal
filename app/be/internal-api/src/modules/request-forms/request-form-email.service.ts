@@ -7,7 +7,6 @@ import { NotificationTemplate } from "../../database/models";
 import {
   REQUEST_FORM_SUBMITTED_TRIGGER,
   REQUEST_FORM_UPDATED_TRIGGER,
-  renderHtmlBody,
   renderSubject,
   renderText,
   resolveRecipientEmails,
@@ -264,24 +263,24 @@ export async function sendRequestFormUpdateEmail(
       return skipped;
     }
 
-    const text = UPDATE_TEXT[payload.event];
+    const updateText = UPDATE_TEXT[payload.event];
     const formTypeName = payload.formType === "REGISTRATION" ? "Registration Form" : "Request Form";
-    const detail = [text.detail, payload.note ? `Catatan: ${payload.note}` : ""].filter(Boolean).join("\n");
+    const detail = [updateText.detail, payload.note ? `Catatan: ${payload.note}` : ""].filter(Boolean).join("\n");
     const variables: Record<string, string> = {
       request_form_number: payload.requestFormNumber,
       form_type: formTypeName,
       account_name: payload.accountName || "-",
       training_title: payload.trainingTitle || "-",
-      update_title: text.title,
+      update_title: updateText.title,
       update_detail: detail,
       updated_by: payload.updatedBy,
       updated_at: `${JAKARTA_FORMATTER.format(new Date())} WIB`,
       request_form_url: `${env.internalFrontendUrl}/admin/trainings?tab=requested&requestFormId=${encodeURIComponent(payload.requestFormId)}`,
     };
-    const html = renderHtmlBody(template.content, variables);
+    const text = renderText(template.content, variables);
 
     if (thread.sender_user_id) {
-      await replyAllMicrosoftMail(thread.sender_user_id, thread.internet_message_id, html, payload.attachments);
+      await replyAllMicrosoftMail(thread.sender_user_id, thread.internet_message_id, text, payload.attachments);
       console.info(`[Email Notification] Replied on thread of ${payload.requestFormNumber} (${payload.event}) as ${thread.sender_user_id}.`);
       return { sent: 1, recipients: [], cc: [] };
     }
@@ -305,8 +304,7 @@ export async function sendRequestFormUpdateEmail(
       to: toEmails,
       ...(cc.length ? { cc } : {}),
       subject: `Re: ${renderSubject(template.subject_email, variables)}`,
-      text: renderText(template.content, variables),
-      html,
+      text,
       attachments: payload.attachments,
       inReplyTo: thread.internet_message_id,
       references: [thread.internet_message_id],

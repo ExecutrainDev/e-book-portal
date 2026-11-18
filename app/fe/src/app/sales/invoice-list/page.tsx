@@ -1,5 +1,6 @@
-import FinanceInvoiceListPage from "@/ui/finance/invoice-list/page";
+import { notFound } from "next/navigation";
 
-export default function SalesInvoiceListRoute() {
-  return <FinanceInvoiceListPage />;
+/** Invoice List is a Finance-only feature and has no Sales route. */
+export default function SalesInvoiceListPage() {
+  notFound();
 }

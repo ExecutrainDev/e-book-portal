@@ -78,6 +78,7 @@ type Row = {
   training_id?: string | null;
   form_type?: "REQUEST" | "REGISTRATION";
   status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED";
+  invoice_issued?: boolean;
   account_name: string;
   pic_name: string;
   quotation_code: string | null;
@@ -1001,8 +1002,8 @@ export default function RequestFormPage({
                           {formatSessionDates(item.requested_dates?.split(",") ?? [])}
                         </td>
                         <td className="px-3 py-3">
-                          <Badge variant={statusVariant(item.status)} showDot>
-                            {statusLabel(item.status)}
+                          <Badge variant={item.invoice_issued ? "warning" : statusVariant(item.status)} showDot>
+                            {item.invoice_issued ? "Issued" : statusLabel(item.status)}
                           </Badge>
                         </td>
                         <td className="w-44 whitespace-nowrap px-6 py-2">
@@ -1902,8 +1903,8 @@ export default function RequestFormPage({
             <header className="flex shrink-0 items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <h2 className="text-2xl font-medium text-gray-600">{formName} Details</h2>
-                <Badge variant={statusVariant(selected.item.status)} showDot>
-                  {statusLabel(selected.item.status)}
+                <Badge variant={selected.item.invoice_issued ? "warning" : statusVariant(selected.item.status)} showDot>
+                  {selected.item.invoice_issued ? "Issued" : statusLabel(selected.item.status)}
                 </Badge>
               </div>
               <IconButton

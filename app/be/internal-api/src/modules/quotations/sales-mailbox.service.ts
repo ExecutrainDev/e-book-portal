@@ -232,7 +232,7 @@ export async function sendMicrosoftMail(userId: string, message: { to: string[];
 }
 
 /** Replies to everyone on an earlier message sent from this user's mailbox, keeping the thread. */
-export async function replyAllMicrosoftMail(userId: string, internetMessageId: string, html: string, attachments: MailAttachment[] = []): Promise<void> {
+export async function replyAllMicrosoftMail(userId: string, internetMessageId: string, text: string, attachments: MailAttachment[] = []): Promise<void> {
   const settings = config();
   const accessToken = await refreshedAccessToken(userId, settings, "notifications");
   const headers = { authorization: bearer(accessToken), "content-type": "application/json" };
@@ -245,7 +245,7 @@ export async function replyAllMicrosoftMail(userId: string, internetMessageId: s
   const id = found.value?.[0]?.id;
   if (typeof id !== "string") throw new AppError(404, "The original email is no longer in the sender's mailbox");
   const response = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}/createReplyAll`, {
-    method: "POST", headers, body: JSON.stringify({ comment: html }), signal: AbortSignal.timeout(30000),
+    method: "POST", headers, body: JSON.stringify({ comment: text }), signal: AbortSignal.timeout(30000),
   });
   if (!response.ok) throw new AppError(502, `Microsoft could not create the reply (HTTP ${response.status})`);
   const draft = await response.json() as { id?: unknown };

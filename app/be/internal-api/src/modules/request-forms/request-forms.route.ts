@@ -501,7 +501,7 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
     ],
   });
   if (!form) throw new AppError(404, "Request Form not found");
-  const [training, pic] = await Promise.all([
+  const [training, pic, invoiceRows] = await Promise.all([
     Training.findOne({
       where: { request_form_id: id },
       attributes: ["id"],
@@ -509,7 +509,9 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
       raw: true,
     }),
     form.pic_profile_id ? studentPicClient.get(actor, form.pic_profile_id).catch(() => null) : Promise.resolve(null),
+    Invoice.findAll({ where: { request_form_id: id }, attributes: ["status"], raw: true }),
   ]);
+  const invoiceIssued = invoiceRows.length > 0 && invoiceRows.every((invoice) => invoice.status === "PUBLISHED" || invoice.status === "PAID");
   const account = form.get("account") as Account | null;
   const quotation = form.get("quotation") as Quotation | null;
   const accountIndustry = account?.get("industry") as Industry | null;
@@ -526,7 +528,7 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
     }
   }
   const hasCustomFieldPic = Boolean(customPicName || customPicNumber);
-  const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? null, field_pic_name: customPicName ?? pic?.name ?? null, field_pic_number: customPicNumber ?? pic?.phone_number ?? null, field_pic_is_same_as_pic: !hasCustomFieldPic, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null };
+  const item = { ...form.toJSON(), account_name: account?.name ?? null, account_address: account?.address ?? null, account_fax_number: account?.fax_number ?? null, industry_name: accountIndustry?.name ?? null, pic_name: pic?.name ?? null, pic_email: pic?.email ?? null, pic_phone_number: pic?.phone_number ?? null, field_pic_name: customPicName ?? pic?.name ?? null, field_pic_number: customPicNumber ?? pic?.phone_number ?? null, field_pic_is_same_as_pic: !hasCustomFieldPic, quotation_code: quotation?.quotation_code ?? null, quotation_class_type: quotation?.class_type ?? null, training_id: training?.id ?? null, invoice_issued: invoiceIssued };
   const courses = (form.get("courses") as RequestFormCourse[]).map((entry) => {
     const course = entry.get("course") as Course | null;
     const sessions = entry.get("sessions") as RequestFormSession[];
@@ -1106,6 +1108,13 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
   const { rows, count } = await RequestForm.findAndCountAll({ where, include, distinct: true, order: [["updated_at", "DESC"]], limit: pageSize, offset: (page - 1) * pageSize });
   const ids = rows.map((row) => row.id);
   const trainings = ids.length ? await Training.findAll({ where: { request_form_id: { [Op.in]: ids } }, attributes: ["id", "request_form_id", "expected_students"], order: [["created_at", "DESC"]], raw: true }) : [];
+  const invoiceRows = ids.length ? await Invoice.findAll({ where: { request_form_id: { [Op.in]: ids } }, attributes: ["request_form_id", "status"], raw: true }) : [];
+  const invoicesByForm = new Map<string, string[]>();
+  for (const invoice of invoiceRows) {
+    const statuses = invoicesByForm.get(invoice.request_form_id) ?? [];
+    statuses.push(invoice.status);
+    invoicesByForm.set(invoice.request_form_id, statuses);
+  }
   const picRows = rows.length ? (await studentPicClient.list(req.auth!, { profileIds: [...new Set(rows.map((row) => row.pic_profile_id).filter((id): id is string => Boolean(id)))], status: "ALL" }).catch(() => ({ items: [] }))).items : [];
   const items = rows.map((row) => {
     const account = row.get("account") as Account; const pic = picRows.find((candidate) => candidate.id === row.pic_profile_id); const quotation = row.get("quotation") as Quotation | null;
@@ -1117,7 +1126,9 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
       const match = String(courses[0]?.special_instruction ?? "").match(/^(?:Field )?PIC Name:\s*(.+)$/im);
       if (match) picName = match[1].trim();
     }
-    return { id: row.id, request_form_number: row.request_form_number, form_type: row.get("form_type"), quotation_id: row.quotation_id, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, attachment_count: attachments.length, requested_course: names.join(", "), delivery_type: courses.map((entry) => entry.delivery_type).sort()[0] ?? null, students: courses.reduce((sum, entry) => sum + Number(entry.amount_student), 0) || null, requested_dates: dates.join(",") || null };
+    const invoiceStatuses = invoicesByForm.get(row.id) ?? [];
+    const invoiceIssued = invoiceStatuses.length > 0 && invoiceStatuses.every((status) => status === "PUBLISHED" || status === "PAID");
+    return { id: row.id, request_form_number: row.request_form_number, form_type: row.get("form_type"), quotation_id: row.quotation_id, status: row.status, invoice_issued: invoiceIssued, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, attachment_count: attachments.length, requested_course: names.join(", "), delivery_type: courses.map((entry) => entry.delivery_type).sort()[0] ?? null, students: courses.reduce((sum, entry) => sum + Number(entry.amount_student), 0) || null, requested_dates: dates.join(",") || null };
   });
   return res.json({ items, page, pageSize, total: count });
 }));
