@@ -20,6 +20,10 @@ export type RequestFormEmailPayload = {
   requestFormNumber: string;
   accountName: string;
   trainingTitle: string;
+  deliveryType?: string | null;
+  trainingDates?: string[];
+  location?: string | null;
+  studentCount?: number;
   submittedAt: Date;
   submittedBy?: {
     name?: string | null;
@@ -27,6 +31,34 @@ export type RequestFormEmailPayload = {
   };
   attachments?: MailAttachment[];
 };
+
+function formatTrainingDates(dates: string[] = []): string {
+  const uniqueDates = [...new Set(dates.map((value) => String(value).slice(0, 10)).filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value)))].sort();
+  const parsed = uniqueDates.map((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }).filter((date): date is Date => date !== null);
+  if (!parsed.length) return "-";
+
+  const format = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
+  if (parsed.length === 2 && parsed[0].getUTCMonth() === parsed[1].getUTCMonth() && parsed[0].getUTCFullYear() === parsed[1].getUTCFullYear() && parsed[1].getUTCDate() - parsed[0].getUTCDate() === 1) {
+    const firstDay = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric" }).format(parsed[0]);
+    const lastDate = format.format(parsed[1]);
+    return `${firstDay}–${lastDate}`;
+  }
+  return parsed.map((date) => format.format(date)).join(", ");
+}
+
+function buildSubmissionSubject(payload: RequestFormEmailPayload): string {
+  const deliveryType = String(payload.deliveryType ?? "").toUpperCase();
+  const accountAndDate = `for ${payload.accountName || "-"} ${formatTrainingDates(payload.trainingDates)}`;
+  if (deliveryType.includes("ONLINE")) return `Online Training ${accountAndDate}`.replace(/\s+/g, " ").trim().slice(0, 150);
+  if (deliveryType.startsWith("INHOUSE")) {
+    const location = payload.location?.trim() || "Location TBD";
+    return `(Inhouse)Training ${accountAndDate} ${location}`.replace(/\s+/g, " ").trim().slice(0, 150);
+  }
+  return `Training ${accountAndDate}`.replace(/\s+/g, " ").trim().slice(0, 150);
+}
 
 const JAKARTA_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jakarta",
@@ -92,14 +124,20 @@ export async function sendRequestFormSubmissionEmail(
     const formTypeName = payload.formType === "REGISTRATION" ? "Registration Form" : "Request Form";
     const submitter = payload.submittedBy?.name || payload.submittedBy?.email || "Sales Team";
     const variables: Record<string, string> = {
+      email_subject: buildSubmissionSubject(payload),
       request_form_number: payload.requestFormNumber,
       form_type: formTypeName,
       account_name: payload.accountName || "-",
       training_title: payload.trainingTitle || "-",
+      training_dates: formatTrainingDates(payload.trainingDates),
+      student_count: String(Math.max(0, Number(payload.studentCount) || 0)),
       submitted_by: submitter,
       submitted_at: `${JAKARTA_FORMATTER.format(payload.submittedAt)} WIB`,
       request_form_url: `${env.internalFrontendUrl}/admin/trainings?tab=requested&requestFormId=${encodeURIComponent(payload.requestFormId)}`,
     };
+    const subject = template.subject_email.includes("{{email_subject}}")
+      ? buildSubmissionSubject(payload)
+      : renderSubject(template.subject_email, variables) || buildSubmissionSubject(payload);
 
     if (viaSalesMailbox) {
       if (!payload.senderUserId) {
@@ -109,8 +147,8 @@ export async function sendRequestFormSubmissionEmail(
       const ref = await sendMicrosoftMail(payload.senderUserId, {
         to: toEmails,
         cc,
-        subject: renderSubject(template.subject_email, variables),
-        html: renderHtmlBody(template.content, variables),
+        subject,
+        text: renderText(template.content, variables),
         attachments: payload.attachments,
       });
       if (ref) await saveThread(payload.requestFormId, payload.senderUserId, ref.internetMessageId, ref.conversationId);
@@ -133,9 +171,8 @@ export async function sendRequestFormSubmissionEmail(
       from: { name: env.mailFromName, address: env.mailFromAddress },
       to: toEmails,
       ...(cc.length ? { cc } : {}),
-      subject: renderSubject(template.subject_email, variables),
+      subject,
       text: renderText(template.content, variables),
-      html: renderHtmlBody(template.content, variables),
       attachments: payload.attachments,
     });
 

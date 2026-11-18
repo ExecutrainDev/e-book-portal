@@ -24,15 +24,18 @@ export const TRIGGER_DEFINITIONS: Record<string, TriggerDefinition> = {
   },
   [REQUEST_FORM_SUBMITTED_TRIGGER]: {
     variables: [
+      "email_subject",
       "request_form_number",
       "form_type",
       "account_name",
       "training_title",
+      "training_dates",
+      "student_count",
       "submitted_by",
       "submitted_at",
       "request_form_url",
     ],
-    requiredVariables: ["request_form_url"],
+    requiredVariables: [],
   },
   [REQUEST_FORM_UPDATED_TRIGGER]: {
     variables: [
