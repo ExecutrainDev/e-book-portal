@@ -22,7 +22,7 @@ export { KeycloakEventSyncCheckpoint } from "./keycloak-event-sync-checkpoint.mo
 export { AuditTrailArchive } from "./audit-trail-archive.model";
 export {
   Attendance, AuditTrail, BookingRoom, Certificate, CertificateTemplate, ClassMaterial, Course,
-  CourseCategory, Evaluation, ImportBatch, ImportRow, Industry, Invoice, InvoiceDetail, QuotationDocument,
+  CourseCategory, Evaluation, ImportBatch, ImportRow, Industry, Invoice, InvoiceDetail, InvoiceAttachment, QuotationDocument,
   NotificationLog, NotificationTemplate, ProvisioningLog, Quotation, QuotationOrder, RequestForm,
   RequestFormCourse, RequestFormSession, RequestFormAttachment, RequestFormNumberSequence, Room, Syllabus, CoursePracticeFile,
 } from "./en03-domain.models";

@@ -2475,7 +2475,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       const quote = lockedForm.quotation_id ? await Quotation.findByPk(lockedForm.quotation_id, { transaction }) : null;
       const order = lockedForm.quotation_id ? await QuotationOrder.findOne({ where: { quotation_id: lockedForm.quotation_id, course_id: lockedCourse.course_id }, transaction }) : null;
       if (lockedForm.quotation_id && !order) throw new AppError(409, "The Request Form Course is missing from its Quotation");
-      if (order) await lockedCourse.update({ invoice_unit_price: order.price, invoice_quantity: quote && ["PUBLIC", "ONLINE_PUBLIC"].includes(quote.class_type) ? 1 : requestedStudents }, { transaction });
+      if (order) await lockedCourse.update({ invoice_unit_price: order.price, invoice_quantity: requestedStudents }, { transaction });
     }
     await appendRequestAuditTrail(req, {
       action: "UPDATE",

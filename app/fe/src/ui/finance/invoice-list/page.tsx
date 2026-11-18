@@ -1,88 +1,124 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { useApi } from "@/hooks/use-api";
+import { useAuth } from "@/providers/keycloak-provider";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { EmptyState } from "@mis/ui/empty-state";
 import { Input } from "@mis/ui/input";
 import { useToast } from "@mis/ui/toast";
 
-type EligibleForm = { id: string; requestFormNumber: string; trainingTitle: string | null; accountId: string; accountName: string; courseName: string; pax: number; completedTrainings: number };
-type InvoiceItem = { id: string; requestFormId: string | null; requestFormNumber: string | null; description: string | null; accountName: string; subtotal: string; grandTotal: string; status: string; createdAt: string; details: Array<{ id: string; description: string; quantity: number; unit_price: string; amount: string }> };
-type InvoiceResponse = { items: InvoiceItem[]; eligibleRequestForms: EligibleForm[] };
+type TrainingRef = { id: string; name: string; classCode: string; expectedStudents: number; baseFee: string; dates: string[] };
+type EligibleTraining = { id: string; requestFormId: string; requestFormNumber: string; courseName: string; trainingType: "PRIVATE" | "PUBLIC"; accountId: string; accountName: string; pax: number; trainings: TrainingRef[]; accounts: Array<{ id: string; name: string; address: string | null; participants: number }>; dates: string[] };
+type InvoiceDetail = { id: string; trainingId: string | null; description: string; quantity: number; unitPrice: string; amount: string };
+type Attachment = { id: string; fileName: string; fileSize: number; fileFormat: string; downloadUrl: string };
+type InvoiceItem = { id: string; invoiceNumber: string; invoiceType: string; requestFormId: string | null; requestFormNumber: string | null; description: string | null; accountId: string; accountName: string; billToName: string; billToAddress: string | null; subtotal: string; grandTotal: string; status: string; dueDate: string | null; reminderDays: number[]; createdAt: string; details: InvoiceDetail[]; attachments: Attachment[] };
+type ApiData = { items: InvoiceItem[]; total: number; page: number; pageSize: number; eligibleTrainings: EligibleTraining[]; stats: { drafts: number; published: number; paid: number; draftValue: number } };
+type DraftForm = { trainingId: string; dueDate: string; reminderDays: number[]; additionalCostPerParticipant: string; accountPrices: Record<string, string>; description: string };
 
+const emptyData: ApiData = { items: [], total: 0, page: 1, pageSize: 25, eligibleTrainings: [], stats: { drafts: 0, published: 0, paid: 0, draftValue: 0 } };
 const money = (value: string | number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(value) || 0);
+const dateLabel = (value: string | null) => value ? new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "—";
+const toBase64 = (file: File) => new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(new Error("Gagal membaca lampiran.")); reader.onload = () => resolve(String(reader.result).split(",")[1] ?? ""); reader.readAsDataURL(file); });
+const reminderChoices = [3, 7, 14, 30];
 
 export default function FinanceInvoiceListPage() {
   const api = useApi();
+  const { activeRole } = useAuth();
   const { showToast } = useToast();
-  const [data, setData] = useState<InvoiceResponse>({ items: [], eligibleRequestForms: [] });
-  const [prices, setPrices] = useState<Record<string, string>>({});
+  const isFinance = activeRole === "finance";
+  const [data, setData] = useState<ApiData>(emptyData);
   const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [filterType, setFilterType] = useState("ALL");
+  const [filterStatus, setFilterStatus] = useState("ALL");
+  const [filterDueDate, setFilterDueDate] = useState("");
+  const [page, setPage] = useState(1);
+  const [modal, setModal] = useState<"create" | "detail" | null>(null);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [invoiceType, setInvoiceType] = useState<"PRIVATE" | "PUBLIC">("PRIVATE");
+  const [form, setForm] = useState<DraftForm>({ trainingId: "", dueDate: "", reminderDays: [3, 7], additionalCostPerParticipant: "", accountPrices: {}, description: "" });
+  const [selectedInvoice, setSelectedInvoice] = useState<InvoiceItem | null>(null);
+  const [detailDraft, setDetailDraft] = useState<InvoiceItem | null>(null);
+  const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try { setData(await api<InvoiceResponse>(API_ENDPOINTS.internal.invoices)); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Failed to load invoices"); }
+    setLoading(true); setError(null);
+    try {
+      const params = new URLSearchParams({ page: String(page), pageSize: "25", search, type: filterType, status: filterStatus, dueDate: filterDueDate });
+      setData(await api<ApiData>(`${API_ENDPOINTS.internal.invoices}?${params.toString()}`));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Gagal memuat invoice."); }
     finally { setLoading(false); }
-  }, [api]);
-
+  }, [api, page, search, filterType, filterStatus, filterDueDate]);
   useEffect(() => { void load(); }, [load]);
 
-  const createDraft = async (form: EligibleForm) => {
-    const unitPrice = prices[form.id]?.trim();
-    if (!unitPrice || !Number.isFinite(Number(unitPrice)) || Number(unitPrice) <= 0) {
-      setError(`Masukkan harga per peserta untuk ${form.requestFormNumber}.`);
-      return;
-    }
-    setBusyId(form.id);
-    setError(null);
+  const selectedTraining = data.eligibleTrainings.find((item) => item.id === form.trainingId && item.trainingType === invoiceType);
+  const estimatedPrivate = selectedTraining ? selectedTraining.trainings.reduce((sum, training) => sum + Number(training.baseFee || 0) + Number(form.additionalCostPerParticipant || 0) * training.expectedStudents, 0) : 0;
+  const estimatedPublic = selectedTraining ? selectedTraining.accounts.reduce((sum, account) => sum + Number(form.accountPrices[account.id] || 0) * account.participants, 0) : 0;
+  const filteredEligible = useMemo(() => data.eligibleTrainings.filter((item) => item.trainingType === invoiceType), [data.eligibleTrainings, invoiceType]);
+
+  const openCreate = () => {
+    setForm({ trainingId: "", dueDate: "", reminderDays: [3, 7], additionalCostPerParticipant: "", accountPrices: {}, description: "" });
+    setInvoiceType("PRIVATE"); setStep(1); setQueuedFiles([]); setError(null); setModal("create");
+  };
+  const openInvoice = async (invoice: InvoiceItem) => {
+    setBusy(true); setError(null);
+    try { const response = await api<{ item: InvoiceItem }>(`${API_ENDPOINTS.internal.invoices}/${invoice.id}`); setSelectedInvoice(response.item); setDetailDraft(structuredClone(response.item)); setQueuedFiles([]); setModal("detail"); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Gagal membuka invoice."); }
+    finally { setBusy(false); }
+  };
+  const uploadFiles = async (invoiceId: string, files: File[]) => {
+    for (const file of files) await api(`${API_ENDPOINTS.internal.invoices}/${invoiceId}/attachments`, { method: "POST", body: JSON.stringify({ fileName: file.name, contentBase64: await toBase64(file) }) });
+  };
+  const createDraft = async (publish: boolean) => {
+    if (!selectedTraining || !form.dueDate || form.reminderDays.length === 0) { setError("Pilih Training, tanggal jatuh tempo, dan minimal satu pengingat."); return; }
+    if (invoiceType === "PRIVATE" && (!form.additionalCostPerParticipant || Number(form.additionalCostPerParticipant) < 0)) { setError("Isi biaya tambahan per peserta."); return; }
+    if (invoiceType === "PUBLIC" && selectedTraining.accounts.some((account) => !form.accountPrices[account.id] || Number(form.accountPrices[account.id]) <= 0)) { setError("Isi harga per peserta untuk setiap Account."); return; }
+    setBusy(true); setError(null);
     try {
-      await api(`${API_ENDPOINTS.internal.invoices}/${form.id}/draft`, { method: "POST", body: JSON.stringify({ unitPrice }) });
-      showToast(`Draft invoice ${form.requestFormNumber} berhasil dibuat.`);
-      await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Gagal membuat draft invoice."); }
-    finally { setBusyId(null); }
+      const created = await api<{ items: Array<{ id: string; invoiceNumber: string }> }>(`${API_ENDPOINTS.internal.invoices}/drafts`, { method: "POST", body: JSON.stringify({ trainingId: form.trainingId, dueDate: form.dueDate, reminderDays: form.reminderDays, description: form.description, ...(invoiceType === "PRIVATE" ? { additionalCostPerParticipant: form.additionalCostPerParticipant } : { accountPrices: selectedTraining.accounts.map((account) => ({ accountId: account.id, unitPrice: form.accountPrices[account.id] })) }) }) });
+      for (const invoice of created.items) { await uploadFiles(invoice.id, queuedFiles); if (publish) await api(`${API_ENDPOINTS.internal.invoices}/${invoice.id}/publish`, { method: "POST" }); }
+      setModal(null); showToast(publish ? "Invoice berhasil dipublikasikan." : "Draft invoice berhasil disimpan."); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Gagal menyimpan draft invoice."); }
+    finally { setBusy(false); }
+  };
+  const saveDraft = async (publish: boolean) => {
+    if (!detailDraft || !selectedInvoice) return;
+    setBusy(true); setError(null);
+    try {
+      await api(`${API_ENDPOINTS.internal.invoices}/${selectedInvoice.id}/draft`, { method: "PUT", body: JSON.stringify({ billToName: detailDraft.billToName, billToAddress: detailDraft.billToAddress ?? "", description: detailDraft.description ?? "", dueDate: detailDraft.dueDate?.slice(0, 10) ?? "", reminderDays: detailDraft.reminderDays, details: detailDraft.details.map((detail) => ({ trainingId: detail.trainingId, description: detail.description, quantity: Number(detail.quantity), unitPrice: String(detail.unitPrice) })) }) });
+      await uploadFiles(selectedInvoice.id, queuedFiles);
+      if (publish) await api(`${API_ENDPOINTS.internal.invoices}/${selectedInvoice.id}/publish`, { method: "POST" });
+      setModal(null); showToast(publish ? "Invoice berhasil dipublikasikan." : "Draft invoice berhasil diperbarui."); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Gagal menyimpan invoice."); }
+    finally { setBusy(false); }
+  };
+  const removeAttachment = async (attachmentId: string) => {
+    if (!selectedInvoice || !detailDraft) return;
+    setBusy(true); setError(null);
+    try { await api(`${API_ENDPOINTS.internal.invoices}/${selectedInvoice.id}/attachments/${attachmentId}`, { method: "DELETE" }); const refreshed = await api<{ item: InvoiceItem }>(`${API_ENDPOINTS.internal.invoices}/${selectedInvoice.id}`); setDetailDraft(refreshed.item); setSelectedInvoice(refreshed.item); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Gagal menghapus lampiran."); }
+    finally { setBusy(false); }
   };
 
-  return <AppShell title="Invoice List">
-    <div className="space-y-6 p-4 md:p-6">
-      <section className="rounded-3xl border border-rose-50 bg-white p-5">
-        <h1 className="text-2xl font-medium text-gray-700">Invoice List</h1>
-        <p className="mt-1 text-sm text-gray-500">Draft invoice Request Form dibuat setelah semua Training batch selesai.</p>
-      </section>
-      {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      <section className="rounded-3xl border border-rose-50 bg-white p-5">
-        <h2 className="mb-4 text-lg font-medium text-gray-700">Request Form siap ditagihkan</h2>
-        {!loading && data.eligibleRequestForms.length === 0 ? <EmptyState size="sm" description="Belum ada Request Form tanpa Quotation yang seluruh Training-nya selesai." /> :
-          <div className="space-y-3">
-            {data.eligibleRequestForms.map((form) => <article key={form.id} className="grid gap-4 rounded-2xl border border-gray-200 p-4 lg:grid-cols-[1fr_210px_auto] lg:items-end">
-              <div>
-                <div className="font-medium text-gray-700">{form.requestFormNumber} · {form.courseName}</div>
-                <div className="mt-1 text-sm text-gray-500">{form.accountName} · {form.pax} peserta · {form.completedTrainings} Training selesai</div>
-              </div>
-              <Input label="Harga per peserta (IDR)" type="number" min="1" step="any" value={prices[form.id] ?? ""} onChange={(event) => setPrices((value) => ({ ...value, [form.id]: event.target.value }))} placeholder="Masukkan harga" />
-              <p className="text-xs text-gray-500 lg:col-start-2">Total draft: {money((Number(prices[form.id]) || 0) * form.pax)} ({form.pax} peserta)</p>
-              <Button disabled={busyId === form.id} onClick={() => void createDraft(form)}>{busyId === form.id ? "Membuat…" : "Buat Draft Invoice"}</Button>
-            </article>)}
-          </div>}
-      </section>
-      <section className="rounded-3xl border border-rose-50 bg-white p-5">
-        <h2 className="mb-4 text-lg font-medium text-gray-700">Draft dan invoice</h2>
-        {!loading && data.items.length === 0 ? <EmptyState size="sm" description="Belum ada invoice." /> : <div className="overflow-x-auto rounded-xl border border-gray-200">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-neutral-100 text-zinc-950/60"><tr><th className="px-3 py-3 font-normal">REQUEST FORM</th><th className="px-3 py-3 font-normal">ACCOUNT</th><th className="px-3 py-3 font-normal">DESCRIPTION</th><th className="px-3 py-3 font-normal">TOTAL</th><th className="px-3 py-3 font-normal">STATUS</th></tr></thead>
-            <tbody>{data.items.map((invoice) => <tr key={invoice.id} className="border-t border-gray-200 text-gray-700"><td className="px-3 py-3">{invoice.requestFormNumber ?? "—"}</td><td className="px-3 py-3">{invoice.accountName}</td><td className="px-3 py-3">{invoice.details.map((detail) => `${detail.description} (${detail.quantity} pax)`).join(", ") || invoice.description || "—"}</td><td className="px-3 py-3">{money(invoice.grandTotal)}</td><td className="px-3 py-3"><Badge variant={invoice.status === "PAID" ? "success" : invoice.status === "CANCELLED" ? "danger" : "info"}>{invoice.status}</Badge></td></tr>)}</tbody>
-          </table>
-        </div>}
-        {loading && <p className="mt-3 text-sm text-gray-500">Memuat invoice…</p>}
-      </section>
-    </div>
-  </AppShell>;
+  return <AppShell title="Invoice List"><div className="space-y-5 p-4 md:p-6">
+    <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5"><div><h1 className="text-2xl font-medium text-gray-700">Invoice List</h1><p className="mt-1 text-sm text-gray-500">Kelola draft dan invoice yang diterbitkan untuk Request Form yang telah selesai.</p></div>{isFinance && <Button onClick={openCreate}>＋ New Invoice</Button>}</header>
+    {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Draft Invoice", data.stats.drafts], ["Published Invoice", data.stats.published], ["Paid Invoice", data.stats.paid], ["Draft Value", money(data.stats.draftValue)]].map(([label, value]) => <div key={String(label)} className="rounded-3xl border border-rose-200 bg-white p-4"><p className="text-sm text-gray-500">{label}</p><p className="mt-2 text-2xl text-rose-600">{value}</p>{label === "Draft Value" && <p className="text-xs text-gray-500">Rupiah (Rp)</p>}</div>)}</section>
+      <section className="rounded-3xl border border-rose-50 bg-white p-5"><div className="mb-4 grid gap-3 md:grid-cols-[minmax(200px,1fr)_180px_180px_180px]"><Input label="Search Invoice No." value={search} onChange={(event) => { setPage(1); setSearch(event.target.value); }} placeholder="Invoice, RF, Account"/><label className="text-sm text-gray-600">Due Date<Input type="date" value={filterDueDate} onChange={(event) => { setPage(1); setFilterDueDate(event.target.value); }}/></label><label className="text-sm text-gray-600">Invoice Type<select className="mt-1 h-10 w-full rounded-full border border-rose-300 bg-white px-3" value={filterType} onChange={(event) => { setPage(1); setFilterType(event.target.value); }}><option value="ALL">All Type</option><option value="PRIVATE">Private</option><option value="PUBLIC">Public</option></select></label><label className="text-sm text-gray-600">Status<select className="mt-1 h-10 w-full rounded-full border border-rose-300 bg-white px-3" value={filterStatus} onChange={(event) => { setPage(1); setFilterStatus(event.target.value); }}><option value="ALL">All Status</option><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="PAID">Paid</option></select></label></div>
+      {loading ? <p className="py-8 text-center text-sm text-gray-500">Memuat invoice…</p> : data.items.length === 0 ? <EmptyState size="sm" description="Belum ada invoice yang sesuai."/> : <div className="overflow-x-auto"><table className="w-full min-w-[880px] text-left text-sm"><thead className="bg-neutral-100 text-zinc-950/60"><tr>{["INVOICE NO.", "ACCOUNT", "TRAINING / RF", "VALUE (RP)", "DOCUMENT", "STATUS", "ACTION"].map((head) => <th key={head} className="px-3 py-3 font-normal">{head}</th>)}</tr></thead><tbody>{data.items.map((invoice) => <tr key={invoice.id} className="border-b border-rose-50 text-gray-700"><td className="px-3 py-3">{invoice.invoiceNumber}</td><td className="px-3 py-3">{invoice.accountName}</td><td className="px-3 py-3"><Badge variant={invoice.invoiceType === "PUBLIC" ? "warning" : "info"}>{invoice.invoiceType}</Badge><div className="mt-1">{invoice.requestFormNumber ?? "—"}</div><div className="text-xs text-gray-500">{invoice.details.map((detail) => detail.description).join(", ")}</div></td><td className="px-3 py-3">{money(invoice.grandTotal)}</td><td className="px-3 py-3">{invoice.attachments?.length ?? 0} Document</td><td className="px-3 py-3"><Badge variant={invoice.status === "PAID" ? "success" : invoice.status === "DRAFT" ? "neutral" : "info"}>{invoice.status}</Badge></td><td className="px-3 py-3"><Button variant="soft" disabled={busy} onClick={() => void openInvoice(invoice)}>{invoice.status === "DRAFT" && isFinance ? "Open Draft" : "View Invoice"}</Button></td></tr>)}</tbody></table></div>}
+      <div className="mt-4 flex items-center justify-between text-sm text-gray-500"><span>Showing {data.items.length} from {data.total} data.</span><div className="flex gap-2"><Button variant="soft" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</Button><span className="px-2 py-2">{page}</span><Button variant="soft" disabled={page * data.pageSize >= data.total} onClick={() => setPage((value) => value + 1)}>Next</Button></div></div>
+    </section>
+
+    {modal === "create" && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" role="dialog" aria-modal="true"><div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between"><h2 className="text-2xl font-medium text-gray-700">Create New Invoice</h2><button onClick={() => setModal(null)} aria-label="Close" className="text-2xl text-gray-500">×</button></div>
+      {step === 1 ? <div className="mt-5 space-y-4"><label className="block text-sm text-gray-600">Invoice Type<div className="mt-1 flex rounded-full border border-rose-500 p-1"><button className={`flex-1 rounded-full py-2 ${invoiceType === "PRIVATE" ? "bg-rose-600 text-white" : "text-gray-600"}`} onClick={() => { setInvoiceType("PRIVATE"); setForm((value) => ({ ...value, trainingId: "" })); }}>Private / In-House</button><button className={`flex-1 rounded-full py-2 ${invoiceType === "PUBLIC" ? "bg-rose-600 text-white" : "text-gray-600"}`} onClick={() => { setInvoiceType("PUBLIC"); setForm((value) => ({ ...value, trainingId: "" })); }}>Public</button></div></label><div className="rounded-2xl bg-blue-50 p-3 text-sm text-blue-700">Satu invoice merangkum seluruh Training batch yang berasal dari RF terpilih.</div><label className="block text-sm text-gray-600">{invoiceType === "PUBLIC" ? "Public Training" : "Private / In-House Training"}<select className="mt-1 h-11 w-full rounded-full border border-rose-400 bg-white px-3" value={form.trainingId} onChange={(event) => setForm((value) => ({ ...value, trainingId: event.target.value }))}><option value="">Pilih Training</option>{filteredEligible.map((item) => <option key={item.id} value={item.id}>{item.trainings[0]?.classCode} · {item.courseName} · {item.requestFormNumber}</option>)}</select></label>{selectedTraining && <div className="rounded-2xl border border-rose-100 bg-rose-50/40 p-3 text-sm"><div className="font-medium text-gray-700">{selectedTraining.courseName} · {selectedTraining.pax} peserta</div><div className="mt-1 text-gray-500">{selectedTraining.trainings.map((training) => `${training.classCode} (${training.expectedStudents} pax)`).join(" · ")}</div></div>}<label className="block text-sm text-gray-600">Due Date<Input type="date" value={form.dueDate} onChange={(event) => setForm((value) => ({ ...value, dueDate: event.target.value }))}/></label><fieldset><legend className="text-sm text-gray-600">Reminder Before Due Date (Can Multiple)</legend><div className="mt-2 flex flex-wrap gap-4">{reminderChoices.map((days) => <label key={days} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.reminderDays.includes(days)} onChange={(event) => setForm((value) => ({ ...value, reminderDays: event.target.checked ? [...value.reminderDays, days].sort((a,b) => a-b) : value.reminderDays.filter((item) => item !== days) }))}/>{days} Days</label>)}</div></fieldset><label className="block text-sm text-gray-600">Attached Document (Max 10 MB each)<input className="mt-1 block w-full rounded-xl border border-rose-300 p-3" type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx" onChange={(event) => setQueuedFiles(Array.from(event.target.files ?? []))}/></label>{queuedFiles.length > 0 && <p className="text-xs text-gray-500">{queuedFiles.map((file) => file.name).join(", ")}</p>}<label className="block text-sm text-gray-600">Description<input className="mt-1 h-10 w-full rounded-xl border border-gray-300 px-3" value={form.description} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))}/></label><div className="flex justify-end gap-3 border-t pt-4"><Button variant="soft" onClick={() => setModal(null)}>Cancel</Button><Button disabled={!form.trainingId || !form.dueDate} onClick={() => setStep(2)}>Continue →</Button></div></div> : <div className="mt-5 space-y-4"><div className="rounded-2xl border border-rose-100 bg-rose-50/40 p-3 text-sm"><div>{selectedTraining?.requestFormNumber} · {selectedTraining?.courseName}</div>{selectedTraining?.trainings.map((training) => <div key={training.id} className="mt-1 flex justify-between"><span>{training.classCode} · {training.name} ({training.expectedStudents} pax)</span>{invoiceType === "PRIVATE" && <span>{money(training.baseFee)} base</span>}</div>)}</div>{invoiceType === "PRIVATE" ? <><label className="block text-sm text-gray-600">Additional Cost Per Participant *<Input type="number" min="0" value={form.additionalCostPerParticipant} onChange={(event) => setForm((value) => ({ ...value, additionalCostPerParticipant: event.target.value }))}/></label><div className="flex justify-between border-t pt-3 font-medium"><span>Total Before Tax</span><span className="text-rose-600">{money(estimatedPrivate)}</span></div></> : <><div className="space-y-3">{selectedTraining?.accounts.map((account) => <div key={account.id}><label className="block text-sm text-gray-600">Cost Per Participant · {account.name} ({account.participants} pax)<Input type="number" min="0.01" value={form.accountPrices[account.id] ?? ""} onChange={(event) => setForm((current) => ({ ...current, accountPrices: { ...current.accountPrices, [account.id]: event.target.value } }))}/></label><p className="text-right text-xs text-gray-500">Subtotal: {money(Number(form.accountPrices[account.id] || 0) * account.participants)}</p></div>)}</div><div className="flex justify-between border-t pt-3 font-medium"><span>Total Before Tax (all Account invoices)</span><span className="text-rose-600">{money(estimatedPublic)}</span></div></>}<div className="rounded-2xl bg-blue-50 p-3 text-xs text-blue-700">Satu invoice akan dibuat per Account pada Public Training.</div><div className="flex flex-wrap justify-end gap-2 border-t pt-4"><Button variant="soft" onClick={() => setStep(1)}>Back</Button><Button variant="soft" disabled={busy} onClick={() => void createDraft(false)}>{busy ? "Saving…" : "Save Draft"}</Button><Button disabled={busy} onClick={() => void createDraft(true)}>{busy ? "Publishing…" : "Publish Invoice →"}</Button></div></div>}
+    </div></div>}
+
+    {modal === "detail" && detailDraft && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" role="dialog" aria-modal="true"><div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl bg-white p-5 shadow-xl"><div className="flex justify-between"><h2 className="text-2xl font-medium text-gray-700">{selectedInvoice?.status === "DRAFT" && isFinance ? "Adjust Invoice" : "View Detail Invoice"}</h2><button onClick={() => setModal(null)} className="text-2xl text-gray-500" aria-label="Close">×</button></div><div className="mt-4 grid gap-5 lg:grid-cols-2"><section className="space-y-3 rounded-2xl border border-rose-200 p-4"><h3 className="font-medium">Invoice Detail · {selectedInvoice?.invoiceNumber}</h3><p className="text-sm text-gray-500">{selectedInvoice?.requestFormNumber} · {selectedInvoice?.invoiceType}</p>{selectedInvoice?.details.map((detail) => <div key={detail.id} className="rounded-xl bg-neutral-50 p-3"><input disabled={selectedInvoice.status !== "DRAFT" || !isFinance} className="w-full rounded-lg border p-2" value={detailDraft.details.find((item) => item.id === detail.id)?.description ?? detail.description} onChange={(event) => setDetailDraft((item) => item ? ({ ...item, details: item.details.map((row) => row.id === detail.id ? { ...row, description: event.target.value } : row) }) : item)}/><div className="mt-2 grid grid-cols-3 gap-2"><label className="text-xs">Pax<input disabled={selectedInvoice.status !== "DRAFT" || !isFinance} type="number" min="1" className="mt-1 w-full rounded border p-2" value={detailDraft.details.find((item) => item.id === detail.id)?.quantity ?? detail.quantity} onChange={(event) => setDetailDraft((item) => item ? ({ ...item, details: item.details.map((row) => row.id === detail.id ? { ...row, quantity: Number(event.target.value) } : row) }) : item)}/></label><label className="col-span-2 text-xs">Unit Price<input disabled={selectedInvoice.status !== "DRAFT" || !isFinance} type="number" min="0" className="mt-1 w-full rounded border p-2" value={detailDraft.details.find((item) => item.id === detail.id)?.unitPrice ?? detail.unitPrice} onChange={(event) => setDetailDraft((item) => item ? ({ ...item, details: item.details.map((row) => row.id === detail.id ? { ...row, unitPrice: event.target.value } : row) }) : item)}/></label></div></div>)}<div className="border-t pt-3 text-right text-xl text-rose-600">Total {money(detailDraft.details.reduce((sum, row) => sum + Number(row.quantity) * Number(row.unitPrice), 0))}</div><label className="block text-sm">Bill To<input disabled={selectedInvoice.status !== "DRAFT" || !isFinance} className="mt-1 w-full rounded-lg border p-2" value={detailDraft.billToName} onChange={(event) => setDetailDraft({ ...detailDraft, billToName: event.target.value })}/></label><label className="block text-sm">Bill To Address<input disabled={selectedInvoice.status !== "DRAFT" || !isFinance} className="mt-1 w-full rounded-lg border p-2" value={detailDraft.billToAddress ?? ""} onChange={(event) => setDetailDraft({ ...detailDraft, billToAddress: event.target.value })}/></label><label className="block text-sm">Description<input disabled={selectedInvoice.status !== "DRAFT" || !isFinance} className="mt-1 w-full rounded-lg border p-2" value={detailDraft.description ?? ""} onChange={(event) => setDetailDraft({ ...detailDraft, description: event.target.value })}/></label></section><section className="space-y-4 rounded-2xl border border-gray-200 p-4"><h3 className="font-medium">Invoice Value</h3><label className="block text-sm">Due Date<input disabled={selectedInvoice?.status !== "DRAFT" || !isFinance} type="date" className="mt-1 w-full rounded-lg border p-2" value={detailDraft.dueDate?.slice(0, 10) ?? ""} onChange={(event) => setDetailDraft({ ...detailDraft, dueDate: event.target.value })}/></label><fieldset><legend className="text-sm">Reminder Before Due Date</legend><div className="mt-2 flex flex-wrap gap-3">{reminderChoices.map((day) => <label key={day} className="flex items-center gap-1 text-sm"><input disabled={selectedInvoice?.status !== "DRAFT" || !isFinance} type="checkbox" checked={detailDraft.reminderDays.includes(day)} onChange={(event) => setDetailDraft({ ...detailDraft, reminderDays: event.target.checked ? [...detailDraft.reminderDays, day].sort((a,b) => a-b) : detailDraft.reminderDays.filter((value) => value !== day) })}/>{day} Days</label>)}</div></fieldset><div><h4 className="text-sm font-medium">Attachment</h4>{detailDraft.attachments.map((file) => <div key={file.id} className="mt-2 flex items-center justify-between rounded-xl bg-rose-50 p-3 text-sm"><a className="text-blue-700 underline" href={file.downloadUrl} target="_blank" rel="noreferrer">{file.fileName}</a><span>{Math.ceil(file.fileSize / 1024)} KB</span>{selectedInvoice?.status === "DRAFT" && isFinance && <button className="text-red-600" onClick={() => void removeAttachment(file.id)}>Remove</button>}</div>)}{selectedInvoice?.status === "DRAFT" && isFinance && <input className="mt-3 block w-full text-sm" type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx" onChange={(event) => setQueuedFiles(Array.from(event.target.files ?? []))}/>}<p className="mt-1 text-xs text-gray-500">Maksimal 10 MB per file.</p></div></section></div>{error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}<div className="mt-5 flex justify-end gap-2 border-t pt-4"><Button variant="soft" onClick={() => setModal(null)}>Close</Button>{selectedInvoice?.status === "DRAFT" && isFinance && <><Button variant="soft" disabled={busy} onClick={() => void saveDraft(false)}>Save Draft</Button><Button disabled={busy} onClick={() => void saveDraft(true)}>Publish Invoice</Button></>}</div></div></div>}
+  </div></AppShell>;
 }

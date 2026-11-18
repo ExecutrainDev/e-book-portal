@@ -5,6 +5,7 @@ import { Account, Course, Invoice, InvoiceDetail, Quotation, QuotationOrder, Req
 import { appendAuditTrail } from "../audit-trail/audit-trail.service";
 import { backgroundFailure } from "../monitoring/background-failure";
 import { multiplyPrice, rfCompletionReady, scheduledStatus } from "./training-completion.policy";
+import { nextInvoiceNumber } from "../invoice/invoice-number.service";
 
 // Lock RF first, just like approval. Concurrent workers and certificate issuance
 // therefore share one consistent allocation/status view.
@@ -48,17 +49,22 @@ export async function createCompletionInvoice(group: NonNullable<Awaited<ReturnT
         throw new Error(`RF ${form.request_form_number}: approved quotation price is unavailable for ${course.proposed_course_name ?? course.course_id ?? "a course"}; invoice was not created`);
       }
       unitPrice ??= order.price;
-      quantity ??= ["PUBLIC", "ONLINE_PUBLIC"].includes(quotation.class_type) ? 1 : course.amount_student;
+      quantity ??= course.amount_student;
       await course.update({ invoice_unit_price: unitPrice, invoice_quantity: quantity }, { transaction });
     }
     const master = course.course_id ? await Course.findByPk(course.course_id, { transaction }) : null;
-    lines.push({ id: randomUUID(), request_form_id: form.id, training_id: null, participant_id: null,
-      description: `${form.request_form_number} - ${master?.name ?? course.proposed_course_name ?? form.training_title}`.slice(0, 255),
-      quantity, unit_price: unitPrice, amount: multiplyPrice(unitPrice, quantity) });
+    const courseTrainings = group.trainings.filter((training) => training.course_id === course.course_id);
+    for (const training of courseTrainings) {
+      const trainingQuantity = Number(training.expected_students ?? 0);
+      if (trainingQuantity < 1) continue;
+      lines.push({ id: randomUUID(), request_form_id: form.id, training_id: training.id, participant_id: null,
+        description: `${training.class_code} - ${training.name} - ${form.request_form_number} - ${master?.name ?? course.proposed_course_name ?? form.training_title}`.slice(0, 255),
+        quantity: trainingQuantity, unit_price: unitPrice, amount: multiplyPrice(unitPrice, trainingQuantity) });
+    }
   }
   const totalScaled = lines.reduce((sum, line) => sum + BigInt(line.amount.replace(".", "")), 0n);
   const total = multiplyPrice(`${totalScaled / 10000n}.${String(totalScaled % 10000n).padStart(4, "0")}`, 1);
-  const invoice = await Invoice.create({ id: randomUUID(), account_id: account.id, request_form_id: form.id, created_by_subject: null, sales_subject: form.created_by_subject,
+  const invoice = await Invoice.create({ id: randomUUID(), invoice_number: await nextInvoiceNumber(transaction), invoice_type: group.trainings.some((training) => ["PUBLIC", "ONLINE_PUBLIC"].includes(training.training_type)) ? "PUBLIC" : "PRIVATE", account_id: account.id, request_form_id: form.id, created_by_subject: null, sales_subject: form.created_by_subject,
     bill_to_name: account.name.slice(0, 150), bill_to_address: account.address?.slice(0, 255) ?? null, description: `Request Form ${form.request_form_number}`,
     subtotal: total, grand_total: total, status: "DRAFT", due_date: null, publish_date: null }, { transaction });
   await InvoiceDetail.bulkCreate(lines.map(line => ({ ...line, invoice_id: invoice.id })), { transaction });
