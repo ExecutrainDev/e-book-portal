@@ -248,7 +248,7 @@ invoicesRouter.post("/:id/publish", authorizedBusinessHandler(financePermission(
     const invoice = await Invoice.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!invoice || invoice.status !== "DRAFT") throw new AppError(409, "Only Draft invoices can be published");
     const details = await InvoiceDetail.findAll({ where: { invoice_id: invoice.id }, transaction, lock: transaction.LOCK.UPDATE });
-    if (!invoice.due_date || !details.length || Number(invoice.grand_total) <= 0) throw new AppError(409, "Complete the due date and invoice value before publishing");
+    if (!invoice.due_date || !details.length || Number(invoice.grand_total) <= 0 || details.some((detail) => Number(detail.unit_price) <= 0)) throw new AppError(409, "Complete the due date and enter a price for every invoice line before publishing");
     await invoice.update({ status: "PUBLISHED", publish_date: new Date() }, { transaction });
     if (invoice.sales_subject) await InAppNotification.create({ id: randomUUID(), recipient_subject: invoice.sales_subject, event_key: `invoice-published:${invoice.id}`, title: "Invoice ready for Sales", message: `Invoice ${invoice.invoice_number ?? ""} for ${invoice.bill_to_name} is ready.`, target_path: "/sales/invoice-list", created_at: new Date(), read_at: null, action_taken_at: null }, { transaction });
     await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "INVOICE", objectId: invoice.id, before: { status: "DRAFT", publish_date: null }, after: { status: "PUBLISHED", publish_date: invoice.publish_date?.toISOString() ?? new Date().toISOString() }, processName: "finance-publish-invoice" }, transaction);
