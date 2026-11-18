@@ -227,7 +227,7 @@ export default function DashboardPage() {
     <StudentPortalShell title="Student Dashboard">
       <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
         {/* 1. Header Card */}
-        <div className="flex w-full items-center justify-between rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
+        <div className="order-1 flex w-full items-center justify-between rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
           <div className="flex max-w-2xl flex-col gap-1.5">
             <h1 className="text-3xl font-medium text-gray-600">
               Student Dashboard
@@ -241,7 +241,7 @@ export default function DashboardPage() {
         </div>
 
         {/* 2. Top Stats Row (3 Cards) */}
-        <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="order-3 grid w-full grid-cols-1 gap-4 md:grid-cols-3">
           {/* Card 1: Course Finished */}
           <div className="flex h-28 flex-col items-start justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4">
             <div className="flex w-full items-center gap-1.5">
@@ -298,7 +298,7 @@ export default function DashboardPage() {
         </div>
 
         {/* 3. Middle Row: My Running Course & My Profile */}
-        <div className="grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+        <div className="order-2 grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
           {/* Left: My Running Course */}
           <div className="flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
             <div className="flex items-center gap-2">
@@ -544,7 +544,7 @@ export default function DashboardPage() {
         </div>
 
         {/* 4. Bottom Row: My Activity */}
-        <div className="flex w-full flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
+        <div className="order-4 flex w-full flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
           <div className="flex items-center gap-2">
             <LordIcon
               src="clock"
