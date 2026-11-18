@@ -416,9 +416,17 @@ export class KeycloakAccountProvisioner {
     redirectUri?: string,
   ): Promise<string> {
     const token = await this.accessToken();
+    const publicKeycloakUrl = new URL(env.keycloakPublicUrl);
+    const forwardedPort = publicKeycloakUrl.port || (publicKeycloakUrl.protocol === "https:" ? "443" : "80");
     const response = await this.fetchImpl(`${this.realmAdminBase}/mis-action-tokens/users/${encodeURIComponent(userId)}/execute-actions`, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+        "x-forwarded-host": publicKeycloakUrl.host,
+        "x-forwarded-proto": publicKeycloakUrl.protocol.slice(0, -1),
+        "x-forwarded-port": forwardedPort,
+      },
       body: JSON.stringify({ actions, lifespanSeconds, clientId, redirectUri }),
     });
     if (!response.ok) throw new KeycloakProvisioningError("Unable to create the Keycloak account activation link", 502, response.status);

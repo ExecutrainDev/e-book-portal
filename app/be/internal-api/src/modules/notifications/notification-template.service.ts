@@ -196,7 +196,8 @@ export function renderHtmlBody(template: string, variables: Record<string, strin
       const value = variables[name] ?? "";
       if (name.endsWith("_url") && /^https?:\/\//i.test(value)) {
         const safe = escapeHtml(value);
-        return `<a href="${safe}" style="color:#e11d48;font-weight:600;" target="_blank">${safe}</a>`;
+        const linkText = name === "activation_url" ? "Link to account update" : safe;
+        return `<a href="${safe}" style="color:#e11d48;font-weight:600;" target="_blank">${linkText}</a>`;
       }
       return escapeHtml(value);
     })
