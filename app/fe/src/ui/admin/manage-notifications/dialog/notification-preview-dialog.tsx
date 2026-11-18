@@ -57,7 +57,6 @@ const PREVIEW_VARIABLE_EXAMPLES: Record<string, string> = {
   participant_name: "Megan Bowen",
   username: "megan.bowen@example.com",
   temporary_password: "ContohPassword123!",
-  portal_url: "https://student-portal.executrain.co.id",
   course_name: "Power BI Fundamental",
   start_date: "19 Nov 2026",
   time_range: "09:00–16:00",
