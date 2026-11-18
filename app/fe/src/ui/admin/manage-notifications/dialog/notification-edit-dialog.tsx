@@ -144,7 +144,10 @@ export function NotificationEditDialog({
     const element = field === "subject" ? subjectRef.current : contentRef.current;
     if (!element) return;
     activeField.current = field;
-    const selection: [number, number] = [element.selectionStart, element.selectionEnd];
+    const selection: [number, number] = [
+      element.selectionStart ?? element.value.length,
+      element.selectionEnd ?? element.value.length,
+    ];
     if (field === "subject") subjectSelection.current = selection;
     else contentSelection.current = selection;
   }
