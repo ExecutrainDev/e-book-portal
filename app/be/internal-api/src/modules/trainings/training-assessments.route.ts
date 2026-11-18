@@ -10,7 +10,7 @@ import { AppError } from "../../errors/app-error";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
-import { Course, Participant, StudentMasterProfile, Training, TrainingAssessment, TrainingAssessmentSubmission } from "../../database/models";
+import { Course, Participant, StudentMasterProfile, Training, TrainingAssessment, TrainingAssessmentSubmission, TrainingSession } from "../../database/models";
 import { TrainerProfile } from "../../database/models/trainer-profile.model";
 import { findTrainingsInTrainerScope } from "./trainer-scope";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
@@ -129,7 +129,9 @@ trainingAssessmentsRouter.get("/me", authorizeActiveRole(ROLES.STUDENT), authori
   const enrollments = await Participant.findAll({ where: { student_subject: auth.userId }, attributes: ["id", "training_id", "full_name"] });
   if (!enrollments.length) return res.json({ items: [] });
   const trainingIds = enrollments.map(p => p.training_id);
-  const trainings = await Training.findAll({ where: { id: { [Op.in]: trainingIds } }, attributes: ["id", "class_code", "class_code_year", "status", "course_id", "request_form_id"] });
+  const trainings = await Training.findAll({ where: { id: { [Op.in]: trainingIds }, status: { [Op.in]: ["SCHEDULED", "ONGOING", "COMPLETED"] } }, attributes: ["id", "class_code", "class_code_year", "status", "course_id", "request_form_id", "training_type"] });
+  if (!trainings.length) return res.json({ items: [] });
+  const sessions = await TrainingSession.findAll({ where: { training_id: { [Op.in]: trainings.map(training => training.id) } }, attributes: ["training_id", "starts_at", "ends_at"], order: [["starts_at", "ASC"]] });
   const courses = await Course.findAll({ where: { id: { [Op.in]: [...new Set(trainings.map(t => t.course_id))] } }, attributes: ["id", "name"] });
   const required = await Promise.all(trainings.map(async training => ({ id: training.id, required: await requiresPrePostTest(training) })));
   const requiredIds = required.filter(item => item.required).map(item => item.id);
@@ -138,15 +140,27 @@ trainingAssessmentsRouter.get("/me", authorizeActiveRole(ROLES.STUDENT), authori
   const submittedById = new Map(submitted.map(s => [s.assessment_id, s]));
   const enrollmentByTraining = new Map(enrollments.map(item => [item.training_id, item]));
   const now = Date.now();
-  return res.json({ items: assessments.map(a => {
+  const items = assessments.map(a => {
     const training = trainings.find(t => t.id === a.training_id)!;
+    const trainingSessions = sessions.filter(session => session.training_id === training.id);
+    const firstSessionAt = trainingSessions[0]?.starts_at ?? null;
+    const lastSessionAt = trainingSessions.length ? trainingSessions[trainingSessions.length - 1].ends_at : null;
     const open = isTestOpen(a.status, a.opens_at, a.closes_at, new Date(now));
-    return { id: a.id, trainingId: training.id, year: training.class_code_year,
-      courseName: courses.find(c => c.id === training.course_id)?.name ?? "", status: training.status, kind: a.kind, title: a.title,
+    return { id: a.id, published: true, trainingId: training.id, year: training.class_code_year,
+      courseName: courses.find(c => c.id === training.course_id)?.name ?? "", classType: training.training_type.includes("PUBLIC") ? "Public" : "Private", status: training.status, firstSessionAt, lastSessionAt, kind: a.kind, title: a.title,
       opensAt: a.opens_at, closesAt: a.closes_at, available: open && !submittedById.has(a.id),
       questions: open && !submittedById.has(a.id) ? shuffledQuestions(a.questions, a.id, enrollmentByTraining.get(a.training_id)!.id).map(q => publicQuestion(q, imageUrl(q))) : [],
       submitted: submittedById.has(a.id), score: submittedById.get(a.id)?.score ?? null };
-  }) });
+  });
+  const visibleItems = items.sort((left, right) => {
+    const rank = (item: typeof left) => item.status === "ONGOING" ? 0 : item.status === "SCHEDULED" ? 1 : 2;
+    const rankDiff = rank(left) - rank(right);
+    if (rankDiff) return rankDiff;
+    const leftDate = left.firstSessionAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    const rightDate = right.firstSessionAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    return rank(left) === 2 ? rightDate - leftDate : leftDate - rightDate;
+  });
+  return res.json({ items: visibleItems });
 }));
 
 trainingAssessmentsRouter.post("/me/:id/submission", authorizeActiveRole(ROLES.STUDENT), authorizedBusinessHandler({ roles: ["student"] }, async (auth, req, res) => {
