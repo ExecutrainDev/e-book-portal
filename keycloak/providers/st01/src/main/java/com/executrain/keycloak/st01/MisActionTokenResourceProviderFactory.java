@@ -1,6 +1,7 @@
 package com.executrain.keycloak.st01;
 
 import org.keycloak.models.KeycloakSession;
+import org.keycloak.models.KeycloakSessionFactory;
 import org.keycloak.services.resources.admin.ext.AdminRealmResourceProvider;
 import org.keycloak.services.resources.admin.ext.AdminRealmResourceProviderFactory;
 
@@ -16,6 +17,10 @@ public final class MisActionTokenResourceProviderFactory implements AdminRealmRe
     @Override
     public String getId() {
         return ID;
+    }
+
+    @Override
+    public void postInit(KeycloakSessionFactory factory) {
     }
 
     @Override
