@@ -1,8 +1,9 @@
 import { Router } from "express";
 import Joi from "joi";
+import { Op } from "sequelize";
 import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
 import { sequelize } from "../../database/sequelize";
-import { Account, Certificate, CertificateCourseAlias, CertificateTemplate, Course, Training } from "../../database/models";
+import { Account, Certificate, CertificateCourseAlias, CertificateTemplate, Course, Participant, StudentMasterProfile, Training } from "../../database/models";
 import { AppError } from "../../errors/app-error";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
@@ -90,6 +91,21 @@ certificatesRouter.post("/generate", authorizedBusinessHandler(permission(ACCESS
     return { createdCount: result.created.length, alreadyIssued: result.alreadyIssued, skipped: result.skipped };
   });
   res.json(result);
+}));
+
+certificatesRouter.get("/me/:id/document", authorizedBusinessHandler({ roles: [ROLES.STUDENT] }, async (auth, req, res) => {
+  const certificate = await Certificate.findByPk(req.params.id);
+  if (!certificate || !certificate.publish_date) throw new AppError(404, "Certificate not found");
+  const profile = await StudentMasterProfile.findOne({ where: { keycloak_subject: auth.userId }, attributes: ["student_id"] });
+  const ownership = profile?.student_id
+    ? { [Op.or]: [{ student_subject: auth.userId }, { student_id: profile.student_id }] }
+    : { student_subject: auth.userId };
+  const participant = await Participant.findOne({ where: { id: certificate.participant_id, ...ownership }, attributes: ["id"] });
+  if (!participant) throw new AppError(404, "Certificate not found");
+  if (certificate.snapshot?.version !== 1) throw new AppError(409, "This historical certificate has no saved document snapshot");
+  const pdf = await certificatePdf(certificate.snapshot as CertificateSnapshot);
+  res.setHeader("Cache-Control", "private, no-store");
+  return res.json({ fileName: `${certificate.serial_number.replace(/[^a-z0-9_-]/gi, "_")}.pdf`, contentBase64: pdf.toString("base64") });
 }));
 
 certificatesRouter.get("/:id/document", authorizedBusinessHandler(permission(ACCESS_ACTIONS.VIEW), async (_auth, req, res) => {
