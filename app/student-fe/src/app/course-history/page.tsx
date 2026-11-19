@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ROLES } from "@mis/shared-types";
 import { createApiClient } from "@mis/api-client";
 import { Badge } from "@mis/ui/badge";
@@ -28,7 +29,7 @@ export type CourseHistoryItem = {
   attendance: string;
   trainingHours: number | null;
   status: "Running" | "Not Pass" | "Finished";
-  actionType: "none" | "certificate";
+  actionType: "none" | "certificate" | "evaluation";
   certificateId?: string;
   certificateSerialNumber?: string;
   certificateDate?: string;
@@ -46,6 +47,7 @@ type CourseHistoryResponse = {
     attendance: string;
     trainingHours: number | null;
     status: CourseHistoryItem["status"];
+    evaluationSubmitted: boolean;
     certificate: { id: string; serialNumber: string; date: string | null } | null;
   }>;
 };
@@ -62,6 +64,7 @@ const STATUS_OPTIONS = [
 const PAGE_SIZE = 5;
 
 export default function CourseHistoryPage() {
+  const router = useRouter();
   const { keycloak, activeRole } = useStudentPortalAuth();
   const [courses, setCourses] = useState<CourseHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,7 +106,9 @@ export default function CourseHistoryPage() {
             attendance: item.attendance,
             trainingHours: item.trainingHours,
             status: item.status,
-            actionType: item.certificate ? "certificate" : "none",
+            actionType: item.status === "Finished" && !item.evaluationSubmitted
+              ? "evaluation"
+              : item.certificate ? "certificate" : "none",
             certificateId: item.certificate?.id,
             certificateSerialNumber: item.certificate?.serialNumber,
             certificateDate: item.certificate?.date ?? undefined,
@@ -391,6 +396,18 @@ export default function CourseHistoryPage() {
                             onClick={() => void handleViewCertificate(course)}
                           >
                             View Certificate
+                          </Button>
+                        )}
+
+                        {course.actionType === "evaluation" && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            leftIcon="file-check"
+                            className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
+                            onClick={() => router.push(`/evaluation-form?trainingId=${encodeURIComponent(course.id)}`)}
+                          >
+                            Waiting for Evaluation
                           </Button>
                         )}
                       </td>

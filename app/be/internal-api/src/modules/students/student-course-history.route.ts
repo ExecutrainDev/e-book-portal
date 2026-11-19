@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { Op } from "sequelize";
 import { ROLES } from "@mis/shared-types";
-import { Attendance, Certificate, Course, CourseCategory, Participant, StudentMasterProfile, TrainerProfile, Training, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
+import { Attendance, Certificate, Course, CourseCategory, Evaluation, Participant, StudentMasterProfile, TrainerProfile, Training, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 
 export const studentCourseHistoryRouter = Router();
@@ -28,12 +28,13 @@ studentCourseHistoryRouter.get("/me", authorizedBusinessHandler({ roles: [ROLES.
   const trainingIds = trainings.map((training) => training.id);
   const courseIds = [...new Set(trainings.map((training) => training.course_id))];
   const participantIds = trainingIds.map((id) => participantByTraining.get(id)).filter((id): id is string => Boolean(id));
-  const [sessions, courses, assignments, attendances, certificates] = await Promise.all([
+  const [sessions, courses, assignments, attendances, certificates, evaluations] = await Promise.all([
     TrainingSession.findAll({ where: { training_id: { [Op.in]: trainingIds } }, order: [["starts_at", "ASC"], ["session_number", "ASC"]] }),
     Course.findAll({ where: { id: { [Op.in]: courseIds } }, attributes: ["id", "name", "category_id", "duration_minutes"] }),
     TrainingTrainerAssignment.findAll({ where: { training_id: { [Op.in]: trainingIds }, assignment_type: "PRIMARY", ended_at: null }, attributes: ["training_id", "trainer_profile_id"], order: [["assigned_at", "DESC"]] }),
     Attendance.findAll({ where: { participant_id: { [Op.in]: participantIds } }, attributes: ["participant_id", "session_id", "status"] }),
     Certificate.findAll({ where: { participant_id: { [Op.in]: participantIds }, publish_date: { [Op.ne]: null } }, attributes: ["id", "participant_id", "serial_number", "publish_date"] }),
+    Evaluation.findAll({ where: { participant_id: { [Op.in]: participantIds } }, attributes: ["participant_id"] }),
   ]);
   const categories = await CourseCategory.findAll({ where: { id: { [Op.in]: [...new Set(courses.map((course) => course.category_id).filter((id): id is string => Boolean(id)))] } }, attributes: ["id", "name"] });
   const trainerIds = [...new Set(assignments.map((assignment) => assignment.trainer_profile_id))];
@@ -41,6 +42,7 @@ studentCourseHistoryRouter.get("/me", authorizedBusinessHandler({ roles: [ROLES.
   const courseById = new Map(courses.map((course) => [course.id, course]));
   const categoryById = new Map(categories.map((category) => [category.id, category.name]));
   const trainerById = new Map(trainers.map((trainer) => [trainer.id, trainer.name]));
+  const evaluatedParticipantIds = new Set(evaluations.map((evaluation) => evaluation.participant_id));
   const trainerByTraining = new Map<string, string>();
   for (const assignment of assignments) {
     if (!trainerByTraining.has(assignment.training_id)) trainerByTraining.set(assignment.training_id, trainerById.get(assignment.trainer_profile_id) ?? "");
@@ -71,6 +73,7 @@ studentCourseHistoryRouter.get("/me", authorizedBusinessHandler({ roles: [ROLES.
       attendance: `${attendedCount}/${trainingSessions.length}`,
       trainingHours: course?.duration_minutes == null ? null : course.duration_minutes / 60,
       status,
+      evaluationSubmitted: evaluatedParticipantIds.has(participantId),
       certificate: certificate ? { id: certificate.id, serialNumber: certificate.serial_number, date: certificate.publish_date } : null,
     };
   }) });

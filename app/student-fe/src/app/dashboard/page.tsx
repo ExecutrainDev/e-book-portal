@@ -241,7 +241,7 @@ export default function DashboardPage() {
         </div>
 
         {/* 2. Top Stats Row (3 Cards) */}
-        <div className="order-3 grid w-full grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="order-2 grid w-full grid-cols-1 gap-4 md:grid-cols-3">
           {/* Card 1: Course Finished */}
           <div className="flex h-28 flex-col items-start justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4">
             <div className="flex w-full items-center gap-1.5">
@@ -298,7 +298,7 @@ export default function DashboardPage() {
         </div>
 
         {/* 3. Middle Row: My Running Course & My Profile */}
-        <div className="order-2 grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+        <div className="order-3 grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
           {/* Left: My Running Course */}
           <div className="flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
             <div className="flex items-center gap-2">

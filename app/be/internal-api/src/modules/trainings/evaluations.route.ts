@@ -104,7 +104,7 @@ async function updateAccumulatedTrainerRating(trainerProfileId: string) {
 evaluationsRouter.get(
   "/me",
   authorizeActiveRole(ROLES.STUDENT),
-  authorizedBusinessHandler({ roles: [ROLES.STUDENT] }, async (auth, _req, res) => {
+  authorizedBusinessHandler({ roles: [ROLES.STUDENT] }, async (auth, req, res) => {
     res.set("Cache-Control", "no-store");
 
     const profile = await StudentMasterProfile.findOne({
@@ -161,7 +161,10 @@ evaluationsRouter.get(
     );
 
     // Identify awaiting course (first non-evaluated training)
-    const awaitingTraining = trainings.find((t) => !evaluatedTrainingIds.has(t.id));
+    const requestedTrainingId = typeof req.query.trainingId === "string" ? req.query.trainingId : null;
+    const awaitingTraining = requestedTrainingId
+      ? trainings.find((t) => t.id === requestedTrainingId && !evaluatedTrainingIds.has(t.id))
+      : trainings.find((t) => !evaluatedTrainingIds.has(t.id));
     const awaitingCourse = awaitingTraining
       ? {
           id: awaitingTraining.id,
