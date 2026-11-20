@@ -761,7 +761,8 @@ export default function RequestFormReviewPage() {
   const selectedRoomIds = allocationSelections.map((selection) => selection.roomId).filter(Boolean);
   const duplicateRoom = new Set(selectedRoomIds).size !== selectedRoomIds.length;
   const selectedTrainers = (approvalOptions?.trainers ?? []).filter((trainer) => selectedTrainerIds.includes(trainer.id));
-  const hasTrainerConflict = selectedTrainers.some((trainer) => trainer.booking_conflicts.length || trainer.unavailable_conflicts.length);
+  const hasTrainerBooking = selectedTrainers.some((trainer) => trainer.booking_conflicts.length > 0);
+  const hasTrainerConflict = selectedTrainers.some((trainer) => trainer.unavailable_conflicts.length > 0);
   const trainerOptions = [
     { value: "", label: "Pick a Trainer (& Status)" },
     ...(approvalOptions?.trainers ?? []).map((trainer) => ({ value: trainer.id, label: `${trainer.name} · ${trainer.status} · Rating: ${Number(trainer.rating ?? 0).toFixed(1)}/5` })),
@@ -2295,8 +2296,13 @@ export default function RequestFormReviewPage() {
                 )}
                 {hasTrainerConflict && (
                   <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 font-sans">
-                    A selected Trainer has a schedule conflict or is unavailable on one of the requested dates.
+                    A selected Trainer is marked unavailable on one of the requested dates.
                   </p>
+                )}
+                {hasTrainerBooking && (
+                  <InfoBox title="Temporary Trainer Booking">
+                    The selected Trainer has a temporary booking on a requested date. Approving this RF will replace that booking with the Training schedule.
+                  </InfoBox>
                 )}
                 {remainingAfterSelection > 0 && selectedAllocationStudents > 0 && !canSplitFit && (
                   <InfoBox variant="destructive" title="Incomplete Allocation">

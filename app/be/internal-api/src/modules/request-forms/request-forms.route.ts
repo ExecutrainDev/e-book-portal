@@ -690,6 +690,7 @@ async function trainerScheduleConflicts(
       };
     }),
     bookings: standaloneBookings.map((booking) => ({
+      id: booking.id,
       date: String(booking.booking_date).slice(0, 10),
       reason: booking.reason === "OTHERS" ? booking.detail_booking : booking.reason,
       detail: booking.detail_booking,
@@ -2442,7 +2443,9 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
         const unavailable = await trainerUnavailableConflicts(allocation.trainerId, [date], transaction);
         if (unavailable.length) throw new AppError(409, `The selected Trainer is marked unavailable on ${displayDate(date)}: ${unavailable[0].reason}`);
         const trainerConflicts = await trainerScheduleConflicts(allocation.trainerId, [date], startTime, endTime, transaction);
-        if (trainerConflicts.classes.length || trainerConflicts.bookings.length) throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
+        // Standalone Trainer bookings are temporary holds. Approval of this RF
+        // replaces matching holds; already assigned Training sessions still block.
+        if (trainerConflicts.classes.length) throw new AppError(409, conflictMessage("Trainer", trainerConflicts));
         if (allocation.roomId) {
           const roomConflicts = await roomScheduleConflicts(allocation.roomId, [date], startTime, endTime, transaction);
           if (roomConflicts.classes.length || roomConflicts.bookings.length) throw new AppError(409, conflictMessage("Room", roomConflicts));
@@ -2481,6 +2484,23 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       await TrainingSession.bulkCreate(sessionRows, { transaction });
       if (roomRows.length) await BookingRoom.bulkCreate(roomRows, { transaction });
       await TrainingTrainerAssignment.create({ id: randomUUID(), training_id: trainingId, trainer_profile_id: allocation.trainerId, assignment_type: "PRIMARY", assigned_at: now, ended_at: null, assigned_by_subject: req.auth!.userId, ended_by_subject: null }, { transaction });
+      const replacedBookings = await TrainerBooking.findAll({
+        where: { trainer_profile_id: allocation.trainerId, booking_date: { [Op.in]: dates }, status: "BOOKED" },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      for (const booking of replacedBookings) {
+        const before = { status: booking.status, replaced_by_training_id: booking.replaced_by_training_id };
+        await booking.update({ status: "REPLACED_BY_TRAINING", replaced_by_training_id: trainingId }, { transaction });
+        await appendRequestAuditTrail(req, {
+          action: "UPDATE",
+          objectType: "TRAINER_BOOKING",
+          objectId: booking.id,
+          before,
+          after: { status: "REPLACED_BY_TRAINING", replaced_by_training_id: trainingId },
+          processName: "request-form-approval-replaces-trainer-booking",
+        }, transaction);
+      }
       if (coursePracticeFiles.length) {
         await ClassMaterial.bulkCreate(coursePracticeFiles.map((file) => ({
           id: randomUUID(),
