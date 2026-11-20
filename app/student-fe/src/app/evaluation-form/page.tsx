@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ROLES } from "@mis/shared-types";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
@@ -91,6 +92,8 @@ const RATING_QUESTIONS: RatingQuestion[] = [
 export default function EvaluationFormPage() {
   // Recently finished course awaiting evaluation
   const { keycloak, activeRole } = useStudentPortalAuth();
+  const searchParams = useSearchParams();
+  const requestedTrainingId = searchParams.get("trainingId");
 
   const [course, setCourse] = useState<{
     id?: string;
@@ -146,7 +149,7 @@ export default function EvaluationFormPage() {
             gradient: string;
           } | null;
           history: HistoryCourse[];
-        }>("/api/v1/internal/evaluations/me", keycloak.token, activeRole);
+        }>(`/api/v1/internal/evaluations/me${requestedTrainingId ? `?trainingId=${encodeURIComponent(requestedTrainingId)}` : ""}`, keycloak.token, activeRole);
 
         if (active && res) {
           setCourse(res.awaitingCourse);
@@ -165,7 +168,7 @@ export default function EvaluationFormPage() {
     return () => {
       active = false;
     };
-  }, [keycloak, activeRole]);
+  }, [keycloak, activeRole, requestedTrainingId]);
 
   const handleRatingSelect = (questionId: string, value: number) => {
     setRatings((prev) => ({ ...prev, [questionId]: value }));

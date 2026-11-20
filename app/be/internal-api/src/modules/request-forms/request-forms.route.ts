@@ -401,8 +401,8 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
     [/^Has Hardcopy Certificate:\s*Yes$/i, "Has Hardcopy Certificate"],
     [/^Has Hardcopy Manual Book:\s*Yes$/i, "Has Hardcopy Manual Book"],
     [/^Has Training Report:\s*Yes$/i, "Has Training Report"],
-    [/^(?:Pre-Training Assessment \(Level 1 Evaluation\)|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*Yes$/i, "Pre-Training Assessment (Level 1 Evaluation)"],
-    [/^(?:Pre & Post Test \(Level 2 Evaluation\)|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*Yes$/i, "Pre & Post Test (Level 2 Evaluation)"],
+    [/^(?:Pre-Training Assessment(?: \(Level 1 Evaluation\))?|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*Yes$/i, "Pre-Training Assessment"],
+    [/^(?:Pre & Post Test(?: \(Level 2 Evaluation\))?|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*Yes$/i, "Pre & Post Test"],
   ];
   for (const [pattern, label] of checklistLabels) {
     if (instructions.some((line) => pattern.test(line))) checklistItems.push(label);
@@ -428,7 +428,7 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
       roomRental: firstCourse?.room_rental === true,
       roomPc: firstCourse?.room_pc === "WITH" || firstCourse?.room_pc === "WITHOUT" ? firstCourse.room_pc : null,
       roomServices: Array.isArray(firstCourse?.room_services) ? firstCourse.room_services : [],
-      prePostTest: checklistItems.includes("Pre & Post Test (Level 2 Evaluation)"),
+      prePostTest: checklistItems.includes("Pre & Post Test"),
       trainingReport: checklistItems.includes("Has Training Report"),
     },
     notes: notes.join("\n"),

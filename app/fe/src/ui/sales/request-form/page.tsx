@@ -546,13 +546,13 @@ export default function RequestFormPage({
           const match = line.match(/^(?:Field )?PIC Number:\s*(.+)$/i);
           if (!loadedPicNumber && match) loadedPicNumber = match[1].trim();
         } else if (
-          /^(Pre-Training Assessment \(Level 1 Evaluation\)|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*(Yes|No)/i.test(
+          /^(Pre-Training Assessment(?: \(Level 1 Evaluation\))?|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*(Yes|No)/i.test(
             line
           )
         ) {
           loadedPre = /Yes/i.test(line);
         } else if (
-          /^(Pre & Post Test \(Level 2 Evaluation\)|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*(Yes|No)/i.test(
+          /^(Pre & Post Test(?: \(Level 2 Evaluation\))?|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*(Yes|No)/i.test(
             line
           )
         ) {
@@ -748,8 +748,8 @@ export default function RequestFormPage({
                       Number(line.amountObserver) > 0
                         ? `Amount Observer: ${line.amountObserver}`
                         : null,
-                      hasPreAssessment ? "Pre-Training Assessment (Level 1 Evaluation): Yes" : null,
-                      hasPrePostTest ? "Pre & Post Test (Level 2 Evaluation): Yes" : null,
+                      hasPreAssessment ? "Pre-Training Assessment: Yes" : null,
+                      hasPrePostTest ? "Pre & Post Test: Yes" : null,
                     ].filter(Boolean) as string[])
                   : ([
                       line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
@@ -1800,21 +1800,21 @@ export default function RequestFormPage({
                         />
                       </div>
 
-                      {/* Pre-Training Assessment (Level 1 Evaluation)? */}
+                      {/* Pre-Training Assessment? */}
                       <div className="py-2.5">
                         <Checkbox
                           checked={hasPreAssessment}
                           onChange={setHasPreAssessment}
-                          label="Pre-Training Assessment (Level 1 Evaluation)?"
+                          label="Pre-Training Assessment?"
                         />
                       </div>
 
-                      {/* Pre & Post Test (Level 2 Evaluation)? */}
+                      {/* Pre & Post Test? */}
                       <div className="py-2.5">
                         <Checkbox
                           checked={hasPrePostTest}
                           onChange={setHasPrePostTest}
-                          label="Pre & Post Test (Level 2 Evaluation)?"
+                          label="Pre & Post Test?"
                         />
                       </div>
                     </div>
