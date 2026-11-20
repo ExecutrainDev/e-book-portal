@@ -27,7 +27,7 @@ export function shuffledQuestions(questions: Question[], assessmentId: string, p
 }
 
 export function rfRequestsPrePostTest(instructions: string | null | undefined): boolean {
-  return /^(?:Pre & Post Test \(Level 2 Evaluation\)|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*Yes$/im.test(instructions ?? "");
+  return /^(?:Pre & Post Test(?: \(Level 2 Evaluation\))?|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*Yes$/im.test(instructions ?? "");
 }
 
 export function isTestOpen(status: string, opensAt: Date | null, closesAt: Date | null, now: Date): boolean {
