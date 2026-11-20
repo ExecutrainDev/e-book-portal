@@ -869,24 +869,26 @@ function requestFormDownloadUrl(publicId: string, format: string) {
   });
 }
 
-async function uploadAttachment(formId: string, input: AttachmentInput) {
-  const extension = input.fileName.split(".").pop()?.toLowerCase() ?? "";
+async function uploadAttachment(formId: string, formType: RequestForm["form_type"], input: AttachmentInput) {
+  const extension = input.fileName.includes(".") ? input.fileName.split(".").pop()?.toLowerCase() ?? "" : "";
+  const registrationForm = formType === "REGISTRATION";
   if (
-    !Object.hasOwn(ALLOWED_FILE_TYPES, extension) ||
+    (registrationForm && !Object.hasOwn(ALLOWED_FILE_TYPES, extension)) ||
     input.fileName.length > 255 ||
     input.contentBase64.length > 14_000_000 ||
     !/^[A-Za-z0-9+/]+={0,2}$/.test(input.contentBase64)
   )
-    throw new AppError(400, "Only Word or PDF files no larger than 10 MB are allowed");
+    throw new AppError(400, registrationForm ? "Only Word or PDF files no larger than 10 MB are allowed" : "Files must be no larger than 10 MB");
   const buffer = Buffer.from(input.contentBase64, "base64");
   if (
     buffer.byteLength > 10 * 1024 * 1024 ||
     buffer.byteLength === 0 ||
-    (extension === "pdf" && !buffer.subarray(0, 5).equals(Buffer.from("%PDF-")))
+    (registrationForm && extension === "pdf" && !buffer.subarray(0, 5).equals(Buffer.from("%PDF-")))
   )
-    throw new AppError(400, "Only valid Word or PDF files no larger than 10 MB are allowed");
+    throw new AppError(400, registrationForm ? "Only valid Word or PDF files no larger than 10 MB are allowed" : "Files must be no larger than 10 MB");
+  const storedExtension = /^[a-z0-9]{1,10}$/.test(extension) ? extension : "bin";
   configureCloudinary();
-  const publicId = `request-forms/${formId}/${randomUUID()}.${extension}`;
+  const publicId = `request-forms/${formId}/${randomUUID()}.${storedExtension}`;
   const asset = await new Promise<{ publicId: string; assetId: string }>((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
@@ -917,7 +919,7 @@ async function uploadAttachment(formId: string, input: AttachmentInput) {
     request_form_id: formId,
     file_name: input.fileName,
     file_size: buffer.byteLength,
-    file_format: extension,
+    file_format: storedExtension,
     cloudinary_public_id: asset.publicId,
     cloudinary_asset_id: asset.assetId,
   });
@@ -1413,8 +1415,8 @@ requestFormsRouter.post(
         );
       const file = req.body as AttachmentInput;
       if (!file || typeof file.fileName !== "string" || typeof file.contentBase64 !== "string")
-        throw new AppError(400, "Choose a Word or PDF attachment");
-      return res.status(201).json({ item: await uploadAttachment(form.id, file) });
+        throw new AppError(400, "Choose an attachment file");
+      return res.status(201).json({ item: await uploadAttachment(form.id, form.form_type, file) });
     }
   )
 );

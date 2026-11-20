@@ -847,11 +847,13 @@ export default function RequestFormPage({
 
   function addFiles(selectedFiles: File[]) {
     const allowed = /\.(pdf|doc|docx)$/i;
-    const invalid = selectedFiles.find(
-      (file) => !allowed.test(file.name) || file.size > 10 * 1024 * 1024
+    const invalid = selectedFiles.find((file) =>
+      file.size > 10 * 1024 * 1024 || (mode === "REGISTRATION" && !allowed.test(file.name))
     );
     if (invalid) {
-      setError(`${invalid.name}: only Word/PDF files up to 10 MB each are allowed.`);
+      setError(mode === "REGISTRATION"
+        ? `${invalid.name}: only Word/PDF files up to 10 MB each are allowed.`
+        : `${invalid.name}: files must be no larger than 10 MB each.`);
       return;
     }
     setError("");
@@ -1524,9 +1526,11 @@ export default function RequestFormPage({
                         ? "Registration Attachment (Optional)"
                         : "RF Attachment (Optional)"
                     }
-                    description="Optional. Word or PDF, maximum 10 MB each."
+                    description={mode === "REQUEST"
+                      ? "Optional. Any file format, maximum 10 MB each."
+                      : "Optional. Word or PDF, maximum 10 MB each."}
                     multiple
-                    accept=".pdf,.doc,.docx"
+                    accept={mode === "REQUEST" ? undefined : ".pdf,.doc,.docx"}
                     onFilesChange={addFiles}
                     showFilePreview={false}
                     dropMessage={
