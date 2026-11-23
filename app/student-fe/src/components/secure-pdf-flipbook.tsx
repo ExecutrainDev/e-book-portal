@@ -13,13 +13,12 @@ type Props = {
   documentPath: string;
   courseName: string;
   fileName: string;
-  studentLabel: string;
   getAccessToken: () => Promise<string>;
   onClose: () => void;
 };
 type FlipDirection = "next" | "previous" | null;
 
-export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, studentLabel, getAccessToken, onClose }: Props) {
+export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, getAccessToken, onClose }: Props) {
   const [documentInfo, setDocumentInfo] = useState<DocumentInfo | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -336,9 +335,6 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, st
                   </div>
                 )}
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
-                  <div className="absolute -inset-[35%] flex rotate-[-28deg] flex-col justify-around opacity-[0.06]">
-                    {Array.from({ length: 4 }, (_, index) => <div key={index} className="whitespace-nowrap text-center text-sm font-semibold tracking-wide text-rose-800 sm:text-base">{studentLabel} · {studentLabel} · {studentLabel}</div>)}
-                  </div>
                   {wide && <div className="absolute bottom-0 left-1/2 top-0 w-8 -translate-x-1/2 bg-gradient-to-r from-black/10 via-black/5 to-transparent" />}
                 </div>
               </div>
@@ -350,7 +346,7 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, st
         )}
       </div>
       <p className="shrink-0 text-center text-[11px] text-zinc-500">The original PDF is served only to the authorized reader. Browser-based protection cannot reliably detect every screenshot or screen recording.</p>
-      <style jsx global>{`@media print { .secure-pdf-reader-content { display: none !important; } } .secure-pdf-reader-content:fullscreen { background: #080808; border-radius: 0; } .secure-pdf-reader-content:fullscreen > [aria-label="Secure PDF book"] { max-width: calc(100vw - 112px); max-height: calc(100vh - 48px); }`}</style>
+      <style jsx global>{`@media print { .secure-pdf-reader-content { display: none !important; } } [role="dialog"]:fullscreen { box-sizing: border-box !important; width: 100vw !important; max-width: 100vw !important; height: 100vh !important; max-height: 100vh !important; margin: 0 !important; padding: 16px !important; border-radius: 0 !important; background: #080808 !important; color: #fff !important; } [role="dialog"]:fullscreen .secure-pdf-reader-content { border-radius: 0; background: #080808; } [role="dialog"]:fullscreen .secure-pdf-reader-content + p { color: #aaa; }`}</style>
     </Modal>
   );
 }
