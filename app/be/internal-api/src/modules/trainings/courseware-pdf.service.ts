@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { v2 as cloudinary } from "cloudinary";
 import { Op } from "sequelize";
 import { env } from "../../config/env";
-import { ClassMaterial, CoursePracticeFile, Participant, StudentMasterProfile, Training } from "../../database/models";
+import { ClassMaterial, CoursePracticeFile, Participant, StudentMasterProfile, Syllabus, Training } from "../../database/models";
 import { AppError } from "../../errors/app-error";
 
 const execFile = promisify(execFileCallback);
@@ -41,8 +41,7 @@ async function readLimitedBody(response: Response, maxBytes: number) {
 }
 
 export type AuthorizedCoursewarePdf = {
-  trainingId: string;
-  materialId: string;
+  cacheKey: string;
   fileName: string;
   cloudinaryPublicId: string;
   resourceType: "image" | "raw";
@@ -68,7 +67,9 @@ export async function authorizeCoursewarePdf(trainingId: string, materialId: str
   const courseFile = await CoursePracticeFile.findOne({ where: { file_url: material.material_url } });
   const fileName = material.file_name ?? courseFile?.file_name ?? "";
   const format = (material.cloudinary_format ?? courseFile?.cloudinary_format ?? "").toLowerCase();
-  const isPdf = fileName.toLowerCase().endsWith(".pdf") || format === "pdf";
+  let urlPath = "";
+  try { urlPath = new URL(material.material_url).pathname.toLowerCase(); } catch { /* URL may be a legacy storage key. */ }
+  const isPdf = fileName.toLowerCase().endsWith(".pdf") || format === "pdf" || urlPath.endsWith(".pdf");
   if (!isPdf) throw new AppError(415, "This material is not a PDF");
 
   const publicId = material.cloudinary_public_id ?? courseFile?.cloudinary_public_id ?? null;
@@ -76,11 +77,37 @@ export async function authorizeCoursewarePdf(trainingId: string, materialId: str
   if (!publicId) throw new AppError(409, "This PDF is not stored in private Courseware storage. Ask an Admin to upload it to the Course.");
   if (resourceType !== "image" && resourceType !== "raw") throw new AppError(415, "This PDF storage type is not supported by the secure reader");
 
-  return { trainingId, materialId, fileName, cloudinaryPublicId: publicId, resourceType, format: format || "pdf" };
+  return { cacheKey: `material:${trainingId}:${materialId}`, fileName, cloudinaryPublicId: publicId, resourceType, format: format || "pdf" };
+}
+
+export async function authorizeCoursewareSyllabusPdf(trainingId: string, subject: string): Promise<AuthorizedCoursewarePdf> {
+  const profile = await StudentMasterProfile.findOne({ where: { keycloak_subject: subject, portal_enabled: true }, attributes: ["id"] });
+  if (!profile) throw new AppError(404, "Student profile not found");
+
+  const [enrollment, training] = await Promise.all([
+    Participant.findOne({ where: { training_id: trainingId, student_subject: subject }, attributes: ["id"] }),
+    Training.findOne({ where: { id: trainingId, status: { [Op.notIn]: ["DRAFT", "CANCELLED"] } }, attributes: ["id", "course_id", "syllabus_id"] }),
+  ]);
+  if (!enrollment || !training) throw new AppError(404, "Courseware syllabus not found");
+
+  let syllabus = training.syllabus_id
+    ? await Syllabus.findOne({ where: { id: training.syllabus_id, course_id: training.course_id } })
+    : null;
+  if (!syllabus) syllabus = await Syllabus.findOne({ where: { course_id: training.course_id }, order: [["created_at", "DESC"], ["id", "DESC"]] });
+  if (!syllabus) throw new AppError(404, "No syllabus is assigned to this Training");
+  if (!syllabus.cloudinary_public_id) throw new AppError(409, "This syllabus is not stored in private Course storage");
+
+  return {
+    cacheKey: `syllabus:${trainingId}:${syllabus.id}`,
+    fileName: "Syllabus.pdf",
+    cloudinaryPublicId: syllabus.cloudinary_public_id,
+    resourceType: "image",
+    format: "pdf",
+  };
 }
 
 async function loadPdfBuffer(document: AuthorizedCoursewarePdf) {
-  const key = `${document.trainingId}:${document.materialId}`;
+  const key = document.cacheKey;
   const now = Date.now();
   for (const [cachedKey, cached] of pdfCache) if (cached.expiresAt <= now) pdfCache.delete(cachedKey);
   const cached = pdfCache.get(key);

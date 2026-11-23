@@ -30,7 +30,7 @@ export function authContext(req: Request, res: Response, next: NextFunction) {
   const isStudentEvaluationRequest = (req.method === "GET" && requestPath === "/api/v1/internal/evaluations/me")
     || (req.method === "POST" && requestPath === "/api/v1/internal/evaluations/me");
   const isStudentCoursewareRequest = req.method === "GET"
-    && /^\/api\/v1\/internal\/courseware\/me(?:\/[0-9a-f-]+\/materials\/[0-9a-f-]+\/document(?:\/pages\/\d+)?)?$/i.test(requestPath);
+    && /^\/api\/v1\/internal\/courseware\/me(?:\/[0-9a-f-]+\/(?:materials\/[0-9a-f-]+\/document|syllabus\/document)(?:\/pages\/\d+)?)?$/i.test(requestPath);
   const isStudentProfileRequest = (req.method === "GET" && requestPath === "/api/v1/internal/student-profile/me")
     || (req.method === "POST" && requestPath === "/api/v1/internal/student-profile/me/password");
   const isStudentCourseHistoryRequest = req.method === "GET" && requestPath === "/api/v1/internal/course-history/me";

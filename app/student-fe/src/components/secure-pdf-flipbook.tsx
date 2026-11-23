@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
 import { Modal } from "@mis/ui/modal";
@@ -11,7 +11,7 @@ type DocumentInfo = { fileName: string; pageCount: number };
 type Props = {
   open: boolean;
   trainingId: string;
-  materialId: string;
+  documentPath: string;
   courseName: string;
   fileName: string;
   studentLabel: string;
@@ -20,7 +20,7 @@ type Props = {
 };
 type FlipDirection = "next" | "previous" | null;
 
-export function SecurePdfFlipbook({ open, trainingId, materialId, courseName, fileName, studentLabel, getAccessToken, onClose }: Props) {
+export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, studentLabel, getAccessToken, onClose }: Props) {
   const [documentInfo, setDocumentInfo] = useState<DocumentInfo | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -38,7 +38,7 @@ export function SecurePdfFlipbook({ open, trainingId, materialId, courseName, fi
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadGenerationRef = useRef(0);
 
-  const basePath = useMemo(() => `/api/v1/internal/courseware/me/${encodeURIComponent(trainingId)}/materials/${encodeURIComponent(materialId)}/document`, [trainingId, materialId]);
+  const basePath = documentPath;
   const lastPage = documentInfo?.pageCount ?? 0;
   const visiblePages = wide
     ? firstPage === 1 ? [null, 1] : [firstPage, firstPage + 1 <= lastPage ? firstPage + 1 : null]

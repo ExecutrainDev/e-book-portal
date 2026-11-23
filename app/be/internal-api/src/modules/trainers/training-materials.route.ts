@@ -141,7 +141,9 @@ export async function materialRows(trainingId: string) {
     try { fallbackName = decodeURIComponent(new URL(row.material_url).pathname.split("/").pop() || "Practice File"); }
     catch { /* Keep the stored URL as the final display fallback. */ }
     const name = row.file_name ?? courseFile?.file_name ?? fallbackName;
-    const isPdf = /\.pdf$/i.test(name) || String(format ?? "").toLowerCase() === "pdf";
+    let urlPath = "";
+    try { urlPath = new URL(row.material_url).pathname.toLowerCase(); } catch { /* Keep the filename and stored format checks. */ }
+    const isPdf = /\.pdf$/i.test(name) || String(format ?? "").toLowerCase() === "pdf" || urlPath.endsWith(".pdf");
     return {
       id: row.id,
       name,

@@ -6,6 +6,7 @@ import {
   CourseCategory,
   Participant,
   StudentMasterProfile,
+  Syllabus,
   TrainerProfile,
   Training,
   TrainingSession,
@@ -15,7 +16,7 @@ import { AppError } from "../../errors/app-error";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { materialRows } from "../trainers/training-materials.route";
-import { authorizeCoursewarePdf, coursewarePdfInfo, coursewarePdfPage } from "./courseware-pdf.service";
+import { authorizeCoursewarePdf, authorizeCoursewareSyllabusPdf, coursewarePdfInfo, coursewarePdfPage } from "./courseware-pdf.service";
 
 export const coursewareRouter = Router();
 
@@ -74,6 +75,17 @@ coursewareRouter.get(
         })
       : [];
 
+    const syllabuses = courseIds.length
+      ? await Syllabus.findAll({
+          where: { course_id: { [Op.in]: courseIds } },
+          attributes: ["id", "course_id", "cloudinary_public_id", "created_at"],
+          order: [["created_at", "DESC"], ["id", "DESC"]],
+        })
+      : [];
+    const syllabusById = new Map(syllabuses.map((item) => [item.id, item]));
+    const latestSyllabusByCourse = new Map<string, Syllabus>();
+    for (const syllabus of syllabuses) if (!latestSyllabusByCourse.has(syllabus.course_id)) latestSyllabusByCourse.set(syllabus.course_id, syllabus);
+
     const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
     const courseMap = new Map(
       courses.map((c) => [
@@ -123,6 +135,7 @@ coursewareRouter.get(
           category: "Professional Development",
         };
         const trainerName = trainingTrainerMap.get(training.id) || "Trainer";
+        const syllabus = (training.syllabus_id && syllabusById.get(training.syllabus_id)) || latestSyllabusByCourse.get(training.course_id) || null;
 
         const allMaterials = await materialRows(training.id);
         const sharedMaterials = allMaterials.filter((m) => m.sharedAt !== null);
@@ -151,6 +164,7 @@ coursewareRouter.get(
           id: training.id,
           courseName: courseInfo.name,
           category: courseInfo.category,
+          syllabus: syllabus ? { fileName: "Syllabus.pdf", readerAvailable: Boolean(syllabus.cloudinary_public_id) } : null,
           status,
           isShared,
           sharedBy: `${trainerName} (Trainer)`,
@@ -186,6 +200,27 @@ coursewareRouter.get(
     res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff" });
     const document = await authorizeCoursewarePdf(req.params.trainingId, req.params.materialId, auth.userId);
     return res.json({ item: await coursewarePdfInfo(document) });
+  })
+);
+
+coursewareRouter.get(
+  "/me/:trainingId/syllabus/document",
+  authorizeActiveRole(ROLES.STUDENT),
+  authorizedBusinessHandler({ roles: [ROLES.STUDENT] }, async (auth, req, res) => {
+    res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff" });
+    const document = await authorizeCoursewareSyllabusPdf(req.params.trainingId, auth.userId);
+    return res.json({ item: await coursewarePdfInfo(document) });
+  })
+);
+
+coursewareRouter.get(
+  "/me/:trainingId/syllabus/document/pages/:pageNumber",
+  authorizeActiveRole(ROLES.STUDENT),
+  authorizedBusinessHandler({ roles: [ROLES.STUDENT] }, async (auth, req, res) => {
+    res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" });
+    const document = await authorizeCoursewareSyllabusPdf(req.params.trainingId, auth.userId);
+    const result = await coursewarePdfPage(document, Number(req.params.pageNumber));
+    return res.type("png").send(result.image);
   })
 );
 

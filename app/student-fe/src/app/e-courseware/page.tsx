@@ -5,7 +5,6 @@ import { ROLES } from "@mis/shared-types";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { LordIcon } from "@mis/ui/lord-icon";
-import { Modal } from "@mis/ui/modal";
 import { createApiClient } from "@mis/api-client";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 import { StudentPortalShell } from "@/components/student-portal-shell";
@@ -22,10 +21,13 @@ type PracticeFile = {
   sharedAt: string | null;
 };
 
+type ReaderDocument = PracticeFile & { documentPath: string };
+
 type CoursewareItem = {
   id: string;
   courseName: string;
   category: string;
+  syllabus: { fileName: string; readerAvailable: boolean } | null;
   status: "In Progress" | "Completed" | "Locked";
   isShared: boolean;
   sharedBy: string;
@@ -41,7 +43,7 @@ export default function ECoursewarePage() {
   const [courses, setCourses] = useState<CoursewareItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCourse, setSelectedCourse] = useState<CoursewareItem | null>(null);
-  const [selectedFile, setSelectedFile] = useState<PracticeFile | null>(null);
+  const [selectedFile, setSelectedFile] = useState<ReaderDocument | null>(null);
 
   const getAccessToken = useCallback(async () => {
     if (!keycloak) throw new Error("Student login session is not available");
@@ -73,13 +75,25 @@ export default function ECoursewarePage() {
   }, [keycloak, activeRole]);
 
   const openCourse = (course: CoursewareItem) => {
+    if (!course.syllabus?.readerAvailable) return;
     setSelectedCourse(course);
-    setSelectedFile(course.files.find((file) => file.isPdf && file.readerAvailable) ?? null);
+    setSelectedFile({
+      id: `syllabus-${course.id}`,
+      fileName: course.syllabus.fileName,
+      isPdf: true,
+      readerAvailable: true,
+      downloadUrl: null,
+      sharedAt: null,
+      documentPath: `/api/v1/internal/courseware/me/${encodeURIComponent(course.id)}/syllabus/document`,
+    });
   };
 
   const openPdf = (course: CoursewareItem, file: PracticeFile) => {
     setSelectedCourse(course);
-    setSelectedFile(file);
+    setSelectedFile({
+      ...file,
+      documentPath: `/api/v1/internal/courseware/me/${encodeURIComponent(course.id)}/materials/${encodeURIComponent(file.id)}/document`,
+    });
   };
 
   const closeReader = () => setSelectedFile(null);
@@ -90,7 +104,7 @@ export default function ECoursewarePage() {
         <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 inline-flex justify-between items-center shadow-xs">
           <div className="w-full max-w-3xl inline-flex flex-col justify-start items-start gap-1.5">
             <h1 className="self-stretch text-gray-600 text-3xl font-medium">E-Courseware</h1>
-            <p className="self-stretch text-zinc-950/60 text-sm">Course materials are available after your Trainer shares them with the class.</p>
+          <p className="self-stretch text-zinc-950/60 text-sm">Open the course syllabus and view practice files shared by your Trainer.</p>
           </div>
         </div>
 
@@ -120,7 +134,7 @@ export default function ECoursewarePage() {
 
                   {course.files.length > 0 && (
                     <div className="flex flex-col gap-1.5 p-2.5 bg-neutral-50 rounded-xl border border-rose-100/70">
-                      <span className="text-[11px] font-semibold text-gray-700 flex items-center gap-1.5"><LordIcon src="file-text" size={14} colors="primary:#de1641" />Shared Files ({course.files.length})</span>
+                      <span className="text-[11px] font-semibold text-gray-700 flex items-center gap-1.5"><LordIcon src="file-text" size={14} colors="primary:#de1641" />Shared Practice Files ({course.files.length})</span>
                       <div className="flex flex-col gap-1.5 max-h-36 overflow-y-auto">
                         {course.files.map((file) => (
                           <div key={file.id} className="flex items-center justify-between gap-2 p-1.5 bg-white rounded-lg border border-neutral-200/80 text-xs">
@@ -145,23 +159,18 @@ export default function ECoursewarePage() {
                     <div className="h-2 relative bg-gray-200 rounded-xl overflow-hidden"><div className={`h-full rounded-xl transition-all duration-300 ${course.isShared ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600" : "bg-neutral-300"}`} style={{ width: `${course.progress}%` }} /></div>
                   </div>
                 </div>
-                {course.isShared ? <Button variant="primary" size="sm" fullWidth leftIcon="eye" onClick={() => openCourse(course)}>Open Courseware</Button> : <button type="button" disabled className="w-full flex items-center justify-center gap-1.5 h-8 px-3 rounded-full bg-neutral-100 text-zinc-400 text-xs font-medium cursor-not-allowed"><LordIcon src="clock" size={14} colors="primary:#9ca3af,secondary:#9ca3af" /><span>Locked (Waiting for Trainer)</span></button>}
+                {course.syllabus?.readerAvailable ? (
+                  <Button variant="primary" size="sm" fullWidth leftIcon="eye" onClick={() => openCourse(course)}>Open Courseware</Button>
+                ) : (
+                  <button type="button" disabled className="w-full flex items-center justify-center gap-1.5 h-8 px-3 rounded-full bg-neutral-100 text-zinc-400 text-xs font-medium cursor-not-allowed"><LordIcon src="clock" size={14} colors="primary:#9ca3af,secondary:#9ca3af" /><span>Syllabus Unavailable</span></button>
+                )}
               </article>
             ))}
           </div>
         )}
       </div>
 
-      <Modal open={Boolean(selectedCourse && !selectedFile)} onClose={() => setSelectedCourse(null)} className="max-w-xl flex flex-col gap-4">
-        <h2 className="text-xl font-medium text-gray-700">{selectedCourse?.courseName}</h2>
-        <p className="text-sm text-zinc-500">Select a shared PDF to open the secure reader.</p>
-        <div className="flex max-h-[55vh] flex-col gap-2 overflow-y-auto">
-          {selectedCourse?.files.map((file) => <div key={file.id} className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 p-3"><span className="truncate text-sm text-gray-700">{file.fileName}</span>{file.isPdf && file.readerAvailable ? <Button size="sm" onClick={() => setSelectedFile(file)}>Read PDF</Button> : file.isPdf ? <span className="text-xs text-zinc-400">Secure reader unavailable</span> : file.downloadUrl ? <a className="text-sm font-medium text-rose-600 hover:underline" href={file.downloadUrl} target="_blank" rel="noopener noreferrer">Open file</a> : null}</div>)}
-          {!selectedCourse?.files.length && <p className="rounded-xl bg-neutral-50 p-4 text-sm text-zinc-500">No shared files are available yet.</p>}
-        </div>
-      </Modal>
-
-      {selectedCourse && selectedFile && <SecurePdfFlipbook open trainingId={selectedCourse.id} materialId={selectedFile.id} courseName={selectedCourse.courseName} fileName={selectedFile.fileName} studentLabel={keycloak?.tokenParsed?.email ?? keycloak?.tokenParsed?.preferred_username ?? "Student"} getAccessToken={getAccessToken} onClose={closeReader} />}
+      {selectedCourse && selectedFile && <SecurePdfFlipbook open documentPath={selectedFile.documentPath} courseName={selectedCourse.courseName} fileName={selectedFile.fileName} studentLabel={keycloak?.tokenParsed?.email ?? keycloak?.tokenParsed?.preferred_username ?? "Student"} getAccessToken={getAccessToken} onClose={closeReader} />}
     </StudentPortalShell>
   );
 }
