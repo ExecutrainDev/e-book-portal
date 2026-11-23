@@ -20,6 +20,7 @@ import { useApi } from "@/hooks/use-api";
 import { useToast } from "@mis/ui/toast";
 import { normalizeCalendarDates } from "@/lib/normalize-calendar-dates";
 import { formatDate } from "@/lib/date-format";
+import { CircleAlert } from "lucide-react";
 
 type Item = {
   id: string;
@@ -1094,7 +1095,7 @@ export default function RequestFormReviewPage() {
                                   {statusLabel(item.status)}
                                 </Badge>
                                 {item.is_overdue && item.status === "WAITING" && (
-                                  <Badge variant="danger" showDot>Overdue SLA</Badge>
+                                  <CircleAlert aria-label="SLA overdue" className="size-5 shrink-0 text-red-600" />
                                 )}
                               </div>
                             </td>

@@ -1108,7 +1108,7 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
     { model: RequestFormCourse, as: "courses", required: false, include: [{ model: Course, as: "course", attributes: ["name"], required: false }, { model: RequestFormSession, as: "sessions", attributes: ["requested_date"], required: false }] },
     { model: RequestFormAttachment, as: "attachments", attributes: ["id"], required: false },
   ];
-  const { rows, count } = await RequestForm.findAndCountAll({ where, include, distinct: true, order: [["updated_at", "DESC"]], limit: pageSize, offset: (page - 1) * pageSize });
+  const { rows, count } = await RequestForm.findAndCountAll({ where, include, distinct: true, order: [["created_at", "DESC"], ["id", "DESC"]], limit: pageSize, offset: (page - 1) * pageSize });
   const ids = rows.map((row) => row.id);
   const trainings = ids.length ? await Training.findAll({ where: { request_form_id: { [Op.in]: ids } }, attributes: ["id", "request_form_id", "expected_students"], order: [["created_at", "DESC"]], raw: true }) : [];
   const invoiceRows = ids.length ? await Invoice.findAll({ where: { request_form_id: { [Op.in]: ids } }, attributes: ["request_form_id", "status"], raw: true }) : [];
