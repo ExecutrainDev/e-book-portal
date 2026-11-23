@@ -101,6 +101,10 @@ type TrainingItem = {
   session_count?: number;
   low_attendance_count?: number;
   status: string;
+  class_code?: string;
+  is_merged?: boolean;
+  merged_into_class_code?: string | null;
+  trainer_report_note?: string | null;
 };
 
 type TrainingDetail = {
@@ -112,6 +116,10 @@ type TrainingDetail = {
     room_capacity: number | null;
     industry_name: string | null;
     pic_email: string | null;
+    is_merged?: boolean;
+    merged_into_class_code?: string | null;
+    merged_into_training_id?: string | null;
+    merged_into_training_name?: string | null;
     book_id: string | null;
     book_label: string | null;
     book_url?: string | null;
@@ -558,6 +566,11 @@ export default function RequestFormReviewPage() {
 
   const isPublicTraining = ["PUBLIC", "ONLINE_PUBLIC"].includes(trainingDetail?.training.training_type ?? "");
   const isPublicOrRegistration = isPublicTraining || trainingDetail?.form.item.form_type === "REGISTRATION";
+  const isMergedTraining = Boolean(
+    trainingDetail?.training.is_merged ||
+    (trainingDetail?.training.status === "CANCELLED" &&
+      trainingDetail?.training.trainer_report_note?.includes("Merged into training"))
+  );
 
   const registeredStudentEmails = useMemo(() => {
     if (!trainingDetail?.form?.courses) return [];
@@ -873,6 +886,7 @@ export default function RequestFormReviewPage() {
     { value: "ONGOING", label: "Running" },
     { value: "COMPLETED", label: "Completed" },
     { value: "CANCELLED", label: "Cancelled" },
+    { value: "MERGED", label: "Merged" },
   ];
 
   const accountOptions = [
@@ -1046,18 +1060,26 @@ export default function RequestFormReviewPage() {
                             </td>
                             <td className="px-3 py-3">{training.room_name ?? "-"}</td>
                             <td className="px-3 py-3">
-                              <Badge
-                                variant={
-                                  training.status === "SCHEDULED"
-                                    ? "success"
-                                    : training.status === "ONGOING"
-                                      ? "warning"
-                                      : "neutral"
-                                }
-                                showDot
-                              >
-                                {training.status === "ONGOING" ? "Running" : training.status}
-                              </Badge>
+                              {training.is_merged ||
+                              (training.status === "CANCELLED" &&
+                                training.trainer_report_note?.includes("Merged into training")) ? (
+                                <Badge variant="neutral" showDot>
+                                  Merged
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant={
+                                    training.status === "SCHEDULED"
+                                      ? "success"
+                                      : training.status === "ONGOING"
+                                        ? "warning"
+                                        : "neutral"
+                                  }
+                                  showDot
+                                >
+                                  {training.status === "ONGOING" ? "Running" : training.status}
+                                </Badge>
+                              )}
                             </td>
                             <td className="px-3 py-3">
                               <div className="relative inline-flex items-center">
@@ -1252,8 +1274,13 @@ export default function RequestFormReviewPage() {
                   size="sm"
                   onClick={closeTrainingDetail}
                 />
-                <div>
+                <div className="flex items-center gap-2">
                   <h2 className="text-2xl font-medium text-gray-600">Manage Training</h2>
+                  {isMergedTraining && (
+                    <Badge variant="neutral" showDot>
+                      Merged
+                    </Badge>
+                  )}
                 </div>
               </div>
               <div
@@ -1331,6 +1358,37 @@ export default function RequestFormReviewPage() {
                         </div>
                       </div>
                     </div>
+                    {isMergedTraining && (
+                      <div className="w-full p-3.5 bg-neutral-100/90 rounded-xl border border-neutral-300 flex flex-col justify-start items-start gap-2.5">
+                        <div className="flex items-center gap-2 text-zinc-700">
+                          <LordIcon src="link" size={18} colors="primary:#4b5563,secondary:#4b5563" />
+                          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-600">
+                            Merged Training Class
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-600 leading-relaxed">
+                          This class has been merged into{" "}
+                          <strong className="text-gray-900 font-semibold">
+                            {trainingDetail.training.merged_into_class_code || "another class"}
+                          </strong>
+                          {trainingDetail.training.merged_into_training_name
+                            ? ` (${trainingDetail.training.merged_into_training_name})`
+                            : ""}.
+                          Participants were transferred and room &amp; trainer reservations were released.
+                        </p>
+                        {trainingDetail.training.merged_into_training_id && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            leftIcon="arrow-right"
+                            className="w-full justify-center !text-xs font-medium mt-1"
+                            onClick={() => void openTraining(trainingDetail.training.merged_into_training_id!)}
+                          >
+                            Open Merged Class ({trainingDetail.training.merged_into_class_code})
+                          </Button>
+                        )}
+                      </div>
+                    )}
                     <div className="self-stretch h-px bg-zinc-950/10" />
                     <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
                       <div className="self-stretch flex justify-between items-center gap-4">
@@ -1452,7 +1510,7 @@ export default function RequestFormReviewPage() {
                           <p className="text-xs text-zinc-600">
                             Quotation: {trainingDetail.form.item.quotation_code || (trainingDetail.form.item.quotation_id ? "Code unavailable" : "Without quotation")}
                           </p>
-                          {isPublicTraining && trainingDetail.training.status === "SCHEDULED" && (
+                          {!isMergedTraining && isPublicTraining && trainingDetail.training.status === "SCHEDULED" && (
                             <div className="mt-3 pt-3 border-t border-rose-100">
                               <Button
                                 variant="soft"
@@ -1470,7 +1528,15 @@ export default function RequestFormReviewPage() {
                     </section>
                     <section className="space-y-3">
                       <h3 className="font-medium text-rose-600">Book</h3>
-                      {(trainingDetail.training.book_id || trainingDetail.training.syllabus_id) ? (
+                      {isMergedTraining ? (
+                        <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3 text-xs text-zinc-500">
+                          This class has been merged into{" "}
+                          <strong className="text-zinc-700 font-medium">
+                            {trainingDetail.training.merged_into_class_code ?? "the target class"}
+                          </strong>
+                          . Books and course materials are assigned in the active merged class.
+                        </div>
+                      ) : (trainingDetail.training.book_id || trainingDetail.training.syllabus_id) ? (
                         (trainingDetail.training.book_url || trainingDetail.training.syllabus_url) ? (
                           <a
                             href={(trainingDetail.training.book_url || trainingDetail.training.syllabus_url)!}
@@ -1573,7 +1639,34 @@ export default function RequestFormReviewPage() {
                       </button>
                     </div>
 
-                    {isPublicTraining && registeredStudentEmails.length > 0 && (
+                    {isMergedTraining && (
+                      <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-3">
+                        <div className="flex items-start gap-2.5">
+                          <LordIcon src="info" size={17} colors="primary:#2563eb,secondary:#2563eb" className="mt-0.5 shrink-0" />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <p className="text-xs font-semibold text-blue-900">Students Transferred</p>
+                            <p className="text-[11px] text-blue-800/90 leading-relaxed">
+                              Participants from this class were transferred to class{" "}
+                              <strong className="text-blue-950 font-semibold">
+                                {trainingDetail.training.merged_into_class_code || "the target class"}
+                              </strong>
+                              .
+                            </p>
+                            {trainingDetail.training.merged_into_training_id && (
+                              <button
+                                type="button"
+                                onClick={() => void openTraining(trainingDetail.training.merged_into_training_id!)}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline pt-0.5"
+                              >
+                                Open Merged Class ({trainingDetail.training.merged_into_class_code}) &rarr;
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {!isMergedTraining && isPublicTraining && registeredStudentEmails.length > 0 && (
                       <div className="rounded-xl border border-amber-200/90 bg-amber-50/70 p-3">
                         <div className="flex items-start gap-2.5">
                           <LordIcon src="bell" size={17} colors="primary:#d97706,secondary:#b45309" className="mt-0.5 shrink-0" />
@@ -1696,15 +1789,30 @@ export default function RequestFormReviewPage() {
               </div>
             </div>
             <div className="pt-4 flex flex-col gap-2">
-              <Button
-                className="w-full"
-                leftIcon="users"
-                disabled={participantBusy}
-                onClick={() => void beginManageParticipants()}
-              >
-                {participantBusy ? "Loading Students…" : "Manage Participant"}
-              </Button>
-
+              {isMergedTraining ? (
+                <Button
+                  className="w-full"
+                  variant="primary"
+                  leftIcon="arrow-right"
+                  disabled={!trainingDetail.training.merged_into_training_id}
+                  onClick={() => {
+                    if (trainingDetail.training.merged_into_training_id) {
+                      void openTraining(trainingDetail.training.merged_into_training_id);
+                    }
+                  }}
+                >
+                  Open Merged Class {trainingDetail.training.merged_into_class_code ? `(${trainingDetail.training.merged_into_class_code})` : ""}
+                </Button>
+              ) : (
+                <Button
+                  className="w-full"
+                  leftIcon="users"
+                  disabled={participantBusy}
+                  onClick={() => void beginManageParticipants()}
+                >
+                  {participantBusy ? "Loading Students…" : "Manage Participant"}
+                </Button>
+              )}
             </div>
           </aside>
         </div>

@@ -2060,6 +2060,37 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
   const booking = sessionRows.flatMap((session) => session.get("roomBookings") as BookingRoom[]).map((row) => row.get("room") as Room | null).find(Boolean);
   const sessions = sessionRows.sort((a, b) => a.session_number - b.session_number).map(({ id, session_number, starts_at, ends_at, class_location }) => ({ id, session_number, starts_at, ends_at, class_location }));
   const assignedBook = bookOptions.find((item) => item.id === training.book_id);
+
+  let isMerged = false;
+  let mergedIntoClassCode: string | null = null;
+  let mergedIntoTrainingId: string | null = null;
+  let mergedIntoTrainingName: string | null = null;
+
+  if (training.status === "CANCELLED" && training.trainer_report_note?.includes("Merged into training")) {
+    isMerged = true;
+    const rawNote = training.trainer_report_note;
+    const match = rawNote.match(/Merged into training\s+([^\s:]+)(?:::([0-9a-fA-F-]+))?/);
+    if (match) {
+      mergedIntoClassCode = match[1];
+      if (match[2]) {
+        mergedIntoTrainingId = match[2];
+        const target = await Training.findByPk(mergedIntoTrainingId, { attributes: ["id", "class_code", "name"] });
+        mergedIntoTrainingName = target?.name ?? null;
+        if (target?.class_code) mergedIntoClassCode = target.class_code;
+      } else {
+        const target = await Training.findOne({
+          where: { class_code: mergedIntoClassCode },
+          attributes: ["id", "class_code", "name"],
+          order: [["created_at", "DESC"]],
+        });
+        if (target) {
+          mergedIntoTrainingId = target.id;
+          mergedIntoTrainingName = target.name;
+        }
+      }
+    }
+  }
+
   return res.json({
     training: {
       ...training.toJSON(),
@@ -2078,6 +2109,10 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
       book_label: assignedBook?.label ?? null,
       book_url: assignedBook?.file_url ?? null,
       book_options: bookOptions,
+      is_merged: isMerged,
+      merged_into_class_code: mergedIntoClassCode,
+      merged_into_training_id: mergedIntoTrainingId,
+      merged_into_training_name: mergedIntoTrainingName,
       // For backwards compatibility:
       syllabus_id: training.book_id,
       syllabus_label: assignedBook?.label ?? null,
@@ -2482,7 +2517,7 @@ requestFormReviewRouter.post("/trainings/:id/merge", authorizeCapability("REQUES
       await source.update(
         {
           status: "CANCELLED",
-          trainer_report_note: `Merged into training ${target.class_code}`,
+          trainer_report_note: `Merged into training ${target.class_code}::${target.id}`,
         },
         { transaction }
       );
@@ -2492,7 +2527,7 @@ requestFormReviewRouter.post("/trainings/:id/merge", authorizeCapability("REQUES
         objectType: "TRAINING",
         objectId: source.id,
         before: { status: "SCHEDULED", trainer_report_note: source.trainer_report_note },
-        after: { status: "CANCELLED", trainer_report_note: `Merged into training ${target.class_code}` },
+        after: { status: "CANCELLED", trainer_report_note: `Merged into training ${target.class_code}::${target.id}` },
         processName: "merge-training-cancel-source",
       }, transaction);
     }
@@ -2518,9 +2553,22 @@ requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", AC
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
   const status = typeof req.query.status === "string" ? req.query.status : "ALL";
   const sessionDate = typeof req.query.sessionDate === "string" ? req.query.sessionDate : "";
-  if (search.length > 150 || !["ALL", "SCHEDULED", "ONGOING", "COMPLETED", "CANCELLED"].includes(status) || (sessionDate && !validDate(sessionDate))) throw new AppError(400, "Invalid Training filters");
+  if (search.length > 150 || !["ALL", "SCHEDULED", "ONGOING", "COMPLETED", "CANCELLED", "MERGED"].includes(status) || (sessionDate && !validDate(sessionDate))) throw new AppError(400, "Invalid Training filters");
   const where: Record<string, unknown> = {};
-  if (status !== "ALL") where.status = status;
+  if (status === "MERGED") {
+    where.status = "CANCELLED";
+    where.trainer_report_note = { [Op.iLike]: "%Merged into training%" };
+  } else if (status === "CANCELLED") {
+    where.status = "CANCELLED";
+    where.trainer_report_note = {
+      [Op.or]: [
+        { [Op.is]: null },
+        { [Op.notILike]: "%Merged into training%" },
+      ],
+    };
+  } else if (status !== "ALL") {
+    where.status = status;
+  }
   if (search) Object.assign(where, { [Op.or]: [{ name: { [Op.iLike]: escapeLike(search) } }, { "$requestForm.request_form_number$": { [Op.iLike]: escapeLike(search) } }] });
   const dateRange = sessionDate ? { starts_at: { [Op.gte]: new Date(`${sessionDate}T00:00:00.000Z`), [Op.lt]: new Date(`${sessionDate}T23:59:59.999Z`) } } : undefined;
   const { rows: trainings, count } = await Training.findAndCountAll({
@@ -2559,7 +2607,10 @@ requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", AC
     const assignment = assignments.find((row) => row.training_id === training.id);
     const roomBooking = ownSessions.flatMap((session) => session.get("roomBookings") as BookingRoom[]).find(Boolean);
     const room = roomBooking?.get("room") as Room | undefined;
-    return { id: training.id, name: training.name, training_type: training.training_type, status: training.status, expected_students: training.expected_students, base_fee: training.base_fee, request_form_number: requestForm.request_form_number, account_name: account.name, course_name: course.name, pic_name: pic?.name ?? null, training_dates: trainingDates(ownSessions.map((session) => session.starts_at)), session_count: ownSessions.length, trainer_name: (assignment?.get("trainerProfile") as TrainerProfile | undefined)?.name ?? null, room_name: room?.name ?? null, low_attendance_count: lowAttendanceCount };
+    const isMerged = training.status === "CANCELLED" && Boolean(training.trainer_report_note?.includes("Merged into training"));
+    const mergedMatch = isMerged ? training.trainer_report_note?.match(/Merged into training\s+([^\s:]+)/) : null;
+    const mergedIntoClassCode = mergedMatch ? mergedMatch[1] : null;
+    return { id: training.id, class_code: training.class_code, name: training.name, training_type: training.training_type, status: training.status, is_merged: isMerged, merged_into_class_code: mergedIntoClassCode, trainer_report_note: training.trainer_report_note, expected_students: training.expected_students, base_fee: training.base_fee, request_form_number: requestForm.request_form_number, account_name: account.name, course_name: course.name, pic_name: pic?.name ?? null, training_dates: trainingDates(ownSessions.map((session) => session.starts_at)), session_count: ownSessions.length, trainer_name: (assignment?.get("trainerProfile") as TrainerProfile | undefined)?.name ?? null, room_name: room?.name ?? null, low_attendance_count: lowAttendanceCount };
   });
   return res.json({ items, page, pageSize, total: count });
 }));
