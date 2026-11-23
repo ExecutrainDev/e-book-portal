@@ -74,11 +74,8 @@ type ApprovalOptions = {
     unavailable_conflicts: Array<{ id: string; date: string; reason: string }>;
   }>;
   rooms: Array<{ id: string; room_code: string; name: string; capacity: number; facilities: string | null; is_available?: boolean }>;
-<<<<<<< HEAD
-  syllabuses: Array<{ id: string; version: string; file_url?: string | null }>;
-=======
-  books: Array<{ id: string; version: string }>;
->>>>>>> 47dc947cb5672f169c82126ae3930843eafeda9b
+  books: Array<{ id: string; version: string; file_url?: string | null }>;
+  syllabuses?: Array<{ id: string; version: string; file_url?: string | null }>;
   roomRequired: boolean;
   sessions: string[];
   requestedStudents: number;
@@ -115,16 +112,14 @@ type TrainingDetail = {
     room_capacity: number | null;
     industry_name: string | null;
     pic_email: string | null;
-<<<<<<< HEAD
-    syllabus_id: string | null;
-    syllabus_label: string | null;
-    syllabus_url?: string | null;
-    syllabus_options: Array<{ id: string; label: string; file_url?: string | null }>;
-=======
     book_id: string | null;
     book_label: string | null;
-    book_options: Array<{ id: string; label: string }>;
->>>>>>> 47dc947cb5672f169c82126ae3930843eafeda9b
+    book_url?: string | null;
+    book_options: Array<{ id: string; label: string; file_url?: string | null }>;
+    syllabus_id?: string | null;
+    syllabus_label?: string | null;
+    syllabus_url?: string | null;
+    syllabus_options?: Array<{ id: string; label: string; file_url?: string | null }>;
   };
   form: Detail;
   sessions: Array<{ id: string; session_number: number; starts_at: string; ends_at: string; class_location: string | null }>;
@@ -1474,12 +1469,11 @@ export default function RequestFormReviewPage() {
                       </div>
                     </section>
                     <section className="space-y-3">
-<<<<<<< HEAD
-                      <h3 className="font-medium text-rose-600">Syllabus</h3>
-                      {trainingDetail.training.syllabus_id ? (
-                        trainingDetail.training.syllabus_url ? (
+                      <h3 className="font-medium text-rose-600">Book</h3>
+                      {(trainingDetail.training.book_id || trainingDetail.training.syllabus_id) ? (
+                        (trainingDetail.training.book_url || trainingDetail.training.syllabus_url) ? (
                           <a
-                            href={trainingDetail.training.syllabus_url}
+                            href={(trainingDetail.training.book_url || trainingDetail.training.syllabus_url)!}
                             target="_blank"
                             rel="noreferrer"
                             className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] transition-colors hover:bg-rose-50/50"
@@ -1487,7 +1481,7 @@ export default function RequestFormReviewPage() {
                             <div className="flex items-center gap-2.5 min-w-0">
                               <LordIcon src="book" size={18} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
                               <span className="truncate text-sm font-medium text-gray-700">
-                                {trainingDetail.training.syllabus_label ?? "Syllabus"}
+                                {trainingDetail.training.book_label ?? trainingDetail.training.syllabus_label ?? "Book"}
                               </span>
                             </div>
                             <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 shrink-0">
@@ -1497,28 +1491,21 @@ export default function RequestFormReviewPage() {
                           </a>
                         ) : (
                           <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
-                            {trainingDetail.training.syllabus_label ?? "Syllabus assigned"}
+                            {trainingDetail.training.book_label ?? trainingDetail.training.syllabus_label ?? "Book assigned"}
                           </p>
                         )
-=======
-                      <h3 className="font-medium text-rose-600">Book</h3>
-                      {trainingDetail.training.book_id ? (
-                        <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
-                          {trainingDetail.training.book_label ?? "Book assigned"}
-                        </p>
->>>>>>> 47dc947cb5672f169c82126ae3930843eafeda9b
                       ) : trainingDetail.training.status === "SCHEDULED" ? (
                         <div className="space-y-3">
-                          {trainingDetail.training.book_options.length ? (
+                          {(trainingDetail.training.book_options ?? []).length ? (
                             <>
                               <Dropdown
                                 label="Add a Book from this Course"
                                 value={bookAssignmentId}
                                 onChange={setBookAssignmentId}
-                                options={[{ value: "", label: "Pick a Book" }, ...trainingDetail.training.book_options.map((option) => ({ value: option.id, label: option.label }))]}
+                                options={[{ value: "", label: "Pick a Book" }, ...(trainingDetail.training.book_options ?? []).map((option) => ({ value: option.id, label: option.label }))]}
                               />
                               {(() => {
-                                const selectedOption = trainingDetail.training.syllabus_options.find((option) => option.id === syllabusAssignmentId);
+                                const selectedOption = (trainingDetail.training.book_options ?? []).find((option) => option.id === bookAssignmentId);
                                 if (selectedOption?.file_url) {
                                   return (
                                     <div className="flex justify-end">
@@ -3019,30 +3006,27 @@ export default function RequestFormReviewPage() {
                       onChange={(value) => setBookId(value)}
                       options={bookOptions}
                     />
-<<<<<<< HEAD
                     {(() => {
-                      const selectedSyl = approvalOptions.syllabuses.find((s) => s.id === syllabusId);
-                      if (selectedSyl?.file_url) {
+                      const bookList = approvalOptions.books ?? approvalOptions.syllabuses ?? [];
+                      const selectedBook = bookList.find((s) => s.id === bookId);
+                      if (selectedBook?.file_url) {
                         return (
                           <div className="mt-1.5 flex justify-end">
                             <a
-                              href={selectedSyl.file_url}
+                              href={selectedBook.file_url}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 hover:underline"
                             >
                               <LordIcon src="download" size={14} colors="primary:#de1641,secondary:#de1641" />
-                              Download {selectedSyl.version}
+                              Download {selectedBook.version}
                             </a>
                           </div>
                         );
                       }
                       return null;
                     })()}
-                    {(approvalOptions.syllabuses ?? []).length === 0 && (
-=======
-                    {(approvalOptions.books ?? []).length === 0 && (
->>>>>>> 47dc947cb5672f169c82126ae3930843eafeda9b
+                    {(approvalOptions.books ?? approvalOptions.syllabuses ?? []).length === 0 && (
                       <span className="mt-1 block text-xs text-red-600 font-sans">
                         No book is attached to this Course. You can add one to the scheduled Training later.
                       </span>

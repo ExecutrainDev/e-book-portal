@@ -2047,20 +2047,46 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
   const form = await readForm(training.request_form_id, req.auth!);
   const account = training.get("account") as Account; const industry = account.get("industry") as Industry | null;
   const course = training.get("course") as Course;
-  const syllabusRows = await Syllabus.findAll({ where: { course_id: course.id }, attributes: ["id", "file_url", "cloudinary_public_id", "created_at"], order: [["created_at", "DESC"], ["id", "DESC"]], raw: true });
-  const syllabusOptions = syllabusRows.map((syllabus) => {
-    const createdAt = syllabus.created_at instanceof Date ? syllabus.created_at : new Date(String(syllabus.created_at));
-    const label = Number.isNaN(createdAt.getTime()) ? "Syllabus" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
-    const downloadUrl = syllabusDownloadUrl(syllabus.cloudinary_public_id) || syllabus.file_url;
-    return { id: syllabus.id, label, file_url: downloadUrl };
+  const bookRows = await Book.findAll({ where: { course_id: course.id }, attributes: ["id", "file_url", "cloudinary_public_id", "created_at"], order: [["created_at", "DESC"], ["id", "DESC"]], raw: true });
+  const bookOptions = bookRows.map((book) => {
+    const createdAt = book.created_at instanceof Date ? book.created_at : new Date(String(book.created_at));
+    const label = Number.isNaN(createdAt.getTime()) ? "Book" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
+    const downloadUrl = syllabusDownloadUrl(book.cloudinary_public_id) || book.file_url;
+    return { id: book.id, label, file_url: downloadUrl };
   });
   const trainerAssignment = (training.get("trainerAssignments") as TrainingTrainerAssignment[])[0];
   const trainer = trainerAssignment?.get("trainerProfile") as TrainerProfile | undefined;
   const sessionRows = training.get("sessions") as TrainingSession[];
   const booking = sessionRows.flatMap((session) => session.get("roomBookings") as BookingRoom[]).map((row) => row.get("room") as Room | null).find(Boolean);
   const sessions = sessionRows.sort((a, b) => a.session_number - b.session_number).map(({ id, session_number, starts_at, ends_at, class_location }) => ({ id, session_number, starts_at, ends_at, class_location }));
-  const assignedSyllabus = syllabusOptions.find((item) => item.id === training.syllabus_id);
-  return res.json({ training: { ...training.toJSON(), training_dates: trainingDates(sessions.map((session) => session.starts_at)), course_name: course.name, account_name: account.name, industry_id: account.industry_id, industry_name: industry?.name ?? null, pic_name: form.item.pic_name, pic_email: form.item.pic_email, trainer_name: trainer?.name ?? null, room_id: booking?.id ?? null, room_name: booking?.name ?? null, room_capacity: booking?.capacity ?? null, syllabus_options: syllabusOptions, syllabus_label: assignedSyllabus?.label ?? null, syllabus_url: assignedSyllabus?.file_url ?? null }, form, sessions });
+  const assignedBook = bookOptions.find((item) => item.id === training.book_id);
+  return res.json({
+    training: {
+      ...training.toJSON(),
+      training_dates: trainingDates(sessions.map((session) => session.starts_at)),
+      course_name: course.name,
+      account_name: account.name,
+      industry_id: account.industry_id,
+      industry_name: industry?.name ?? null,
+      pic_name: form.item.pic_name,
+      pic_email: form.item.pic_email,
+      trainer_name: trainer?.name ?? null,
+      room_id: booking?.id ?? null,
+      room_name: booking?.name ?? null,
+      room_capacity: booking?.capacity ?? null,
+      book_id: training.book_id,
+      book_label: assignedBook?.label ?? null,
+      book_url: assignedBook?.file_url ?? null,
+      book_options: bookOptions,
+      // For backwards compatibility:
+      syllabus_id: training.book_id,
+      syllabus_label: assignedBook?.label ?? null,
+      syllabus_url: assignedBook?.file_url ?? null,
+      syllabus_options: bookOptions,
+    },
+    form,
+    sessions,
+  });
 }));
 requestFormReviewRouter.patch("/trainings/:id/book", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const bookId = req.body?.bookId;
@@ -2628,14 +2654,14 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
     order: [["created_at", "DESC"], ["id", "DESC"]],
     raw: true,
   }) : [];
-  const syllabuses = syllabusRows.map((syllabus) => {
-    const createdAt = syllabus.created_at instanceof Date ? syllabus.created_at : new Date(String(syllabus.created_at));
-    const version = Number.isNaN(createdAt.getTime()) ? "Syllabus" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
-    const downloadUrl = syllabusDownloadUrl(syllabus.cloudinary_public_id) || syllabus.file_url;
-    return { id: syllabus.id, version, file_url: downloadUrl };
+  const books = bookRows.map((book) => {
+    const createdAt = book.created_at instanceof Date ? book.created_at : new Date(String(book.created_at));
+    const version = Number.isNaN(createdAt.getTime()) ? "Book" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
+    const downloadUrl = syllabusDownloadUrl(book.cloudinary_public_id) || book.file_url;
+    return { id: book.id, version, file_url: downloadUrl };
   });
   const existingTrainings = await Training.findAll({ where: { request_form_id: form.item.id }, attributes: ["id", "class_code", "expected_students"], order: [["created_at", "ASC"]], raw: true });
-  return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates, books, requestedStudents, allocatedStudents, remainingStudents, existingTrainings });
+  return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates, books, syllabuses: books, requestedStudents, allocatedStudents, remainingStudents, existingTrainings });
 }));
 requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const bookId = req.body?.bookId || null;

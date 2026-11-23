@@ -1638,7 +1638,6 @@ export default function RequestFormPage({
                   </div>
                   <h3 className="text-sm font-medium text-gray-800 font-sans">{formName}</h3>
                 </div>
-<<<<<<< HEAD
                 {/* Attachments are required. */}
                 <div className="flex flex-col gap-1 text-sm">
                   <DropBox
@@ -1730,9 +1729,6 @@ export default function RequestFormPage({
                     </span>
                   </div>
                 </div>
-
-=======
->>>>>>> 47dc947cb5672f169c82126ae3930843eafeda9b
                 {/* Isian yang berlaku untuk setiap course */}
                 {lines.map((line, index) => (
                   <article
@@ -1931,11 +1927,6 @@ export default function RequestFormPage({
                   </section>
                 )}
 
-                {/* Attachments follow Room Rental in the Request Form. */}
-                <div className="flex flex-col gap-1 text-sm">
-                  <DropBox label={mode === "REGISTRATION" ? "Registration Attachment (Optional)" : "RF Attachment (Optional)"} description={mode === "REQUEST" ? "Optional. Any file format, maximum 10 MB each." : "Optional. Word or PDF, maximum 10 MB each."} multiple accept={mode === "REQUEST" ? undefined : ".pdf,.doc,.docx"} onFilesChange={addFiles} showFilePreview={false} dropMessage={<span className="text-sm text-gray-600 font-sans">Drag / Drop files here or <span className="text-rose-600 font-medium">Choose files from Computer</span></span>} />
-                  {files.map((file, index) => <span key={`${file.name}-${file.size}-${index}`} className="flex items-center justify-between gap-2 text-xs text-rose-600">{file.name}<IconButton size="sm" variant="danger" icon="trash" label={`Remove ${file.name}`} onClick={(event) => { event.preventDefault(); setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index)); }} /></span>)}
-                </div>
 
                 {/* Special Instructions / Notes */}
                 <div className="flex flex-col gap-3 rounded-2xl border border-rose-100 bg-white p-4 shadow-2xs">
