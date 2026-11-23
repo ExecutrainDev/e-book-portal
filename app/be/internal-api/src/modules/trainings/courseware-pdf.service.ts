@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { v2 as cloudinary } from "cloudinary";
 import { Op } from "sequelize";
 import { env } from "../../config/env";
-import { ClassMaterial, CoursePracticeFile, Participant, StudentMasterProfile, Syllabus, Training } from "../../database/models";
+import { ClassMaterial, CoursePracticeFile, Participant, StudentMasterProfile, Book, Training } from "../../database/models";
 import { AppError } from "../../errors/app-error";
 
 const execFile = promisify(execFileCallback);
@@ -80,27 +80,27 @@ export async function authorizeCoursewarePdf(trainingId: string, materialId: str
   return { cacheKey: `material:${trainingId}:${materialId}`, fileName, cloudinaryPublicId: publicId, resourceType, format: format || "pdf" };
 }
 
-export async function authorizeCoursewareSyllabusPdf(trainingId: string, subject: string): Promise<AuthorizedCoursewarePdf> {
+export async function authorizeCoursewareBookPdf(trainingId: string, subject: string): Promise<AuthorizedCoursewarePdf> {
   const profile = await StudentMasterProfile.findOne({ where: { keycloak_subject: subject, portal_enabled: true }, attributes: ["id"] });
   if (!profile) throw new AppError(404, "Student profile not found");
 
   const [enrollment, training] = await Promise.all([
     Participant.findOne({ where: { training_id: trainingId, student_subject: subject }, attributes: ["id"] }),
-    Training.findOne({ where: { id: trainingId, status: { [Op.notIn]: ["DRAFT", "CANCELLED"] } }, attributes: ["id", "course_id", "syllabus_id"] }),
+    Training.findOne({ where: { id: trainingId, status: { [Op.notIn]: ["DRAFT", "CANCELLED"] } }, attributes: ["id", "course_id", "book_id"] }),
   ]);
-  if (!enrollment || !training) throw new AppError(404, "Courseware syllabus not found");
+  if (!enrollment || !training) throw new AppError(404, "Courseware book not found");
 
-  let syllabus = training.syllabus_id
-    ? await Syllabus.findOne({ where: { id: training.syllabus_id, course_id: training.course_id } })
+  let book = training.book_id
+    ? await Book.findOne({ where: { id: training.book_id, course_id: training.course_id } })
     : null;
-  if (!syllabus) syllabus = await Syllabus.findOne({ where: { course_id: training.course_id }, order: [["created_at", "DESC"], ["id", "DESC"]] });
-  if (!syllabus) throw new AppError(404, "No syllabus is assigned to this Training");
-  if (!syllabus.cloudinary_public_id) throw new AppError(409, "This syllabus is not stored in private Course storage");
+  if (!book) book = await Book.findOne({ where: { course_id: training.course_id }, order: [["created_at", "DESC"], ["id", "DESC"]] });
+  if (!book) throw new AppError(404, "No book is assigned to this Training");
+  if (!book.cloudinary_public_id) throw new AppError(409, "This book is not stored in private Course storage");
 
   return {
-    cacheKey: `syllabus:${trainingId}:${syllabus.id}`,
-    fileName: "Syllabus.pdf",
-    cloudinaryPublicId: syllabus.cloudinary_public_id,
+    cacheKey: `book:${trainingId}:${book.id}`,
+    fileName: "Book.pdf",
+    cloudinaryPublicId: book.cloudinary_public_id,
     resourceType: "image",
     format: "pdf",
   };

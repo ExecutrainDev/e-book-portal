@@ -6,7 +6,7 @@ import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
-import { Course, CourseCategory, CoursePracticeFile, QuotationOrder, Syllabus, Training } from "../../database/models";
+import { Course, CourseCategory, CoursePracticeFile, QuotationOrder, Book, Training } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
@@ -16,9 +16,9 @@ import { validateBody } from "../../utils/joi-validation";
 
 export const coursesRouter = Router();
 const LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
-type SyllabusInput = { kind: "URL"; url: string } | { kind: "UPLOAD"; fileName: string; contentBase64: string };
+type BookInput = { kind: "URL"; url: string } | { kind: "UPLOAD"; fileName: string; contentBase64: string };
 type PracticeFileInput = { kind: "URL"; url: string } | { kind: "UPLOAD"; fileName: string; contentBase64: string };
-type CourseInput = { courseCode: string; name: string; categoryId: string; durationDays: number; level: typeof LEVELS[number]; status?: "ACTIVE" | "INACTIVE"; syllabus?: SyllabusInput };
+type CourseInput = { courseCode: string; name: string; categoryId: string; durationDays: number; level: typeof LEVELS[number]; status?: "ACTIVE" | "INACTIVE"; book?: BookInput };
 const escapeLike = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 const parsePage = (value: unknown, fallback: number, max: number) => value === undefined ? fallback : typeof value === "string" && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max ? Number(value) : null;
 
@@ -30,59 +30,59 @@ function parseInput(body: unknown, editing = false): CourseInput {
     durationDays: Joi.number().integer().min(1).max(365).required(),
     level: Joi.string().valid(...LEVELS).required(),
     status: editing ? Joi.string().valid("ACTIVE", "INACTIVE").optional() : Joi.forbidden(),
-    syllabus: Joi.alternatives().try(
+    book: Joi.alternatives().try(
       Joi.object({ kind: Joi.valid("URL").required(), url: Joi.string().uri({ scheme: ["http", "https"] }).max(2048).required() }).unknown(false),
       Joi.object({ kind: Joi.valid("UPLOAD").required(), fileName: Joi.string().max(255).required(), contentBase64: Joi.string().max(14_000_000).pattern(/^[A-Za-z0-9+/]+={0,2}$/).required() }).unknown(false),
     ).allow(null).optional(),
   }).unknown(false), body);
   if (typeof raw.courseCode !== "string" || !raw.courseCode.trim() || raw.courseCode.trim().length > 50 || typeof raw.name !== "string" || !raw.name.trim() || raw.name.trim().length > 150 || typeof raw.categoryId !== "string" || !/^[0-9a-f-]{36}$/i.test(raw.categoryId) || !Number.isSafeInteger(raw.durationDays) || Number(raw.durationDays) < 1 || Number(raw.durationDays) > 365 || !LEVELS.includes(raw.level as typeof LEVELS[number])) throw new AppError(400, "Enter a course code, name, category, duration, and course level");
-  let syllabus: SyllabusInput | undefined;
-  if (raw.syllabus !== undefined && raw.syllabus !== null) {
-    if (!raw.syllabus || typeof raw.syllabus !== "object") throw new AppError(400, "Invalid syllabus upload");
-    const value = raw.syllabus as Record<string, unknown>;
+  let book: BookInput | undefined;
+  if (raw.book !== undefined && raw.book !== null) {
+    if (!raw.book || typeof raw.book !== "object") throw new AppError(400, "Invalid book upload");
+    const value = raw.book as Record<string, unknown>;
     if (value.kind === "URL" && typeof value.url === "string" && value.url.trim().length <= 2048) {
       let parsed: URL;
-      try { parsed = new URL(value.url.trim()); } catch { throw new AppError(400, "Enter a valid syllabus URL"); }
-      if (!(["https:", "http:"].includes(parsed.protocol))) throw new AppError(400, "Syllabus URL must use HTTP or HTTPS");
-      syllabus = { kind: "URL", url: parsed.toString() };
+      try { parsed = new URL(value.url.trim()); } catch { throw new AppError(400, "Enter a valid book URL"); }
+      if (!(["https:", "http:"].includes(parsed.protocol))) throw new AppError(400, "Book URL must use HTTP or HTTPS");
+      book = { kind: "URL", url: parsed.toString() };
     } else if (value.kind === "UPLOAD" && typeof value.fileName === "string" && value.fileName.toLowerCase().endsWith(".pdf") && typeof value.contentBase64 === "string" && value.contentBase64.length <= 14_000_000 && /^[A-Za-z0-9+/]+={0,2}$/.test(value.contentBase64)) {
       const pdf = Buffer.from(value.contentBase64, "base64");
-      if (!pdf.subarray(0, 5).equals(Buffer.from("%PDF-")) || pdf.byteLength > 10 * 1024 * 1024) throw new AppError(400, "Syllabus must be a valid PDF no larger than 10 MB");
-      syllabus = { kind: "UPLOAD", fileName: value.fileName.slice(0, 255), contentBase64: value.contentBase64 };
-    } else throw new AppError(400, "Choose a PDF upload or enter a syllabus URL");
+      if (!pdf.subarray(0, 5).equals(Buffer.from("%PDF-")) || pdf.byteLength > 10 * 1024 * 1024) throw new AppError(400, "Book must be a valid PDF no larger than 10 MB");
+      book = { kind: "UPLOAD", fileName: value.fileName.slice(0, 255), contentBase64: value.contentBase64 };
+    } else throw new AppError(400, "Choose a PDF upload or enter a book URL");
   }
   const status = editing ? raw.status as "ACTIVE" | "INACTIVE" : undefined;
-  return { courseCode: raw.courseCode.trim(), name: raw.name.trim(), categoryId: raw.categoryId, durationDays: Number(raw.durationDays), level: raw.level as typeof LEVELS[number], ...(status ? { status } : {}), syllabus };
+  return { courseCode: raw.courseCode.trim(), name: raw.name.trim(), categoryId: raw.categoryId, durationDays: Number(raw.durationDays), level: raw.level as typeof LEVELS[number], ...(status ? { status } : {}), book };
 }
 
 function configureCloudinary() {
-  if (!env.cloudinaryConfigured) throw new AppError(503, "Course syllabus storage is not configured");
+  if (!env.cloudinaryConfigured) throw new AppError(503, "Course book storage is not configured");
   cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
 }
 
-async function uploadSyllabus(buffer: Buffer, publicId: string) {
+async function uploadBook(buffer: Buffer, publicId: string) {
   configureCloudinary();
   return new Promise<{ url: string; publicId: string }>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream({ resource_type: "image", type: "authenticated", access_mode: "authenticated", folder: "course-syllabi", public_id: publicId, overwrite: false, format: "pdf" }, (error, result) => {
-      if (error || !result?.secure_url) return reject(error ?? new Error("Cloudinary returned no syllabus URL"));
+    const stream = cloudinary.uploader.upload_stream({ resource_type: "image", type: "authenticated", access_mode: "authenticated", folder: "course-books", public_id: publicId, overwrite: false, format: "pdf" }, (error, result) => {
+      if (error || !result?.secure_url) return reject(error ?? new Error("Cloudinary returned no book URL"));
       resolve({ url: result.secure_url, publicId: result.public_id });
     });
     stream.end(buffer);
   });
 }
 
-function syllabusDownloadUrl(publicId: unknown) {
+function bookDownloadUrl(publicId: unknown) {
   if (typeof publicId !== "string" || !publicId || !env.cloudinaryConfigured) return null;
   configureCloudinary();
   return cloudinary.utils.private_download_url(publicId, "pdf", { resource_type: "image", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 300 });
 }
 
-async function persistSyllabus(courseId: string, input: SyllabusInput, transaction: Transaction) {
+async function persistBook(courseId: string, input: BookInput, transaction: Transaction) {
   if (input.kind === "URL") {
-    return Syllabus.create({ id: randomUUID(), course_id: courseId, file_url: input.url, cloudinary_public_id: null }, { transaction });
+    return Book.create({ id: randomUUID(), course_id: courseId, file_url: input.url, cloudinary_public_id: null }, { transaction });
   }
-  const uploaded = await uploadSyllabus(Buffer.from(input.contentBase64, "base64"), `course-${courseId}-${randomUUID()}`);
-  return Syllabus.create({ id: randomUUID(), course_id: courseId, file_url: uploaded.url, cloudinary_public_id: uploaded.publicId }, { transaction });
+  const uploaded = await uploadBook(Buffer.from(input.contentBase64, "base64"), `course-${courseId}-${randomUUID()}`);
+  return Book.create({ id: randomUUID(), course_id: courseId, file_url: uploaded.url, cloudinary_public_id: uploaded.publicId }, { transaction });
 }
 
 function parsePracticeFileInput(body: unknown): PracticeFileInput {
@@ -156,9 +156,9 @@ function versionLabel(createdAt: unknown) {
   return `V ${date.getUTCDate()}.${date.getUTCMonth() + 1}.${date.getUTCFullYear()}`;
 }
 
-async function syllabusRows(courseIds: string[]) {
+async function bookRows(courseIds: string[]) {
   if (!courseIds.length) return [];
-  return Syllabus.findAll({
+  return Book.findAll({
     attributes: ["id", "course_id", "file_url", "cloudinary_public_id", "created_at"],
     where: { course_id: { [Op.in]: courseIds } },
     order: [["created_at", "DESC"], ["id", "DESC"]],
@@ -166,15 +166,15 @@ async function syllabusRows(courseIds: string[]) {
   }) as unknown as Promise<Record<string, unknown>[]>;
 }
 
-function withLatestSyllabus<T extends Record<string, unknown>>(rows: T[], versions: Record<string, unknown>[]) {
+function withLatestBook<T extends Record<string, unknown>>(rows: T[], versions: Record<string, unknown>[]) {
   const byCourse = new Map<string, Record<string, unknown>[]>();
   for (const version of versions) {
     const courseId = String(version.course_id);
-    byCourse.set(courseId, [...(byCourse.get(courseId) ?? []), { id: version.id, url: version.file_url, download_url: syllabusDownloadUrl(version.cloudinary_public_id), created_at: version.created_at, version: versionLabel(version.created_at) }]);
+    byCourse.set(courseId, [...(byCourse.get(courseId) ?? []), { id: version.id, url: version.file_url, download_url: bookDownloadUrl(version.cloudinary_public_id), created_at: version.created_at, version: versionLabel(version.created_at) }]);
   }
   return rows.map(row => {
-    const syllabuses = byCourse.get(String(row.id)) ?? [];
-    return { ...row, latest_syllabus: syllabuses[0] ?? null, syllabus_version_count: syllabuses.length };
+    const books = byCourse.get(String(row.id)) ?? [];
+    return { ...row, latest_book: books[0] ?? null, book_version_count: books.length };
   });
 }
 
@@ -213,15 +213,15 @@ coursesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("CO
     const row = record.get({ plain: true }) as Record<string, any> & { id: string; category: { name: string } | null };
     return { ...row, category_name: row.category?.name ?? null };
   });
-  const items = withLatestSyllabus(rows, await syllabusRows(rows.map(row => String(row.id))));
+  const items = withLatestBook(rows, await bookRows(rows.map(row => String(row.id))));
   return res.json({ items, page, pageSize, total });
 }));
 
-coursesRouter.get("/:id/syllabuses", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+coursesRouter.get("/:id/books", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const course = await Course.findByPk(req.params.id);
   if (!course) return res.status(404).json({ message: "Course not found" });
-  const rows = await Syllabus.findAll({ where: { course_id: course.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
-  return res.json({ items: rows.map(row => ({ id: row.id, url: row.file_url, download_url: syllabusDownloadUrl(row.cloudinary_public_id), created_at: row.created_at, version: versionLabel(row.created_at) })) });
+  const rows = await Book.findAll({ where: { course_id: course.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
+  return res.json({ items: rows.map(row => ({ id: row.id, url: row.file_url, download_url: bookDownloadUrl(row.cloudinary_public_id), created_at: row.created_at, version: versionLabel(row.created_at) })) });
 }));
 
 coursesRouter.post("/:id/practice-files", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
@@ -260,9 +260,9 @@ coursesRouter.get("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability(
   const courseRow = course.get({ plain: true }) as Record<string, any> & { category: { name: string } | null };
   const { category, ...courseFields } = courseRow;
   const row: Record<string, any> = { ...courseFields, category_name: category?.name ?? null };
-  const versions = await Syllabus.findAll({ where: { course_id: req.params.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
-  const syllabuses = versions.map(row => ({ id: row.id, url: row.file_url, download_url: syllabusDownloadUrl(row.cloudinary_public_id), created_at: row.created_at, version: versionLabel(row.created_at) }));
-  return res.json({ item: { ...row, duration_days: row.duration_minutes == null ? null : Math.max(1, Math.ceil(Number(row.duration_minutes) / 480)), syllabuses, latest_syllabus: syllabuses[0] ?? null, syllabus_version_count: syllabuses.length, practice_files: await practiceFilesForCourse(req.params.id) } });
+  const versions = await Book.findAll({ where: { course_id: req.params.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
+  const books = versions.map(row => ({ id: row.id, url: row.file_url, download_url: bookDownloadUrl(row.cloudinary_public_id), created_at: row.created_at, version: versionLabel(row.created_at) }));
+  return res.json({ item: { ...row, duration_days: row.duration_minutes == null ? null : Math.max(1, Math.ceil(Number(row.duration_minutes) / 480)), books, latest_book: books[0] ?? null, book_version_count: books.length, practice_files: await practiceFilesForCourse(req.params.id) } });
 }));
 
 coursesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
@@ -273,10 +273,10 @@ coursesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("C
   const transaction = await sequelize.transaction();
   try {
     const course = await Course.create({ id: randomUUID(), course_code: input.courseCode, category_id: input.categoryId, name: input.name, duration_minutes: input.durationDays * 480, level: input.level, module_url: null, status: "ACTIVE" }, { transaction });
-    const syllabus = input.syllabus ? await persistSyllabus(course.id, input.syllabus, transaction) : null;
-    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE", objectId: course.id, after: { course_code: course.course_code, name: course.name, category_id: course.category_id, duration_days: input.durationDays, level: course.level, status: course.status, syllabus_id: syllabus?.id ?? null }, processName: "course-create" }, transaction);
+    const book = input.book ? await persistBook(course.id, input.book, transaction) : null;
+    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE", objectId: course.id, after: { course_code: course.course_code, name: course.name, category_id: course.category_id, duration_days: input.durationDays, level: course.level, status: course.status, book_id: book?.id ?? null }, processName: "course-create" }, transaction);
     await transaction.commit();
-    return res.status(201).json({ item: { ...course.toJSON(), duration_days: input.durationDays, latest_syllabus: syllabus ? { id: syllabus.id, url: syllabus.file_url, version: versionLabel(syllabus.created_at) } : null } });
+    return res.status(201).json({ item: { ...course.toJSON(), duration_days: input.durationDays, latest_book: book ? { id: book.id, url: book.file_url, version: versionLabel(book.created_at) } : null } });
   } catch (error) { await transaction.rollback(); if ((error as { name?: string }).name === "SequelizeUniqueConstraintError") throw new AppError(409, "Course code is already in use"); throw error; }
 }));
 
@@ -294,11 +294,11 @@ coursesRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability(
     if (codeInUse && codeInUse.id !== course.id) { await transaction.rollback(); return res.status(409).json({ message: "Course code is already in use" }); }
     const before: Record<string, unknown> = { course_code: course.course_code, name: course.name, category_id: course.category_id, duration_minutes: course.duration_minutes, level: course.level, status: course.status };
     await course.update({ course_code: input.courseCode, name: input.name, category_id: input.categoryId, duration_minutes: input.durationDays * 480, level: input.level, status: nextStatus }, { transaction });
-    const syllabus = input.syllabus ? await persistSyllabus(course.id, input.syllabus, transaction) : null;
+    const book = input.book ? await persistBook(course.id, input.book, transaction) : null;
     const after: Record<string, unknown> = { course_code: course.course_code, name: course.name, category_id: course.category_id, duration_minutes: course.duration_minutes, level: course.level, status: course.status };
-    if (syllabus) {
-      before.syllabus_added_id = null;
-      after.syllabus_added_id = syllabus.id;
+    if (book) {
+      before.book_added_id = null;
+      after.book_added_id = book.id;
     }
     const changedFields = Object.keys(after).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
     if (changedFields.length) {
@@ -321,11 +321,11 @@ coursesRouter.delete("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapabili
       Training.count({ where: { course_id: course.id }, transaction }),
     ]);
     if (quotationCount + trainingCount > 0) { await transaction.rollback(); return res.status(409).json({ message: "This Course is used by a Quotation or Training and cannot be deleted. You can deactivate it instead." }); }
-    const assets = await Syllabus.findAll({ attributes: ["cloudinary_public_id"], where: { course_id: course.id, cloudinary_public_id: { [Op.ne]: null } }, transaction });
+    const assets = await Book.findAll({ attributes: ["cloudinary_public_id"], where: { course_id: course.id, cloudinary_public_id: { [Op.ne]: null } }, transaction });
     const practiceAssets = await CoursePracticeFile.findAll({ attributes: ["cloudinary_public_id", "cloudinary_resource_type"], where: { course_id: course.id, cloudinary_public_id: { [Op.ne]: null } }, transaction });
     const before = { course_code: course.course_code, name: course.name, category_id: course.category_id };
     await appendRequestAuditTrail(req, { action: "DELETE", objectType: "COURSE", objectId: course.id, before, processName: "course-delete" }, transaction);
-    await Syllabus.destroy({ where: { course_id: course.id }, transaction });
+    await Book.destroy({ where: { course_id: course.id }, transaction });
     await CoursePracticeFile.destroy({ where: { course_id: course.id }, transaction });
     await course.destroy({ transaction });
     await transaction.commit();

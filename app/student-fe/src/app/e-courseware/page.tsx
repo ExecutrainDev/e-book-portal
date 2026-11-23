@@ -27,7 +27,7 @@ type CoursewareItem = {
   id: string;
   courseName: string;
   category: string;
-  syllabus: { fileName: string; readerAvailable: boolean } | null;
+  book: { fileName: string; readerAvailable: boolean } | null;
   status: "In Progress" | "Completed" | "Locked";
   isShared: boolean;
   sharedBy: string;
@@ -75,16 +75,16 @@ export default function ECoursewarePage() {
   }, [keycloak, activeRole]);
 
   const openCourse = (course: CoursewareItem) => {
-    if (!course.syllabus?.readerAvailable) return;
+    if (!course.book?.readerAvailable) return;
     setSelectedCourse(course);
     setSelectedFile({
-      id: `syllabus-${course.id}`,
-      fileName: course.syllabus.fileName,
+      id: `book-${course.id}`,
+      fileName: course.book.fileName,
       isPdf: true,
       readerAvailable: true,
       downloadUrl: null,
       sharedAt: null,
-      documentPath: `/api/v1/internal/courseware/me/${encodeURIComponent(course.id)}/syllabus/document`,
+      documentPath: `/api/v1/internal/courseware/me/${encodeURIComponent(course.id)}/book/document`,
     });
   };
 
@@ -104,7 +104,7 @@ export default function ECoursewarePage() {
         <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 inline-flex justify-between items-center shadow-xs">
           <div className="w-full max-w-3xl inline-flex flex-col justify-start items-start gap-1.5">
             <h1 className="self-stretch text-gray-600 text-3xl font-medium">E-Courseware</h1>
-          <p className="self-stretch text-zinc-950/60 text-sm">Open the course syllabus and view practice files shared by your Trainer.</p>
+          <p className="self-stretch text-zinc-950/60 text-sm">Open the course book and view practice files shared by your Trainer.</p>
           </div>
         </div>
 
@@ -159,10 +159,10 @@ export default function ECoursewarePage() {
                     <div className="h-2 relative bg-gray-200 rounded-xl overflow-hidden"><div className={`h-full rounded-xl transition-all duration-300 ${course.isShared ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600" : "bg-neutral-300"}`} style={{ width: `${course.progress}%` }} /></div>
                   </div>
                 </div>
-                {course.syllabus?.readerAvailable ? (
+                {course.book?.readerAvailable ? (
                   <Button variant="primary" size="sm" fullWidth leftIcon="eye" onClick={() => openCourse(course)}>Open Courseware</Button>
                 ) : (
-                  <button type="button" disabled className="w-full flex items-center justify-center gap-1.5 h-8 px-3 rounded-full bg-neutral-100 text-zinc-400 text-xs font-medium cursor-not-allowed"><LordIcon src="clock" size={14} colors="primary:#9ca3af,secondary:#9ca3af" /><span>Syllabus Unavailable</span></button>
+                  <button type="button" disabled className="w-full flex items-center justify-center gap-1.5 h-8 px-3 rounded-full bg-neutral-100 text-zinc-400 text-xs font-medium cursor-not-allowed"><LordIcon src="clock" size={14} colors="primary:#9ca3af,secondary:#9ca3af" /><span>Book Unavailable</span></button>
                 )}
               </article>
             ))}

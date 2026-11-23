@@ -11,7 +11,7 @@ import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { NumberInput } from "@mis/ui/number-input";
 
-export type CourseSyllabus = { id: string; url: string; download_url?: string | null; version: string; created_at?: string };
+export type CourseBook = { id: string; url: string; download_url?: string | null; version: string; created_at?: string };
 export type CoursePracticeFile = { id: string; name: string; url: string; download_url?: string | null; source_type: "URL" | "UPLOAD"; created_at?: string };
 export type CourseValue = {
   id: string;
@@ -23,9 +23,9 @@ export type CourseValue = {
   duration_days?: number | null;
   level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | null;
   status: "ACTIVE" | "INACTIVE" | "UNASSIGNED";
-  latest_syllabus: CourseSyllabus | null;
-  syllabus_version_count: number;
-  syllabuses?: CourseSyllabus[];
+  latest_book: CourseBook | null;
+  book_version_count: number;
+  books?: CourseBook[];
   practice_files?: CoursePracticeFile[];
 };
 export type CoursePayload = {
@@ -35,7 +35,7 @@ export type CoursePayload = {
   durationDays: number;
   level: Exclude<CourseValue["level"], null>;
   status?: Exclude<CourseValue["status"], "UNASSIGNED">;
-  syllabus?: { kind: "URL"; url: string } | { kind: "UPLOAD"; fileName: string; contentBase64: string };
+  book?: { kind: "URL"; url: string } | { kind: "UPLOAD"; fileName: string; contentBase64: string };
   practiceFilesToAdd?: Array<{ kind: "URL"; url: string } | { kind: "UPLOAD"; file: File }>;
   practiceFileIdsToRemove?: string[];
 };
@@ -79,7 +79,7 @@ export function CourseDialog({
   );
   const [level, setLevel] = useState<Exclude<CourseValue["level"], null>>(value?.level ?? "BEGINNER");
   const [status, setStatus] = useState<Exclude<CourseValue["status"], "UNASSIGNED">>(value?.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
-  const [syllabusKind, setSyllabusKind] = useState<"UPLOAD" | "URL">("UPLOAD");
+  const [bookKind, setBookKind] = useState<"UPLOAD" | "URL">("UPLOAD");
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState("");
   const [practiceKind, setPracticeKind] = useState<"UPLOAD" | "URL">("UPLOAD");
@@ -104,8 +104,8 @@ export function CourseDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setLocalError(null);
-    let syllabus: CoursePayload["syllabus"];
-    if (syllabusKind === "UPLOAD" && file) {
+    let book: CoursePayload["book"];
+    if (bookKind === "UPLOAD" && file) {
       if (file.size > 10 * 1024 * 1024) {
         setLocalError("PDF size must be 10 MB or less.");
         return;
@@ -115,12 +115,12 @@ export function CourseDialog({
         return;
       }
       try {
-        syllabus = { kind: "UPLOAD", fileName: file.name, contentBase64: await fileAsBase64(file) };
+        book = { kind: "UPLOAD", fileName: file.name, contentBase64: await fileAsBase64(file) };
       } catch (cause) {
         setLocalError(cause instanceof Error ? cause.message : "Unable to read the PDF.");
         return;
       }
-    } else if (syllabusKind === "URL" && url.trim()) syllabus = { kind: "URL", url: url.trim() };
+    } else if (bookKind === "URL" && url.trim()) book = { kind: "URL", url: url.trim() };
     const practiceFilesToAdd: NonNullable<CoursePayload["practiceFilesToAdd"]> = practiceDrafts.map((item) =>
       item.kind === "URL" ? { kind: "URL", url: item.url } : { kind: "UPLOAD", file: item.file }
     );
@@ -131,7 +131,7 @@ export function CourseDialog({
       durationDays: Number(durationDays),
       level,
       ...(value && value.status !== "UNASSIGNED" ? { status } : {}),
-      ...(syllabus ? { syllabus } : {}),
+      ...(book ? { book } : {}),
       ...(practiceFilesToAdd.length ? { practiceFilesToAdd } : {}),
       ...(removedPracticeFileIds.length ? { practiceFileIdsToRemove: removedPracticeFileIds } : {}),
     });
@@ -257,30 +257,30 @@ export function CourseDialog({
           />
         )}
         <section className="mb-6 rounded-xl bg-white p-3">
-          <h3 className="mb-2 text-sm text-gray-600">Syllabus</h3>
+          <h3 className="mb-2 text-sm text-gray-600">Book</h3>
           <div className="mb-3 flex rounded-full border border-rose-600 bg-neutral-50 p-1">
             <Button
               type="button"
               size="sm"
-              variant={syllabusKind === "UPLOAD" ? "primary" : "ghost"}
+              variant={bookKind === "UPLOAD" ? "primary" : "ghost"}
               className="flex-1"
               leftIcon="upload"
-              onClick={() => setSyllabusKind("UPLOAD")}
+              onClick={() => setBookKind("UPLOAD")}
             >
-              Upload Syllabus
+              Upload Book
             </Button>
             <Button
               type="button"
               size="sm"
-              variant={syllabusKind === "URL" ? "primary" : "ghost"}
+              variant={bookKind === "URL" ? "primary" : "ghost"}
               className="flex-1"
               leftIcon="link"
-              onClick={() => setSyllabusKind("URL")}
+              onClick={() => setBookKind("URL")}
             >
               Via URL
             </Button>
           </div>
-          {syllabusKind === "UPLOAD" ? (
+          {bookKind === "UPLOAD" ? (
             <DropBox
               label={null}
               description="PDF, maximum 10 MB"
@@ -290,39 +290,39 @@ export function CourseDialog({
               showFilePreview={true}
               dropMessage={
                 <span className="text-sm text-gray-600 font-sans">
-                  Drag / Drop syllabus PDF here or <span className="text-rose-600 font-medium">Choose from Computer</span>
+                  Drag / Drop book PDF here or <span className="text-rose-600 font-medium">Choose from Computer</span>
                 </span>
               }
             />
           ) : (
             <Input
-              label="Syllabus URL"
+              label="Book URL"
               type="url"
               maxLength={2048}
               value={url}
               onChange={(event) => setUrl(event.target.value)}
-              placeholder="https://example.com/syllabus.pdf"
+              placeholder="https://example.com/book.pdf"
               className="border-rose-600"
             />
           )}
 
-          {/* Existing Syllabus Versions List */}
+          {/* Existing Book Versions List */}
           {(() => {
-            const existingSyllabuses = value?.syllabuses?.length
-              ? value.syllabuses
-              : value?.latest_syllabus
-              ? [value.latest_syllabus]
+            const existingBooks = value?.books?.length
+              ? value.books
+              : value?.latest_book
+              ? [value.latest_book]
               : [];
-            if (!existingSyllabuses.length) return null;
+            if (!existingBooks.length) return null;
             return (
               <div className="mt-3 space-y-2">
                 <span className="text-xs font-medium text-gray-600 font-sans">
-                  Existing Syllabus Versions ({existingSyllabuses.length})
+                  Existing Book Versions ({existingBooks.length})
                 </span>
                 <ul className="space-y-2 font-sans">
-                  {existingSyllabuses.map((syllabus, index) => (
+                  {existingBooks.map((book, index) => (
                     <li
-                      key={syllabus.id}
+                      key={book.id}
                       className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-2.5 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                     >
                       <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
@@ -330,20 +330,20 @@ export function CourseDialog({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <p className="font-medium text-xs text-gray-700 font-sans">{syllabus.version}</p>
+                          <p className="font-medium text-xs text-gray-700 font-sans">{book.version}</p>
                           {index === 0 && (
                             <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-600">
                               Latest
                             </span>
                           )}
                         </div>
-                        <p className="truncate text-[11px] text-zinc-500 font-sans">{syllabus.url}</p>
+                        <p className="truncate text-[11px] text-zinc-500 font-sans">{book.url}</p>
                       </div>
                       <a
-                        href={syllabus.download_url ?? syllabus.url}
+                        href={book.download_url ?? book.url}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label={`Open ${syllabus.version}`}
+                        aria-label={`Open ${book.version}`}
                         className="flex size-7 items-center justify-center rounded-full text-blue-600 hover:bg-blue-50"
                       >
                         <LordIcon src="arrow-right" size={15} colors="primary:#2563eb,secondary:#3b82f6" />
@@ -352,7 +352,7 @@ export function CourseDialog({
                   ))}
                 </ul>
                 <p className="text-[11px] text-zinc-500 font-sans">
-                  Adding a new syllabus above will create a new version and keep older versions.
+                  Adding a new book above will create a new version and keep older versions.
                 </p>
               </div>
             );
@@ -489,7 +489,7 @@ export function CourseDialog({
         </section>
         {!value && (
           <InfoBox className="mb-6">
-            A PDF is stored in Cloudinary. Previous syllabus versions remain available for Training to select.
+            A PDF is stored in Cloudinary. Previous book versions remain available for Training to select.
           </InfoBox>
         )}
         <footer className="flex justify-end gap-3">

@@ -772,7 +772,7 @@ export async function generateRecapPdf(
       .font("Helvetica")
       .fontSize(9)
       .fillColor(COLOR_MUTED)
-      .text(`Durasi: ${data.syllabus.durationText}  •  Course Code: ${data.courseCode}`, 40, 95);
+      .text(`Durasi: ${data.book.durationText}  •  Course Code: ${data.courseCode}`, 40, 95);
 
     let outlineY = 120;
 
@@ -787,7 +787,7 @@ export async function generateRecapPdf(
       .font("Helvetica")
       .fontSize(9)
       .fillColor(COLOR_TEXT)
-      .text(data.syllabus.description, 40, outlineY + 18, {
+      .text(data.book.description, 40, outlineY + 18, {
         width: printableWidth,
         align: "justify",
         lineGap: 3,
@@ -803,7 +803,7 @@ export async function generateRecapPdf(
       .text("2. Target Peserta (Target Audience)", 40, outlineY);
 
     outlineY += 18;
-    for (const aud of data.syllabus.targetAudience) {
+    for (const aud of data.book.targetAudience) {
       doc.circle(46, outlineY + 5, 2).fill(COLOR_PRIMARY);
       doc
         .font("Helvetica")
@@ -823,7 +823,7 @@ export async function generateRecapPdf(
       .text("3. Prasyarat Peserta (Prerequisites)", 40, outlineY);
 
     outlineY += 18;
-    for (const pre of data.syllabus.prerequisites) {
+    for (const pre of data.book.prerequisites) {
       doc.circle(46, outlineY + 5, 2).fill(COLOR_PRIMARY);
       doc
         .font("Helvetica")
@@ -844,9 +844,9 @@ export async function generateRecapPdf(
 
     outlineY += 18;
     const allReqs = [
-      ...data.syllabus.hardwareRequirements,
-      ...data.syllabus.softwareRequirements,
-      ...data.syllabus.accessRequirements,
+      ...data.book.hardwareRequirements,
+      ...data.book.softwareRequirements,
+      ...data.book.accessRequirements,
     ];
     for (const req of allReqs) {
       doc.circle(46, outlineY + 5, 2).fill(COLOR_PRIMARY);
@@ -874,7 +874,7 @@ export async function generateRecapPdf(
       .text("5. Tujuan Pelatihan (Course Objectives)", 40, p8Y);
 
     p8Y += 20;
-    for (const obj of data.syllabus.objectives) {
+    for (const obj of data.book.objectives) {
       doc.circle(46, p8Y + 5, 2).fill(COLOR_PRIMARY);
       doc
         .font("Helvetica")
@@ -895,8 +895,8 @@ export async function generateRecapPdf(
 
     p8Y += 20;
 
-    for (let m = 0; m < Math.min(2, data.syllabus.modules.length); m++) {
-      const mod = data.syllabus.modules[m];
+    for (let m = 0; m < Math.min(2, data.book.modules.length); m++) {
+      const mod = data.book.modules[m];
 
       doc
         .roundedRect(40, p8Y, printableWidth, 24, 4)
@@ -930,8 +930,8 @@ export async function generateRecapPdf(
 
     let p9Y = 75;
 
-    for (let m = 2; m < data.syllabus.modules.length; m++) {
-      const mod = data.syllabus.modules[m];
+    for (let m = 2; m < data.book.modules.length; m++) {
+      const mod = data.book.modules[m];
 
       doc
         .roundedRect(40, p9Y, printableWidth, 24, 4)
@@ -1007,7 +1007,7 @@ export async function generateRecapPdf(
     doc.text("SESI / MATERI PELATIHAN (TOPIC & ACTIVITY)", 180, agendaTop + 8, { width: 320 });
 
     let aCurrentY = agendaTop + aRowH;
-    data.syllabus.agenda.forEach((item, idx) => {
+    data.book.agenda.forEach((item, idx) => {
       const isBreak = item.topic.toLowerCase().includes("break") || item.topic.toLowerCase().includes("lunch");
       const isEven = idx % 2 === 0;
 

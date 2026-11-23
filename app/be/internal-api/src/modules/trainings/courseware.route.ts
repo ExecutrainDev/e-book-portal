@@ -6,7 +6,7 @@ import {
   CourseCategory,
   Participant,
   StudentMasterProfile,
-  Syllabus,
+  Book,
   TrainerProfile,
   Training,
   TrainingSession,
@@ -16,7 +16,7 @@ import { AppError } from "../../errors/app-error";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { materialRows } from "../trainers/training-materials.route";
-import { authorizeCoursewarePdf, authorizeCoursewareSyllabusPdf, coursewarePdfInfo, coursewarePdfPage } from "./courseware-pdf.service";
+import { authorizeCoursewarePdf, authorizeCoursewareBookPdf, coursewarePdfInfo, coursewarePdfPage } from "./courseware-pdf.service";
 
 export const coursewareRouter = Router();
 
@@ -75,16 +75,16 @@ coursewareRouter.get(
         })
       : [];
 
-    const syllabuses = courseIds.length
-      ? await Syllabus.findAll({
+    const books = courseIds.length
+      ? await Book.findAll({
           where: { course_id: { [Op.in]: courseIds } },
           attributes: ["id", "course_id", "cloudinary_public_id", "created_at"],
           order: [["created_at", "DESC"], ["id", "DESC"]],
         })
       : [];
-    const syllabusById = new Map(syllabuses.map((item) => [item.id, item]));
-    const latestSyllabusByCourse = new Map<string, Syllabus>();
-    for (const syllabus of syllabuses) if (!latestSyllabusByCourse.has(syllabus.course_id)) latestSyllabusByCourse.set(syllabus.course_id, syllabus);
+    const bookById = new Map(books.map((item) => [item.id, item]));
+    const latestBookByCourse = new Map<string, Book>();
+    for (const book of books) if (!latestBookByCourse.has(book.course_id)) latestBookByCourse.set(book.course_id, book);
 
     const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
     const courseMap = new Map(
@@ -135,7 +135,7 @@ coursewareRouter.get(
           category: "Professional Development",
         };
         const trainerName = trainingTrainerMap.get(training.id) || "Trainer";
-        const syllabus = (training.syllabus_id && syllabusById.get(training.syllabus_id)) || latestSyllabusByCourse.get(training.course_id) || null;
+        const book = (training.book_id && bookById.get(training.book_id)) || latestBookByCourse.get(training.course_id) || null;
 
         const allMaterials = await materialRows(training.id);
         const sharedMaterials = allMaterials.filter((m) => m.sharedAt !== null);
@@ -164,7 +164,7 @@ coursewareRouter.get(
           id: training.id,
           courseName: courseInfo.name,
           category: courseInfo.category,
-          syllabus: syllabus ? { fileName: "Syllabus.pdf", readerAvailable: Boolean(syllabus.cloudinary_public_id) } : null,
+          book: book ? { fileName: "Book.pdf", readerAvailable: Boolean(book.cloudinary_public_id) } : null,
           status,
           isShared,
           sharedBy: `${trainerName} (Trainer)`,
@@ -204,21 +204,21 @@ coursewareRouter.get(
 );
 
 coursewareRouter.get(
-  "/me/:trainingId/syllabus/document",
+  "/me/:trainingId/book/document",
   authorizeActiveRole(ROLES.STUDENT),
   authorizedBusinessHandler({ roles: [ROLES.STUDENT] }, async (auth, req, res) => {
     res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff" });
-    const document = await authorizeCoursewareSyllabusPdf(req.params.trainingId, auth.userId);
+    const document = await authorizeCoursewareBookPdf(req.params.trainingId, auth.userId);
     return res.json({ item: await coursewarePdfInfo(document) });
   })
 );
 
 coursewareRouter.get(
-  "/me/:trainingId/syllabus/document/pages/:pageNumber",
+  "/me/:trainingId/book/document/pages/:pageNumber",
   authorizeActiveRole(ROLES.STUDENT),
   authorizedBusinessHandler({ roles: [ROLES.STUDENT] }, async (auth, req, res) => {
     res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" });
-    const document = await authorizeCoursewareSyllabusPdf(req.params.trainingId, auth.userId);
+    const document = await authorizeCoursewareBookPdf(req.params.trainingId, auth.userId);
     const result = await coursewarePdfPage(document, Number(req.params.pageNumber));
     return res.type("png").send(result.image);
   })

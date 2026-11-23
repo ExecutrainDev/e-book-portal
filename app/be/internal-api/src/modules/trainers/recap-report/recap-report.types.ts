@@ -56,7 +56,7 @@ export type RecapData = {
   postTestAvg: number | null;
   improvedCount: number;
   overallRatingAvg: number;
-  syllabus: {
+  book: {
     durationText: string;
     description: string;
     targetAudience: string[];
