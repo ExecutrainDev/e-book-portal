@@ -140,9 +140,13 @@ export async function materialRows(trainingId: string) {
     let fallbackName = row.material_url;
     try { fallbackName = decodeURIComponent(new URL(row.material_url).pathname.split("/").pop() || "Practice File"); }
     catch { /* Keep the stored URL as the final display fallback. */ }
+    const name = row.file_name ?? courseFile?.file_name ?? fallbackName;
+    const isPdf = /\.pdf$/i.test(name) || String(format ?? "").toLowerCase() === "pdf";
     return {
       id: row.id,
-      name: row.file_name ?? courseFile?.file_name ?? fallbackName,
+      name,
+      isPdf,
+      readerAvailable: isPdf && Boolean(publicId) && (resourceType === "image" || resourceType === "raw"),
       downloadUrl: signedDownloadUrl(publicId, format, resourceType) ?? row.material_url,
       sharedAt: row.shared_at,
       uploadedByTrainer: Boolean(row.uploaded_by_subject),
@@ -247,6 +251,6 @@ trainingMaterialsServiceRouter.get("/me/trainings/:trainingId", authorizedBusine
   if (!enrollment) throw new AppError(404, "Training enrollment not found");
   const items = (await materialRows(req.params.trainingId))
     .filter((item) => item.sharedAt !== null)
-    .map(({ id, name, downloadUrl, sharedAt }) => ({ id, name, downloadUrl, sharedAt }));
+    .map(({ id, name, downloadUrl, sharedAt, isPdf, readerAvailable }) => ({ id, name, isPdf, readerAvailable, downloadUrl: isPdf ? null : downloadUrl, sharedAt }));
   return res.json({ items });
 }));

@@ -15,6 +15,7 @@ import { AppError } from "../../errors/app-error";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { materialRows } from "../trainers/training-materials.route";
+import { authorizeCoursewarePdf, coursewarePdfInfo, coursewarePdfPage } from "./courseware-pdf.service";
 
 export const coursewareRouter = Router();
 
@@ -155,10 +156,8 @@ coursewareRouter.get(
           sharedBy: `${trainerName} (Trainer)`,
           trainerName,
           progress,
-          totalPages: 24,
-          moduleTitle: `${courseInfo.name}: Official Course Handbook & Practice Files`,
           description: isShared
-            ? `Official interactive courseware & ${sharedMaterials.length} practice file(s) shared by ${trainerName}.`
+            ? `${sharedMaterials.length} file(s) shared by ${trainerName}.`
             : "Waiting for trainer to release module access in upcoming session.",
           remoteLabUrl: training.remote_lab_url || null,
           remoteLabShared: Boolean(training.remote_lab_url),
@@ -167,7 +166,9 @@ coursewareRouter.get(
           files: sharedMaterials.map((m) => ({
             id: m.id,
             fileName: m.name,
-            downloadUrl: m.downloadUrl,
+            isPdf: m.isPdf,
+            readerAvailable: m.readerAvailable,
+            downloadUrl: m.isPdf ? null : m.downloadUrl,
             sharedAt: m.sharedAt,
           })),
         };
@@ -175,5 +176,27 @@ coursewareRouter.get(
     );
 
     return res.json({ items });
+  })
+);
+
+coursewareRouter.get(
+  "/me/:trainingId/materials/:materialId/document",
+  authorizeActiveRole(ROLES.STUDENT),
+  authorizedBusinessHandler({ roles: [ROLES.STUDENT] }, async (auth, req, res) => {
+    res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff" });
+    const document = await authorizeCoursewarePdf(req.params.trainingId, req.params.materialId, auth.userId);
+    return res.json({ item: await coursewarePdfInfo(document) });
+  })
+);
+
+coursewareRouter.get(
+  "/me/:trainingId/materials/:materialId/document/pages/:pageNumber",
+  authorizeActiveRole(ROLES.STUDENT),
+  authorizedBusinessHandler({ roles: [ROLES.STUDENT] }, async (auth, req, res) => {
+    res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" });
+    const document = await authorizeCoursewarePdf(req.params.trainingId, req.params.materialId, auth.userId);
+    const pageNumber = Number(req.params.pageNumber);
+    const result = await coursewarePdfPage(document, pageNumber);
+    return res.type("png").send(result.image);
   })
 );
