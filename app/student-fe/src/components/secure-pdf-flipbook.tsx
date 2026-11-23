@@ -290,14 +290,14 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, st
             {loading && <div className="absolute inset-0 z-20 grid place-items-center bg-neutral-900 text-sm text-white/80">Preparing secure reader…</div>}
             {error && <div role="alert" className="absolute inset-x-4 top-4 z-20 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
             <div
-              className="relative flex h-full max-h-full items-center justify-center transition-transform duration-200"
-              style={{ transform: `scale(${zoom / 100})`, width: wide ? "min(100%, 1100px)" : "min(100%, 560px)" }}
+              className="relative flex h-full max-h-full w-full items-center justify-center transition-transform duration-200"
+              style={{ transform: `scale(${zoom / 100})` }}
               aria-label="Secure PDF book"
             >
-              <div className={`relative flex max-h-full w-full items-stretch ${wide ? "max-w-5xl" : "max-w-xl"}`} style={{ perspective: "1800px", filter: "drop-shadow(0 12px 20px rgba(0,0,0,.45))" }}>
-                {flipDirection && <div className="absolute inset-0 z-0 flex">{underlayPages.map((page, index) => <div key={`underlay-${page ?? "blank"}-${index}`} className="relative min-w-0 flex-1 overflow-hidden bg-white" style={{ aspectRatio: "0.707 / 1" }}>{page && pageSource(page) && <img src={pageSource(page)!} alt={`Page ${page}`} draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />}</div>)}</div>}
+              <div className="relative flex h-full max-h-full w-auto max-w-full items-stretch" style={{ aspectRatio: wide ? "1.414 / 1" : "0.707 / 1", perspective: "1800px", filter: "drop-shadow(0 12px 20px rgba(0,0,0,.45))" }}>
+                {flipDirection && <div className="absolute inset-0 z-0 flex">{underlayPages.map((page, index) => <div key={`underlay-${page ?? "blank"}-${index}`} className="relative h-full min-w-0 flex-1 overflow-hidden bg-white">{page && pageSource(page) && <img src={pageSource(page)!} alt={`Page ${page}`} draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />}</div>)}</div>}
                 {visiblePages.map((page, index) => (
-                  <div key={`${page ?? "blank"}-${index}`} className={`relative z-10 min-w-0 flex-1 overflow-hidden bg-white ${wide && index === 0 ? "border-r border-black/20" : ""}`} style={{ aspectRatio: "0.707 / 1", boxShadow: wide && index === 0 ? "inset -12px 0 18px -16px rgba(0,0,0,.7)" : wide ? "inset 12px 0 18px -16px rgba(0,0,0,.7)" : undefined }}>
+                  <div key={`${page ?? "blank"}-${index}`} className={`relative z-10 h-full min-w-0 flex-1 overflow-hidden bg-white ${wide && index === 0 ? "border-r border-black/20" : ""}`} style={{ boxShadow: wide && index === 0 ? "inset -12px 0 18px -16px rgba(0,0,0,.7)" : wide ? "inset 12px 0 18px -16px rgba(0,0,0,.7)" : undefined }}>
                     {page && pageSource(page) && <img src={pageSource(page)!} alt={`Page ${page}`} draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />}
                   </div>
                 ))}
@@ -319,8 +319,8 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, st
                   </div>
                 )}
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
-                  <div className="absolute -inset-[35%] flex rotate-[-28deg] flex-col justify-around opacity-[0.12]">
-                    {Array.from({ length: 4 }, (_, index) => <div key={index} className="whitespace-nowrap text-center text-xl font-semibold tracking-wide text-rose-800 sm:text-2xl">{studentLabel} · licensed courseware · {studentLabel} · licensed courseware</div>)}
+                  <div className="absolute -inset-[35%] flex rotate-[-28deg] flex-col justify-around opacity-[0.06]">
+                    {Array.from({ length: 4 }, (_, index) => <div key={index} className="whitespace-nowrap text-center text-sm font-semibold tracking-wide text-rose-800 sm:text-base">{studentLabel} · {studentLabel} · {studentLabel}</div>)}
                   </div>
                   {wide && <div className="absolute bottom-0 left-1/2 top-0 w-8 -translate-x-1/2 bg-gradient-to-r from-black/10 via-black/5 to-transparent" />}
                 </div>
