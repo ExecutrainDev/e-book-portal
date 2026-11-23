@@ -159,6 +159,7 @@ function parseInput(body: unknown): FormInput {
       specialInstruction: Joi.string().allow("").max(4000).optional(),
       trainingHours: Joi.string().allow("").max(100).optional(),
       amountObserver: Joi.number().integer().min(0).max(100000).allow(null).optional(),
+      studentEmails: Joi.array().items(Joi.string().allow("").max(255)).optional(),
       sessions: Joi.array().max(100).items(Joi.object({ date: Joi.string().pattern(/^(?:\d{4}-\d{2}-\d{2})?$/).required() }).unknown(false)).required(),
     }).unknown(false)).required(),
   }).unknown(false), body);
@@ -865,6 +866,16 @@ function requestFormDownloadUrl(publicId: string, format: string) {
   configureCloudinary();
   return cloudinary.utils.private_download_url(publicId, format, {
     resource_type: "raw",
+    type: "authenticated",
+    expires_at: Math.floor(Date.now() / 1000) + 300,
+  });
+}
+
+function syllabusDownloadUrl(publicId: unknown) {
+  if (typeof publicId !== "string" || !publicId || !env.cloudinaryConfigured) return null;
+  configureCloudinary();
+  return cloudinary.utils.private_download_url(publicId, "pdf", {
+    resource_type: "image",
     type: "authenticated",
     expires_at: Math.floor(Date.now() / 1000) + 300,
   });
@@ -2036,18 +2047,20 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
   const form = await readForm(training.request_form_id, req.auth!);
   const account = training.get("account") as Account; const industry = account.get("industry") as Industry | null;
   const course = training.get("course") as Course;
-  const syllabusRows = await Syllabus.findAll({ where: { course_id: course.id }, attributes: ["id", "created_at"], order: [["created_at", "DESC"], ["id", "DESC"]], raw: true });
+  const syllabusRows = await Syllabus.findAll({ where: { course_id: course.id }, attributes: ["id", "file_url", "cloudinary_public_id", "created_at"], order: [["created_at", "DESC"], ["id", "DESC"]], raw: true });
   const syllabusOptions = syllabusRows.map((syllabus) => {
     const createdAt = syllabus.created_at instanceof Date ? syllabus.created_at : new Date(String(syllabus.created_at));
     const label = Number.isNaN(createdAt.getTime()) ? "Syllabus" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
-    return { id: syllabus.id, label };
+    const downloadUrl = syllabusDownloadUrl(syllabus.cloudinary_public_id) || syllabus.file_url;
+    return { id: syllabus.id, label, file_url: downloadUrl };
   });
   const trainerAssignment = (training.get("trainerAssignments") as TrainingTrainerAssignment[])[0];
   const trainer = trainerAssignment?.get("trainerProfile") as TrainerProfile | undefined;
   const sessionRows = training.get("sessions") as TrainingSession[];
   const booking = sessionRows.flatMap((session) => session.get("roomBookings") as BookingRoom[]).map((row) => row.get("room") as Room | null).find(Boolean);
   const sessions = sessionRows.sort((a, b) => a.session_number - b.session_number).map(({ id, session_number, starts_at, ends_at, class_location }) => ({ id, session_number, starts_at, ends_at, class_location }));
-  return res.json({ training: { ...training.toJSON(), training_dates: trainingDates(sessions.map((session) => session.starts_at)), course_name: course.name, account_name: account.name, industry_id: account.industry_id, industry_name: industry?.name ?? null, pic_name: form.item.pic_name, pic_email: form.item.pic_email, trainer_name: trainer?.name ?? null, room_id: booking?.id ?? null, room_name: booking?.name ?? null, room_capacity: booking?.capacity ?? null, syllabus_options: syllabusOptions, syllabus_label: syllabusOptions.find((item) => item.id === training.syllabus_id)?.label ?? null }, form, sessions });
+  const assignedSyllabus = syllabusOptions.find((item) => item.id === training.syllabus_id);
+  return res.json({ training: { ...training.toJSON(), training_dates: trainingDates(sessions.map((session) => session.starts_at)), course_name: course.name, account_name: account.name, industry_id: account.industry_id, industry_name: industry?.name ?? null, pic_name: form.item.pic_name, pic_email: form.item.pic_email, trainer_name: trainer?.name ?? null, room_id: booking?.id ?? null, room_name: booking?.name ?? null, room_capacity: booking?.capacity ?? null, syllabus_options: syllabusOptions, syllabus_label: assignedSyllabus?.label ?? null, syllabus_url: assignedSyllabus?.file_url ?? null }, form, sessions });
 }));
 requestFormReviewRouter.patch("/trainings/:id/syllabus", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const syllabusId = req.body?.syllabusId;
@@ -2216,6 +2229,263 @@ requestFormReviewRouter.patch("/trainings/:id/cancel", authorizeCapability("REQU
   if (!training) throw new AppError(404, "Training not found");
   throw new AppError(409, "Approved Training cannot be cancelled. Cancellation is only available before Request Form approval.");
 }));
+requestFormReviewRouter.get("/trainings/:id/mergeable-candidates", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+  const targetTraining = await Training.findByPk(req.params.id, {
+    attributes: ["id", "course_id", "training_type", "status", "expected_students"],
+    include: [
+      {
+        model: TrainingSession,
+        as: "sessions",
+        required: false,
+        include: [{ model: BookingRoom, as: "roomBookings", required: false, include: [{ model: Room, as: "room", required: false }] }],
+      },
+    ],
+  });
+  if (!targetTraining) throw new AppError(404, "Training not found");
+  if (!["PUBLIC", "ONLINE_PUBLIC"].includes(targetTraining.training_type)) {
+    throw new AppError(400, "Only Public and Public Online trainings can be merged");
+  }
+  if (targetTraining.status !== "SCHEDULED") {
+    throw new AppError(400, "Only SCHEDULED trainings can be merged");
+  }
+
+  const candidateTrainings = await Training.findAll({
+    where: {
+      id: { [Op.ne]: targetTraining.id },
+      course_id: targetTraining.course_id,
+      training_type: targetTraining.training_type,
+      status: "SCHEDULED",
+    },
+    include: [
+      { model: RequestForm, as: "requestForm", attributes: ["request_form_number", "account_id", "field_pic_name", "field_pic_number", "pic_profile_id"], required: true },
+      { model: Account, as: "account", attributes: ["name", "address", "fax_number"], required: true },
+      { model: Course, as: "course", attributes: ["name"], required: true },
+      {
+        model: TrainingSession,
+        as: "sessions",
+        required: false,
+        include: [{ model: BookingRoom, as: "roomBookings", required: false, include: [{ model: Room, as: "room", required: false }] }],
+      },
+      {
+        model: TrainingTrainerAssignment,
+        as: "trainerAssignments",
+        where: { ended_at: null },
+        required: false,
+        include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["name"], required: true }],
+      },
+      {
+        model: Participant,
+        as: "participants",
+        attributes: ["id", "full_name", "student_subject"],
+        required: false,
+      },
+    ],
+    order: [["created_at", "DESC"]],
+  });
+
+  const picProfileIds = [...new Set(candidateTrainings.map((c) => {
+    const rf = c.get("requestForm") as RequestForm | undefined;
+    return c.pic_profile_id || rf?.pic_profile_id;
+  }).filter((id): id is string => Boolean(id)))];
+
+  const picRows = picProfileIds.length ? (await studentPicClient.list(req.auth!, { profileIds: picProfileIds, status: "ALL" }).catch(() => ({ items: [] }))).items : [];
+  const picMap = new Map(picRows.map((p) => [p.id, p]));
+
+  const items = candidateTrainings.map((c) => {
+    const sessionRows = ((c.get("sessions") as TrainingSession[]) ?? []).sort((a, b) => a.session_number - b.session_number);
+    const booking = sessionRows.flatMap((session) => ((session.get("roomBookings") as BookingRoom[]) ?? [])).map((row) => row.get("room") as Room | null).find(Boolean);
+    const trainerAssignment = ((c.get("trainerAssignments") as TrainingTrainerAssignment[]) ?? [])[0];
+    const trainer = trainerAssignment?.get("trainerProfile") as TrainerProfile | undefined;
+    const participantsList = (c.get("participants") as Participant[]) ?? [];
+    const rf = c.get("requestForm") as RequestForm;
+    const acc = c.get("account") as Account;
+    const course = c.get("course") as Course;
+    const picProfileId = c.pic_profile_id || rf?.pic_profile_id;
+    const pic = picProfileId ? picMap.get(picProfileId) : undefined;
+
+    return {
+      id: c.id,
+      class_code: c.class_code,
+      name: c.name,
+      training_type: c.training_type,
+      expected_students: c.expected_students ?? 0,
+      participants_count: participantsList.length,
+      request_form_number: rf?.request_form_number ?? "-",
+      account_name: acc?.name ?? "-",
+      account_address: acc?.address ?? null,
+      account_fax_number: acc?.fax_number ?? null,
+      pic_name: rf?.field_pic_name || pic?.name || null,
+      pic_email: pic?.email || null,
+      pic_phone_number: rf?.field_pic_number || pic?.phone_number || null,
+      course_name: course?.name ?? "-",
+      trainer_name: trainer?.name ?? null,
+      room_name: booking?.name ?? null,
+      room_capacity: booking?.capacity ?? null,
+      training_dates: trainingDates(sessionRows.map((s) => s.starts_at)),
+      sessions_count: sessionRows.length,
+    };
+  });
+
+  return res.json({ items });
+}));
+requestFormReviewRouter.post("/trainings/:id/merge", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const sourceTrainingIds = req.body?.sourceTrainingIds;
+  if (
+    !Array.isArray(sourceTrainingIds) ||
+    sourceTrainingIds.length === 0 ||
+    sourceTrainingIds.some((id: unknown) => typeof id !== "string" || !isUuid(id)) ||
+    new Set(sourceTrainingIds).size !== sourceTrainingIds.length
+  ) {
+    throw new AppError(400, "Select a valid list of Trainings to merge");
+  }
+
+  if (sourceTrainingIds.includes(req.params.id)) {
+    throw new AppError(400, "Target training cannot be merged into itself");
+  }
+
+  await sequelize.transaction(async (transaction) => {
+    const target = await Training.findByPk(req.params.id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!target) throw new AppError(404, "Target training not found");
+    if (!["PUBLIC", "ONLINE_PUBLIC"].includes(target.training_type)) {
+      throw new AppError(400, "Only Public and Public Online trainings can be merged");
+    }
+    if (target.status !== "SCHEDULED") {
+      throw new AppError(400, "Target training must be SCHEDULED");
+    }
+
+    const sources = await Training.findAll({
+      where: { id: { [Op.in]: sourceTrainingIds } },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+
+    if (sources.length !== sourceTrainingIds.length) {
+      throw new AppError(404, "One or more source trainings not found");
+    }
+
+    for (const source of sources) {
+      if (source.status !== "SCHEDULED") {
+        throw new AppError(400, `Training ${source.class_code} is not SCHEDULED`);
+      }
+      if (source.training_type !== target.training_type) {
+        throw new AppError(400, `Training ${source.class_code} delivery type does not match target`);
+      }
+      if (source.course_id !== target.course_id) {
+        throw new AppError(400, `Training ${source.class_code} course does not match target course`);
+      }
+    }
+
+    // Check room capacity for offline PUBLIC
+    const targetSessions = await TrainingSession.findAll({
+      where: { training_id: target.id },
+      include: [{ model: BookingRoom, as: "roomBookings", required: false, include: [{ model: Room, as: "room", required: false }] }],
+      transaction,
+    });
+    const targetBooking = targetSessions.flatMap((s) => ((s.get("roomBookings") as BookingRoom[]) ?? [])).find(Boolean);
+    const targetRoom = targetBooking ? await Room.findByPk(targetBooking.room_id, { transaction }) : null;
+
+    const targetExpected = target.expected_students ?? 0;
+    const sourcesExpectedSum = sources.reduce((sum, s) => sum + (s.expected_students ?? 0), 0);
+    const newTotalExpected = targetExpected + sourcesExpectedSum;
+
+    const targetParticipants = await Participant.findAll({ where: { training_id: target.id }, transaction });
+    const sourceParticipants = await Participant.findAll({ where: { training_id: { [Op.in]: sourceTrainingIds } }, transaction });
+
+    const allUniqueSubjects = new Set([
+      ...targetParticipants.map((p) => p.student_subject || p.id),
+      ...sourceParticipants.map((p) => p.student_subject || p.id),
+    ]);
+    const totalStudentsToCheck = Math.max(newTotalExpected, allUniqueSubjects.size);
+
+    if (target.training_type === "PUBLIC" && targetRoom) {
+      if (totalStudentsToCheck > targetRoom.capacity) {
+        throw new AppError(409, `Combined student count (${totalStudentsToCheck}) exceeds ${targetRoom.name} room capacity (${targetRoom.capacity}).`);
+      }
+    }
+
+    // Move participants from source trainings to target training
+    const existingSubjects = new Set(targetParticipants.map((p) => p.student_subject).filter(Boolean));
+    for (const p of sourceParticipants) {
+      if (p.student_subject && existingSubjects.has(p.student_subject)) {
+        await p.destroy({ transaction });
+      } else {
+        await p.update({ training_id: target.id }, { transaction });
+        if (p.student_subject) existingSubjects.add(p.student_subject);
+      }
+    }
+
+    // Update target expected students
+    await target.update({ expected_students: newTotalExpected }, { transaction });
+
+    // Unbook / release source room bookings & session trainer assignments
+    const allSourceSessions = await TrainingSession.findAll({
+      where: { training_id: { [Op.in]: sourceTrainingIds } },
+      include: [{ model: BookingRoom, as: "roomBookings", required: false }],
+      transaction,
+    });
+    const allSourceSessionIds = allSourceSessions.map((s) => s.id);
+    if (allSourceSessionIds.length) {
+      await BookingRoom.destroy({
+        where: { session_id: { [Op.in]: allSourceSessionIds } },
+        transaction,
+      });
+      await SessionTrainerAssignment.destroy({
+        where: { session_id: { [Op.in]: allSourceSessionIds } },
+        transaction,
+      });
+    }
+
+    // End trainer assignments for source trainings
+    const now = new Date();
+    await TrainingTrainerAssignment.update(
+      { ended_at: now, ended_by_subject: req.auth!.userId },
+      { where: { training_id: { [Op.in]: sourceTrainingIds }, ended_at: null }, transaction }
+    );
+
+    // Free / cancel any TrainerBooking that was replaced by source trainings
+    await TrainerBooking.update(
+      { status: "CANCELLED" },
+      { where: { replaced_by_training_id: { [Op.in]: sourceTrainingIds } }, transaction }
+    );
+
+    // Cancel source trainings with note
+    for (const source of sources) {
+      await source.update(
+        {
+          status: "CANCELLED",
+          trainer_report_note: `Merged into training ${target.class_code}`,
+        },
+        { transaction }
+      );
+
+      await appendRequestAuditTrail(req, {
+        action: "UPDATE",
+        objectType: "TRAINING",
+        objectId: source.id,
+        before: { status: "SCHEDULED", trainer_report_note: source.trainer_report_note },
+        after: { status: "CANCELLED", trainer_report_note: `Merged into training ${target.class_code}` },
+        processName: "merge-training-cancel-source",
+      }, transaction);
+    }
+
+    await appendRequestAuditTrail(req, {
+      action: "UPDATE",
+      objectType: "TRAINING",
+      objectId: target.id,
+      before: { expected_students: targetExpected },
+      after: { expected_students: newTotalExpected },
+      processName: "merge-training-target",
+    }, transaction);
+  });
+
+  return res.json({
+    message: "Trainings successfully merged",
+    targetTrainingId: req.params.id,
+  });
+}));
 requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
   if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
@@ -2354,14 +2624,15 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
   }));
   const syllabusRows = course.course_id ? await Syllabus.findAll({
     where: { course_id: course.course_id },
-    attributes: ["id", "created_at"],
+    attributes: ["id", "file_url", "cloudinary_public_id", "created_at"],
     order: [["created_at", "DESC"], ["id", "DESC"]],
     raw: true,
   }) : [];
   const syllabuses = syllabusRows.map((syllabus) => {
     const createdAt = syllabus.created_at instanceof Date ? syllabus.created_at : new Date(String(syllabus.created_at));
     const version = Number.isNaN(createdAt.getTime()) ? "Syllabus" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
-    return { id: syllabus.id, version };
+    const downloadUrl = syllabusDownloadUrl(syllabus.cloudinary_public_id) || syllabus.file_url;
+    return { id: syllabus.id, version, file_url: downloadUrl };
   });
   const existingTrainings = await Training.findAll({ where: { request_form_id: form.item.id }, attributes: ["id", "class_code", "expected_students"], order: [["created_at", "ASC"]], raw: true });
   return res.json({ trainers, rooms, roomRequired: needsRoom, sessions: dates, syllabuses, requestedStudents, allocatedStudents, remainingStudents, existingTrainings });

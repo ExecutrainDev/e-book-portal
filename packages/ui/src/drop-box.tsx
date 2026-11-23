@@ -7,7 +7,7 @@ import { IconButton } from "./icon-button";
 import { LordIcon } from "./lord-icon";
 
 export type DropBoxProps = {
-  label?: string | null;
+  label?: ReactNode;
   description?: string;
   file?: File | null;
   onFileChange?: (file: File | null) => void;
@@ -27,6 +27,23 @@ export function formatDropBoxFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderDropBoxLabel(label: ReactNode) {
+  if (!label) return null;
+  if (typeof label === "string") {
+    const starMatch = label.match(/^(.*?)\s*\*(\s*.*)$/);
+    if (starMatch) {
+      return (
+        <>
+          {starMatch[1]}
+          <span className="text-[#de1641] font-semibold"> *</span>
+          {starMatch[2]}
+        </>
+      );
+    }
+  }
+  return label;
 }
 
 export function DropBox({
@@ -66,7 +83,11 @@ export function DropBox({
 
   return (
     <div className="flex flex-col gap-1 font-sans">
-      {label && <span className="text-sm text-gray-600 font-sans font-medium">{label}</span>}
+      {label && (
+        <span className="text-sm text-gray-600 font-sans font-medium">
+          {renderDropBoxLabel(label)}
+        </span>
+      )}
       <input
         ref={inputRef}
         type="file"

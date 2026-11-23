@@ -59,6 +59,7 @@ type DetailCourse = {
   proposedCourseName: string;
   amountStudent: number;
   amountObserver?: number | null;
+  studentEmails?: string[];
   deliveryType: string;
   serviceType: string;
   language: string;
@@ -329,6 +330,7 @@ const emptyCourse = (): DetailCourse => ({
   proposedCourseName: "",
   amountStudent: 1,
   amountObserver: null,
+  studentEmails: [""],
   deliveryType: "PRIVATE",
   serviceType: "STANDARD",
   language: "Indonesia",
@@ -386,6 +388,9 @@ export default function RequestFormPage({
   const [hasPreAssessment, setHasPreAssessment] = useState(false);
   const [hasPrePostTest, setHasPrePostTest] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  const [existingAttachments, setExistingAttachments] = useState<
+    Array<{ id: string; file_name: string; file_size: number; download_url: string }>
+  >([]);
 
   const formName = mode === "REGISTRATION" ? "Registration Form" : "Request Form";
   const deliveryOptions: Array<[string, string]> =
@@ -482,6 +487,7 @@ export default function RequestFormPage({
       },
     ]);
     setFiles([]);
+    setExistingAttachments([]);
     setError("");
     setEditor(true);
   }
@@ -517,6 +523,8 @@ export default function RequestFormPage({
       let loadedPre = false;
       let loadedPrePost = false;
       const loadedCustomNotes: string[] = [];
+      const loadedStudentEmails: string[] = [];
+      let inStudentEmailsSection = false;
 
       for (const line of rawInstructions) {
         if (/^Has Souvenir:\s*(Yes|No)/i.test(line)) {
@@ -557,7 +565,14 @@ export default function RequestFormPage({
           )
         ) {
           loadedPrePost = /Yes/i.test(line);
+        } else if (/^Student Emails:/i.test(line)) {
+          inStudentEmailsSection = true;
+        } else if (/^Student \d+(?:\s*\(Primary\))?:\s*(.*)$/i.test(line)) {
+          const match = line.match(/^Student \d+(?:\s*\(Primary\))?:\s*(.*)$/i);
+          const email = match ? match[1].trim() : "";
+          loadedStudentEmails.push(email === "-" ? "" : email);
         } else {
+          inStudentEmailsSection = false;
           loadedCustomNotes.push(line);
         }
       }
@@ -579,34 +594,42 @@ export default function RequestFormPage({
         setCustomPicNumber("");
       }
       setLines(
-        value.courses.slice(0, 1).map((c) => ({
-          courseId: c.proposed_course_name ? "OTHER" : String(c.course_id ?? ""),
-          proposedCourseName: String(c.proposed_course_name ?? ""),
-          amountStudent: Number(c.amount_student) || 1,
-          amountObserver:
-            (c as Record<string, unknown>).amount_observer !== undefined &&
-            (c as Record<string, unknown>).amount_observer !== null
-              ? Number((c as Record<string, unknown>).amount_observer)
-              : loadedAmountObserver,
-          deliveryType: String(c.delivery_type),
-          serviceType: String(c.service_type || "STANDARD"),
-          language: String(c.language || "Indonesia"),
-          trainingHours: loadedTrainingHours || "08:30 - 17:00 WIB",
-          roomRental: c.room_rental === null ? null : Boolean(c.room_rental),
-          roomPc: c.room_pc ? String(c.room_pc) : null,
-          roomServices: Array.isArray(c.room_services) ? (c.room_services as string[]) : [],
-          locationType: c.location_type
-            ? (String(c.location_type) as DetailCourse["locationType"])
-            : "INTERNAL",
-          locationName: String(c.location_name ?? ""),
-          locationAddress: String(c.location_address ?? ""),
-          specialInstruction: String(c.special_instruction ?? ""),
-          sessions: (c.sessions as Array<Record<string, string>>).map((s) => ({
-            date: String(s.date).slice(0, 10),
-          })),
-        }))
+        value.courses.slice(0, 1).map((c) => {
+          const studentCount = Number(c.amount_student) || 1;
+          return {
+            courseId: c.proposed_course_name ? "OTHER" : String(c.course_id ?? ""),
+            proposedCourseName: String(c.proposed_course_name ?? ""),
+            amountStudent: studentCount,
+            studentEmails: Array.from(
+              { length: studentCount },
+              (_, i) => loadedStudentEmails[i] ?? ""
+            ),
+            amountObserver:
+              (c as Record<string, unknown>).amount_observer !== undefined &&
+              (c as Record<string, unknown>).amount_observer !== null
+                ? Number((c as Record<string, unknown>).amount_observer)
+                : loadedAmountObserver,
+            deliveryType: String(c.delivery_type),
+            serviceType: String(c.service_type || "STANDARD"),
+            language: String(c.language || "Indonesia"),
+            trainingHours: loadedTrainingHours || "08:30 - 17:00 WIB",
+            roomRental: c.room_rental === null ? null : Boolean(c.room_rental),
+            roomPc: c.room_pc ? String(c.room_pc) : null,
+            roomServices: Array.isArray(c.room_services) ? (c.room_services as string[]) : [],
+            locationType: c.location_type
+              ? (String(c.location_type) as DetailCourse["locationType"])
+              : "INTERNAL",
+            locationName: String(c.location_name ?? ""),
+            locationAddress: String(c.location_address ?? ""),
+            specialInstruction: String(c.special_instruction ?? ""),
+            sessions: (c.sessions as Array<Record<string, string>>).map((s) => ({
+              date: String(s.date).slice(0, 10),
+            })),
+          };
+        })
       );
       setFiles([]);
+      setExistingAttachments(value.attachments ?? []);
       setEditor(true);
       setError("");
     } catch (e) {
@@ -670,6 +693,16 @@ export default function RequestFormPage({
     setError("");
     const wasEditing = Boolean(editingId);
     const uploadedCount = files.length;
+    const totalAttachments = files.length + existingAttachments.length;
+    if (totalAttachments === 0) {
+      setError(
+        mode === "REGISTRATION"
+          ? "Please upload a Registration Attachment"
+          : "Please upload an RF Attachment"
+      );
+      setBusy(false);
+      return;
+    }
     if (sourceTab === "MANUAL") {
       if (!accountId) {
         setError("Please select an Account");
@@ -701,6 +734,24 @@ export default function RequestFormPage({
           return;
         }
       }
+      if (mode === "REGISTRATION") {
+        for (const line of lines) {
+          const count = line.amountStudent || 1;
+          const emails = line.studentEmails ?? [];
+          for (let i = 0; i < count; i++) {
+            const email = (emails[i] ?? "").trim();
+            if (!email) {
+              setError(
+                count > 1
+                  ? `Please enter Student Email ${i + 1}`
+                  : "Please enter Student Email"
+              );
+              setBusy(false);
+              return;
+            }
+          }
+        }
+      }
     }
     try {
       const body = {
@@ -716,8 +767,9 @@ export default function RequestFormPage({
           const isOnline = line.deliveryType.startsWith("ONLINE");
           const isClient = line.deliveryType === "INHOUSE" || line.locationType === "CLIENT";
           const locationType = isOnline ? "ONLINE" : isClient ? "CLIENT" : "INTERNAL";
+          const { studentEmails: _studentEmails, ...restLine } = line;
           return {
-            ...line,
+            ...restLine,
             courseId: line.courseId === "OTHER" ? null : line.courseId,
             proposedCourseName:
               line.courseId === "OTHER" ? line.proposedCourseName.trim() : undefined,
@@ -753,6 +805,14 @@ export default function RequestFormPage({
                     ].filter(Boolean) as string[])
                   : ([
                       line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
+                      ...(mode === "REGISTRATION" && sourceTab === "MANUAL" && line.studentEmails?.length
+                        ? [
+                            "Student Emails:",
+                            ...line.studentEmails.map(
+                              (email, idx) => `Student ${idx + 1}: ${email.trim() || "-"}`
+                            ),
+                          ]
+                        : []),
                     ].filter(Boolean) as string[]);
               const allNotes = [...checklistLines, ...notes.filter((note) => note.trim())];
               return allNotes.length ? { specialInstruction: allNotes.join("\n") } : {};
@@ -1443,10 +1503,70 @@ export default function RequestFormPage({
                             required
                             min={1}
                             value={line.amountStudent}
-                            onChange={(e) =>
-                              updateLine(index, { amountStudent: Number(e.target.value) })
-                            }
+                            onChange={(e) => {
+                              const rawVal = e.target.value;
+                              const nextAmount =
+                                rawVal === "" ? 1 : Math.max(1, parseInt(rawVal, 10) || 1);
+                              const existing = line.studentEmails ?? [];
+                              const updatedEmails = Array.from(
+                                { length: nextAmount },
+                                (_, i) => existing[i] ?? ""
+                              );
+                              updateLine(index, {
+                                amountStudent: nextAmount,
+                                studentEmails: updatedEmails,
+                              });
+                            }}
                           />
+
+                          {mode === "REGISTRATION" && sourceTab === "MANUAL" && (
+                            <div className="space-y-2.5 rounded-xl border border-rose-100 bg-white p-3 shadow-2xs">
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-1.5">
+                                  <LordIcon
+                                    src="mail"
+                                    size={16}
+                                    colors="primary:#de1641,secondary:#de1641"
+                                  />
+                                  <span className="text-sm font-medium text-gray-700 font-sans">
+                                    Student Email
+                                  </span>
+                                </div>
+                                <span className="text-xs text-zinc-500 font-sans">
+                                  {line.amountStudent || 1}{" "}
+                                  {(line.amountStudent || 1) === 1 ? "student" : "students"}
+                                </span>
+                              </div>
+                              <div className="space-y-2">
+                                {Array.from({
+                                  length: Math.max(1, line.amountStudent || 1),
+                                }).map((_, emailIdx) => (
+                                  <Input
+                                    key={emailIdx}
+                                    type="email"
+                                    required
+                                    label={
+                                      (line.amountStudent || 1) > 1
+                                        ? `Student Email ${emailIdx + 1} *`
+                                        : "Student Email *"
+                                    }
+                                    placeholder={`student${emailIdx + 1}@example.com`}
+                                    value={line.studentEmails?.[emailIdx] ?? ""}
+                                    onChange={(event) => {
+                                      const currentEmails = [
+                                        ...Array.from(
+                                          { length: Math.max(1, line.amountStudent || 1) },
+                                          (_, i) => line.studentEmails?.[i] ?? ""
+                                        ),
+                                      ];
+                                      currentEmails[emailIdx] = event.target.value;
+                                      updateLine(index, { studentEmails: currentEmails });
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          )}
 
                           {mode === "REQUEST" && (
                             <NumberInput
@@ -1518,17 +1638,19 @@ export default function RequestFormPage({
                   </div>
                   <h3 className="text-sm font-medium text-gray-800 font-sans">{formName}</h3>
                 </div>
-                {/* Attachments are optional. Use the shared drop box so file-picker and drag/drop share one handler. */}
+                {/* Attachments are required. */}
                 <div className="flex flex-col gap-1 text-sm">
                   <DropBox
                     label={
                       mode === "REGISTRATION"
-                        ? "Registration Attachment (Optional)"
-                        : "RF Attachment (Optional)"
+                        ? "Registration Attachment *"
+                        : "RF Attachment *"
                     }
-                    description={mode === "REQUEST"
-                      ? "Optional. Any file format, maximum 10 MB each."
-                      : "Optional. Word or PDF, maximum 10 MB each."}
+                    description={
+                      mode === "REQUEST"
+                        ? "Any file format, maximum 10 MB each."
+                        : "Word or PDF, maximum 10 MB each."
+                    }
                     multiple
                     accept={mode === "REQUEST" ? undefined : ".pdf,.doc,.docx"}
                     onFilesChange={addFiles}
@@ -1542,12 +1664,44 @@ export default function RequestFormPage({
                       </span>
                     }
                   />
+                  {existingAttachments.map((file, index) => (
+                    <span
+                      key={file.id}
+                      className="flex items-center justify-between gap-2 text-xs text-rose-600"
+                    >
+                      <span className="truncate">{file.file_name}</span>
+                      <IconButton
+                        size="sm"
+                        variant="danger"
+                        icon="trash"
+                        label={`Remove ${file.file_name}`}
+                        onClick={async (event) => {
+                          event.preventDefault();
+                          if (editingId) {
+                            try {
+                              await api(
+                                `/api/v1/internal/request-forms/${editingId}/attachments/${file.id}`,
+                                { method: "DELETE" }
+                              );
+                              setExistingAttachments((current) =>
+                                current.filter((_, fileIndex) => fileIndex !== index)
+                              );
+                            } catch (e) {
+                              setError(
+                                e instanceof Error ? e.message : "Could not delete attachment"
+                              );
+                            }
+                          }
+                        }}
+                      />
+                    </span>
+                  ))}
                   {files.map((file, index) => (
                     <span
                       key={`${file.name}-${file.size}-${index}`}
                       className="flex items-center justify-between gap-2 text-xs text-rose-600"
                     >
-                      {file.name}
+                      <span className="truncate">{file.name}</span>
                       <IconButton
                         size="sm"
                         variant="danger"
@@ -2314,6 +2468,46 @@ export default function RequestFormPage({
                     </div>
                   ))}
 
+                {/* Student Emails (Registration Form Only) */}
+                {(() => {
+                  const studentEmails = [
+                    ...selected.courses
+                      .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
+                      .map((l) => l.trim())
+                      .filter((l) => /^Student \d+:\s*(.+)$/i.test(l))
+                      .map((l) => l.replace(/^Student \d+:\s*/i, "").trim())
+                      .filter((email) => email && email !== "-"),
+                  ];
+                  if (!studentEmails.length) return null;
+                  return (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <LordIcon
+                          src="mail"
+                          size={17}
+                          colors="primary:#de1641,secondary:#de1641"
+                          className="shrink-0"
+                        />
+                        <h4 className="text-base font-medium text-rose-600">
+                          Student Emails (Notes)
+                        </h4>
+                      </div>
+                      <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                        <ul className="space-y-1">
+                          {studentEmails.map((email, idx) => (
+                            <li key={idx} className="flex items-center gap-2 text-sm text-zinc-700">
+                              <span className="text-xs font-semibold text-rose-600">
+                                Student {idx + 1}:
+                              </span>
+                              <span className="font-medium text-gray-800">{email}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Special Instructions */}
                 <div className="space-y-2">
                   <h4 className="text-base font-medium text-rose-600">Special Instructions</h4>
@@ -2328,7 +2522,9 @@ export default function RequestFormPage({
                               (l) =>
                                 Boolean(l) &&
                                 !/^Amount Observer:/i.test(l) &&
-                                !/^(?:Field )?PIC (Name|Number):/i.test(l)
+                                !/^(?:Field )?PIC (Name|Number):/i.test(l) &&
+                                !/^Student Emails:/i.test(l) &&
+                                !/^Student \d+:/i.test(l)
                             )
                         ),
                       ];

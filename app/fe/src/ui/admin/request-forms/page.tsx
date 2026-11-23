@@ -73,7 +73,7 @@ type ApprovalOptions = {
     unavailable_conflicts: Array<{ id: string; date: string; reason: string }>;
   }>;
   rooms: Array<{ id: string; room_code: string; name: string; capacity: number; facilities: string | null; is_available?: boolean }>;
-  syllabuses: Array<{ id: string; version: string }>;
+  syllabuses: Array<{ id: string; version: string; file_url?: string | null }>;
   roomRequired: boolean;
   sessions: string[];
   requestedStudents: number;
@@ -112,7 +112,8 @@ type TrainingDetail = {
     pic_email: string | null;
     syllabus_id: string | null;
     syllabus_label: string | null;
-    syllabus_options: Array<{ id: string; label: string }>;
+    syllabus_url?: string | null;
+    syllabus_options: Array<{ id: string; label: string; file_url?: string | null }>;
   };
   form: Detail;
   sessions: Array<{ id: string; session_number: number; starts_at: string; ends_at: string; class_location: string | null }>;
@@ -139,6 +140,28 @@ type StudentOption = {
   email: string;
   company_role: string | null;
   account_name: string;
+};
+
+type MergeCandidate = {
+  id: string;
+  class_code: string;
+  name: string;
+  training_type: string;
+  expected_students: number;
+  participants_count: number;
+  request_form_number: string;
+  account_name: string;
+  account_address?: string | null;
+  account_fax_number?: string | null;
+  pic_name?: string | null;
+  pic_email?: string | null;
+  pic_phone_number?: string | null;
+  course_name: string;
+  trainer_name: string | null;
+  room_name: string | null;
+  room_capacity: number | null;
+  training_dates: string;
+  sessions_count: number;
 };
 
 const formName = (item: Item) => (item.form_type === "REGISTRATION" ? "Registration Form" : "Request Form");
@@ -528,6 +551,67 @@ export default function RequestFormReviewPage() {
   }
 
   const isPublicTraining = ["PUBLIC", "ONLINE_PUBLIC"].includes(trainingDetail?.training.training_type ?? "");
+  const isPublicOrRegistration = isPublicTraining || trainingDetail?.form.item.form_type === "REGISTRATION";
+
+  const registeredStudentEmails = useMemo(() => {
+    if (!trainingDetail?.form?.courses) return [];
+    return [
+      ...new Set(
+        trainingDetail.form.courses
+          .flatMap((c) => String(c.special_instruction ?? "").split("\n"))
+          .map((l) => l.trim())
+          .filter((l) => /^Student \d+(?:\s*\(Primary\))?:\s*(.+)$/i.test(l))
+          .map((l) => l.replace(/^Student \d+(?:\s*\(Primary\))?:\s*/i, "").trim())
+          .filter((email) => email && email !== "-")
+      ),
+    ];
+  }, [trainingDetail]);
+
+  const [mergeModalOpen, setMergeModalOpen] = useState(false);
+  const [mergeCandidates, setMergeCandidates] = useState<MergeCandidate[]>([]);
+  const [selectedMergeIds, setSelectedMergeIds] = useState<string[]>([]);
+  const [mergeLoading, setMergeLoading] = useState(false);
+  const [mergeBusy, setMergeBusy] = useState(false);
+  const [mergeError, setMergeError] = useState("");
+
+  const openMergeModal = useCallback(async () => {
+    if (!trainingDetail) return;
+    setMergeModalOpen(true);
+    setSelectedMergeIds([""]);
+    setMergeError("");
+    setMergeLoading(true);
+    try {
+      const res = await api<{ items: MergeCandidate[] }>(
+        `/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/mergeable-candidates`
+      );
+      setMergeCandidates(res.items);
+    } catch (cause) {
+      setMergeError(cause instanceof Error ? cause.message : "Failed to load candidate trainings for merge");
+    } finally {
+      setMergeLoading(false);
+    }
+  }, [api, trainingDetail]);
+
+  const handleConfirmMerge = useCallback(async () => {
+    const validSourceIds = selectedMergeIds.filter(Boolean);
+    if (!trainingDetail || !validSourceIds.length) return;
+    setMergeBusy(true);
+    setMergeError("");
+    try {
+      await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/merge`, {
+        method: "POST",
+        body: JSON.stringify({ sourceTrainingIds: validSourceIds }),
+      });
+      showToast("Trainings successfully merged! Participants transferred and source rooms/trainers released.");
+      setMergeModalOpen(false);
+      await openTraining(trainingDetail.training.id);
+      void loadTrainings();
+    } catch (cause) {
+      setMergeError(cause instanceof Error ? cause.message : "Failed to merge trainings");
+    } finally {
+      setMergeBusy(false);
+    }
+  }, [api, trainingDetail, selectedMergeIds, showToast, openTraining, loadTrainings]);
   const participantAccountOptions = useMemo(() => {
     if (!isPublicTraining) {
       return [{ label: trainingDetail?.training.account_name ?? "Training Account", value: trainingDetail?.training.account_name ?? "" }];
@@ -1323,7 +1407,9 @@ export default function RequestFormReviewPage() {
                     <section className="space-y-3">
                       <div className="flex items-center gap-2">
                         <LordIcon src="file-text" size={18} colors="primary:#4b5563,secondary:#9ca3af" />
-                        <h3 className="font-medium text-gray-600">Request Form</h3>
+                        <h3 className="font-medium text-gray-600">
+                          {isPublicOrRegistration ? "Registration Form" : "Request Form"}
+                        </h3>
                       </div>
                       <div className="space-y-2">
                         {trainingDetail.form.attachments.length ? (
@@ -1345,7 +1431,9 @@ export default function RequestFormReviewPage() {
                             </a>
                           ))
                         ) : (
-                          <p className="text-sm text-zinc-500">No Request Form attachment</p>
+                          <p className="text-sm text-zinc-500">
+                            No {isPublicOrRegistration ? "Registration Form" : "Request Form"} attachment
+                          </p>
                         )}
                         <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                           <p className="font-medium text-gray-600">
@@ -1353,20 +1441,53 @@ export default function RequestFormReviewPage() {
                           </p>
                           <p className="text-sm text-rose-600">{String(trainingDetail.form.courses[0]?.language ?? "-")}</p>
                           <p className="mt-2 text-xs text-zinc-600">
-                            Request Form: {trainingDetail.form.item.request_form_number}
+                            {isPublicOrRegistration ? "Registration Form" : "Request Form"}: {trainingDetail.form.item.request_form_number}
                           </p>
                           <p className="text-xs text-zinc-600">
                             Quotation: {trainingDetail.form.item.quotation_code || (trainingDetail.form.item.quotation_id ? "Code unavailable" : "Without quotation")}
                           </p>
+                          {isPublicTraining && trainingDetail.training.status === "SCHEDULED" && (
+                            <div className="mt-3 pt-3 border-t border-rose-100">
+                              <Button
+                                variant="soft"
+                                size="sm"
+                                className="w-full justify-center !text-xs font-medium"
+                                leftIcon="users"
+                                onClick={() => void openMergeModal()}
+                              >
+                                Merge Training
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </section>
                     <section className="space-y-3">
                       <h3 className="font-medium text-rose-600">Syllabus</h3>
                       {trainingDetail.training.syllabus_id ? (
-                        <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
-                          {trainingDetail.training.syllabus_label ?? "Syllabus assigned"}
-                        </p>
+                        trainingDetail.training.syllabus_url ? (
+                          <a
+                            href={trainingDetail.training.syllabus_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] transition-colors hover:bg-rose-50/50"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <LordIcon src="book" size={18} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <span className="truncate text-sm font-medium text-gray-700">
+                                {trainingDetail.training.syllabus_label ?? "Syllabus"}
+                              </span>
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 shrink-0">
+                              <LordIcon src="download" size={16} colors="primary:#de1641,secondary:#de1641" />
+                              Download
+                            </span>
+                          </a>
+                        ) : (
+                          <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
+                            {trainingDetail.training.syllabus_label ?? "Syllabus assigned"}
+                          </p>
+                        )
                       ) : trainingDetail.training.status === "SCHEDULED" ? (
                         <div className="space-y-3">
                           {trainingDetail.training.syllabus_options.length ? (
@@ -1377,6 +1498,25 @@ export default function RequestFormReviewPage() {
                                 onChange={setSyllabusAssignmentId}
                                 options={[{ value: "", label: "Pick a Syllabus" }, ...trainingDetail.training.syllabus_options.map((option) => ({ value: option.id, label: option.label }))]}
                               />
+                              {(() => {
+                                const selectedOption = trainingDetail.training.syllabus_options.find((option) => option.id === syllabusAssignmentId);
+                                if (selectedOption?.file_url) {
+                                  return (
+                                    <div className="flex justify-end">
+                                      <a
+                                        href={selectedOption.file_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 hover:underline"
+                                      >
+                                        <LordIcon src="download" size={14} colors="primary:#de1641,secondary:#de1641" />
+                                        Download {selectedOption.label}
+                                      </a>
+                                    </div>
+                                  );
+                                }
+                                return null;
+                              })()}
                               <Button
                                 variant="primary"
                                 disabled={syllabusAssignmentBusy || !syllabusAssignmentId}
@@ -1395,17 +1535,6 @@ export default function RequestFormReviewPage() {
                       ) : (
                         <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">No Syllabus was assigned before this Training started.</p>
                       )}
-                    </section>
-                    <section className="space-y-2">
-                      <h3 className="font-medium text-rose-600">Class Type</h3>
-                      <div className="flex flex-wrap gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                        {["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                          choice(
-                            value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
-                            String(trainingDetail.form.courses[0]?.service_type).toUpperCase() === value
-                          )
-                        )}
-                      </div>
                     </section>
                     {trainingDetail.form.item.form_type !== "REGISTRATION" && (
                       <section className="space-y-2">
@@ -1438,6 +1567,46 @@ export default function RequestFormReviewPage() {
                       </button>
                     </div>
 
+                    {isPublicTraining && registeredStudentEmails.length > 0 && (
+                      <div className="rounded-xl border border-amber-200/90 bg-amber-50/70 p-3">
+                        <div className="flex items-start gap-2.5">
+                          <LordIcon src="bell" size={17} colors="primary:#d97706,secondary:#b45309" className="mt-0.5 shrink-0" />
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <p className="text-xs font-semibold text-amber-900">Registration Email Reminder</p>
+                              <span className="text-[11px] font-medium text-amber-800">
+                                {participants.filter((p) => registeredStudentEmails.some((e) => e.toLowerCase() === p.email?.toLowerCase())).length}/{registeredStudentEmails.length} Enrolled
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-amber-800/90 leading-relaxed">
+                              Remember to add students with the emails registered on the form:
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {registeredStudentEmails.map((email, idx) => {
+                                const isEnrolled = participants.some((p) => p.email?.toLowerCase() === email.toLowerCase());
+                                return (
+                                  <span
+                                    key={idx}
+                                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${isEnrolled
+                                      ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                                      : "bg-white/90 text-amber-900 border border-amber-300 shadow-xs"
+                                      }`}
+                                  >
+                                    <span className="truncate max-w-[200px]">{email}</span>
+                                    {isEnrolled ? (
+                                      <LordIcon src="check" size={12} colors="primary:#059669,secondary:#059669" className="shrink-0" />
+                                    ) : (
+                                      <span className="text-amber-500 font-bold">·</span>
+                                    )}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="space-y-2.5">
                       {sortedParticipants.length ? (
                         sortedParticipants.map((person, index) => {
@@ -1450,22 +1619,22 @@ export default function RequestFormReviewPage() {
                             <div
                               key={person.id}
                               className={`rounded-2xl transition-all ${isLow
-                                  ? "border-2 border-red-300 bg-red-50/80 p-3 shadow-xs"
-                                  : "border border-rose-50 bg-[#FFFAFB] p-3"
+                                ? "border-2 border-red-300 bg-red-50/80 p-3 shadow-xs"
+                                : "border border-rose-50 bg-[#FFFAFB] p-3"
                                 }`}
                             >
                               <div className="flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0 flex-1">
                                   <span
                                     className={`flex size-10 shrink-0 items-center justify-center rounded-full ${isLow
-                                        ? "bg-red-500 text-white font-bold"
-                                        : `bg-gradient-to-br ${[
-                                          "from-cyan-300 to-sky-500",
-                                          "from-indigo-400 to-indigo-700",
-                                          "from-green-400 to-green-600",
-                                          "from-purple-400 to-fuchsia-600",
-                                          "from-amber-400 to-orange-500",
-                                        ][index % 5]} text-white`
+                                      ? "bg-red-500 text-white font-bold"
+                                      : `bg-gradient-to-br ${[
+                                        "from-cyan-300 to-sky-500",
+                                        "from-indigo-400 to-indigo-700",
+                                        "from-green-400 to-green-600",
+                                        "from-purple-400 to-fuchsia-600",
+                                        "from-amber-400 to-orange-500",
+                                      ][index % 5]} text-white`
                                       } text-sm font-medium`}
                                   >
                                     {person.name
@@ -1707,6 +1876,509 @@ export default function RequestFormReviewPage() {
             <Button disabled={participantBusy} onClick={() => void saveParticipants()}>
               {participantBusy ? "Saving…" : "Save Participant"}
             </Button>
+          </div>
+        </Modal>
+      )}
+
+      {mergeModalOpen && trainingDetail && (
+        <Modal
+          open
+          onClose={() => {
+            if (!mergeBusy) setMergeModalOpen(false);
+          }}
+          className="flex max-h-[92vh] w-full max-w-[760px] flex-col gap-5 overflow-hidden"
+        >
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-2xl font-medium text-gray-600">Merge Training</h2>
+                <Badge variant="neutral">
+                  {deliveryLabel(trainingDetail.training.training_type)}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-zinc-500">
+                Consolidate other public training sessions of the same course into target class{" "}
+                <span className="font-semibold text-gray-700">{trainingDetail.training.class_code}</span>.
+              </p>
+            </div>
+            <IconButton
+              label="Close"
+              icon="close"
+              size="sm"
+              onClick={() => !mergeBusy && setMergeModalOpen(false)}
+            />
+          </div>
+
+          {/* Target training information */}
+          <div className="rounded-xl border border-rose-100 bg-[#FFFAFB] p-3.5 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-rose-100/60">
+              <span className="font-semibold text-rose-700 flex items-center gap-1.5">
+                <LordIcon src="book" size={16} colors="primary:#de1641,secondary:#de1641" />
+                Target Class (Retained Room &amp; Trainer)
+              </span>
+              <span className="font-bold text-gray-800 text-sm">{trainingDetail.training.class_code}</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-zinc-600">
+              <div>
+                <span className="block text-[11px] text-zinc-400">Course</span>
+                <span className="font-medium text-gray-700 truncate block">{trainingDetail.training.course_name}</span>
+              </div>
+              <div>
+                <span className="block text-[11px] text-zinc-400">Students</span>
+                <span className="font-medium text-gray-700">
+                  {trainingDetail.training.expected_students ?? 0} Expected ({participants.length} Enrolled)
+                </span>
+              </div>
+              <div>
+                <span className="block text-[11px] text-zinc-400">Room</span>
+                <span className="font-medium text-gray-700">
+                  {trainingDetail.training.room_name ?? (trainingDetail.training.training_type.includes("ONLINE") ? "Online" : "External")}
+                  {trainingDetail.training.room_capacity ? ` (Cap: ${trainingDetail.training.room_capacity})` : ""}
+                </span>
+              </div>
+              <div>
+                <span className="block text-[11px] text-zinc-400">Trainer</span>
+                <span className="font-medium text-gray-700 truncate block">{trainingDetail.training.trainer_name ?? "-"}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Merge candidate selection and details */}
+          <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+            {mergeLoading ? (
+              <div className="py-12 text-center text-sm text-zinc-500">
+                Loading mergeable trainings…
+              </div>
+            ) : mergeCandidates.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-zinc-200 bg-neutral-50/70 py-10 px-4 text-center">
+                <LordIcon src="book" size={32} colors="primary:#9ca3af,secondary:#d1d5db" className="mx-auto mb-2" />
+                <p className="text-sm font-medium text-gray-700">No mergeable classes available</p>
+                <p className="mt-1 text-xs text-zinc-500 max-w-md mx-auto">
+                  There are no other scheduled {deliveryLabel(trainingDetail.training.training_type)} classes for{" "}
+                  <span className="font-medium text-gray-600">{trainingDetail.training.course_name}</span>.
+                </p>
+              </div>
+            ) : (
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1">
+                {selectedMergeIds.map((selectedId, index) => {
+                  const candidate = mergeCandidates.find((c) => c.id === selectedId);
+                  const isMultipleSlots = selectedMergeIds.length > 1;
+
+                  const slotOptions = [
+                    { value: "", label: "Pick a candidate training..." },
+                    ...mergeCandidates.map((c) => ({
+                      value: c.id,
+                      label: `${c.class_code} — ${c.account_name} (${c.expected_students || c.participants_count} Students)`,
+                      disabled: selectedMergeIds.some((otherId, otherIdx) => otherIdx !== index && otherId === c.id),
+                    })),
+                  ];
+
+                  return (
+                    <div
+                      key={`merge-slot-${index}`}
+                      className="space-y-3 rounded-2xl border border-rose-50 bg-neutral-50/50 p-3.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-gray-600 font-sans">
+                          {isMultipleSlots ? `Candidate Training #${index + 1} *` : "Candidate Training to Merge *"}
+                        </span>
+                        {isMultipleSlots && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="!text-red-600 hover:!bg-red-50 !text-xs !h-6 !px-2"
+                            leftIcon="trash"
+                            onClick={() =>
+                              setSelectedMergeIds((prev) => prev.filter((_, i) => i !== index))
+                            }
+                          >
+                            Remove
+                          </Button>
+                        )}
+                      </div>
+
+                      <Dropdown
+                        label={isMultipleSlots ? `Select Candidate Training #${index + 1} *` : "Select Training to Merge *"}
+                        value={selectedId}
+                        onChange={(value) =>
+                          setSelectedMergeIds((prev) =>
+                            prev.map((item, i) => (i === index ? value : item))
+                          )
+                        }
+                        options={slotOptions}
+                      />
+
+                      {candidate && (
+                        <div className="w-full rounded-2xl bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] border border-rose-50 flex flex-col justify-center items-start gap-4 overflow-hidden shadow-xs">
+                          <div className="self-stretch inline-flex justify-between items-center gap-3">
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-full flex justify-center items-center gap-3 shrink-0">
+                                <LordIcon src="receipt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
+                              </div>
+                              <div className="flex-1 inline-flex flex-col justify-center items-start min-w-0">
+                                <div className="self-stretch truncate text-gray-700 text-base font-medium font-sans">
+                                  {candidate.class_code}
+                                </div>
+                                <div className="self-stretch truncate text-zinc-950/60 text-sm font-medium font-sans">
+                                  {candidate.account_name}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="neutral">
+                                {deliveryLabel(candidate.training_type)}
+                              </Badge>
+                              {!isMultipleSlots && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="!text-zinc-500 hover:!bg-zinc-100 !text-xs !h-6 !px-2"
+                                  onClick={() =>
+                                    setSelectedMergeIds((prev) =>
+                                      prev.map((item, i) => (i === index ? "" : item))
+                                    )
+                                  }
+                                >
+                                  Clear
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="self-stretch h-px bg-zinc-950/10" />
+
+                          <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
+                            <div className="self-stretch flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon
+                                  src="receipt"
+                                  size={17}
+                                  colors="primary:#de1641,secondary:#de1641"
+                                  className="shrink-0"
+                                />
+                                <span className="font-sans">Registration Form</span>
+                              </div>
+                              <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                                {candidate.request_form_number}
+                              </div>
+                            </div>
+
+                            {candidate.account_address && (
+                              <div className="self-stretch flex justify-between items-start gap-4">
+                                <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                  <LordIcon
+                                    src="building"
+                                    size={17}
+                                    colors="primary:#de1641,secondary:#de1641"
+                                    className="shrink-0"
+                                  />
+                                  <span className="font-sans">Company Address</span>
+                                </div>
+                                <div className="flex-1 text-gray-700 font-medium font-sans text-right break-words">
+                                  {candidate.account_address}
+                                </div>
+                              </div>
+                            )}
+
+                            {candidate.account_fax_number && (
+                              <div className="self-stretch flex justify-between items-center gap-4">
+                                <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                  <LordIcon
+                                    src="telephone"
+                                    size={17}
+                                    colors="primary:#de1641,secondary:#de1641"
+                                    className="shrink-0"
+                                  />
+                                  <span className="font-sans">Fax Number</span>
+                                </div>
+                                <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                                  {candidate.account_fax_number}
+                                </div>
+                              </div>
+                            )}
+
+                            {candidate.pic_name && (
+                              <div className="self-stretch flex justify-between items-center gap-4">
+                                <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                  <LordIcon
+                                    src="avatar-circle"
+                                    size={17}
+                                    colors="primary:#de1641,secondary:#de1641"
+                                    className="shrink-0"
+                                  />
+                                  <span className="font-sans">PIC</span>
+                                </div>
+                                <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                                  {candidate.pic_name}
+                                </div>
+                              </div>
+                            )}
+
+                            {candidate.pic_email && (
+                              <div className="self-stretch flex justify-between items-center gap-4">
+                                <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                  <LordIcon
+                                    src="mail"
+                                    size={17}
+                                    colors="primary:#de1641,secondary:#de1641"
+                                    className="shrink-0"
+                                  />
+                                  <span className="font-sans">PIC Email</span>
+                                </div>
+                                <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                                  {candidate.pic_email}
+                                </div>
+                              </div>
+                            )}
+
+                            {candidate.pic_phone_number && (
+                              <div className="self-stretch flex justify-between items-center gap-4">
+                                <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                  <LordIcon
+                                    src="smartphone"
+                                    size={17}
+                                    colors="primary:#de1641,secondary:#de1641"
+                                    className="shrink-0"
+                                  />
+                                  <span className="font-sans">PIC Number</span>
+                                </div>
+                                <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                                  {candidate.pic_phone_number}
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="self-stretch flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon
+                                  src="book"
+                                  size={17}
+                                  colors="primary:#de1641,secondary:#de1641"
+                                  className="shrink-0"
+                                />
+                                <span className="font-sans">Course</span>
+                              </div>
+                              <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                                {candidate.course_name}
+                              </div>
+                            </div>
+
+                            <div className="self-stretch flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon
+                                  src="users"
+                                  size={17}
+                                  colors="primary:#de1641,secondary:#de1641"
+                                  className="shrink-0"
+                                />
+                                <span className="font-sans">Amount Student</span>
+                              </div>
+                              <div className="flex-1 text-right font-medium font-sans text-rose-600">
+                                {candidate.expected_students} Students ({candidate.participants_count} Enrolled)
+                              </div>
+                            </div>
+
+                            <div className="self-stretch flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon
+                                  src="calendar-dots"
+                                  size={17}
+                                  colors="primary:#de1641,secondary:#de1641"
+                                  className="shrink-0"
+                                />
+                                <span className="font-sans">Schedule Dates</span>
+                              </div>
+                              <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                                {candidate.training_dates || "-"}
+                              </div>
+                            </div>
+
+                            <div className="self-stretch flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon
+                                  src="room"
+                                  size={17}
+                                  colors="primary:#de1641,secondary:#de1641"
+                                  className="shrink-0"
+                                />
+                                <span className="font-sans">Current Room</span>
+                              </div>
+                              <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right text-xs">
+                                <span className="font-medium">
+                                  {candidate.room_name ??
+                                    (candidate.training_type.includes("ONLINE")
+                                      ? "Online (No Room)"
+                                      : "External")}
+                                </span>
+                                {candidate.room_capacity ? ` (Cap: ${candidate.room_capacity})` : ""}{" "}
+                                <span className="text-zinc-400 font-normal">(will be unbooked)</span>
+                              </div>
+                            </div>
+
+                            <div className="self-stretch flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon
+                                  src="avatar-circle"
+                                  size={17}
+                                  colors="primary:#de1641,secondary:#de1641"
+                                  className="shrink-0"
+                                />
+                                <span className="font-sans">Current Trainer</span>
+                              </div>
+                              <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right text-xs">
+                                <span className="font-medium">{candidate.trainer_name ?? "None"}</span>{" "}
+                                <span className="text-zinc-400 font-normal">(will be unbooked)</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {/* Button to add another candidate training */}
+                {selectedMergeIds.filter(Boolean).length > 0 &&
+                  selectedMergeIds.filter(Boolean).length < mergeCandidates.length && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      leftIcon="plus"
+                      onClick={() => setSelectedMergeIds((prev) => [...prev, ""])}
+                      className="font-sans text-xs"
+                      disabled={selectedMergeIds.some((id) => !id)}
+                    >
+                      + Add another Training to merge
+                    </Button>
+                  )}
+              </div>
+            )}
+          </div>
+
+          {/* Capacity and validation info box */}
+          {(() => {
+            const validSelectedIds = selectedMergeIds.filter(Boolean);
+            if (validSelectedIds.length === 0) return null;
+
+            const isOfflinePublic = trainingDetail.training.training_type === "PUBLIC";
+            const targetExpected = trainingDetail.training.expected_students ?? 0;
+            const selectedExpectedSum = mergeCandidates
+              .filter((c) => validSelectedIds.includes(c.id))
+              .reduce((sum, c) => sum + (c.expected_students || c.participants_count || 0), 0);
+            const totalCombined = targetExpected + selectedExpectedSum;
+            const roomCapacity = trainingDetail.training.room_capacity ?? 0;
+            const isExceeded = isOfflinePublic && roomCapacity > 0 && totalCombined > roomCapacity;
+
+            if (isOfflinePublic) {
+              return (
+                <div
+                  className={`rounded-xl border p-3 text-xs ${isExceeded
+                    ? "border-red-300 bg-red-50 text-red-700"
+                    : "border-blue-200 bg-blue-50/70 text-blue-800"
+                    }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <LordIcon
+                      src={isExceeded ? "alert" : "info"}
+                      size={18}
+                      colors={isExceeded ? "primary:#ef4444,secondary:#ef4444" : "primary:#3b82f6,secondary:#3b82f6"}
+                      className="mt-0.5 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between font-semibold">
+                        <span>
+                          {isExceeded ? "Room Capacity Exceeded" : "Room Capacity Evaluation"}
+                        </span>
+                        <span>
+                          Combined: {totalCombined} / {roomCapacity || "Unlimited"} Seats
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed">
+                        {isExceeded ? (
+                          <>
+                            The combined student count (<strong>{totalCombined}</strong>) exceeds room{" "}
+                            <strong>{trainingDetail.training.room_name}</strong> capacity (
+                            <strong>{roomCapacity}</strong>). Please deselect some classes before merging.
+                          </>
+                        ) : (
+                          <>
+                            Target room <strong>{trainingDetail.training.room_name}</strong> can accommodate the
+                            combined total ({totalCombined} students). {roomCapacity ? `${roomCapacity - totalCombined} seats remaining.` : ""}
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            // Public Online
+            return (
+              <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-800">
+                <div className="flex items-center gap-2.5">
+                  <LordIcon src="info" size={18} colors="primary:#0284c7,secondary:#0284c7" className="shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">Public Online Class</p>
+                    <p className="text-[11px]">
+                      No physical room restrictions apply. Combined students: <strong>{totalCombined}</strong>.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {mergeError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-600">
+              {mergeError}
+            </div>
+          )}
+
+          {/* Footer actions */}
+          <div className="flex items-center justify-between pt-2 border-t border-zinc-100">
+            {(() => {
+              const validCount = selectedMergeIds.filter(Boolean).length;
+              return (
+                <span className="text-xs text-zinc-500">
+                  {validCount} candidate{validCount === 1 ? "" : "s"} selected
+                </span>
+              );
+            })()}
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setMergeModalOpen(false)}
+                disabled={mergeBusy}
+              >
+                Cancel
+              </Button>
+              {(() => {
+                const validSelectedIds = selectedMergeIds.filter(Boolean);
+                const isOfflinePublic = trainingDetail.training.training_type === "PUBLIC";
+                const targetExpected = trainingDetail.training.expected_students ?? 0;
+                const selectedExpectedSum = mergeCandidates
+                  .filter((c) => validSelectedIds.includes(c.id))
+                  .reduce((sum, c) => sum + (c.expected_students || c.participants_count || 0), 0);
+                const totalCombined = targetExpected + selectedExpectedSum;
+                const roomCapacity = trainingDetail.training.room_capacity ?? 0;
+                const isExceeded = isOfflinePublic && roomCapacity > 0 && totalCombined > roomCapacity;
+
+                return (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={mergeBusy || validSelectedIds.length === 0 || isExceeded}
+                    onClick={() => void handleConfirmMerge()}
+                  >
+                    {mergeBusy
+                      ? "Merging Classes…"
+                      : `Merge (${validSelectedIds.length}) Class${validSelectedIds.length > 1 ? "es" : ""}`}
+                  </Button>
+                );
+              })()}
+            </div>
           </div>
         </Modal>
       )}
@@ -1982,26 +2654,6 @@ export default function RequestFormReviewPage() {
                   </div>
                 ))}
 
-                {/* Class Type */}
-                {detail.courses.map((requestedCourse) => (
-                  <div key={`class-type-${String(requestedCourse.id)}`} className="space-y-2">
-                    <h4 className="text-base font-medium text-rose-600">Class Type</h4>
-                    <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                      {detail.item.form_type === "REGISTRATION"
-                        ? [
-                          choice("Public", String(requestedCourse.delivery_type) === "PUBLIC"),
-                          choice("Online Public", String(requestedCourse.delivery_type) === "ONLINE_PUBLIC"),
-                        ]
-                        : ["STANDARD", "CUSTOMIZED", "CEO"].map((value) =>
-                          choice(
-                            value === "CUSTOMIZED" ? "Customized" : value[0] + value.slice(1).toLowerCase(),
-                            String(requestedCourse.service_type ?? "").toUpperCase() === value
-                          )
-                        )}
-                    </div>
-                  </div>
-                ))}
-
                 {/* Room Rental (RF Only) */}
                 {
                   detail.item.form_type !== "REGISTRATION" && detail.courses.map((requestedCourse) => (
@@ -2023,6 +2675,46 @@ export default function RequestFormReviewPage() {
                   ))
                 }
 
+                {/* Student Emails (Registration Form Notes) */}
+                {(() => {
+                  const studentEmails = [
+                    ...detail.courses
+                      .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
+                      .map((l) => l.trim())
+                      .filter((l) => /^Student \d+(?:\s*\(Primary\))?:\s*(.+)$/i.test(l))
+                      .map((l) => l.replace(/^Student \d+(?:\s*\(Primary\))?:\s*/i, "").trim())
+                      .filter((email) => email && email !== "-"),
+                  ];
+                  if (!studentEmails.length) return null;
+                  return (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <LordIcon
+                          src="mail"
+                          size={17}
+                          colors="primary:#de1641,secondary:#de1641"
+                          className="shrink-0"
+                        />
+                        <h4 className="text-base font-medium text-rose-600">
+                          Student Emails (Notes)
+                        </h4>
+                      </div>
+                      <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                        <ul className="space-y-1">
+                          {studentEmails.map((email, idx) => (
+                            <li key={idx} className="flex items-center gap-2 text-sm text-zinc-700">
+                              <span className="text-xs font-semibold text-rose-600">
+                                Student {idx + 1}:
+                              </span>
+                              <span className="font-medium text-gray-800">{email}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Special Instructions */}
                 < div className="space-y-2" >
                   <h4 className="text-base font-medium text-rose-600">Special Instructions</h4>
@@ -2033,7 +2725,14 @@ export default function RequestFormReviewPage() {
                           detail.courses
                             .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
                             .map((l) => l.trim())
-                            .filter((l) => Boolean(l) && !/^Amount Observer:/i.test(l) && !/^(?:Field )?PIC (Name|Number):/i.test(l))
+                            .filter(
+                              (l) =>
+                                Boolean(l) &&
+                                !/^Amount Observer:/i.test(l) &&
+                                !/^(?:Field )?PIC (Name|Number):/i.test(l) &&
+                                !/^Student Emails:/i.test(l) &&
+                                !/^Student \d+:/i.test(l)
+                            )
                         ),
                       ];
                       if (allInstructions.length === 0) {
@@ -2146,6 +2845,40 @@ export default function RequestFormReviewPage() {
                 </div>
               </div>
             </div>
+
+            {/* Student Emails summary in Approval Modal */}
+            {(() => {
+              const studentEmails = [
+                ...String(course.special_instruction ?? "")
+                  .split("\n")
+                  .map((l) => l.trim())
+                  .filter((l) => /^Student \d+(?:\s*\(Primary\))?:\s*(.+)$/i.test(l))
+                  .map((l) => l.replace(/^Student \d+(?:\s*\(Primary\))?:\s*/i, "").trim())
+                  .filter((email) => email && email !== "-"),
+              ];
+              if (!studentEmails.length) return null;
+              return (
+                <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-rose-600 font-sans">
+                    <LordIcon src="mail" size={15} colors="primary:#de1641,secondary:#de1641" />
+                    <span>Student Emails ({studentEmails.length} notes):</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {studentEmails.map((email, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs text-gray-700 border border-rose-100 shadow-2xs font-sans"
+                      >
+                        <span className="text-[10px] font-semibold text-rose-500">
+                          #{idx + 1}
+                        </span>
+                        <span className="font-medium text-gray-800">{email}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* CONDITION 1: NO ROOM AVAILABLE AND CANNOT BE SPLIT -> REJECT RIGHT AWAY */}
             {cannotFit ? (
@@ -2267,6 +3000,25 @@ export default function RequestFormReviewPage() {
                       onChange={(value) => setSyllabusId(value)}
                       options={syllabusOptions}
                     />
+                    {(() => {
+                      const selectedSyl = approvalOptions.syllabuses.find((s) => s.id === syllabusId);
+                      if (selectedSyl?.file_url) {
+                        return (
+                          <div className="mt-1.5 flex justify-end">
+                            <a
+                              href={selectedSyl.file_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 hover:underline"
+                            >
+                              <LordIcon src="download" size={14} colors="primary:#de1641,secondary:#de1641" />
+                              Download {selectedSyl.version}
+                            </a>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
                     {(approvalOptions.syllabuses ?? []).length === 0 && (
                       <span className="mt-1 block text-xs text-red-600 font-sans">
                         No syllabus is attached to this Course. You can add one to the scheduled Training later.
