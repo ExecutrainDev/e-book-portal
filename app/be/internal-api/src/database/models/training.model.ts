@@ -8,7 +8,7 @@ export class Training extends Model {
   declare account_id: string;
   declare name: string;
   declare course_id: string;
-  declare syllabus_id: string | null;
+  declare book_id: string | null;
   declare request_form_id: string;
   declare class_code: string;
   declare class_code_year: number;
@@ -30,7 +30,7 @@ Training.init(
     account_id: { type: DataTypes.UUID, allowNull: false },
     name: { type: DataTypes.STRING(255), allowNull: false },
     course_id: { type: DataTypes.UUID, allowNull: false },
-    syllabus_id: { type: DataTypes.UUID, allowNull: true },
+    book_id: { type: DataTypes.UUID, allowNull: true },
     request_form_id: { type: DataTypes.UUID, allowNull: false },
     class_code: { type: DataTypes.STRING(4), allowNull: false, validate: { is: /^E\d{3}$/ } },
     class_code_year: { type: DataTypes.INTEGER, allowNull: false },

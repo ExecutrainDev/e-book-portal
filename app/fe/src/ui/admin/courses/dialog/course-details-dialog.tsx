@@ -86,28 +86,28 @@ export function CourseDetailsDialog({
             </section>
 
             <section className="flex flex-col gap-3">
-              <h3 className="text-base font-normal text-zinc-950/60">Syllabus Versions</h3>
+              <h3 className="text-base font-normal text-zinc-950/60">Book Versions</h3>
               {loading ? (
                 <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">Loading versions…</p>
-              ) : course.syllabuses?.length ? (
+              ) : course.books?.length ? (
                 <ul className="space-y-2">
-                  {course.syllabuses.map((syllabus) => (
+                  {course.books.map((book) => (
                     <li
-                      key={syllabus.id}
+                      key={book.id}
                       className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                     >
                       <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
                         <LordIcon src="file-text" size={18} colors="primary:#2563eb,secondary:#3b82f6" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium text-gray-700">{syllabus.version}</p>
-                        <p className="truncate text-xs text-zinc-500">{syllabus.url}</p>
+                        <p className="font-medium text-gray-700">{book.version}</p>
+                        <p className="truncate text-xs text-zinc-500">{book.url}</p>
                       </div>
                       <a
-                        href={syllabus.download_url ?? syllabus.url}
+                        href={book.download_url ?? book.url}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label={`Open ${syllabus.version}`}
+                        aria-label={`Open ${book.version}`}
                         className="flex size-8 items-center justify-center rounded-full text-blue-600 hover:bg-blue-50"
                       >
                         <LordIcon src="arrow-right" size={16} colors="primary:#2563eb,secondary:#3b82f6" />
@@ -117,7 +117,7 @@ export function CourseDetailsDialog({
                 </ul>
               ) : (
                 <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-500">
-                  No syllabus has been added.
+                  No book has been added.
                 </p>
               )}
             </section>
@@ -160,7 +160,7 @@ export function CourseDetailsDialog({
         </div>
 
         <div className="mt-6 shrink-0 rounded-2xl bg-blue-500/10 p-3 text-sm text-blue-600">
-          Training can record which syllabus version it uses. Existing versions are kept when a new one is added.
+          Training can record which book version it uses. Existing versions are kept when a new one is added.
         </div>
       </aside>
     </div>

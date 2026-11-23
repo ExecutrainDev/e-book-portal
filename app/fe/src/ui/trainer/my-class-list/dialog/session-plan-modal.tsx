@@ -32,7 +32,7 @@ type TrainingDetailResponse = {
     expectedStudents?: number;
     accountName?: string | null;
   };
-  syllabus: { id: string; name: string; url: string } | null;
+  book: { id: string; name: string; url: string } | null;
   practiceFile: { id: string; name: string; url: string } | null;
   accounts: Array<{
     name: string;
@@ -533,26 +533,26 @@ export function SessionPlanModal({
                         </div>
                       </div>
 
-                      {/* Syllabus (Assigned on Approval - Trainer Can Only Download) */}
+                      {/* Book (Assigned on Approval - Trainer Can Only Download) */}
                       <div className="flex items-center justify-between gap-6">
                         <div className="flex w-40 items-center gap-2 text-sm font-medium text-zinc-950/60 font-sans">
                           <LordIcon src="bookmark" size={18} colors="primary:#475569,secondary:#64748b" />
-                          <span>Syllabus</span>
+                          <span>Book</span>
                         </div>
                         <div className="flex flex-1 items-center justify-between gap-2 overflow-hidden">
                           <span
                             className="truncate text-sm font-medium text-gray-600 font-sans"
-                            title={detail?.syllabus?.name || "No syllabus assigned"}
+                            title={detail?.book?.name || "No book assigned"}
                           >
-                            {detail?.syllabus?.name || "No syllabus assigned"}
+                            {detail?.book?.name || "No book assigned"}
                           </span>
-                          {detail?.syllabus?.url && (
+                          {detail?.book?.url && (
                             <IconButton
-                              label="Download Syllabus"
+                              label="Download Book"
                               icon="download"
                               size="sm"
                               variant="default"
-                              onClick={() => handleDownload(detail.syllabus!.url, detail.syllabus!.name)}
+                              onClick={() => handleDownload(detail.book!.url, detail.book!.name)}
                             />
                           )}
                         </div>

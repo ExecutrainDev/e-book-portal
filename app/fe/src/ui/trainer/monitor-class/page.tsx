@@ -62,7 +62,7 @@ type TrainingDetailResponse = {
     expectedStudents?: number;
     accountName?: string | null;
   };
-  syllabus: { id: string; name: string; url: string } | null;
+  book: { id: string; name: string; url: string } | null;
   practiceFile: { id: string; name: string; url: string } | null;
   accounts: Array<{
     name: string;

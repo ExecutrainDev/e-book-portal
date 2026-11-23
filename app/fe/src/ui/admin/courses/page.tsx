@@ -170,7 +170,7 @@ export default function CoursesPage() {
         <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-3xl font-medium text-gray-600">Course</h1>
-            <p className="mt-1 text-sm text-zinc-600">Manage master data for courses and their syllabus versions.</p>
+            <p className="mt-1 text-sm text-zinc-600">Manage master data for courses and their book versions.</p>
           </div>
           <AddButton
             onClick={() => {
@@ -259,7 +259,7 @@ export default function CoursesPage() {
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Category</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Duration</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Level</th>
-                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Syllabus</th>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Book</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Status</th>
                       <th className="w-44 whitespace-nowrap px-6 py-3 font-normal text-zinc-950/60 uppercase">Action</th>
                     </tr>
@@ -282,13 +282,13 @@ export default function CoursesPage() {
                         </td>
                         <td className="px-3 py-3">{categoryLabel(row.level)}</td>
                         <td className="px-3 py-3">
-                          {row.latest_syllabus ? (
+                          {row.latest_book ? (
                             <span
-                              title={`${row.syllabus_version_count} version(s)`}
+                              title={`${row.book_version_count} version(s)`}
                               className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-300/20 px-3 py-1 text-xs font-medium text-amber-700"
                             >
-                              {row.latest_syllabus.version}
-                              {row.syllabus_version_count > 1 ? ` +${row.syllabus_version_count - 1}` : ""}
+                              {row.latest_book.version}
+                              {row.book_version_count > 1 ? ` +${row.book_version_count - 1}` : ""}
                             </span>
                           ) : (
                             <span className="text-zinc-400">—</span>

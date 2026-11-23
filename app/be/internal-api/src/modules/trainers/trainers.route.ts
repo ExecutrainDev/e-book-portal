@@ -5,7 +5,7 @@ import { Router } from "express";
 import { ACCESS_ACTIONS, ACCOUNT_SOURCES, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
-import { Account, Attendance, BookingRoom, ClassMaterial, Course, CoursePracticeFile, Evaluation, Participant, RequestForm, Room, SessionTrainerAssignment, StudentMasterProfile, Syllabus, TrainerBooking, TrainerCertification, TrainerProfile, TrainerUnavailableDate, Training, TrainingAssessment, TrainingAssessmentSubmission, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
+import { Account, Attendance, BookingRoom, ClassMaterial, Course, CoursePracticeFile, Evaluation, Participant, RequestForm, Room, SessionTrainerAssignment, StudentMasterProfile, Book, TrainerBooking, TrainerCertification, TrainerProfile, TrainerUnavailableDate, Training, TrainingAssessment, TrainingAssessmentSubmission, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
@@ -553,27 +553,27 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
   const course = training.get("course") as Course;
   const account = training.get("account") as Account | null;
 
-  // Resolve Syllabus
-  let syllabusRow: Syllabus | null = null;
-  if (training.syllabus_id) {
-    syllabusRow = await Syllabus.findByPk(training.syllabus_id);
+  // Resolve Book
+  let bookRow: Book | null = null;
+  if (training.book_id) {
+    bookRow = await Book.findByPk(training.book_id);
   }
-  if (!syllabusRow && training.course_id) {
-    syllabusRow = await Syllabus.findOne({
+  if (!bookRow && training.course_id) {
+    bookRow = await Book.findOne({
       where: { course_id: training.course_id },
       order: [["created_at", "DESC"]],
     });
   }
-  let syllabus: { id: string; name: string; url: string } | null = null;
-  if (syllabusRow) {
-    const d = new Date(syllabusRow.created_at);
+  let book: { id: string; name: string; url: string } | null = null;
+  if (bookRow) {
+    const d = new Date(bookRow.created_at);
     const version = `V ${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
-    const rawName = syllabusRow.file_url.split("/").pop() || "syllabus.pdf";
-    const displayName = rawName.includes(".pdf") ? `Syllabus ${version}.pdf` : `Syllabus ${version}`;
-    syllabus = {
-      id: syllabusRow.id,
+    const rawName = bookRow.file_url.split("/").pop() || "book.pdf";
+    const displayName = rawName.includes(".pdf") ? `Book ${version}.pdf` : `Book ${version}`;
+    book = {
+      id: bookRow.id,
       name: displayName,
-      url: syllabusRow.file_url,
+      url: bookRow.file_url,
     };
   }
 
@@ -776,7 +776,7 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
       expectedStudents: training.expected_students,
       accountName: account?.name ?? null,
     },
-    syllabus,
+    book,
     practiceFile,
     accounts,
     sessions,

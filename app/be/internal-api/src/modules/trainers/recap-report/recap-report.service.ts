@@ -58,7 +58,7 @@ function formatCheckinTime(d: Date): string {
   }).format(d);
 }
 
-const DEFAULT_COURSE_SYLLABUS = {
+const DEFAULT_COURSE_BOOK = {
   durationText: "2 Days (16 Hours)",
   description:
     "Effective communication is the cornerstone of professional and personal success. Communication Fundamentals equips participants with the core skills needed to express ideas clearly, listen actively, collaborate across diverse teams, and manage challenging conversations constructively. Participants will explore practical techniques for verbal, non-verbal, and written communication in modern workplace settings.",
@@ -403,7 +403,7 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     postTestAvg,
     improvedCount,
     overallRatingAvg,
-    syllabus: DEFAULT_COURSE_SYLLABUS,
+    book: DEFAULT_COURSE_BOOK,
     evaluationSummary: {
       totalParticipants: recapParticipants.length,
       totalFeedbackForms: evaluatedParticipants.length,

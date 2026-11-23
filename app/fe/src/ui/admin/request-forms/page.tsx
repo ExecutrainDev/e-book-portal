@@ -20,6 +20,7 @@ import { useApi } from "@/hooks/use-api";
 import { useToast } from "@mis/ui/toast";
 import { normalizeCalendarDates } from "@/lib/normalize-calendar-dates";
 import { formatDate } from "@/lib/date-format";
+import { CircleAlert } from "lucide-react";
 
 type Item = {
   id: string;
@@ -73,7 +74,11 @@ type ApprovalOptions = {
     unavailable_conflicts: Array<{ id: string; date: string; reason: string }>;
   }>;
   rooms: Array<{ id: string; room_code: string; name: string; capacity: number; facilities: string | null; is_available?: boolean }>;
+<<<<<<< HEAD
   syllabuses: Array<{ id: string; version: string; file_url?: string | null }>;
+=======
+  books: Array<{ id: string; version: string }>;
+>>>>>>> 47dc947cb5672f169c82126ae3930843eafeda9b
   roomRequired: boolean;
   sessions: string[];
   requestedStudents: number;
@@ -110,10 +115,16 @@ type TrainingDetail = {
     room_capacity: number | null;
     industry_name: string | null;
     pic_email: string | null;
+<<<<<<< HEAD
     syllabus_id: string | null;
     syllabus_label: string | null;
     syllabus_url?: string | null;
     syllabus_options: Array<{ id: string; label: string; file_url?: string | null }>;
+=======
+    book_id: string | null;
+    book_label: string | null;
+    book_options: Array<{ id: string; label: string }>;
+>>>>>>> 47dc947cb5672f169c82126ae3930843eafeda9b
   };
   form: Detail;
   sessions: Array<{ id: string; session_number: number; starts_at: string; ends_at: string; class_location: string | null }>;
@@ -340,9 +351,9 @@ export default function RequestFormReviewPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [trainings, setTrainings] = useState<TrainingItem[]>([]);
   const [trainingDetail, setTrainingDetail] = useState<TrainingDetail | null>(null);
-  const [syllabusAssignmentId, setSyllabusAssignmentId] = useState("");
-  const [syllabusAssignmentBusy, setSyllabusAssignmentBusy] = useState(false);
-  const [syllabusAssignmentError, setSyllabusAssignmentError] = useState("");
+  const [bookAssignmentId, setBookAssignmentId] = useState("");
+  const [bookAssignmentBusy, setBookAssignmentBusy] = useState(false);
+  const [bookAssignmentError, setBookAssignmentError] = useState("");
   const [isTrainingDetailClosing, setIsTrainingDetailClosing] = useState(false);
   const [trainingDetailTab, setTrainingDetailTab] = useState<"FORM" | "PARTICIPANT">("FORM");
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -418,7 +429,7 @@ export default function RequestFormReviewPage() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [approvalOptions, setApprovalOptions] = useState<ApprovalOptions | null>(null);
   const [allocationSelections, setAllocationSelections] = useState<AllocationSelection[]>([]);
-  const [syllabusId, setSyllabusId] = useState("");
+  const [bookId, setBookId] = useState("");
   const [note, setNote] = useState("");
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [declineOpen, setDeclineOpen] = useState(false);
@@ -484,8 +495,8 @@ export default function RequestFormReviewPage() {
   const openTraining = useCallback(
     async (id: string) => {
       setError("");
-      setSyllabusAssignmentId("");
-      setSyllabusAssignmentError("");
+      setBookAssignmentId("");
+      setBookAssignmentError("");
       setTrainingDetailTab("FORM");
       try {
         const [nextDetail, participantResult] = await Promise.all([
@@ -677,22 +688,22 @@ export default function RequestFormReviewPage() {
     }
   }
 
-  async function assignTrainingSyllabus() {
-    if (!trainingDetail || !syllabusAssignmentId || syllabusAssignmentBusy) return;
-    setSyllabusAssignmentBusy(true);
-    setSyllabusAssignmentError("");
+  async function assignTrainingBook() {
+    if (!trainingDetail || !bookAssignmentId || bookAssignmentBusy) return;
+    setBookAssignmentBusy(true);
+    setBookAssignmentError("");
     try {
-      await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/syllabus`, {
+      await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/book`, {
         method: "PATCH",
-        body: JSON.stringify({ syllabusId: syllabusAssignmentId }),
+        body: JSON.stringify({ bookId: bookAssignmentId }),
       });
-      showToast("Syllabus assigned to Training.");
+      showToast("Book assigned to Training.");
       await openTraining(trainingDetail.training.id);
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Could not assign Syllabus";
-      setSyllabusAssignmentError(message);
+      const message = cause instanceof Error ? cause.message : "Could not assign Book";
+      setBookAssignmentError(message);
     } finally {
-      setSyllabusAssignmentBusy(false);
+      setBookAssignmentBusy(false);
     }
   }
 
@@ -743,7 +754,7 @@ export default function RequestFormReviewPage() {
         setAllocationSelections([{ key: crypto.randomUUID(), trainerId: "", roomId: "" }]);
       }
 
-      setSyllabusId("");
+      setBookId("");
       setApprovalOpen(true);
     } catch (cause) {
       setDialogError(cause instanceof Error ? cause.message : "Could not load approval options");
@@ -770,7 +781,7 @@ export default function RequestFormReviewPage() {
             trainerId: selection.trainerId,
             roomId: approvalOptions.roomRequired ? selection.roomId : null,
           })),
-          syllabusId: syllabusId || null,
+          bookId: bookId || null,
         }),
       });
       const remainingStudents = result.item.remainingStudents;
@@ -897,11 +908,11 @@ export default function RequestFormReviewPage() {
     })),
   ];
 
-  const syllabusOptions = [
+  const bookOptions = [
     { value: "", label: "Pick a Sylabus" },
-    ...(approvalOptions?.syllabuses ?? []).map((syllabus) => ({
-      value: syllabus.id,
-      label: syllabus.version,
+    ...(approvalOptions?.books ?? []).map((book) => ({
+      value: book.id,
+      label: book.version,
     })),
   ];
 
@@ -1178,7 +1189,7 @@ export default function RequestFormReviewPage() {
                                   {statusLabel(item.status)}
                                 </Badge>
                                 {item.is_overdue && item.status === "WAITING" && (
-                                  <Badge variant="danger" showDot>Overdue SLA</Badge>
+                                  <CircleAlert aria-label="SLA overdue" className="size-5 shrink-0 text-red-600" />
                                 )}
                               </div>
                             </td>
@@ -1463,6 +1474,7 @@ export default function RequestFormReviewPage() {
                       </div>
                     </section>
                     <section className="space-y-3">
+<<<<<<< HEAD
                       <h3 className="font-medium text-rose-600">Syllabus</h3>
                       {trainingDetail.training.syllabus_id ? (
                         trainingDetail.training.syllabus_url ? (
@@ -1488,15 +1500,22 @@ export default function RequestFormReviewPage() {
                             {trainingDetail.training.syllabus_label ?? "Syllabus assigned"}
                           </p>
                         )
+=======
+                      <h3 className="font-medium text-rose-600">Book</h3>
+                      {trainingDetail.training.book_id ? (
+                        <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
+                          {trainingDetail.training.book_label ?? "Book assigned"}
+                        </p>
+>>>>>>> 47dc947cb5672f169c82126ae3930843eafeda9b
                       ) : trainingDetail.training.status === "SCHEDULED" ? (
                         <div className="space-y-3">
-                          {trainingDetail.training.syllabus_options.length ? (
+                          {trainingDetail.training.book_options.length ? (
                             <>
                               <Dropdown
-                                label="Add a Syllabus from this Course"
-                                value={syllabusAssignmentId}
-                                onChange={setSyllabusAssignmentId}
-                                options={[{ value: "", label: "Pick a Syllabus" }, ...trainingDetail.training.syllabus_options.map((option) => ({ value: option.id, label: option.label }))]}
+                                label="Add a Book from this Course"
+                                value={bookAssignmentId}
+                                onChange={setBookAssignmentId}
+                                options={[{ value: "", label: "Pick a Book" }, ...trainingDetail.training.book_options.map((option) => ({ value: option.id, label: option.label }))]}
                               />
                               {(() => {
                                 const selectedOption = trainingDetail.training.syllabus_options.find((option) => option.id === syllabusAssignmentId);
@@ -1519,21 +1538,21 @@ export default function RequestFormReviewPage() {
                               })()}
                               <Button
                                 variant="primary"
-                                disabled={syllabusAssignmentBusy || !syllabusAssignmentId}
-                                onClick={() => void assignTrainingSyllabus()}
+                                disabled={bookAssignmentBusy || !bookAssignmentId}
+                                onClick={() => void assignTrainingBook()}
                               >
-                                {syllabusAssignmentBusy ? "Saving…" : "Assign Syllabus"}
+                                {bookAssignmentBusy ? "Saving…" : "Assign Book"}
                               </Button>
                             </>
                           ) : (
                             <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">
-                              No Syllabus is attached to this Course yet. Add it to the Course, then reopen this Training to assign it before the class starts.
+                              No Book is attached to this Course yet. Add it to the Course, then reopen this Training to assign it before the class starts.
                             </p>
                           )}
-                          {syllabusAssignmentError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-600">{syllabusAssignmentError}</p>}
+                          {bookAssignmentError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-600">{bookAssignmentError}</p>}
                         </div>
                       ) : (
-                        <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">No Syllabus was assigned before this Training started.</p>
+                        <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">No Book was assigned before this Training started.</p>
                       )}
                     </section>
                     {trainingDetail.form.item.form_type !== "REGISTRATION" && (
@@ -2991,15 +3010,16 @@ export default function RequestFormReviewPage() {
                   </div>
                 )}
 
-                {/* Course-bound Syllabus */}
+                {/* Course-bound Book */}
                 <div className="space-y-4">
                   <div>
                     <Dropdown
-                      label="Syllabus"
-                      value={syllabusId}
-                      onChange={(value) => setSyllabusId(value)}
-                      options={syllabusOptions}
+                      label="Book"
+                      value={bookId}
+                      onChange={(value) => setBookId(value)}
+                      options={bookOptions}
                     />
+<<<<<<< HEAD
                     {(() => {
                       const selectedSyl = approvalOptions.syllabuses.find((s) => s.id === syllabusId);
                       if (selectedSyl?.file_url) {
@@ -3020,8 +3040,11 @@ export default function RequestFormReviewPage() {
                       return null;
                     })()}
                     {(approvalOptions.syllabuses ?? []).length === 0 && (
+=======
+                    {(approvalOptions.books ?? []).length === 0 && (
+>>>>>>> 47dc947cb5672f169c82126ae3930843eafeda9b
                       <span className="mt-1 block text-xs text-red-600 font-sans">
-                        No syllabus is attached to this Course. You can add one to the scheduled Training later.
+                        No book is attached to this Course. You can add one to the scheduled Training later.
                       </span>
                     )}
                   </div>
@@ -3074,7 +3097,7 @@ export default function RequestFormReviewPage() {
                     rightIcon="check"
                     disabled={
                       busy ||
-                      (Boolean(syllabusId) && !approvalOptions.syllabuses.some((syllabus) => syllabus.id === syllabusId)) ||
+                      (Boolean(bookId) && !approvalOptions.books.some((book) => book.id === bookId)) ||
                       !allocationSelections.length ||
                       allocationSelections.some((selection) => !selection.trainerId || (approvalOptions.roomRequired && (!selection.roomId || !approvalOptions.rooms.some((room) => room.id === selection.roomId)))) ||
                       selectedAllocationStudents <= 0 ||

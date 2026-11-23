@@ -73,7 +73,7 @@ export type RecapData = {
   postTestAvg: number;
   improvedCount: number;
   overallRatingAvg: number;
-  syllabus?: {
+  book?: {
     durationText?: string;
     description?: string;
     targetAudience?: string[];
@@ -746,7 +746,7 @@ export function generateTrainingReportExcel(
   // 6. Course Outline & Agenda
   if (data.sections.courseOutline) {
     rows.push(csvRow("=== 6. COURSE OUTLINE & AGENDA ==="));
-    const modules = recapData?.syllabus?.modules || [
+    const modules = recapData?.book?.modules || [
       {
         title: "Module 1: Principles of Effective Communication",
         lessons: [
@@ -788,9 +788,9 @@ export function generateTrainingReportExcel(
     });
     rows.push("");
 
-    if (recapData?.syllabus?.agenda?.length) {
+    if (recapData?.book?.agenda?.length) {
       rows.push(csvRow("Time", "Agenda Topic"));
-      recapData.syllabus.agenda.forEach((a) => {
+      recapData.book.agenda.forEach((a) => {
         rows.push(csvRow(a.time, a.topic));
       });
       rows.push("");
