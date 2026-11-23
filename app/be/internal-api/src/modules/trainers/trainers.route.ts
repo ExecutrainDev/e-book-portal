@@ -783,6 +783,7 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     participantRows,
     summaryMetrics,
     remoteLabUrl: training.remote_lab_url || "https://lab.executrain.co.id/session/powerbi-fund-01",
+    trainerTestsEnabled: Boolean(training.trainer_tests_enabled),
   });
 }));
 
@@ -798,8 +799,14 @@ trainersRouter.put("/me/trainings/:id/remote-lab", authorizeActiveRole(ROLES.TRA
   }
 
   const rawUrl = typeof req.body?.remoteLabUrl === "string" ? req.body.remoteLabUrl.trim() : "";
+  const updatePayload: Record<string, unknown> = {
+    remote_lab_url: rawUrl || null,
+  };
+  if (typeof req.body?.trainerTestsEnabled === "boolean") {
+    updatePayload.trainer_tests_enabled = req.body.trainerTestsEnabled;
+  }
   await Training.update(
-    { remote_lab_url: rawUrl || null },
+    updatePayload,
     { where: { id: req.params.id } }
   );
 
@@ -825,6 +832,31 @@ trainersRouter.put("/me/trainings/:id/remote-lab", authorizeActiveRole(ROLES.TRA
     success: true,
     trainingId: req.params.id,
     remoteLabUrl: rawUrl,
+    trainerTestsEnabled: updatePayload.trainer_tests_enabled,
+  });
+}));
+
+trainersRouter.put("/me/trainings/:id/trainer-tests", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
+  let profile = await TrainerProfile.findOne({ where: { keycloak_subject: auth.userId } });
+  if (!profile && auth.email) profile = await TrainerProfile.findOne({ where: { email: auth.email } });
+  if (!profile) throw new AppError(404, "Trainer profile not found");
+  if (profile.status !== "ACTIVE") throw new AppError(403, "Active Trainer profile is required");
+
+  const assignedTrainings = await findTrainingsInTrainerScope(profile.id);
+  if (!assignedTrainings.some((t) => t.id === req.params.id)) {
+    throw new AppError(404, "Assigned Training not found");
+  }
+
+  const enabled = Boolean(req.body?.enabled);
+  await Training.update(
+    { trainer_tests_enabled: enabled },
+    { where: { id: req.params.id } }
+  );
+
+  return res.json({
+    success: true,
+    trainingId: req.params.id,
+    trainerTestsEnabled: enabled,
   });
 }));
 

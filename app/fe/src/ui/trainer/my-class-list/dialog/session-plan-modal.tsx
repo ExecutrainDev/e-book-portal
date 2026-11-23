@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
+import { Checkbox } from "@mis/ui/checkbox";
 import { DropBox } from "@mis/ui/drop-box";
 import { IconButton } from "@mis/ui/icon-button";
 import { InfoBox } from "@mis/ui/info-box";
@@ -93,6 +94,8 @@ export function SessionPlanModal({
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<TrainingDetailResponse | null>(null);
   const [testRequired, setTestRequired] = useState(false);
+  const [trainerTestsEnabled, setTrainerTestsEnabled] = useState(false);
+  const [testToggleBusy, setTestToggleBusy] = useState(false);
   const [testReady, setTestReady] = useState(false);
 
   const [resources, setResources] = useState<TrainingMaterial[]>([]);
@@ -143,13 +146,55 @@ export function SessionPlanModal({
   }, [open, item?.id, api]);
 
   useEffect(() => {
-    if (!open || !item?.id) { setTestRequired(false); setTestReady(false); return; }
+    if (!open || !item?.id) {
+      setTestRequired(false);
+      setTrainerTestsEnabled(false);
+      setTestReady(false);
+      return;
+    }
     let cancelled = false;
-    api<{ required: boolean; assessments: Array<{ id: string | null }> }>(`/api/v1/internal/assessments/trainings/${item.id}`)
-      .then(result => { if (!cancelled) { setTestRequired(result.required); setTestReady(result.assessments.every(test => Boolean(test.id))); } })
-      .catch(() => { if (!cancelled) { setTestRequired(false); setTestReady(false); } });
-    return () => { cancelled = true; };
+    api<{ required: boolean; rfRequired?: boolean; trainerEnabled?: boolean; assessments: Array<{ id: string | null }> }>(
+      `/api/v1/internal/assessments/trainings/${item.id}`
+    )
+      .then((result) => {
+        if (!cancelled) {
+          const isRfRequired = Boolean(result.rfRequired);
+          setTestRequired(isRfRequired);
+          setTrainerTestsEnabled(Boolean(isRfRequired || result.trainerEnabled));
+          setTestReady(result.assessments.every((test) => Boolean(test.id)));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTestRequired(false);
+          setTrainerTestsEnabled(false);
+          setTestReady(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [open, item?.id, api]);
+
+  const handleToggleTest = async (checked: boolean) => {
+    if (!item?.id || testToggleBusy) return;
+    setTrainerTestsEnabled(checked);
+    setTestToggleBusy(true);
+    try {
+      await api(`/api/v1/internal/trainers/me/trainings/${item.id}/trainer-tests`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: checked }),
+      });
+      showToast(checked ? "Pre & Post Test option enabled." : "Pre & Post Test option disabled.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to update test option.";
+      showToast(msg);
+      setTrainerTestsEnabled(!checked);
+    } finally {
+      setTestToggleBusy(false);
+    }
+  };
 
   const loadResources = useCallback(async () => {
     if (!item?.id) return;
@@ -251,7 +296,10 @@ export function SessionPlanModal({
       await api(`/api/v1/internal/trainers/me/trainings/${item.id}/remote-lab`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ remoteLabUrl: remoteLabUrl.trim() }),
+        body: JSON.stringify({
+          remoteLabUrl: remoteLabUrl.trim(),
+          trainerTestsEnabled,
+        }),
       });
       showToast("Session Plan & Remote Lab URL saved successfully.");
       handleClose();
@@ -786,26 +834,49 @@ export function SessionPlanModal({
                     </div>
                   </div>
 
-                  {/* Pre & Post Test Section with leftIcon="pen" */}
-                  {testRequired && <div className="flex flex-col gap-3">
+                  {/* Pre & Post Test Section */}
+                  <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <span className="text-base font-medium text-rose-600 font-sans">Pre &amp; Post Test</span>
-                      <Badge variant="success" showDot>
-                        {testReady ? "Questions Are Set" : "Questions Needed"}
-                      </Badge>
+                      {trainerTestsEnabled && (
+                        <Badge variant="success" showDot>
+                          {testReady ? "Questions Are Set" : "Questions Needed"}
+                        </Badge>
+                      )}
                     </div>
                     <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        fullWidth
-                        leftIcon="pen"
-                        onClick={onManageTests}
-                      >
-                        Manage Pre &amp; Post Test
-                      </Button>
+                      <Checkbox
+                        checked={trainerTestsEnabled}
+                        disabled={testRequired || testToggleBusy}
+                        onChange={(checked) => void handleToggleTest(checked)}
+                        label={
+                          testRequired
+                            ? "Required by Sales (Request Form)"
+                            : "Add Pre & Post Test"
+                        }
+                      />
+                      {!testRequired && (
+                        <p className="text-xs text-zinc-500 pl-7">
+                          Check to add Pre-Test and Post-Test for this training without sales permission.
+                        </p>
+                      )}
+
+                      {/* If it's being checked, show the div to manage those 2 tests */}
+                      {trainerTestsEnabled && (
+                        <div className="pt-2 border-t border-rose-100 flex flex-col gap-2">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            fullWidth
+                            leftIcon="pen"
+                            onClick={onManageTests}
+                          >
+                            Manage Pre &amp; Post Test
+                          </Button>
+                        </div>
+                      )}
                     </div>
-                  </div>}
+                  </div>
                 </div>
               )}
             </>

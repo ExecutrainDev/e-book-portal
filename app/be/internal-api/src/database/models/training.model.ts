@@ -18,6 +18,7 @@ export class Training extends Model {
   declare base_fee: number | null;
   declare trainer_report_note: string | null;
   declare remote_lab_url: string | null;
+  declare trainer_tests_enabled: boolean;
   declare status: "DRAFT" | "SCHEDULED" | "ONGOING" | "COMPLETED" | "CANCELLED";
   declare created_at: Date;
   declare updated_at: Date;
@@ -39,6 +40,7 @@ Training.init(
     base_fee: { type: DataTypes.DECIMAL(19, 4), allowNull: true },
     trainer_report_note: { type: DataTypes.TEXT, allowNull: true },
     remote_lab_url: { type: DataTypes.STRING(500), allowNull: true },
+    trainer_tests_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "DRAFT", validate: { isIn: [["DRAFT", "SCHEDULED", "ONGOING", "COMPLETED", "CANCELLED"]] } },
   },
   { sequelize, tableName: "training", timestamps: true, createdAt: "created_at", updatedAt: "updated_at" },
