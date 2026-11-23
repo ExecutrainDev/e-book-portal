@@ -53,9 +53,9 @@ async function assignedTraining(userId: string, trainingId: string) {
 
 trainingAssessmentsRouter.get("/trainings/:id", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
   const training = await assignedTraining(auth.userId, req.params.id);
-  const { required, hours } = await assessmentSettings(training);
+  const { required, rfRequired, trainerEnabled, hours } = await assessmentSettings(training);
   const assessments = await TrainingAssessment.findAll({ where: { training_id: req.params.id }, order: [["kind", "ASC"]] });
-  return res.json({ required, trainingHours: hours, assessments: ["PRE_TEST", "POST_TEST"].map(kind => {
+  return res.json({ required, rfRequired, trainerEnabled, trainingHours: hours, assessments: ["PRE_TEST", "POST_TEST"].map(kind => {
     const item = assessments.find(a => a.kind === kind);
     return item ? trainerView(item) : { id: null, kind, title: kind === "PRE_TEST" ? "Pre-Test" : "Post-Test", status: "DRAFT", opensAt: null, closesAt: null, questions: [] };
   }) });
