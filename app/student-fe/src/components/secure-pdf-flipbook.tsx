@@ -2,23 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@mis/ui/button";
-import { IconButton } from "@mis/ui/icon-button";
 import { Modal } from "@mis/ui/modal";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
 
-type DocumentInfo = { fileName: string; pageCount: number };
+type DocumentInfo = { pageCount: number };
 type Props = {
   open: boolean;
   documentPath: string;
-  courseName: string;
-  fileName: string;
   getAccessToken: () => Promise<string>;
   onClose: () => void;
 };
 type FlipDirection = "next" | "previous" | null;
 
-export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, getAccessToken, onClose }: Props) {
+export function SecurePdfFlipbook({ open, documentPath, getAccessToken, onClose }: Props) {
   const [documentInfo, setDocumentInfo] = useState<DocumentInfo | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -30,12 +27,12 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, ge
   const [protectedView, setProtectedView] = useState(false);
   const [flipDirection, setFlipDirection] = useState<FlipDirection>(null);
   const [flipProgress, setFlipProgress] = useState(false);
-  const [jumpValue, setJumpValue] = useState("1");
   const bookRef = useRef<HTMLDivElement>(null);
   const urlsRef = useRef(new Map<number, string>());
   const requestControllersRef = useRef(new Set<AbortController>());
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadGenerationRef = useRef(0);
+  const lastWheelZoomRef = useRef(0);
 
   const basePath = documentPath;
   const lastPage = documentInfo?.pageCount ?? 0;
@@ -45,6 +42,12 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, ge
   const visibleLastPage = Math.max(...visiblePages.filter((page): page is number => page !== null), 1);
   const nextFirstPage = wide ? (firstPage === 1 ? 2 : firstPage + 2) : firstPage + 1;
   const previousFirstPage = wide ? (firstPage <= 2 ? 1 : firstPage - 2) : firstPage - 1;
+  const spreadCount = wide ? Math.ceil(Math.max(0, lastPage - 1) / 2) + 1 : lastPage;
+  const spreadIndex = wide ? (firstPage === 1 ? 1 : firstPage / 2 + 1) : firstPage;
+  const pageLabel = wide && firstPage > 1 && visiblePages[1]
+    ? `${firstPage} - ${visiblePages[1]} / ${lastPage}`
+    : `${firstPage} / ${lastPage}`;
+  const clampZoom = (value: number) => Math.max(50, Math.min(250, Math.round(value / 10) * 10));
 
   const clearPageImages = useCallback(() => {
     for (const controller of requestControllersRef.current) controller.abort();
@@ -93,7 +96,6 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, ge
     setError("");
     setDocumentInfo(null);
     setFirstPage(1);
-    setJumpValue("1");
     setProtectedView(false);
     void (async () => {
       try {
@@ -107,7 +109,6 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, ge
         if (!response.ok || !body?.item) throw new Error(body?.error?.message ?? body?.message ?? "Unable to open this PDF");
         if (active) {
           setDocumentInfo(body.item);
-          setJumpValue("1");
         }
       } catch (cause) {
         if (active && !controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to open this PDF");
@@ -125,7 +126,10 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, ge
   useEffect(() => {
     if (!open) return;
     const media = window.matchMedia("(min-width: 900px)");
-    const update = () => setWide(media.matches);
+    const update = () => {
+      setWide(media.matches);
+      if (media.matches) setFirstPage((current) => current > 1 && current % 2 !== 0 ? current - 1 : current);
+    };
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
@@ -146,6 +150,21 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, ge
     observer.observe(stage);
     return () => observer.disconnect();
   }, [open, wide]);
+
+  useEffect(() => {
+    const stage = bookRef.current;
+    if (!open || !stage) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!documentInfo || protectedView || event.deltaY === 0) return;
+      event.preventDefault();
+      const now = performance.now();
+      if (now - lastWheelZoomRef.current < 70) return;
+      lastWheelZoomRef.current = now;
+      setZoom((current) => clampZoom(current + (event.deltaY < 0 ? 10 : -10)));
+    };
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, [documentInfo, open, protectedView]);
 
   useEffect(() => {
     if (!open || !documentInfo || protectedView) return;
@@ -227,7 +246,6 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, ge
     if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
     flipTimerRef.current = setTimeout(() => {
       setFirstPage(target);
-      setJumpValue(String(target));
       setFlipDirection(null);
       setFlipProgress(false);
       flipTimerRef.current = null;
@@ -245,41 +263,23 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, ge
       ? (wide ? (previousFirstPage === 1 ? [null, 1] : [previousFirstPage, previousFirstPage + 1 <= lastPage ? previousFirstPage + 1 : null]) : [previousFirstPage])
       : [];
 
-  return (
-    <Modal open={open} onClose={onClose} className="w-full max-w-7xl h-[94vh] max-h-[94vh] p-4 sm:p-5 bg-white rounded-3xl border border-rose-50 shadow-2xl flex flex-col gap-3 font-sans">
-      <header className="flex items-center justify-between shrink-0 border-b border-rose-50 pb-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-xl sm:text-2xl font-medium text-gray-700">{courseName}</h2>
-          <p className="truncate text-xs sm:text-sm text-zinc-500">{documentInfo?.fileName ?? fileName}</p>
-        </div>
-        <IconButton label="Close" icon="cross" size="sm" onClick={onClose} />
-      </header>
+  const selectSpread = (index: number) => {
+    const target = wide ? (index === 1 ? 1 : (index - 1) * 2) : index;
+    void turnTo(target, target >= firstPage ? "next" : "previous");
+  };
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-neutral-100 px-3 py-2 text-sm text-gray-700">
-        <div className="flex items-center gap-2">
-          <Button variant="gray" size="sm" disabled={!documentInfo || firstPage <= 1 || Boolean(flipDirection) || protectedView} onClick={() => void turnTo(previousFirstPage, "previous")}>Previous</Button>
-          <span className="min-w-24 text-center text-xs font-medium">{documentInfo ? `${firstPage}${wide && visiblePages[1] ? `–${visiblePages[1]}` : ""} / ${lastPage}` : "Loading pages…"}</span>
-          <Button variant="gray" size="sm" disabled={!documentInfo || nextFirstPage > lastPage || Boolean(flipDirection) || protectedView} onClick={() => void turnTo(nextFirstPage, "next")}>Next</Button>
-        </div>
-        <form className="flex items-center gap-1" onSubmit={(event) => { event.preventDefault(); void turnTo(Number(jumpValue), Number(jumpValue) >= firstPage ? "next" : "previous"); }}>
-          <label htmlFor="courseware-page-jump" className="text-xs text-zinc-500">Page</label>
-          <input id="courseware-page-jump" type="number" min={1} max={lastPage || undefined} value={jumpValue} onChange={(event) => setJumpValue(event.target.value)} className="w-16 rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm" disabled={!documentInfo || protectedView} />
-          <Button type="submit" variant="gray" size="sm" disabled={!documentInfo || protectedView}>Go</Button>
-        </form>
-        <div className="flex items-center gap-2">
-          <button type="button" className="rounded px-2 py-1 hover:bg-neutral-200" title="Zoom out" onClick={() => setZoom((value) => Math.max(60, value - 10))} disabled={protectedView}>−</button>
-          <span className="w-12 text-center text-xs tabular-nums">{zoom}%</span>
-          <button type="button" className="rounded px-2 py-1 hover:bg-neutral-200" title="Zoom in" onClick={() => setZoom((value) => Math.min(150, value + 10))} disabled={protectedView}>+</button>
-          <button type="button" className="rounded px-2 py-1 hover:bg-neutral-200 text-xs" onClick={() => {
-            if (!document.fullscreenElement) void bookRef.current?.closest("[role='dialog']")?.requestFullscreen?.();
-            else void document.exitFullscreen?.();
-          }}>Fullscreen</button>
-        </div>
-      </div>
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void bookRef.current?.closest("[role='dialog']")?.requestFullscreen?.();
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} className="relative flex h-[94vh] max-h-[94vh] w-full max-w-7xl flex-col overflow-hidden rounded-3xl bg-white !p-0 font-sans shadow-2xl">
+      <button type="button" aria-label="Close reader" onClick={onClose} className="absolute right-4 top-4 z-40 grid size-10 place-items-center rounded-full bg-white/90 text-2xl text-gray-600 shadow-sm hover:bg-white">×</button>
 
       <div
         ref={bookRef}
-        className="secure-pdf-reader-content relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-white p-3 sm:p-6"
+        className="secure-pdf-reader-content relative flex min-h-0 flex-1 items-center overflow-auto bg-white p-3 sm:p-6"
         style={{ touchAction: "pan-y" }}
         onPointerDown={(event) => { pointerStart.current = event.clientX; }}
         onPointerUp={(event) => {
@@ -306,8 +306,8 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, ge
             {loading && <div className="absolute inset-0 z-20 grid place-items-center bg-neutral-900 text-sm text-white/80">Preparing secure reader…</div>}
             {error && <div role="alert" className="absolute inset-x-4 top-4 z-20 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
             <div
-              className="relative flex max-h-full max-w-full items-center justify-center transition-transform duration-200"
-              style={{ width: bookSize.width, height: bookSize.height, transform: `scale(${zoom / 100})` }}
+              className="relative m-auto flex shrink-0 items-center justify-center transition-[width,height] duration-200"
+              style={{ width: bookSize.width * zoom / 100, height: bookSize.height * zoom / 100 }}
               aria-label="Secure PDF book"
             >
               <div className="relative flex h-full w-full items-stretch" style={{ perspective: "1800px", filter: "drop-shadow(0 12px 20px rgba(0,0,0,.22))" }}>
@@ -339,14 +339,23 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, ge
                 </div>
               </div>
             </div>
-            {lastPage > 0 && <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/80">Use arrows or swipe to turn pages</div>}
             <button type="button" aria-label="Previous page" disabled={!documentInfo || firstPage <= 1 || Boolean(flipDirection) || protectedView} onClick={() => void turnTo(previousFirstPage, "previous")} className="absolute left-2 top-1/2 z-20 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-3xl leading-none text-gray-500 shadow hover:bg-white disabled:opacity-30 sm:left-4">‹</button>
             <button type="button" aria-label="Next page" disabled={!documentInfo || nextFirstPage > lastPage || Boolean(flipDirection) || protectedView} onClick={() => void turnTo(nextFirstPage, "next")} className="absolute right-2 top-1/2 z-20 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-3xl leading-none text-gray-500 shadow hover:bg-white disabled:opacity-30 sm:right-4">›</button>
           </>
         )}
       </div>
-      <p className="shrink-0 text-center text-[11px] text-zinc-500">The original PDF is served only to the authorized reader. Browser-based protection cannot reliably detect every screenshot or screen recording.</p>
-      <style jsx global>{`@media print { .secure-pdf-reader-content { display: none !important; } } [role="dialog"]:fullscreen { box-sizing: border-box !important; width: 100vw !important; max-width: 100vw !important; height: 100vh !important; max-height: 100vh !important; margin: 0 !important; padding: 16px !important; border-radius: 0 !important; background: #080808 !important; color: #fff !important; } [role="dialog"]:fullscreen .secure-pdf-reader-content { border-radius: 0; background: #080808; } [role="dialog"]:fullscreen .secure-pdf-reader-content + p { color: #aaa; }`}</style>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 bg-black px-5 py-3 text-white sm:px-7">
+        <input aria-label="Go to page" type="range" min={1} max={Math.max(1, spreadCount)} value={spreadIndex} disabled={!documentInfo || Boolean(flipDirection) || protectedView} onChange={(event) => selectSpread(Number(event.target.value))} className="min-w-32 flex-1 accent-white disabled:opacity-50" />
+        <span className="min-w-24 text-sm font-semibold tabular-nums">{documentInfo ? pageLabel : "Loading pages"}</span>
+        <div className="ml-auto flex items-center gap-3">
+          <button type="button" aria-label="Zoom out" disabled={!documentInfo || protectedView || zoom <= 50} onClick={() => setZoom((value) => clampZoom(value - 10))} className="grid size-8 place-items-center text-2xl disabled:opacity-40">−</button>
+          <input aria-label="Zoom" type="range" min={50} max={250} step={10} value={zoom} disabled={!documentInfo || protectedView} onChange={(event) => setZoom(clampZoom(Number(event.target.value)))} className="w-20 accent-white sm:w-28" />
+          <button type="button" aria-label="Zoom in" disabled={!documentInfo || protectedView || zoom >= 250} onClick={() => setZoom((value) => clampZoom(value + 10))} className="grid size-8 place-items-center text-2xl disabled:opacity-40">+</button>
+          <span className="min-w-11 text-right text-xs tabular-nums">{zoom}%</span>
+          <button type="button" aria-label="Toggle fullscreen" onClick={toggleFullscreen} className="grid size-8 place-items-center text-xl" title="Fullscreen">⛶</button>
+        </div>
+      </div>
+      <style jsx global>{`@media print { .secure-pdf-reader-content { display: none !important; } } [role="dialog"]:fullscreen { box-sizing: border-box !important; width: 100vw !important; max-width: 100vw !important; height: 100vh !important; max-height: 100vh !important; margin: 0 !important; padding: 16px !important; border-radius: 0 !important; background: #080808 !important; color: #fff !important; } [role="dialog"]:fullscreen .secure-pdf-reader-content { border-radius: 0; background: #080808; }`}</style>
     </Modal>
   );
 }

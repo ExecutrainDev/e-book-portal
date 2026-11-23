@@ -170,7 +170,7 @@ export default function ECoursewarePage() {
         )}
       </div>
 
-      {selectedCourse && selectedFile && <SecurePdfFlipbook open documentPath={selectedFile.documentPath} courseName={selectedCourse.courseName} fileName={selectedFile.fileName} getAccessToken={getAccessToken} onClose={closeReader} />}
+      {selectedCourse && selectedFile && <SecurePdfFlipbook open documentPath={selectedFile.documentPath} getAccessToken={getAccessToken} onClose={closeReader} />}
     </StudentPortalShell>
   );
 }
