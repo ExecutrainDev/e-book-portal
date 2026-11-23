@@ -2283,7 +2283,7 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
       { model: Account, as: "account", attributes: ["id", "name"], required: true },
       { model: Quotation, as: "quotation", attributes: ["quotation_code"], required: false },
       { model: RequestFormCourse, as: "courses", required: false, include: [{ model: Course, as: "course", attributes: ["name"], required: false }, { model: RequestFormSession, as: "sessions", attributes: ["requested_date"], required: false }] },
-    ], distinct: true, order: [["updated_at", "ASC"]], limit: pageSize, offset: (page - 1) * pageSize
+    ], distinct: true, order: [["created_at", "DESC"], ["id", "DESC"]], limit: pageSize, offset: (page - 1) * pageSize
   });
   const ids = rows.map((row) => row.id);
   const [trainings, accountRefs] = await Promise.all([
