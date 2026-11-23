@@ -26,6 +26,7 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, st
   const [firstPage, setFirstPage] = useState(1);
   const [zoom, setZoom] = useState(100);
   const [wide, setWide] = useState(false);
+  const [bookSize, setBookSize] = useState({ width: 0, height: 0 });
   const [pageImages, setPageImages] = useState<Record<number, string>>({});
   const [protectedView, setProtectedView] = useState(false);
   const [flipDirection, setFlipDirection] = useState<FlipDirection>(null);
@@ -130,6 +131,22 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, st
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, [open]);
+
+  useEffect(() => {
+    const stage = bookRef.current;
+    if (!open || !stage) return;
+    const resize = () => {
+      const pageRatio = wide ? 1.414 : 0.707;
+      const availableWidth = Math.max(0, stage.clientWidth - 112);
+      const availableHeight = Math.max(0, stage.clientHeight - 48);
+      const width = Math.min(availableWidth, availableHeight * pageRatio, 1200);
+      setBookSize({ width, height: width / pageRatio });
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [open, wide]);
 
   useEffect(() => {
     if (!open || !documentInfo || protectedView) return;
@@ -263,7 +280,7 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, st
 
       <div
         ref={bookRef}
-        className="secure-pdf-reader-content relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-neutral-900 p-3 sm:p-6"
+        className="secure-pdf-reader-content relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-white p-3 sm:p-6"
         style={{ touchAction: "pan-y" }}
         onPointerDown={(event) => { pointerStart.current = event.clientX; }}
         onPointerUp={(event) => {
@@ -290,11 +307,11 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, st
             {loading && <div className="absolute inset-0 z-20 grid place-items-center bg-neutral-900 text-sm text-white/80">Preparing secure reader…</div>}
             {error && <div role="alert" className="absolute inset-x-4 top-4 z-20 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
             <div
-              className="relative flex h-full max-h-full w-full items-center justify-center transition-transform duration-200"
-              style={{ transform: `scale(${zoom / 100})` }}
+              className="relative flex max-h-full max-w-full items-center justify-center transition-transform duration-200"
+              style={{ width: bookSize.width, height: bookSize.height, transform: `scale(${zoom / 100})` }}
               aria-label="Secure PDF book"
             >
-              <div className="relative flex h-full max-h-full w-auto max-w-full items-stretch" style={{ aspectRatio: wide ? "1.414 / 1" : "0.707 / 1", perspective: "1800px", filter: "drop-shadow(0 12px 20px rgba(0,0,0,.45))" }}>
+              <div className="relative flex h-full w-full items-stretch" style={{ perspective: "1800px", filter: "drop-shadow(0 12px 20px rgba(0,0,0,.22))" }}>
                 {flipDirection && <div className="absolute inset-0 z-0 flex">{underlayPages.map((page, index) => <div key={`underlay-${page ?? "blank"}-${index}`} className="relative h-full min-w-0 flex-1 overflow-hidden bg-white">{page && pageSource(page) && <img src={pageSource(page)!} alt={`Page ${page}`} draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />}</div>)}</div>}
                 {visiblePages.map((page, index) => (
                   <div key={`${page ?? "blank"}-${index}`} className={`relative z-10 h-full min-w-0 flex-1 overflow-hidden bg-white ${wide && index === 0 ? "border-r border-black/20" : ""}`} style={{ boxShadow: wide && index === 0 ? "inset -12px 0 18px -16px rgba(0,0,0,.7)" : wide ? "inset 12px 0 18px -16px rgba(0,0,0,.7)" : undefined }}>
@@ -327,11 +344,13 @@ export function SecurePdfFlipbook({ open, documentPath, courseName, fileName, st
               </div>
             </div>
             {lastPage > 0 && <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/80">Use arrows or swipe to turn pages</div>}
+            <button type="button" aria-label="Previous page" disabled={!documentInfo || firstPage <= 1 || Boolean(flipDirection) || protectedView} onClick={() => void turnTo(previousFirstPage, "previous")} className="absolute left-2 top-1/2 z-20 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-3xl leading-none text-gray-500 shadow hover:bg-white disabled:opacity-30 sm:left-4">‹</button>
+            <button type="button" aria-label="Next page" disabled={!documentInfo || nextFirstPage > lastPage || Boolean(flipDirection) || protectedView} onClick={() => void turnTo(nextFirstPage, "next")} className="absolute right-2 top-1/2 z-20 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-3xl leading-none text-gray-500 shadow hover:bg-white disabled:opacity-30 sm:right-4">›</button>
           </>
         )}
       </div>
       <p className="shrink-0 text-center text-[11px] text-zinc-500">The original PDF is served only to the authorized reader. Browser-based protection cannot reliably detect every screenshot or screen recording.</p>
-      <style jsx global>{`@media print { .secure-pdf-reader-content { display: none !important; } }`}</style>
+      <style jsx global>{`@media print { .secure-pdf-reader-content { display: none !important; } } .secure-pdf-reader-content:fullscreen { background: #080808; border-radius: 0; } .secure-pdf-reader-content:fullscreen > [aria-label="Secure PDF book"] { max-width: calc(100vw - 112px); max-height: calc(100vh - 48px); }`}</style>
     </Modal>
   );
 }
