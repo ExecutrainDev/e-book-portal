@@ -357,6 +357,7 @@ export default function RequestFormReviewPage() {
   const [bookAssignmentId, setBookAssignmentId] = useState("");
   const [bookAssignmentBusy, setBookAssignmentBusy] = useState(false);
   const [bookAssignmentError, setBookAssignmentError] = useState("");
+  const [isChangingBook, setIsChangingBook] = useState(false);
   const [isTrainingDetailClosing, setIsTrainingDetailClosing] = useState(false);
   const [trainingDetailTab, setTrainingDetailTab] = useState<"FORM" | "PARTICIPANT">("FORM");
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -500,6 +501,7 @@ export default function RequestFormReviewPage() {
       setError("");
       setBookAssignmentId("");
       setBookAssignmentError("");
+      setIsChangingBook(false);
       setTrainingDetailTab("FORM");
       try {
         const [nextDetail, participantResult] = await Promise.all([
@@ -1510,7 +1512,7 @@ export default function RequestFormReviewPage() {
                           <p className="text-xs text-zinc-600">
                             Quotation: {trainingDetail.form.item.quotation_code || (trainingDetail.form.item.quotation_id ? "Code unavailable" : "Without quotation")}
                           </p>
-                          {!isMergedTraining && isPublicTraining && trainingDetail.training.status === "SCHEDULED" && (
+                          {!isMergedTraining && isPublicTraining && ["SCHEDULED", "ONGOING"].includes(trainingDetail.training.status) && (
                             <div className="mt-3 pt-3 border-t border-rose-100">
                               <Button
                                 variant="soft"
@@ -1536,36 +1538,53 @@ export default function RequestFormReviewPage() {
                           </strong>
                           . Books and course materials are assigned in the active merged class.
                         </div>
-                      ) : (trainingDetail.training.book_id || trainingDetail.training.syllabus_id) ? (
-                        (trainingDetail.training.book_url || trainingDetail.training.syllabus_url) ? (
-                          <a
-                            href={(trainingDetail.training.book_url || trainingDetail.training.syllabus_url)!}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] transition-colors hover:bg-rose-50/50"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <LordIcon src="book" size={18} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
-                              <span className="truncate text-sm font-medium text-gray-700">
-                                {trainingDetail.training.book_label ?? trainingDetail.training.syllabus_label ?? "Book"}
+                      ) : (trainingDetail.training.book_id || trainingDetail.training.syllabus_id) && !isChangingBook ? (
+                        <div className="space-y-2">
+                          {(trainingDetail.training.book_url || trainingDetail.training.syllabus_url) ? (
+                            <a
+                              href={(trainingDetail.training.book_url || trainingDetail.training.syllabus_url)!}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] transition-colors hover:bg-rose-50/50"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <LordIcon src="book" size={18} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span className="truncate text-sm font-medium text-gray-700">
+                                  {trainingDetail.training.book_label ?? trainingDetail.training.syllabus_label ?? "Book"}
+                                </span>
+                              </div>
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 shrink-0">
+                                <LordIcon src="download" size={16} colors="primary:#de1641,secondary:#de1641" />
+                                Download
                               </span>
+                            </a>
+                          ) : (
+                            <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
+                              {trainingDetail.training.book_label ?? trainingDetail.training.syllabus_label ?? "Book assigned"}
+                            </p>
+                          )}
+                          {!isMergedTraining && ["SCHEDULED", "ONGOING"].includes(trainingDetail.training.status) && (
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                className="text-xs font-medium text-rose-600 hover:underline flex items-center gap-1"
+                                onClick={() => {
+                                  setIsChangingBook(true);
+                                  setBookAssignmentId(trainingDetail.training.book_id ?? "");
+                                }}
+                              >
+                                <LordIcon src="pencil-line" size={14} colors="primary:#de1641,secondary:#de1641" />
+                                Change Book
+                              </button>
                             </div>
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 shrink-0">
-                              <LordIcon src="download" size={16} colors="primary:#de1641,secondary:#de1641" />
-                              Download
-                            </span>
-                          </a>
-                        ) : (
-                          <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
-                            {trainingDetail.training.book_label ?? trainingDetail.training.syllabus_label ?? "Book assigned"}
-                          </p>
-                        )
-                      ) : trainingDetail.training.status === "SCHEDULED" ? (
+                          )}
+                        </div>
+                      ) : ["SCHEDULED", "ONGOING"].includes(trainingDetail.training.status) ? (
                         <div className="space-y-3">
                           {(trainingDetail.training.book_options ?? []).length ? (
                             <>
                               <Dropdown
-                                label="Add a Book from this Course"
+                                label={isChangingBook ? "Select a Different Book" : "Add a Book from this Course"}
                                 value={bookAssignmentId}
                                 onChange={setBookAssignmentId}
                                 options={[{ value: "", label: "Pick a Book" }, ...(trainingDetail.training.book_options ?? []).map((option) => ({ value: option.id, label: option.label }))]}
@@ -1589,23 +1608,42 @@ export default function RequestFormReviewPage() {
                                 }
                                 return null;
                               })()}
-                              <Button
-                                variant="primary"
-                                disabled={bookAssignmentBusy || !bookAssignmentId}
-                                onClick={() => void assignTrainingBook()}
-                              >
-                                {bookAssignmentBusy ? "Saving…" : "Assign Book"}
-                              </Button>
+                              <div className="flex items-center gap-2">
+                                {isChangingBook && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      setIsChangingBook(false);
+                                      setBookAssignmentError("");
+                                    }}
+                                    disabled={bookAssignmentBusy}
+                                  >
+                                    Cancel
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  disabled={bookAssignmentBusy || !bookAssignmentId}
+                                  onClick={async () => {
+                                    await assignTrainingBook();
+                                    setIsChangingBook(false);
+                                  }}
+                                >
+                                  {bookAssignmentBusy ? "Saving…" : isChangingBook ? "Update Book" : "Assign Book"}
+                                </Button>
+                              </div>
                             </>
                           ) : (
                             <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">
-                              No Book is attached to this Course yet. Add it to the Course, then reopen this Training to assign it before the class starts.
+                              No Book is attached to this Course yet. Add it to the Course, then reopen this Training to assign it.
                             </p>
                           )}
                           {bookAssignmentError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-600">{bookAssignmentError}</p>}
                         </div>
                       ) : (
-                        <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">No Book was assigned before this Training started.</p>
+                        <p className="rounded-xl bg-neutral-50 p-3 text-sm text-zinc-500">No Book was assigned to this Training.</p>
                       )}
                     </section>
                     {trainingDetail.form.item.form_type !== "REGISTRATION" && (
@@ -1932,6 +1970,7 @@ export default function RequestFormReviewPage() {
                 if (!student) return null;
                 const existingPart = participants.find((p) => p.student_id === id || p.email === student.email);
                 const hasSessions = (existingPart?.total_sessions ?? 0) > 0;
+                const hasAttendance = Boolean(existingPart && ((existingPart.attended_sessions ?? 0) > 0 || (existingPart.absent_sessions ?? 0) > 0));
                 const isLow = Boolean(
                   existingPart?.is_low_attendance ||
                   (hasSessions && (existingPart?.attendance_percentage ?? 0) < 50)
@@ -1967,10 +2006,11 @@ export default function RequestFormReviewPage() {
                       )}
                     </div>
                     <IconButton
-                      label={`Remove ${student.name}`}
+                      label={hasAttendance ? `Cannot remove ${student.name} (has attendance records)` : `Remove ${student.name}`}
                       icon="trash"
                       variant="destructive"
                       size="sm"
+                      disabled={hasAttendance}
                       onClick={() => setParticipantIds((ids) => ids.filter((value) => value !== id))}
                     />
                   </div>

@@ -694,12 +694,8 @@ export default function RequestFormPage({
     const wasEditing = Boolean(editingId);
     const uploadedCount = files.length;
     const totalAttachments = files.length + existingAttachments.length;
-    if (totalAttachments === 0) {
-      setError(
-        mode === "REGISTRATION"
-          ? "Please upload a Registration Attachment"
-          : "Please upload an RF Attachment"
-      );
+    if (mode === "REGISTRATION" && totalAttachments === 0) {
+      setError("Please upload a Registration Attachment");
       setBusy(false);
       return;
     }
@@ -1638,13 +1634,13 @@ export default function RequestFormPage({
                   </div>
                   <h3 className="text-sm font-medium text-gray-800 font-sans">{formName}</h3>
                 </div>
-                {/* Attachments are required. */}
+                {/* Attachment is required only for Registration Form. */}
                 <div className="flex flex-col gap-1 text-sm">
                   <DropBox
                     label={
                       mode === "REGISTRATION"
                         ? "Registration Attachment *"
-                        : "RF Attachment *"
+                        : "RF Attachment"
                     }
                     description={
                       mode === "REQUEST"

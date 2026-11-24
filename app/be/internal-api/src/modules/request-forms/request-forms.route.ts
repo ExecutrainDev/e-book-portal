@@ -2129,12 +2129,12 @@ requestFormReviewRouter.patch("/trainings/:id/book", authorizeCapability("REQUES
   await sequelize.transaction(async (transaction) => {
     const training = await Training.findByPk(req.params.id, { attributes: ["id", "course_id", "book_id", "status"], transaction, lock: transaction.LOCK.UPDATE });
     if (!training) throw new AppError(404, "Training not found");
-    if (training.status !== "SCHEDULED") throw new AppError(409, "Book can only be added before the Training starts");
-    if (training.book_id) throw new AppError(409, "A Book is already assigned to this Training");
+    if (!["SCHEDULED", "ONGOING"].includes(training.status)) throw new AppError(409, "Book can only be assigned while the Training is scheduled or running");
     const book = await Book.findOne({ where: { id: bookId, course_id: training.course_id }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE });
     if (!book) throw new AppError(409, "Choose a Book belonging to this Training Course");
+    const beforeBookId = training.book_id;
     await training.update({ book_id: book.id }, { transaction });
-    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "TRAINING", objectId: training.id, before: { book_id: null }, after: { book_id: book.id }, processName: "training-assign-book" }, transaction);
+    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "TRAINING", objectId: training.id, before: { book_id: beforeBookId }, after: { book_id: book.id }, processName: "training-assign-book" }, transaction);
   });
   return res.json({ item: { book_id: bookId } });
 }));
@@ -2223,6 +2223,7 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
   try {
     const training = await Training.findByPk(req.params.id, { attributes: ["id", "account_id", "training_type", "name", "request_form_id", "expected_students", "status"], transaction, lock: transaction.LOCK.UPDATE });
     if (!training) throw new AppError(404, "Training not found");
+    if (!["SCHEDULED", "ONGOING"].includes(training.status)) throw new AppError(409, "Participants can only be managed while the Training is scheduled or running");
     if (training.expected_students != null && ids.length > training.expected_students) throw new AppError(409, "Participant count cannot exceed the expected student count");
     const isPublic = ["PUBLIC", "ONLINE_PUBLIC"].includes(training.training_type);
     const profiles = ids.length ? await StudentMasterProfile.findAll({ where: { portal_enabled: true, id: { [Op.in]: ids } }, attributes: ["id", "account_id", "keycloak_subject", "name"], transaction }) : [];
@@ -2306,8 +2307,8 @@ requestFormReviewRouter.get("/trainings/:id/mergeable-candidates", authorizeCapa
   if (!["PUBLIC", "ONLINE_PUBLIC"].includes(targetTraining.training_type)) {
     throw new AppError(400, "Only Public and Public Online trainings can be merged");
   }
-  if (targetTraining.status !== "SCHEDULED") {
-    throw new AppError(400, "Only SCHEDULED trainings can be merged");
+  if (!["SCHEDULED", "ONGOING"].includes(targetTraining.status)) {
+    throw new AppError(400, "Only SCHEDULED or ONGOING trainings can be merged");
   }
 
   const candidateTrainings = await Training.findAll({
@@ -2315,7 +2316,7 @@ requestFormReviewRouter.get("/trainings/:id/mergeable-candidates", authorizeCapa
       id: { [Op.ne]: targetTraining.id },
       course_id: targetTraining.course_id,
       training_type: targetTraining.training_type,
-      status: "SCHEDULED",
+      status: { [Op.in]: ["SCHEDULED", "ONGOING"] },
     },
     include: [
       { model: RequestForm, as: "requestForm", attributes: ["request_form_number", "account_id", "field_pic_name", "field_pic_number", "pic_profile_id"], required: true },
@@ -2413,8 +2414,8 @@ requestFormReviewRouter.post("/trainings/:id/merge", authorizeCapability("REQUES
     if (!["PUBLIC", "ONLINE_PUBLIC"].includes(target.training_type)) {
       throw new AppError(400, "Only Public and Public Online trainings can be merged");
     }
-    if (target.status !== "SCHEDULED") {
-      throw new AppError(400, "Target training must be SCHEDULED");
+    if (!["SCHEDULED", "ONGOING"].includes(target.status)) {
+      throw new AppError(400, "Target training must be SCHEDULED or ONGOING");
     }
 
     const sources = await Training.findAll({
@@ -2428,8 +2429,8 @@ requestFormReviewRouter.post("/trainings/:id/merge", authorizeCapability("REQUES
     }
 
     for (const source of sources) {
-      if (source.status !== "SCHEDULED") {
-        throw new AppError(400, `Training ${source.class_code} is not SCHEDULED`);
+      if (!["SCHEDULED", "ONGOING"].includes(source.status)) {
+        throw new AppError(400, `Training ${source.class_code} is not SCHEDULED or ONGOING`);
       }
       if (source.training_type !== target.training_type) {
         throw new AppError(400, `Training ${source.class_code} delivery type does not match target`);
@@ -2526,7 +2527,7 @@ requestFormReviewRouter.post("/trainings/:id/merge", authorizeCapability("REQUES
         action: "UPDATE",
         objectType: "TRAINING",
         objectId: source.id,
-        before: { status: "SCHEDULED", trainer_report_note: source.trainer_report_note },
+        before: { status: source.status, trainer_report_note: source.trainer_report_note },
         after: { status: "CANCELLED", trainer_report_note: `Merged into training ${target.class_code}::${target.id}` },
         processName: "merge-training-cancel-source",
       }, transaction);
@@ -2569,7 +2570,7 @@ requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", AC
   } else if (status !== "ALL") {
     where.status = status;
   }
-  if (search) Object.assign(where, { [Op.or]: [{ name: { [Op.iLike]: escapeLike(search) } }, { "$requestForm.request_form_number$": { [Op.iLike]: escapeLike(search) } }] });
+  if (search) Object.assign(where, { [Op.or]: [{ name: { [Op.iLike]: escapeLike(search) } }, { class_code: { [Op.iLike]: escapeLike(search) } }, { "$requestForm.request_form_number$": { [Op.iLike]: escapeLike(search) } }] });
   const dateRange = sessionDate ? { starts_at: { [Op.gte]: new Date(`${sessionDate}T00:00:00.000Z`), [Op.lt]: new Date(`${sessionDate}T23:59:59.999Z`) } } : undefined;
   const { rows: trainings, count } = await Training.findAndCountAll({
     where, include: [
