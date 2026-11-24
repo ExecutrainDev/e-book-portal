@@ -63,6 +63,31 @@ type Detail = {
   attachments: Array<{ id: string; file_name: string; file_size: number; download_url: string }>;
 };
 
+type RegistrationStudent = { number: number; name: string; email: string };
+
+function parseRegistrationStudents(value: unknown): RegistrationStudent[] {
+  const names = new Map<number, string>();
+  const emails = new Map<number, string>();
+  for (const line of String(value ?? "").split("\n").map((item) => item.trim())) {
+    const nameMatch = line.match(/^Student Name (\d+):\s*(.*)$/i);
+    if (nameMatch) {
+      names.set(Number(nameMatch[1]), nameMatch[2] === "-" ? "" : nameMatch[2]);
+      continue;
+    }
+    const emailMatch = line.match(/^Student (\d+)(?:\s*\(Primary\))?:\s*(.*)$/i);
+    if (emailMatch) emails.set(Number(emailMatch[1]), emailMatch[2] === "-" ? "" : emailMatch[2]);
+  }
+  return [...new Set([...names.keys(), ...emails.keys()])]
+    .sort((a, b) => a - b)
+    .map((number) => ({ number, name: names.get(number) ?? "", email: emails.get(number) ?? "" }));
+}
+
+function parseTrainingHours(value: unknown): string {
+  const match = String(value ?? "").split("\n").map((item) => item.trim())
+    .find((line) => /^Training Hours:/i.test(line));
+  return match?.replace(/^Training Hours:\s*/i, "") ?? "";
+}
+
 type ApprovalOptions = {
   trainers: Array<{
     id: string;
@@ -1656,12 +1681,23 @@ export default function RequestFormReviewPage() {
                         </div>
                       </section>
                     )}
-                    <section className="space-y-2">
-                      <h3 className="font-medium text-rose-600">Special Instructions</h3>
-                      <div className="whitespace-pre-line rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
-                        {String(trainingDetail.form.courses[0]?.special_instruction ?? "-")}
-                      </div>
-                    </section>
+                    {trainingDetail.form.item.form_type === "REGISTRATION" ? (
+                      parseTrainingHours(trainingDetail.form.courses[0]?.special_instruction) ? (
+                        <section className="space-y-2">
+                          <h3 className="font-medium text-rose-600">Training Hours</h3>
+                          <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
+                            {parseTrainingHours(trainingDetail.form.courses[0]?.special_instruction)}
+                          </div>
+                        </section>
+                      ) : null
+                    ) : (
+                      <section className="space-y-2">
+                        <h3 className="font-medium text-rose-600">Special Instructions</h3>
+                        <div className="whitespace-pre-line rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
+                          {String(trainingDetail.form.courses[0]?.special_instruction ?? "-")}
+                        </div>
+                      </section>
+                    )}
                   </>
                 ) : (
                   <section className="space-y-3">
@@ -2829,48 +2865,47 @@ export default function RequestFormReviewPage() {
                   ))
                 }
 
-                {/* Student Emails (Registration Form Notes) */}
-                {(() => {
-                  const studentEmails = [
-                    ...detail.courses
-                      .flatMap((c) => String((c as Record<string, unknown>).special_instruction ?? "").split("\n"))
-                      .map((l) => l.trim())
-                      .filter((l) => /^Student \d+(?:\s*\(Primary\))?:\s*(.+)$/i.test(l))
-                      .map((l) => l.replace(/^Student \d+(?:\s*\(Primary\))?:\s*/i, "").trim())
-                      .filter((email) => email && email !== "-"),
-                  ];
-                  if (!studentEmails.length) return null;
-                  return (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <LordIcon
-                          src="mail"
-                          size={17}
-                          colors="primary:#de1641,secondary:#de1641"
-                          className="shrink-0"
-                        />
-                        <h4 className="text-base font-medium text-rose-600">
-                          Student Emails (Notes)
-                        </h4>
-                      </div>
-                      <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                        <ul className="space-y-1">
-                          {studentEmails.map((email, idx) => (
-                            <li key={idx} className="flex items-center gap-2 text-sm text-zinc-700">
-                              <span className="text-xs font-semibold text-rose-600">
-                                Student {idx + 1}:
-                              </span>
-                              <span className="font-medium text-gray-800">{email}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-                  );
-                })()}
+                {detail.item.form_type === "REGISTRATION" ? (
+                  <>
+                    {(() => {
+                      const students = detail.courses.flatMap((course) =>
+                        parseRegistrationStudents((course as Record<string, unknown>).special_instruction)
+                      );
+                      if (!students.length) return null;
+                      return (
+                        <div className="space-y-2">
+                          <h4 className="text-base font-medium text-rose-600">Students</h4>
+                          <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                            <ul className="space-y-2">
+                              {students.map((student) => (
+                                <li key={student.number} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-zinc-700">
+                                  <span className="row-span-2 text-xs font-semibold text-rose-600">Student {student.number}</span>
+                                  <span className="font-medium text-gray-800">{student.name || "-"}</span>
+                                  <span className="text-zinc-600">{student.email || "-"}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    {detail.courses.map((course) => {
+                      const hours = parseTrainingHours((course as Record<string, unknown>).special_instruction);
+                      if (!hours) return null;
+                      return (
+                        <div key={`hours-${String(course.id)}`} className="space-y-2">
+                          <h4 className="text-base font-medium text-rose-600">Training Hours</h4>
+                          <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-700 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                            {hours}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </>
+                ) : null}
 
                 {/* Special Instructions */}
-                < div className="space-y-2" >
+                {detail.item.form_type !== "REGISTRATION" && <div className="space-y-2">
                   <h4 className="text-base font-medium text-rose-600">Special Instructions</h4>
                   <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                     {(() => {
@@ -2884,8 +2919,8 @@ export default function RequestFormReviewPage() {
                                 Boolean(l) &&
                                 !/^Amount Observer:/i.test(l) &&
                                 !/^(?:Field )?PIC (Name|Number):/i.test(l) &&
-                                !/^Student Emails:/i.test(l) &&
-                                !/^Student \d+:/i.test(l)
+                                !/^Student Emails:|^Student Names:/i.test(l) &&
+                                !/^Student (?:Name )?\d+:/i.test(l)
                             )
                         ),
                       ];
@@ -2904,7 +2939,7 @@ export default function RequestFormReviewPage() {
                       );
                     })()}
                   </div>
-                </div>
+                </div>}
               </section>
             </div>
           </div>
@@ -3000,39 +3035,60 @@ export default function RequestFormReviewPage() {
               </div>
             </div>
 
-            {/* Student Emails summary in Approval Modal */}
-            {(() => {
-              const studentEmails = [
-                ...String(course.special_instruction ?? "")
-                  .split("\n")
-                  .map((l) => l.trim())
-                  .filter((l) => /^Student \d+(?:\s*\(Primary\))?:\s*(.+)$/i.test(l))
-                  .map((l) => l.replace(/^Student \d+(?:\s*\(Primary\))?:\s*/i, "").trim())
-                  .filter((email) => email && email !== "-"),
-              ];
-              if (!studentEmails.length) return null;
-              return (
-                <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-rose-600 font-sans">
-                    <LordIcon src="mail" size={15} colors="primary:#de1641,secondary:#de1641" />
-                    <span>Student Emails ({studentEmails.length} notes):</span>
+            {detail?.item.form_type === "REGISTRATION" ? (
+              <>
+                {(() => {
+                  const students = parseRegistrationStudents(course.special_instruction);
+                  if (!students.length) return null;
+                  return (
+                    <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-rose-600 font-sans">
+                        <LordIcon src="users" size={15} colors="primary:#de1641,secondary:#de1641" />
+                        <span>Students ({students.length})</span>
+                      </div>
+                      <div className="space-y-2">
+                        {students.map((student) => (
+                          <div key={student.number} className="rounded-lg border border-rose-100 bg-white px-3 py-2 text-xs font-sans">
+                            <div className="font-semibold text-rose-600">Student {student.number}</div>
+                            <div className="font-medium text-gray-800">{student.name || "-"}</div>
+                            <div className="text-zinc-600">{student.email || "-"}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+                {parseTrainingHours(course.special_instruction) && (
+                  <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50">
+                    <div className="text-xs font-medium text-rose-600 font-sans">Training Hours</div>
+                    <div className="mt-1 text-sm text-gray-700 font-sans">{parseTrainingHours(course.special_instruction)}</div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {studentEmails.map((email, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs text-gray-700 border border-rose-100 shadow-2xs font-sans"
-                      >
-                        <span className="text-[10px] font-semibold text-rose-500">
-                          #{idx + 1}
+                )}
+              </>
+            ) : (
+              (() => {
+                const studentEmails = parseRegistrationStudents(course.special_instruction)
+                  .map((student) => student.email)
+                  .filter(Boolean);
+                if (!studentEmails.length) return null;
+                return (
+                  <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-rose-600 font-sans">
+                      <LordIcon src="mail" size={15} colors="primary:#de1641,secondary:#de1641" />
+                      <span>Student Emails ({studentEmails.length} notes):</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {studentEmails.map((email, idx) => (
+                        <span key={idx} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs text-gray-700 border border-rose-100 shadow-2xs font-sans">
+                          <span className="text-[10px] font-semibold text-rose-500">#{idx + 1}</span>
+                          <span className="font-medium text-gray-800">{email}</span>
                         </span>
-                        <span className="font-medium text-gray-800">{email}</span>
-                      </span>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              );
-            })()}
+                );
+              })()
+            )}
 
             {/* CONDITION 1: NO ROOM AVAILABLE AND CANNOT BE SPLIT -> REJECT RIGHT AWAY */}
             {cannotFit ? (

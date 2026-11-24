@@ -59,6 +59,7 @@ type DetailCourse = {
   proposedCourseName: string;
   amountStudent: number;
   amountObserver?: number | null;
+  studentNames?: string[];
   studentEmails?: string[];
   deliveryType: string;
   serviceType: string;
@@ -330,6 +331,7 @@ const emptyCourse = (): DetailCourse => ({
   proposedCourseName: "",
   amountStudent: 1,
   amountObserver: null,
+  studentNames: [""],
   studentEmails: [""],
   deliveryType: "PRIVATE",
   serviceType: "STANDARD",
@@ -523,6 +525,7 @@ export default function RequestFormPage({
       let loadedPre = false;
       let loadedPrePost = false;
       const loadedCustomNotes: string[] = [];
+      const loadedStudentNames: string[] = [];
       const loadedStudentEmails: string[] = [];
       let inStudentEmailsSection = false;
 
@@ -565,8 +568,11 @@ export default function RequestFormPage({
           )
         ) {
           loadedPrePost = /Yes/i.test(line);
-        } else if (/^Student Emails:/i.test(line)) {
+        } else if (/^Student Names:|^Student Emails:/i.test(line)) {
           inStudentEmailsSection = true;
+        } else if (/^Student Name \d+:/i.test(line)) {
+          const match = line.match(/^Student Name \d+:\s*(.*)$/i);
+          loadedStudentNames.push(match?.[1] === "-" ? "" : match?.[1] ?? "");
         } else if (/^Student \d+(?:\s*\(Primary\))?:\s*(.*)$/i.test(line)) {
           const match = line.match(/^Student \d+(?:\s*\(Primary\))?:\s*(.*)$/i);
           const email = match ? match[1].trim() : "";
@@ -600,6 +606,10 @@ export default function RequestFormPage({
             courseId: c.proposed_course_name ? "OTHER" : String(c.course_id ?? ""),
             proposedCourseName: String(c.proposed_course_name ?? ""),
             amountStudent: studentCount,
+            studentNames: Array.from(
+              { length: studentCount },
+              (_, i) => loadedStudentNames[i] ?? ""
+            ),
             studentEmails: Array.from(
               { length: studentCount },
               (_, i) => loadedStudentEmails[i] ?? ""
@@ -733,8 +743,14 @@ export default function RequestFormPage({
       if (mode === "REGISTRATION") {
         for (const line of lines) {
           const count = line.amountStudent || 1;
+          const names = line.studentNames ?? [];
           const emails = line.studentEmails ?? [];
           for (let i = 0; i < count; i++) {
+            if (!(names[i] ?? "").trim()) {
+              setError(count > 1 ? `Please enter Student Name ${i + 1}` : "Please enter Student Name");
+              setBusy(false);
+              return;
+            }
             const email = (emails[i] ?? "").trim();
             if (!email) {
               setError(
@@ -763,7 +779,11 @@ export default function RequestFormPage({
           const isOnline = line.deliveryType.startsWith("ONLINE");
           const isClient = line.deliveryType === "INHOUSE" || line.locationType === "CLIENT";
           const locationType = isOnline ? "ONLINE" : isClient ? "CLIENT" : "INTERNAL";
-          const { studentEmails: _studentEmails, ...restLine } = line;
+          const {
+            studentNames: _studentNames,
+            studentEmails: _studentEmails,
+            ...restLine
+          } = line;
           return {
             ...restLine,
             courseId: line.courseId === "OTHER" ? null : line.courseId,
@@ -801,16 +821,25 @@ export default function RequestFormPage({
                     ].filter(Boolean) as string[])
                   : ([
                       line.trainingHours ? `Training Hours: ${line.trainingHours}` : null,
-                      ...(mode === "REGISTRATION" && sourceTab === "MANUAL" && line.studentEmails?.length
+                      ...(mode === "REGISTRATION" && line.studentEmails?.length
                         ? [
+                            "Student Names:",
+                            ...Array.from(
+                              { length: line.amountStudent || 1 },
+                              (_, idx) => `Student Name ${idx + 1}: ${line.studentNames?.[idx]?.trim() || "-"}`
+                            ),
                             "Student Emails:",
-                            ...line.studentEmails.map(
-                              (email, idx) => `Student ${idx + 1}: ${email.trim() || "-"}`
+                            ...Array.from(
+                              { length: line.amountStudent || 1 },
+                              (_, idx) => `Student ${idx + 1}: ${line.studentEmails?.[idx]?.trim() || "-"}`
                             ),
                           ]
                         : []),
                     ].filter(Boolean) as string[]);
-              const allNotes = [...checklistLines, ...notes.filter((note) => note.trim())];
+              const allNotes = [
+                ...checklistLines,
+                ...(mode === "REQUEST" ? notes.filter((note) => note.trim()) : []),
+              ];
               return allNotes.length ? { specialInstruction: allNotes.join("\n") } : {};
             })(),
           };
@@ -1504,18 +1533,24 @@ export default function RequestFormPage({
                               const nextAmount =
                                 rawVal === "" ? 1 : Math.max(1, parseInt(rawVal, 10) || 1);
                               const existing = line.studentEmails ?? [];
+                              const existingNames = line.studentNames ?? [];
                               const updatedEmails = Array.from(
                                 { length: nextAmount },
                                 (_, i) => existing[i] ?? ""
                               );
+                              const updatedNames = Array.from(
+                                { length: nextAmount },
+                                (_, i) => existingNames[i] ?? ""
+                              );
                               updateLine(index, {
                                 amountStudent: nextAmount,
+                                studentNames: updatedNames,
                                 studentEmails: updatedEmails,
                               });
                             }}
                           />
 
-                          {mode === "REGISTRATION" && sourceTab === "MANUAL" && (
+                          {mode === "REGISTRATION" && (
                             <div className="space-y-2.5 rounded-xl border border-rose-100 bg-white p-3 shadow-2xs">
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-1.5">
@@ -1537,28 +1572,37 @@ export default function RequestFormPage({
                                 {Array.from({
                                   length: Math.max(1, line.amountStudent || 1),
                                 }).map((_, emailIdx) => (
-                                  <Input
-                                    key={emailIdx}
-                                    type="email"
-                                    required
-                                    label={
-                                      (line.amountStudent || 1) > 1
-                                        ? `Student Email ${emailIdx + 1} *`
-                                        : "Student Email *"
-                                    }
-                                    placeholder={`student${emailIdx + 1}@example.com`}
-                                    value={line.studentEmails?.[emailIdx] ?? ""}
-                                    onChange={(event) => {
-                                      const currentEmails = [
-                                        ...Array.from(
-                                          { length: Math.max(1, line.amountStudent || 1) },
-                                          (_, i) => line.studentEmails?.[i] ?? ""
-                                        ),
-                                      ];
-                                      currentEmails[emailIdx] = event.target.value;
-                                      updateLine(index, { studentEmails: currentEmails });
-                                    }}
-                                  />
+                                    <div key={emailIdx} className="space-y-2">
+                                      <Input
+                                        required
+                                        label={(line.amountStudent || 1) > 1 ? `Student Name ${emailIdx + 1} *` : "Student Name *"}
+                                        placeholder={`Enter student ${emailIdx + 1} name`}
+                                        value={line.studentNames?.[emailIdx] ?? ""}
+                                        onChange={(event) => {
+                                          const currentNames = Array.from(
+                                            { length: Math.max(1, line.amountStudent || 1) },
+                                            (_, i) => line.studentNames?.[i] ?? ""
+                                          );
+                                          currentNames[emailIdx] = event.target.value;
+                                          updateLine(index, { studentNames: currentNames });
+                                        }}
+                                      />
+                                      <Input
+                                        type="email"
+                                        required
+                                        label={(line.amountStudent || 1) > 1 ? `Student Email ${emailIdx + 1} *` : "Student Email *"}
+                                        placeholder={`student${emailIdx + 1}@example.com`}
+                                        value={line.studentEmails?.[emailIdx] ?? ""}
+                                        onChange={(event) => {
+                                          const currentEmails = Array.from(
+                                            { length: Math.max(1, line.amountStudent || 1) },
+                                            (_, i) => line.studentEmails?.[i] ?? ""
+                                          );
+                                          currentEmails[emailIdx] = event.target.value;
+                                          updateLine(index, { studentEmails: currentEmails });
+                                        }}
+                                      />
+                                    </div>
                                 ))}
                               </div>
                             </div>
@@ -1924,7 +1968,8 @@ export default function RequestFormPage({
                 )}
 
 
-                {/* Special Instructions / Notes */}
+                {/* Request Form only: optional notes. */}
+                {mode === "REQUEST" && <>
                 <div className="flex flex-col gap-3 rounded-2xl border border-rose-100 bg-white p-4 shadow-2xs">
                   <div className="flex justify-between items-center">
                     <span className="text-sm font-medium text-gray-700 font-sans">
@@ -1977,6 +2022,7 @@ export default function RequestFormPage({
                     </div>
                   )}
                 </div>
+                </>}
               </div>
             </div>
 
