@@ -93,6 +93,13 @@ type Row = {
   students: number | null;
   requested_dates: string | null;
 };
+
+function displayRequestChecklistInstruction(value: string): string {
+  return value.replace(
+    /^Has (Souvenir|Hardcopy Certificate|Hardcopy Manual Book|Training Report):\s*Yes$/i,
+    "$1"
+  );
+}
 type Details = {
   item: Row & {
     quotation_id: string | null;
@@ -960,6 +967,68 @@ export default function RequestFormPage({
         q.class_type === "ONLINE_PRIVATE"
   );
 
+  const attachmentUpload = (
+    <div className="flex flex-col gap-1 text-sm">
+      <DropBox
+        label={mode === "REGISTRATION" ? "Registration Attachment *" : "RF Attachment"}
+        description={
+          mode === "REQUEST"
+            ? "Any file format, maximum 10 MB each."
+            : "Word or PDF, maximum 10 MB each."
+        }
+        multiple
+        accept={mode === "REQUEST" ? undefined : ".pdf,.doc,.docx"}
+        onFilesChange={addFiles}
+        showFilePreview={false}
+        dropMessage={
+          <span className="text-sm text-gray-600 font-sans">
+            Drag / Drop files here or{" "}
+            <span className="text-rose-600 font-medium">Choose files from Computer</span>
+          </span>
+        }
+      />
+      {existingAttachments.map((file, index) => (
+        <span key={file.id} className="flex items-center justify-between gap-2 text-xs text-rose-600">
+          <span className="truncate">{file.file_name}</span>
+          <IconButton
+            size="sm"
+            variant="danger"
+            icon="trash"
+            label={`Remove ${file.file_name}`}
+            onClick={async (event) => {
+              event.preventDefault();
+              if (editingId) {
+                try {
+                  await api(`/api/v1/internal/request-forms/${editingId}/attachments/${file.id}`, {
+                    method: "DELETE",
+                  });
+                  setExistingAttachments((current) => current.filter((_, fileIndex) => fileIndex !== index));
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "Could not delete attachment");
+                }
+              }
+            }}
+          />
+        </span>
+      ))}
+      {files.map((file, index) => (
+        <span key={`${file.name}-${file.size}-${index}`} className="flex items-center justify-between gap-2 text-xs text-rose-600">
+          <span className="truncate">{file.name}</span>
+          <IconButton
+            size="sm"
+            variant="danger"
+            icon="trash"
+            label={`Remove ${file.name}`}
+            onClick={(event) => {
+              event.preventDefault();
+              setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index));
+            }}
+          />
+        </span>
+      ))}
+    </div>
+  );
+
   return (
     <AppShell title={`Main | ${formName}`}>
       <div className="flex flex-col gap-6">
@@ -1678,7 +1747,8 @@ export default function RequestFormPage({
                   </div>
                   <h3 className="text-sm font-medium text-gray-800 font-sans">{formName}</h3>
                 </div>
-                {/* Attachment is required only for Registration Form. */}
+                {/* Registration attachment stays here; Request Form attachment is placed after Room Rental below. */}
+                {mode === "REGISTRATION" && (
                 <div className="flex flex-col gap-1 text-sm">
                   <DropBox
                     label={
@@ -1758,17 +1828,7 @@ export default function RequestFormPage({
                   ))}
                 </div>
 
-                {/* Training Title — tampilkan sekali */}
-                <div className="flex flex-col gap-[3px]">
-                  <span className="text-sm font-medium text-gray-600 font-sans">
-                    Training Title <span className="text-[#de1641] font-semibold ml-0.5">*</span>
-                  </span>
-                  <div className="flex h-9 items-center rounded-full border border-zinc-950/20 bg-neutral-100/80 px-3">
-                    <span className="truncate text-sm font-medium text-gray-700 font-sans">
-                      {trainingTitle || "Auto-filled from course selection"}
-                    </span>
-                  </div>
-                </div>
+                )}
                 {/* Isian yang berlaku untuk setiap course */}
                 {lines.map((line, index) => (
                   <article
@@ -1967,6 +2027,8 @@ export default function RequestFormPage({
                   </section>
                 )}
 
+
+                {mode === "REQUEST" && attachmentUpload}
 
                 {/* Request Form only: optional notes. */}
                 {mode === "REQUEST" && <>
@@ -2535,7 +2597,7 @@ export default function RequestFormPage({
                           {allInstructions.map((instruction, idx) => (
                             <li key={idx} className="flex items-start gap-2 text-sm text-zinc-700">
                               <span className="text-rose-600 font-bold select-none">•</span>
-                              <span>{instruction}</span>
+                              <span>{displayRequestChecklistInstruction(instruction)}</span>
                             </li>
                           ))}
                         </ul>

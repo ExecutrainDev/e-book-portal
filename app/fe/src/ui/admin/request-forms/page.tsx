@@ -88,6 +88,13 @@ function parseTrainingHours(value: unknown): string {
   return match?.replace(/^Training Hours:\s*/i, "") ?? "";
 }
 
+function displayRequestChecklistInstruction(value: string): string {
+  return value.replace(
+    /^Has (Souvenir|Hardcopy Certificate|Hardcopy Manual Book|Training Report):\s*Yes$/i,
+    "$1"
+  );
+}
+
 type ApprovalOptions = {
   trainers: Array<{
     id: string;
@@ -1694,7 +1701,10 @@ export default function RequestFormReviewPage() {
                       <section className="space-y-2">
                         <h3 className="font-medium text-rose-600">Special Instructions</h3>
                         <div className="whitespace-pre-line rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
-                          {String(trainingDetail.form.courses[0]?.special_instruction ?? "-")}
+                          {String(trainingDetail.form.courses[0]?.special_instruction ?? "-")
+                            .split("\n")
+                            .map(displayRequestChecklistInstruction)
+                            .join("\n")}
                         </div>
                       </section>
                     )}
@@ -2932,7 +2942,7 @@ export default function RequestFormReviewPage() {
                           {allInstructions.map((instruction, idx) => (
                             <li key={idx} className="flex items-start gap-2 text-sm text-zinc-700">
                               <span className="text-rose-600 font-bold select-none">•</span>
-                              <span>{instruction}</span>
+                                <span>{displayRequestChecklistInstruction(instruction)}</span>
                             </li>
                           ))}
                         </ul>

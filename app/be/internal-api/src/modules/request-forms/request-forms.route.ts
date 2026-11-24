@@ -398,10 +398,10 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
     checklistItems.push(pcOption ? `Room Rental: ${pcOption}` : "Room Rental");
   }
   const checklistLabels: Array<[RegExp, string]> = [
-    [/^Has Souvenir:\s*Yes$/i, "Has Souvenir"],
-    [/^Has Hardcopy Certificate:\s*Yes$/i, "Has Hardcopy Certificate"],
-    [/^Has Hardcopy Manual Book:\s*Yes$/i, "Has Hardcopy Manual Book"],
-    [/^Has Training Report:\s*Yes$/i, "Has Training Report"],
+    [/^Has Souvenir:\s*Yes$/i, "Souvenir"],
+    [/^Has Hardcopy Certificate:\s*Yes$/i, "Hardcopy Certificate"],
+    [/^Has Hardcopy Manual Book:\s*Yes$/i, "Hardcopy Manual Book"],
+    [/^Has Training Report:\s*Yes$/i, "Training Report"],
     [/^(?:Pre-Training Assessment(?: \(Level 1 Evaluation\))?|Ada Pre-Training Assessment \(Evaluasi Level 1\)):\s*Yes$/i, "Pre-Training Assessment"],
     [/^(?:Pre & Post Test(?: \(Level 2 Evaluation\))?|Ada Pre dan Post Test \(Evaluasi Level 2\)):\s*Yes$/i, "Pre & Post Test"],
   ];
@@ -430,7 +430,7 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
       roomPc: firstCourse?.room_pc === "WITH" || firstCourse?.room_pc === "WITHOUT" ? firstCourse.room_pc : null,
       roomServices: Array.isArray(firstCourse?.room_services) ? firstCourse.room_services : [],
       prePostTest: checklistItems.includes("Pre & Post Test"),
-      trainingReport: checklistItems.includes("Has Training Report"),
+      trainingReport: checklistItems.includes("Training Report"),
     },
     notes: notes.join("\n"),
   });
