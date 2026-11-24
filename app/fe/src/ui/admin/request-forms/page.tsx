@@ -920,7 +920,7 @@ export default function RequestFormReviewPage() {
   ];
 
   const bookOptions = [
-    { value: "", label: "Pick a Sylabus" },
+    { value: "", label: "Pick a Book" },
     ...(approvalOptions?.books ?? []).map((book) => ({
       value: book.id,
       label: book.version,

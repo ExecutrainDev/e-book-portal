@@ -1633,23 +1633,27 @@ requestFormsRouter.post(
       const studentCount = courses.reduce((sum, course) => sum + Math.max(0, Number(course.amount_student) || 0), 0);
       const location = firstCourse?.location_name || firstCourse?.location_address || (detail.item as any).account_address || (firstCourse?.location_type === "ONLINE" ? "Online" : "");
 
-      void requestFormMailAttachments(detail)
-        .then((attachments) => sendRequestFormSubmissionEmail({
-          requestFormId: item.id,
-          senderUserId: req.auth!.userId,
-          formType,
-          requestFormNumber: item.request_form_number,
-          accountName,
-          trainingTitle,
-          deliveryType,
-          trainingDates,
-          location,
-          studentCount,
-          submittedAt: now,
-          attachments,
-          submittedBy: { name: submitterName, email: submitterEmail },
-        }))
-        .catch((error) => console.error("[Email Notification] Failed to prepare Request Form email attachments:", error));
+      if (formType === "REQUEST") {
+        void requestFormMailAttachments(detail)
+          .then((attachments) => sendRequestFormSubmissionEmail({
+            requestFormId: item.id,
+            senderUserId: req.auth!.userId,
+            formType,
+            requestFormNumber: item.request_form_number,
+            accountName,
+            trainingTitle,
+            deliveryType,
+            trainingDates,
+            location,
+            studentCount,
+            submittedAt: now,
+            attachments,
+            submittedBy: { name: submitterName, email: submitterEmail },
+          }))
+          .catch((error) => console.error("[Email Notification] Failed to prepare Request Form email attachments:", error));
+      } else {
+        console.info("[Email Notification] Registration Form submission email skipped.");
+      }
 
       return res.json({ item: { id: item.id, status: "WAITING" } });
     }
