@@ -40,7 +40,7 @@ export type CoursePayload = {
   practiceFileIdsToRemove?: string[];
 };
 type CategoryOption = { id: string; name: string; category_code: string };
-type PracticeDraft = { key: string; kind: "UPLOAD"; file: File } | { key: string; kind: "URL"; url: string; name: string };
+type PracticeDraft = { key: string; kind: "UPLOAD"; file: File };
 
 export async function fileAsBase64(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -79,12 +79,8 @@ export function CourseDialog({
   );
   const [level, setLevel] = useState<Exclude<CourseValue["level"], null>>(value?.level ?? "BEGINNER");
   const [status, setStatus] = useState<Exclude<CourseValue["status"], "UNASSIGNED">>(value?.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
-  const [bookKind, setBookKind] = useState<"UPLOAD" | "URL">("UPLOAD");
   const [file, setFile] = useState<File | null>(null);
-  const [url, setUrl] = useState("");
-  const [practiceKind, setPracticeKind] = useState<"UPLOAD" | "URL">("UPLOAD");
   const [practiceDrafts, setPracticeDrafts] = useState<PracticeDraft[]>([]);
-  const [practiceUrl, setPracticeUrl] = useState("");
   const [removedPracticeFileIds, setRemovedPracticeFileIds] = useState<string[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -105,7 +101,7 @@ export function CourseDialog({
     event.preventDefault();
     setLocalError(null);
     let book: CoursePayload["book"];
-    if (bookKind === "UPLOAD" && file) {
+    if (file) {
       if (file.size > 10 * 1024 * 1024) {
         setLocalError("PDF size must be 10 MB or less.");
         return;
@@ -120,10 +116,11 @@ export function CourseDialog({
         setLocalError(cause instanceof Error ? cause.message : "Unable to read the PDF.");
         return;
       }
-    } else if (bookKind === "URL" && url.trim()) book = { kind: "URL", url: url.trim() };
-    const practiceFilesToAdd: NonNullable<CoursePayload["practiceFilesToAdd"]> = practiceDrafts.map((item) =>
-      item.kind === "URL" ? { kind: "URL", url: item.url } : { kind: "UPLOAD", file: item.file }
-    );
+    }
+    const practiceFilesToAdd: NonNullable<CoursePayload["practiceFilesToAdd"]> = practiceDrafts.map((item) => ({
+      kind: "UPLOAD" as const,
+      file: item.file,
+    }));
     onSubmit({
       courseCode: courseCode.trim(),
       name: name.trim(),
@@ -135,27 +132,6 @@ export function CourseDialog({
       ...(practiceFilesToAdd.length ? { practiceFilesToAdd } : {}),
       ...(removedPracticeFileIds.length ? { practiceFileIdsToRemove: removedPracticeFileIds } : {}),
     });
-  };
-
-  const addPracticeUrl = () => {
-    const trimmed = practiceUrl.trim();
-    if (!trimmed) return;
-    try {
-      const parsed = new URL(trimmed);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
-      const pathPart = parsed.pathname.split("/").filter(Boolean).pop() ?? parsed.hostname;
-      let name = pathPart;
-      try {
-        name = decodeURIComponent(pathPart);
-      } catch {
-        /* Keep the encoded URL path as a readable fallback. */
-      }
-      setPracticeDrafts((items) => [...items, { key: crypto.randomUUID(), kind: "URL", url: parsed.toString(), name }]);
-      setPracticeUrl("");
-      setLocalError(null);
-    } catch {
-      setLocalError("Enter a valid HTTP or HTTPS Practice File URL.");
-    }
   };
 
   return (
@@ -258,53 +234,19 @@ export function CourseDialog({
         )}
         <section className="mb-6 rounded-xl bg-white p-3">
           <h3 className="mb-2 text-sm text-gray-600">Book</h3>
-          <div className="mb-3 flex rounded-full border border-rose-600 bg-neutral-50 p-1">
-            <Button
-              type="button"
-              size="sm"
-              variant={bookKind === "UPLOAD" ? "primary" : "ghost"}
-              className="flex-1"
-              leftIcon="upload"
-              onClick={() => setBookKind("UPLOAD")}
-            >
-              Upload Book
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={bookKind === "URL" ? "primary" : "ghost"}
-              className="flex-1"
-              leftIcon="link"
-              onClick={() => setBookKind("URL")}
-            >
-              Via URL
-            </Button>
-          </div>
-          {bookKind === "UPLOAD" ? (
-            <DropBox
-              label={null}
-              description="PDF, maximum 10 MB"
-              file={file}
-              onFileChange={setFile}
-              accept="application/pdf,.pdf"
-              showFilePreview={true}
-              dropMessage={
-                <span className="text-sm text-gray-600 font-sans">
-                  Drag / Drop book PDF here or <span className="text-rose-600 font-medium">Choose from Computer</span>
-                </span>
-              }
-            />
-          ) : (
-            <Input
-              label="Book URL"
-              type="url"
-              maxLength={2048}
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              placeholder="https://example.com/book.pdf"
-              className="border-rose-600"
-            />
-          )}
+          <DropBox
+            label={null}
+            description="PDF, maximum 10 MB"
+            file={file}
+            onFileChange={setFile}
+            accept="application/pdf,.pdf"
+            showFilePreview={true}
+            dropMessage={
+              <span className="text-sm text-gray-600 font-sans">
+                Drag / Drop book PDF here or <span className="text-rose-600 font-medium">Choose from Computer</span>
+              </span>
+            }
+          />
 
           {/* Existing Book Versions List */}
           {(() => {
@@ -360,58 +302,18 @@ export function CourseDialog({
         </section>
         <section className="mb-6 rounded-xl bg-white p-3">
           <h3 className="mb-2 text-sm text-gray-600">Practice File</h3>
-          <div className="mb-3 flex rounded-full border border-rose-600 bg-neutral-50 p-1">
-            <Button
-              type="button"
-              size="sm"
-              variant={practiceKind === "UPLOAD" ? "primary" : "ghost"}
-              className="flex-1"
-              leftIcon="upload"
-              onClick={() => setPracticeKind("UPLOAD")}
-            >
-              Upload File
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={practiceKind === "URL" ? "primary" : "ghost"}
-              className="flex-1"
-              leftIcon="link"
-              onClick={() => setPracticeKind("URL")}
-            >
-              Via URL
-            </Button>
-          </div>
-          {practiceKind === "UPLOAD" ? (
-            <DropBox
-              label={null}
-              description="Multiple files, maximum 10 MB each"
-              multiple
-              onFilesChange={addPracticeFiles}
-              showFilePreview={false}
-              dropMessage={
-                <span className="text-sm text-gray-600 font-sans">
-                  Drag / Drop files here or <span className="text-rose-600 font-medium">Choose files from Computer</span>
-                </span>
-              }
-            />
-          ) : (
-            <div className="flex gap-2">
-              <Input
-                aria-label="Practice File URL"
-                type="url"
-                maxLength={2048}
-                value={practiceUrl}
-                onChange={(event) => setPracticeUrl(event.target.value)}
-                placeholder="https://example.com/practice-file"
-                containerClassName="min-w-0 flex-1"
-                className="border-rose-600"
-              />
-              <Button type="button" size="sm" onClick={addPracticeUrl} disabled={!practiceUrl.trim()} leftIcon="plus">
-                Add URL
-              </Button>
-            </div>
-          )}
+          <DropBox
+            label={null}
+            description="Multiple files, maximum 10 MB each"
+            multiple
+            onFilesChange={addPracticeFiles}
+            showFilePreview={false}
+            dropMessage={
+              <span className="text-sm text-gray-600 font-sans">
+                Drag / Drop files here or <span className="text-rose-600 font-medium">Choose files from Computer</span>
+              </span>
+            }
+          />
           {value?.practice_files?.length || practiceDrafts.length ? (
             <ul className="mt-3 space-y-2 font-sans">
               {value?.practice_files?.map((file) => {
@@ -460,21 +362,21 @@ export function CourseDialog({
                 >
                   <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
                     <LordIcon
-                      src={item.kind === "UPLOAD" ? "file-text" : "link"}
+                      src="file-text"
                       size={18}
                       colors="primary:#de1641,secondary:#de1641"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="truncate text-xs font-medium text-gray-700 block font-sans">
-                      {item.kind === "UPLOAD" ? item.file.name : item.name}
+                      {item.file.name}
                     </span>
                     <span className="text-[10px] font-medium text-rose-600 font-sans">
-                      {item.kind === "UPLOAD" ? formatDropBoxFileSize(item.file.size) : item.url}
+                      {formatDropBoxFileSize(item.file.size)}
                     </span>
                   </div>
                   <IconButton
-                    label={`Remove ${item.kind === "UPLOAD" ? item.file.name : item.name}`}
+                    label={`Remove ${item.file.name}`}
                     icon="trash"
                     variant="destructive"
                     size="sm"
