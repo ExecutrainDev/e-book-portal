@@ -1011,16 +1011,17 @@ export default function RequestFormReviewPage() {
   const trainerOptions = [
     { value: "", label: "Pick a Trainer (& Status)" },
     ...(approvalOptions?.trainers ?? []).map((trainer) => {
-      const isBooked = (trainer.booking_conflicts?.length ?? 0) > 0 || (trainer.unavailable_conflicts?.length ?? 0) > 0;
+      const hasTemporaryBooking = (trainer.booking_conflicts?.length ?? 0) > 0;
+      const isUnavailable = (trainer.unavailable_conflicts?.length ?? 0) > 0;
       return {
         value: trainer.id,
-        disabled: isBooked,
+        disabled: isUnavailable,
         label: (
           <span className="flex items-center justify-between gap-2 w-full">
             <span className="truncate">{trainer.name} · {trainer.status} · Rating: {Number(trainer.rating ?? 0).toFixed(1)}/5</span>
-            {isBooked && (
+            {(hasTemporaryBooking || isUnavailable) && (
               <Badge variant="danger" showDot className="shrink-0 text-[10px] px-2 py-0.5">
-                Booked
+                {isUnavailable ? "Unavailable" : "Booked"}
               </Badge>
             )}
           </span>
