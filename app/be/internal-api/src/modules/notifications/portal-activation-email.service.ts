@@ -3,9 +3,29 @@ import { NotificationTemplate } from "../../database/models";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/app-error";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
+import { logger } from "../monitoring/logger";
 import { PORTAL_ACCOUNT_ACTIVATION_TRIGGER, renderSubject, renderText } from "./notification-template.service";
 
 const ACTIVATION_LIFESPAN_SECONDS = 24 * 60 * 60;
+const ACTIVATION_LINK_LABEL = "Link to account update";
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderActivationHtml(template: string, variables: Record<string, string>): string {
+  const linkMarker = "__PORTAL_ACTIVATION_LINK__";
+  const rendered = renderText(template, { ...variables, activation_url: linkMarker });
+  const [beforeLink, ...afterLink] = rendered.split(linkMarker);
+  const link = `<a href="${escapeHtml(variables.activation_url)}" style="color:#0563C1;text-decoration:underline;">${ACTIVATION_LINK_LABEL}</a>`;
+  const safeContent = [escapeHtml(beforeLink), ...afterLink.map(escapeHtml)].join(link);
+  return `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#242424;">${safeContent.replace(/\r?\n/g, "<br>\n")}</div>`;
+}
 
 export type PortalActivationRole = "Student" | "Trainer" | "PIC";
 
@@ -61,12 +81,29 @@ export async function sendPortalActivationEmail(input: {
     auth: { user: env.mailUsername, pass: env.mailPassword },
     requireTLS: env.mailEncryption === "tls",
   });
-  await transport.sendMail({
+  const delivery = await transport.sendMail({
     from: { name: env.mailFromName, address: env.mailFromAddress },
     to: input.email,
     subject: renderSubject(template.subject_email, variables),
     text: renderText(template.content, variables),
+    html: renderActivationHtml(template.content, variables),
   });
+  const expectedRecipient = input.email.trim().toLowerCase();
+  const recipientAccepted = delivery.accepted.some((recipient) => {
+    const address = typeof recipient === "string" ? recipient : recipient.address;
+    return address.trim().toLowerCase() === expectedRecipient;
+  });
+  if (!recipientAccepted) {
+    logger.warn(
+      { role: input.role, messageId: delivery.messageId },
+      "Microsoft 365 did not accept the portal activation recipient",
+    );
+    throw new AppError(502, "Microsoft 365 did not accept the activation email recipient");
+  }
+  logger.info(
+    { role: input.role, messageId: delivery.messageId },
+    "Portal activation email accepted by Microsoft 365 SMTP",
+  );
 
   return { sent: true, expiresAt: new Date(Date.now() + ACTIVATION_LIFESPAN_SECONDS * 1000) };
 }

@@ -491,8 +491,6 @@ studentManagementRouter.post(
         .json({
           message: "An activation link can only be resent to a Student who has not logged in.",
         });
-    if (profile.activation_expires_at && profile.activation_expires_at.getTime() > Date.now())
-      return res.status(409).json({ message: "The current activation link is still valid" });
     await keycloakAccountProvisioner.setRequiredActions(profile.keycloak_subject, [
       "UPDATE_PASSWORD",
     ]);

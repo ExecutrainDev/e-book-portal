@@ -121,20 +121,11 @@ export function StudentDetailsDialog({
                       variant="ghost"
                       size="sm"
                       leftIcon="mail"
-                      disabled={
-                        busy ||
-                        Boolean(
-                          student.activation_expires_at &&
-                            new Date(student.activation_expires_at).getTime() > Date.now()
-                        )
-                      }
+                      disabled={busy}
                       onClick={onResendActivation}
                       className="mt-2"
                     >
-                      {student.activation_expires_at &&
-                      new Date(student.activation_expires_at).getTime() > Date.now()
-                        ? "Resend available after link expires"
-                        : "Resend Activation Link"}
+                      Resend Activation Link
                     </Button>
                   )}
                 </div>

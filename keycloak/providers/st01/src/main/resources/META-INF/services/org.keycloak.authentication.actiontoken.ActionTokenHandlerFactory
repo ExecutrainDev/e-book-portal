@@ -1,1 +1,2 @@
 com.executrain.keycloak.st01.BrowserBoundResetCredentialsActionTokenHandler
+com.executrain.keycloak.st01.LatestExecuteActionsActionTokenHandler
