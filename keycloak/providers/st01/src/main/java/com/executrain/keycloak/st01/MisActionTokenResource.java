@@ -62,6 +62,7 @@ public final class MisActionTokenResource {
             user.getId(), user.getEmail(), expiration, request.actions(), request.redirectUri(), request.clientId()
         );
         String encoded = token.serialize(session, realm, uriInfo);
+        user.setSingleAttribute(LatestExecuteActionsActionTokenHandler.LATEST_TOKEN_ATTRIBUTE, token.getId());
         return Response.ok(Map.of("token", encoded, "expiresAt", expiration)).build();
     }
 
