@@ -53,6 +53,7 @@ import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisi
 import { sendRequestFormSubmissionEmail, sendRequestFormUpdateEmail, type RequestFormUpdateEvent } from "./request-form-email.service";
 import { REQUEST_FORM_SUBMITTED_IN_APP_TRIGGER, renderInAppNotification } from "../notifications/notification-template.service";
 import { generateRequestFormPdf } from "./request-form-document";
+import { createRequestFormRevisionSnapshot, renderRequestFormRevisionChanges } from "./request-form-revision.service";
 import type { MailAttachment } from "../quotations/sales-mailbox.service";
 import { recordExpiredAttendance } from "../trainings/attendance.service";
 
@@ -1506,6 +1507,12 @@ requestFormsRouter.post(
           "Add at least one scheduled session for every Course before submitting"
         );
       const before = item.status;
+      const revisionChanges = before === "REVISION"
+        ? renderRequestFormRevisionChanges(
+            (item as any).revision_snapshot,
+            detail as unknown as Parameters<typeof renderRequestFormRevisionChanges>[1],
+          )
+        : undefined;
       const now = new Date();
       const slaDueAt = new Date(now.getTime() + 60 * 1000);
       await sequelize.transaction(async (transaction) => {
@@ -1549,6 +1556,7 @@ requestFormsRouter.post(
             reviewed_by_subject: null,
             sla_due_at: slaDueAt,
             sla_notified_at: null,
+            revision_snapshot: null,
           },
           { where: { id: item.id }, transaction }
         );
@@ -1648,6 +1656,7 @@ requestFormsRouter.post(
             studentCount,
             submittedAt: now,
             attachments,
+            revisionChanges,
             submittedBy: { name: submitterName, email: submitterEmail },
           }))
           .catch((error) => console.error("[Email Notification] Failed to prepare Request Form email attachments:", error));
@@ -3244,8 +3253,11 @@ requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM",
   if (typeof req.body?.note !== "string" || !req.body.note.trim() || req.body.note.length > 4000) throw new AppError(400, "A revision note is required");
   const form = await RequestForm.findOne({ where: { id: req.params.id, status: "WAITING" } });
   if (!form) throw new AppError(404, "Waiting Request Form not found");
+  const revisionSnapshot = createRequestFormRevisionSnapshot(
+    await readForm(form.id, req.auth!) as unknown as Parameters<typeof createRequestFormRevisionSnapshot>[0],
+  );
   await sequelize.transaction(async (transaction) => {
-    await RequestForm.update({ status: "REVISION", review_note: req.body.note.trim(), reviewed_by_subject: req.auth!.userId, sla_due_at: null, sla_notified_at: null }, { where: { id: form.id, status: "WAITING" }, transaction });
+    await RequestForm.update({ status: "REVISION", revision_snapshot: revisionSnapshot, review_note: req.body.note.trim(), reviewed_by_subject: req.auth!.userId, sla_due_at: null, sla_notified_at: null }, { where: { id: form.id, status: "WAITING" }, transaction });
     await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: form.id, before: { status: "WAITING", review_note: form.review_note }, after: { status: "REVISION", review_note: req.body.note.trim() }, processName: "request-form-return-for-revision" }, transaction);
     await InAppNotification.update(
       { action_taken_at: new Date() },
