@@ -1816,18 +1816,10 @@ export default function RequestFormPage({
                 {mode === "REGISTRATION" && (
                 <div className="flex flex-col gap-1 text-sm">
                   <DropBox
-                    label={
-                      mode === "REGISTRATION"
-                        ? "Registration Attachment *"
-                        : "RF Attachment"
-                    }
-                    description={
-                      mode === "REQUEST"
-                        ? "Any file format, maximum 10 MB each."
-                        : "Word or PDF, maximum 10 MB each."
-                    }
+                    label="Registration Attachment *"
+                    description="Word or PDF, maximum 10 MB each."
                     multiple
-                    accept={mode === "REQUEST" ? undefined : ".pdf,.doc,.docx"}
+                    accept=".pdf,.doc,.docx"
                     onFilesChange={addFiles}
                     showFilePreview={false}
                     dropMessage={

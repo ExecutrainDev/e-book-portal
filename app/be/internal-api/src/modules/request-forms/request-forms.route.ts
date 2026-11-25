@@ -2104,6 +2104,105 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
     }
   }
 
+  const sessionDates = [...new Set(sessions.map((s) => localDateTimeParts(new Date(s.starts_at)).date))];
+  const trainerProfiles = await TrainerProfile.findAll({
+    where: { status: "ACTIVE" },
+    attributes: ["id", "name", "email", "status", "rating"],
+    order: [["name", "ASC"]],
+    raw: true,
+  });
+  const rawRooms = await Room.findAll({
+    where: { status: "ACTIVE" },
+    attributes: ["id", "room_code", "name", "capacity", "facilities"],
+    order: [["capacity", "ASC"], ["name", "ASC"]],
+    raw: true,
+  });
+
+  const overlappingSessions = sessionDates.length ? await sessionsOnDates(sessionDates) : [];
+  const otherSessionIds = overlappingSessions.filter((s) => s.training_id !== training.id).map((s) => s.id);
+  const otherTrainingIds = [...new Set(overlappingSessions.filter((s) => s.training_id !== training.id).map((s) => s.training_id))];
+
+  const [trainerBookings, trainerUnavailableDates, otherTrainerAssignments, otherSessionTrainers, roomReservations, roomSessionBookings] = await Promise.all([
+    trainerProfiles.length && sessionDates.length
+      ? TrainerBooking.findAll({
+          where: {
+            trainer_profile_id: { [Op.in]: trainerProfiles.map((t) => t.id) },
+            booking_date: { [Op.in]: sessionDates },
+            status: "BOOKED",
+          },
+          attributes: ["trainer_profile_id"],
+          raw: true,
+        })
+      : Promise.resolve([]),
+    trainerProfiles.length && sessionDates.length
+      ? TrainerUnavailableDate.findAll({
+          where: {
+            trainer_profile_id: { [Op.in]: trainerProfiles.map((t) => t.id) },
+            unavailable_date: { [Op.in]: sessionDates },
+          },
+          attributes: ["trainer_profile_id"],
+          raw: true,
+        })
+      : Promise.resolve([]),
+    otherTrainingIds.length
+      ? TrainingTrainerAssignment.findAll({
+          where: { training_id: { [Op.in]: otherTrainingIds }, ended_at: null },
+          attributes: ["trainer_profile_id"],
+          raw: true,
+        })
+      : Promise.resolve([]),
+    otherSessionIds.length
+      ? SessionTrainerAssignment.findAll({
+          where: { session_id: { [Op.in]: otherSessionIds }, ended_at: null },
+          attributes: ["trainer_profile_id"],
+          raw: true,
+        })
+      : Promise.resolve([]),
+    sessionDates.length
+      ? RoomReservation.findAll({
+          where: { booking_date: { [Op.in]: sessionDates }, status: "BOOKED" },
+          attributes: ["room_id"],
+          raw: true,
+        })
+      : Promise.resolve([]),
+    otherSessionIds.length
+      ? BookingRoom.findAll({
+          where: { session_id: { [Op.in]: otherSessionIds } },
+          attributes: ["room_id"],
+          raw: true,
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const bookedTrainerIds = new Set([
+    ...trainerBookings.map((b) => b.trainer_profile_id),
+    ...trainerUnavailableDates.map((u) => u.trainer_profile_id),
+    ...otherTrainerAssignments.map((a) => a.trainer_profile_id),
+    ...otherSessionTrainers.map((a) => a.trainer_profile_id),
+  ]);
+
+  const bookedRoomIds = new Set([
+    ...roomReservations.map((r) => r.room_id),
+    ...roomSessionBookings.map((r) => r.room_id),
+  ]);
+
+  const trainerOptions = trainerProfiles.map((t) => ({
+    id: t.id,
+    name: t.name ?? t.email,
+    email: t.email,
+    rating: Number(t.rating ?? 0),
+    is_booked: bookedTrainerIds.has(t.id),
+  }));
+
+  const roomOptions = rawRooms.map((r) => ({
+    id: r.id,
+    room_code: r.room_code,
+    name: r.name,
+    capacity: r.capacity,
+    facilities: r.facilities,
+    is_booked: bookedRoomIds.has(r.id),
+  }));
+
   return res.json({
     training: {
       ...training.toJSON(),
@@ -2114,10 +2213,13 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
       industry_name: industry?.name ?? null,
       pic_name: form.item.pic_name,
       pic_email: form.item.pic_email,
+      trainer_id: trainer?.id ?? null,
       trainer_name: trainer?.name ?? null,
+      trainer_options: trainerOptions,
       room_id: booking?.id ?? null,
       room_name: booking?.name ?? null,
       room_capacity: booking?.capacity ?? null,
+      room_options: roomOptions,
       book_id: training.book_id,
       book_label: assignedBook?.label ?? null,
       book_url: assignedBook?.file_url ?? null,
@@ -2134,6 +2236,194 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
     },
     form,
     sessions,
+  });
+}));
+requestFormReviewRouter.patch("/trainings/:id/trainer", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const trainerId = req.body?.trainerId;
+  if (!isUuid(trainerId)) throw new AppError(400, "Choose a valid Trainer");
+  const trainer = await TrainerProfile.findByPk(trainerId, { attributes: ["id", "name", "email", "status"] });
+  if (!trainer || trainer.status !== "ACTIVE") throw new AppError(404, "Active Trainer not found");
+
+  await sequelize.transaction(async (transaction) => {
+    const training = await Training.findByPk(req.params.id, { attributes: ["id", "name", "class_code", "status"], transaction, lock: transaction.LOCK.UPDATE });
+    if (!training) throw new AppError(404, "Training not found");
+    if (!["SCHEDULED", "ONGOING"].includes(training.status)) throw new AppError(409, "Trainer can only be changed while the Training is scheduled or running");
+
+    const sessionRows = await TrainingSession.findAll({
+      where: { training_id: training.id },
+      attributes: ["id", "starts_at", "ends_at"],
+      transaction,
+    });
+    const sessionDates = [...new Set(sessionRows.map((s) => localDateTimeParts(new Date(s.starts_at)).date))];
+
+    if (sessionDates.length) {
+      const overlappingSessions = await sessionsOnDates(sessionDates);
+      const otherSessionIds = overlappingSessions.filter((s) => s.training_id !== training.id).map((s) => s.id);
+      const otherTrainingIds = [...new Set(overlappingSessions.filter((s) => s.training_id !== training.id).map((s) => s.training_id))];
+
+      const [trainerBooking, trainerUnavailable, otherTrainingAssignment, otherSessionTrainer] = await Promise.all([
+        TrainerBooking.findOne({
+          where: { trainer_profile_id: trainer.id, booking_date: { [Op.in]: sessionDates }, status: "BOOKED" },
+          attributes: ["id"],
+          transaction,
+        }),
+        TrainerUnavailableDate.findOne({
+          where: { trainer_profile_id: trainer.id, unavailable_date: { [Op.in]: sessionDates } },
+          attributes: ["id"],
+          transaction,
+        }),
+        otherTrainingIds.length
+          ? TrainingTrainerAssignment.findOne({
+              where: { training_id: { [Op.in]: otherTrainingIds }, trainer_profile_id: trainer.id, ended_at: null },
+              attributes: ["id"],
+              transaction,
+            })
+          : Promise.resolve(null),
+        otherSessionIds.length
+          ? SessionTrainerAssignment.findOne({
+              where: { session_id: { [Op.in]: otherSessionIds }, trainer_profile_id: trainer.id, ended_at: null },
+              attributes: ["id"],
+              transaction,
+            })
+          : Promise.resolve(null),
+      ]);
+
+      if (trainerBooking || trainerUnavailable || otherTrainingAssignment || otherSessionTrainer) {
+        throw new AppError(409, "Trainer is already booked on the scheduled training date(s)");
+      }
+    }
+
+    const currentAssignment = await TrainingTrainerAssignment.findOne({
+      where: { training_id: training.id, ended_at: null },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+
+    const beforeTrainerId = currentAssignment?.trainer_profile_id ?? null;
+    const now = new Date();
+    if (currentAssignment) {
+      await currentAssignment.update({ ended_at: now, ended_by_subject: req.auth!.userId }, { transaction });
+    }
+    await TrainingTrainerAssignment.create({
+      id: randomUUID(),
+      training_id: training.id,
+      trainer_profile_id: trainer.id,
+      assignment_type: "PRIMARY",
+      assigned_at: now,
+      ended_at: null,
+      assigned_by_subject: req.auth!.userId,
+      ended_by_subject: null,
+    }, { transaction });
+
+    await appendRequestAuditTrail(req, {
+      action: "UPDATE",
+      objectType: "TRAINING",
+      objectId: training.id,
+      before: { trainer_id: beforeTrainerId },
+      after: { trainer_id: trainer.id },
+      processName: "training-change-trainer",
+    }, transaction);
+  });
+
+  return res.json({ item: { trainer_id: trainer.id, trainer_name: trainer.name ?? trainer.email } });
+}));
+requestFormReviewRouter.patch("/trainings/:id/room", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const roomId = req.body?.roomId;
+  if (roomId !== null && !isUuid(roomId)) throw new AppError(400, "Choose a valid Room");
+
+  let room: Room | null = null;
+  if (roomId) {
+    room = await Room.findByPk(roomId, { attributes: ["id", "room_code", "name", "capacity", "status"] });
+    if (!room || room.status !== "ACTIVE") throw new AppError(404, "Active Room not found");
+  }
+
+  await sequelize.transaction(async (transaction) => {
+    const training = await Training.findByPk(req.params.id, {
+      attributes: ["id", "name", "class_code", "status"],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!training) throw new AppError(404, "Training not found");
+    if (!["SCHEDULED", "ONGOING"].includes(training.status)) throw new AppError(409, "Room can only be changed while the Training is scheduled or running");
+
+    const sessionRows = await TrainingSession.findAll({
+      where: { training_id: training.id },
+      attributes: ["id", "starts_at", "ends_at"],
+      transaction,
+    });
+    const sessionIds = sessionRows.map((s) => s.id);
+    const sessionDates = [...new Set(sessionRows.map((s) => localDateTimeParts(new Date(s.starts_at)).date))];
+
+    if (room && sessionDates.length) {
+      const overlappingSessions = await sessionsOnDates(sessionDates);
+      const otherSessionIds = overlappingSessions.filter((s) => s.training_id !== training.id).map((s) => s.id);
+
+      const [roomReservation, roomSessionBooking] = await Promise.all([
+        RoomReservation.findOne({
+          where: { room_id: room.id, booking_date: { [Op.in]: sessionDates }, status: "BOOKED" },
+          attributes: ["id"],
+          transaction,
+        }),
+        otherSessionIds.length
+          ? BookingRoom.findOne({
+              where: { session_id: { [Op.in]: otherSessionIds }, room_id: room.id },
+              attributes: ["id"],
+              transaction,
+            })
+          : Promise.resolve(null),
+      ]);
+
+      if (roomReservation || roomSessionBooking) {
+        throw new AppError(409, "Room is already booked on the scheduled training date(s)");
+      }
+    }
+
+    const currentBookings = sessionIds.length ? await BookingRoom.findAll({
+      where: { session_id: { [Op.in]: sessionIds } },
+      attributes: ["id", "room_id", "session_id"],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    }) : [];
+
+    const beforeRoomId = currentBookings[0]?.room_id ?? null;
+
+    if (sessionIds.length) {
+      await BookingRoom.destroy({ where: { session_id: { [Op.in]: sessionIds } }, transaction });
+    }
+
+    if (room && sessionRows.length) {
+      const newBookings = sessionRows.map((session) => {
+        const startsAt = localDateTimeParts(new Date(session.starts_at));
+        const endsAt = localDateTimeParts(new Date(session.ends_at));
+        return {
+          id: randomUUID(),
+          session_id: session.id,
+          room_id: room!.id,
+          booking_name: String(training.name).slice(0, 150),
+          detail_booking: `Training ${training.class_code}`,
+          start_time: `${startsAt.time}:00`,
+          end_time: `${endsAt.time}:00`,
+        };
+      });
+      await BookingRoom.bulkCreate(newBookings, { transaction });
+    }
+
+    await appendRequestAuditTrail(req, {
+      action: "UPDATE",
+      objectType: "TRAINING",
+      objectId: training.id,
+      before: { room_id: beforeRoomId },
+      after: { room_id: room?.id ?? null },
+      processName: "training-change-room",
+    }, transaction);
+  });
+
+  return res.json({
+    item: {
+      room_id: room?.id ?? null,
+      room_name: room?.name ?? null,
+      room_capacity: room?.capacity ?? null,
+    },
   });
 }));
 requestFormReviewRouter.patch("/trainings/:id/book", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
