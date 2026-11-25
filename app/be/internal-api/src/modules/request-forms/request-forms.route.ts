@@ -2750,21 +2750,37 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
   const remainingStudents = Math.max(0, requestedStudents - allocatedStudents);
   if (remainingStudents <= 0) throw new AppError(409, "All requested participants have already been allocated");
   const dates = (course.sessions as Array<{ date: string }>).map((session) => String(session.date).slice(0, 10));
-  const trainerProfiles = await TrainerProfile.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "name", "email", "status", "rating"], order: [["name", "ASC"]], raw: true });
-  const [bookings, unavailableDates] = trainerProfiles.length ? await Promise.all([
-    TrainerBooking.findAll({ where: { trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) }, booking_date: { [Op.in]: dates }, status: "BOOKED" }, attributes: ["id", "trainer_profile_id", "booking_date", "reason", "detail_booking"], order: [["booking_date", "ASC"]], raw: true }),
-    TrainerUnavailableDate.findAll({ where: { trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) }, unavailable_date: { [Op.in]: dates } }, attributes: ["id", "trainer_profile_id", "unavailable_date", "reason"], order: [["unavailable_date", "ASC"]], raw: true }),
-  ]) : [[], []];
-  const trainers = trainerProfiles.map((trainer) => ({
-    ...trainer,
-    name: trainer.name ?? trainer.email,
-    booking_conflicts: bookings.filter((booking) => booking.trainer_profile_id === trainer.id).map((booking) => ({ id: booking.id, date: String(booking.booking_date).slice(0, 10), reason: booking.reason, detail_booking: booking.detail_booking })),
-    unavailable_conflicts: unavailableDates.filter((item) => item.trainer_profile_id === trainer.id).map((item) => ({ id: item.id, date: String(item.unavailable_date).slice(0, 10), reason: item.reason })),
-  }));
   const needsRoom = course.location_type === "INTERNAL";
   const trainingTimeRange = requestedTrainingTimeRange(course.special_instruction);
-  const startTime = trainingTimeRange?.startTime;
-  const endTime = trainingTimeRange?.endTime;
+  const startTime = trainingTimeRange?.startTime ?? "09:00";
+  const endTime = trainingTimeRange?.endTime ?? "17:00";
+
+  const trainerProfiles = await TrainerProfile.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "name", "email", "status", "rating"], order: [["name", "ASC"]], raw: true });
+  const [bookings, unavailableDates, classConflicts] = trainerProfiles.length ? await Promise.all([
+    TrainerBooking.findAll({ where: { trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) }, booking_date: { [Op.in]: dates }, status: "BOOKED" }, attributes: ["id", "trainer_profile_id", "booking_date", "reason", "detail_booking"], order: [["booking_date", "ASC"]], raw: true }),
+    TrainerUnavailableDate.findAll({ where: { trainer_profile_id: { [Op.in]: trainerProfiles.map((trainer) => trainer.id) }, unavailable_date: { [Op.in]: dates } }, attributes: ["id", "trainer_profile_id", "unavailable_date", "reason"], order: [["unavailable_date", "ASC"]], raw: true }),
+    Promise.all(trainerProfiles.map(async (trainer) => {
+      const conflicts = await trainerScheduleConflicts(trainer.id, dates, startTime, endTime);
+      return { trainerId: trainer.id, classes: conflicts.classes };
+    })),
+  ]) : [[], [], []];
+
+  const trainers = trainerProfiles.map((trainer) => {
+    const directBookings = bookings.filter((booking) => booking.trainer_profile_id === trainer.id).map((booking) => ({ id: booking.id, date: String(booking.booking_date).slice(0, 10), reason: booking.reason, detail_booking: booking.detail_booking }));
+    const classBookings = (classConflicts.find((c) => c.trainerId === trainer.id)?.classes ?? []).map((cls) => ({
+      id: `class-${cls.code}-${cls.date}`,
+      date: cls.date,
+      reason: "TRAINING_CLASS",
+      detail_booking: `${cls.code} (${cls.name}) ${cls.startTime}-${cls.endTime}`,
+    }));
+
+    return {
+      ...trainer,
+      name: trainer.name ?? trainer.email,
+      booking_conflicts: [...directBookings, ...classBookings],
+      unavailable_conflicts: unavailableDates.filter((item) => item.trainer_profile_id === trainer.id).map((item) => ({ id: item.id, date: String(item.unavailable_date).slice(0, 10), reason: item.reason })),
+    };
+  });
   const rawRooms = needsRoom ? await Room.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "room_code", "name", "capacity", "facilities"], order: [["capacity", "ASC"], ["name", "ASC"]], raw: true }) : [];
   const rooms = await Promise.all(rawRooms.map(async (room) => {
     let hasConflict = false;
@@ -2814,10 +2830,14 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
   }> = [];
 
   if (form.item.form_type === "REGISTRATION" && course.course_id) {
-    const candidateRows = await Training.findAll({
+    const isOnlineCourse = course.delivery_type === "ONLINE_PUBLIC" || course.location_type === "ONLINE" || form.item.training_type === "ONLINE";
+    const isOfflinePublic = course.delivery_type === "PUBLIC" || form.item.training_type === "PUBLIC";
+    const targetTrainingType = isOnlineCourse ? "ONLINE_PUBLIC" : isOfflinePublic ? "PUBLIC" : null;
+
+    const candidateRows = targetTrainingType ? await Training.findAll({
       where: {
         course_id: course.course_id,
-        training_type: { [Op.in]: ["PUBLIC", "ONLINE_PUBLIC"] },
+        training_type: targetTrainingType,
         status: { [Op.in]: ["SCHEDULED", "ONGOING"] },
       },
       include: [
@@ -2836,7 +2856,7 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
         },
       ],
       order: [["created_at", "DESC"]],
-    });
+    }) : [];
 
     existingClassCandidates = candidateRows.map((cand) => {
       const trainerAssignment = (cand.get("trainerAssignments") as TrainingTrainerAssignment[])?.[0];
@@ -2925,6 +2945,12 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       }
       if (targetTraining.course_id !== lockedCourse.course_id) {
         throw new AppError(409, "Target Training course does not match Registration Form course");
+      }
+
+      const isOnlineCourse = lockedCourse.delivery_type === "ONLINE_PUBLIC" || lockedCourse.location_type === "ONLINE" || lockedForm.training_type === "ONLINE";
+      const expectedTrainingType = isOnlineCourse ? "ONLINE_PUBLIC" : "PUBLIC";
+      if (targetTraining.training_type !== expectedTrainingType) {
+        throw new AppError(409, `Cannot join: Target training type (${targetTraining.training_type}) does not match Registration Form delivery type (${expectedTrainingType}). Offline and Online public classes cannot be merged.`);
       }
 
       const requestedStudents = Number(lockedCourse.amount_student);

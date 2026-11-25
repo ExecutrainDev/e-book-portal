@@ -3149,65 +3149,124 @@ export default function RequestFormReviewPage() {
                       const roomCapacity = selectedCand.room_capacity;
 
                       return (
-                        <div className="rounded-2xl border border-rose-100 bg-neutral-50/50 p-4 space-y-3 font-sans">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <span className="font-medium text-gray-800 text-sm">{selectedCand.class_code}</span>
-                              <p className="text-xs text-zinc-600">{selectedCand.name}</p>
+                        <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] flex flex-col gap-3 font-sans">
+                          {/* Header: Class Code, Name, and Status Badge */}
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-blue-500 text-lg font-medium font-sans truncate">{selectedCand.class_code}</div>
+                              <p className="text-xs text-zinc-600 truncate">{selectedCand.name}</p>
                             </div>
-                            <Badge variant={selectedCand.status === "ONGOING" ? "success" : "neutral"} className="text-xs">
+                            <Badge variant={selectedCand.status === "ONGOING" ? "success" : "neutral"} className="text-xs shrink-0">
                               {selectedCand.status}
                             </Badge>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-2 text-xs">
-                            <div className="rounded-lg bg-white p-2.5 border border-rose-50">
-                              <span className="text-zinc-400 block text-[10px] uppercase font-medium">Trainer</span>
-                              <span className="font-medium text-gray-800">{selectedCand.trainer_name || "Unassigned"}</span>
+                          <div className="self-stretch h-px bg-zinc-950/10" />
+
+                          {/* Candidate Details with LordIcon, title, and value like other cards */}
+                          <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
+                            <div className="self-stretch flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span className="font-sans">Trainer</span>
+                              </div>
+                              <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                                {selectedCand.trainer_name || "Unassigned"}
+                              </div>
                             </div>
-                            <div className="rounded-lg bg-white p-2.5 border border-rose-50">
-                              <span className="text-zinc-400 block text-[10px] uppercase font-medium">Room</span>
-                              <span className="font-medium text-gray-800">{selectedCand.room_name || (isOnline ? "Online Platform" : "None")}</span>
+
+                            <div className="self-stretch flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="room" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span className="font-sans">Room</span>
+                              </div>
+                              <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                                {selectedCand.room_name || (isOnline ? "Online Platform" : "None")}
+                              </div>
                             </div>
-                            <div className="rounded-lg bg-white p-2.5 border border-rose-50">
-                              <span className="text-zinc-400 block text-[10px] uppercase font-medium">Schedule Dates</span>
-                              <span className="font-medium text-gray-800">{selectedCand.training_dates || "-"}</span>
+
+                            <div className="self-stretch flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="calendar-dots" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span className="font-sans">Schedule Dates</span>
+                              </div>
+                              <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right" title={formatDates(datesFromItem({ requested_dates: selectedCand.training_dates } as Item)) || selectedCand.training_dates || "-"}>
+                                {formatDates(datesFromItem({ requested_dates: selectedCand.training_dates } as Item)) || selectedCand.training_dates || "-"}
+                              </div>
                             </div>
-                            <div className="rounded-lg bg-white p-2.5 border border-rose-50">
-                              <span className="text-zinc-400 block text-[10px] uppercase font-medium">Training Type</span>
-                              <span className="font-medium text-gray-800">{selectedCand.training_type}</span>
+
+                            <div className="self-stretch flex justify-between items-center gap-4">
+                              <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                                <LordIcon src="receipt" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <span className="font-sans">Training Type</span>
+                              </div>
+                              <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
+                                {selectedCand.training_type}
+                              </div>
                             </div>
                           </div>
 
-                          {/* Room Capacity Check Verification */}
+                          {/* Room Capacity InfoBox Verification */}
                           {!isOnline && roomCapacity != null ? (
-                            <div className={`rounded-xl p-3 text-xs border ${selectedCand.can_fit ? "bg-emerald-50/60 border-emerald-200 text-emerald-900" : "bg-red-50 border-red-200 text-red-900"}`}>
-                              <div className="flex items-center justify-between font-medium">
-                                <span>Room Capacity Verification:</span>
-                                <span>{selectedCand.can_fit ? "Capacity OK" : "Capacity Exceeded"}</span>
+                            <InfoBox
+                              variant={selectedCand.can_fit ? "success" : "destructive"}
+                              icon={selectedCand.can_fit ? "check-circle" : "cross-circle"}
+                              title="Room Capacity:"
+                              action={
+                                <span className={`text-[16px] font-medium leading-none ${selectedCand.can_fit ? "text-emerald-600" : "text-red-600"}`}>
+                                  {selectedCand.can_fit ? "Capacity OK" : "Capacity Exceeded"}
+                                </span>
+                              }
+                              className="mt-1"
+                            >
+                              <div className="space-y-2 pt-1">
+                                <div className="flex items-center justify-between text-xs text-zinc-600">
+                                  <span>
+                                    {selectedCand.class_code} ({currentStudents} student{currentStudents === 1 ? "" : "s"}) + ({addingStudents} student{addingStudents === 1 ? "" : "s"}) = <span className="font-medium text-gray-800">{totalAfterMerge} students</span>
+                                  </span>
+                                  <span>
+                                    Room Capacity: <span className="font-medium text-gray-800">{roomCapacity} seats</span>
+                                  </span>
+                                </div>
+
+                                <div className="self-stretch h-px bg-zinc-950/10" />
+
+                                {selectedCand.can_fit ? (
+                                  <p className="text-xs text-emerald-800 font-medium">
+                                    {selectedCand.remaining_capacity} seats remaining in {selectedCand.room_name} after joining.
+                                  </p>
+                                ) : (
+                                  <p className="text-xs text-red-700 font-medium">
+                                    Exceeds capacity by {totalAfterMerge - roomCapacity} students! Cannot merge into this Training room.
+                                  </p>
+                                )}
                               </div>
-                              <div className="mt-1 flex items-center justify-between text-[11px] text-zinc-600">
-                                <span>Current: {currentStudents} + New: {addingStudents} = <span className="font-medium">{totalAfterMerge} students</span></span>
-                                <span>Room Capacity: <span className="font-medium">{roomCapacity} seats</span></span>
-                              </div>
-                              {!selectedCand.can_fit && (
-                                <p className="mt-1 text-red-600 font-medium">
-                                  Exceeds capacity by {totalAfterMerge - roomCapacity} students! Cannot merge into this Training room.
-                                </p>
-                              )}
-                              {selectedCand.can_fit && (
-                                <p className="mt-0.5 text-emerald-700">
-                                  {selectedCand.remaining_capacity} seats remaining in {selectedCand.room_name} after joining.
-                                </p>
-                              )}
-                            </div>
+                            </InfoBox>
                           ) : (
-                            <div className="rounded-xl p-3 text-xs bg-neutral-100/70 text-zinc-700">
-                              <div className="font-medium text-gray-800">Online Public Class</div>
-                              <p className="mt-0.5 text-[11px] text-zinc-600">
-                                Online classes have no physical room limit. Current: {currentStudents} + New: {addingStudents} = {totalAfterMerge} students.
-                              </p>
-                            </div>
+                            <InfoBox
+                              variant="default"
+                              icon="info"
+                              title="Room Capacity:"
+                              action={
+                                <span className="text-[16px] font-medium text-blue-600 leading-none">
+                                  Capacity OK
+                                </span>
+                              }
+                              className="mt-1"
+                            >
+                              <div className="space-y-2 pt-1">
+                                <div className="flex items-center justify-between text-xs text-zinc-600">
+                                  <span>
+                                    {selectedCand.class_code} ({currentStudents} student{currentStudents === 1 ? "" : "s"}) + ({addingStudents} student{addingStudents === 1 ? "" : "s"}) = <span className="font-medium text-gray-800">{totalAfterMerge} students</span>
+                                  </span>
+                                  <span>Unlimited (Online)</span>
+                                </div>
+                                <div className="self-stretch h-px bg-zinc-950/10" />
+                                <p className="text-xs text-blue-700 font-medium">
+                                  Online classes have no physical room limit. All participants can join.
+                                </p>
+                              </div>
+                            </InfoBox>
                           )}
                         </div>
                       );
@@ -3435,7 +3494,8 @@ export default function RequestFormReviewPage() {
                       selectedAllocationStudents <= 0 ||
                       duplicateTrainer ||
                       duplicateRoom ||
-                      hasTrainerConflict
+                      hasTrainerConflict ||
+                      hasTrainerBooking
                     }
                     onClick={() => void approve()}
                   >
