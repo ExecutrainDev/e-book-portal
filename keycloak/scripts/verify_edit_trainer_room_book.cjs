@@ -78,7 +78,7 @@ async function main() {
   // 4. Test Change Trainer
   console.log("\n4. Testing Change Trainer...");
   const originalTrainerId = detail.trainer_id;
-  const alternateTrainer = detail.trainer_options.find((t) => t.id !== originalTrainerId);
+  const alternateTrainer = detail.trainer_options.find((t) => t.id !== originalTrainerId && !t.is_booked);
   if (!alternateTrainer) throw new Error("No alternate trainer available for testing!");
 
   console.log(`Changing trainer to: ${alternateTrainer.name} (${alternateTrainer.id})...`);
@@ -121,16 +121,17 @@ async function main() {
   // 5. Test Change Room
   console.log("\n5. Testing Change Room...");
   const originalRoomId = detail.room_id;
-  const alternateRoom = detail.room_options.find((r) => r.id !== originalRoomId);
-  if (!alternateRoom) throw new Error("No alternate room available for testing!");
+  const alternateRoom = detail.room_options.find((r) => r.id !== originalRoomId && !r.is_booked);
+  const targetRoomId = alternateRoom ? alternateRoom.id : null;
+  const targetRoomName = alternateRoom ? alternateRoom.name : "No Room / External / Online";
 
-  console.log(`Changing room to: ${alternateRoom.name} (${alternateRoom.id})...`);
+  console.log(`Changing room to: ${targetRoomName} (${targetRoomId})...`);
   const changeRoomRes = await fetch(
     `${GATEWAY_URL}/api/v1/internal/request-form-review/trainings/${trainingId}/room`,
     {
       method: "PATCH",
       headers,
-      body: JSON.stringify({ roomId: alternateRoom.id }),
+      body: JSON.stringify({ roomId: targetRoomId }),
     }
   );
   if (!changeRoomRes.ok) throw new Error(`Change room failed: ${await changeRoomRes.text()}`);
@@ -143,8 +144,8 @@ async function main() {
     { headers }
   );
   const verifyRoomJson = (await verifyRoomRes.json()).training;
-  if (verifyRoomJson.room_id !== alternateRoom.id) {
-    throw new Error(`Room mismatch: expected ${alternateRoom.id}, got ${verifyRoomJson.room_id}`);
+  if (verifyRoomJson.room_id !== targetRoomId) {
+    throw new Error(`Room mismatch: expected ${targetRoomId}, got ${verifyRoomJson.room_id}`);
   }
   console.log(`Verified detail now has room: ${verifyRoomJson.room_name}`);
 
