@@ -29,6 +29,7 @@ export type RequestFormEmailPayload = {
     email?: string | null;
   };
   attachments?: MailAttachment[];
+  revisionChanges?: string;
 };
 
 function formatTrainingDates(dates: string[] = []): string {
@@ -39,13 +40,47 @@ function formatTrainingDates(dates: string[] = []): string {
   }).filter((date): date is Date => date !== null);
   if (!parsed.length) return "-";
 
-  const format = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
-  if (parsed.length === 2 && parsed[0].getUTCMonth() === parsed[1].getUTCMonth() && parsed[0].getUTCFullYear() === parsed[1].getUTCFullYear() && parsed[1].getUTCDate() - parsed[0].getUTCDate() === 1) {
-    const firstDay = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric" }).format(parsed[0]);
-    const lastDate = format.format(parsed[1]);
-    return `${firstDay}–${lastDate}`;
+  const groups = new Map<string, Date[]>();
+  for (const date of parsed) {
+    const key = `${date.getUTCFullYear()}-${date.getUTCMonth()}`;
+    const group = groups.get(key) ?? [];
+    group.push(date);
+    groups.set(key, group);
   }
-  return parsed.map((date) => format.format(date)).join(", ");
+
+  const dayFormatter = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric" });
+  const monthYearFormatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    month: "long",
+    year: "numeric",
+  });
+
+  return [...groups.values()].map((group) => {
+    const segments: string[] = [];
+    let rangeStart = group[0];
+    let rangeEnd = group[0];
+
+    const flushRange = () => {
+      const startDay = dayFormatter.format(rangeStart);
+      const endDay = dayFormatter.format(rangeEnd);
+      segments.push(rangeStart.getTime() === rangeEnd.getTime() ? startDay : `${startDay}${String.fromCharCode(0x2013)}${endDay}`);
+    };
+
+    for (const date of group.slice(1)) {
+      const expectedNextDay = new Date(rangeEnd);
+      expectedNextDay.setUTCDate(expectedNextDay.getUTCDate() + 1);
+      if (date.getTime() === expectedNextDay.getTime()) {
+        rangeEnd = date;
+        continue;
+      }
+      flushRange();
+      rangeStart = date;
+      rangeEnd = date;
+    }
+    flushRange();
+
+    return `${segments.join(", ")} ${monthYearFormatter.format(group[0])}`;
+  }).join(", ");
 }
 
 function buildSubmissionSubject(payload: RequestFormEmailPayload): string {
@@ -77,7 +112,7 @@ export async function sendRequestFormSubmissionEmail(
 ): Promise<{ sent: number; recipients: string[]; cc: string[] }> {
   try {
     // A form that was already announced (e.g. resubmitted after revision) continues the same thread.
-    if (await findThread(payload.requestFormId)) {
+    if (await findThread(payload.requestFormId) || payload.revisionChanges) {
       return await sendRequestFormUpdateEmail({
         requestFormId: payload.requestFormId,
         event: "RESUBMITTED",
@@ -86,6 +121,8 @@ export async function sendRequestFormSubmissionEmail(
         accountName: payload.accountName,
         trainingTitle: payload.trainingTitle,
         updatedBy: payload.submittedBy?.name || payload.submittedBy?.email || "Sales Team",
+        senderUserId: payload.senderUserId,
+        fieldChanges: payload.revisionChanges,
         attachments: payload.attachments,
       });
     }
@@ -227,6 +264,8 @@ export type RequestFormUpdatePayload = {
   accountName: string;
   trainingTitle: string;
   updatedBy: string;
+  senderUserId?: string;
+  fieldChanges?: string;
   note?: string | null;
   attachments?: MailAttachment[];
 };
@@ -258,7 +297,7 @@ export async function sendRequestFormUpdateEmail(
       return skipped;
     }
     const thread = await findThread(payload.requestFormId);
-    if (!thread) {
+    if (!thread && payload.event !== "RESUBMITTED") {
       console.info(`[Email Notification] No earlier email for ${payload.requestFormNumber}; update notification skipped.`);
       return skipped;
     }
@@ -273,25 +312,39 @@ export async function sendRequestFormUpdateEmail(
       training_title: payload.trainingTitle || "-",
       update_title: updateText.title,
       update_detail: detail,
+      field_changes: payload.fieldChanges ?? "Tidak ada daftar perubahan untuk pemberitahuan ini.",
       updated_by: payload.updatedBy,
       updated_at: `${JAKARTA_FORMATTER.format(new Date())} WIB`,
       request_form_url: `${env.internalFrontendUrl}/admin/trainings?tab=requested&requestFormId=${encodeURIComponent(payload.requestFormId)}`,
     };
     const text = renderText(template.content, variables);
 
-    if (thread.sender_user_id) {
+    if (thread?.sender_user_id) {
       await replyAllMicrosoftMail(thread.sender_user_id, thread.internet_message_id, text, payload.attachments);
       console.info(`[Email Notification] Replied on thread of ${payload.requestFormNumber} (${payload.event}) as ${thread.sender_user_id}.`);
       return { sent: 1, recipients: [], cc: [] };
     }
 
-    if (!env.mailHost || !env.mailUsername || !env.mailPassword || !env.mailFromAddress) return skipped;
     const [toEmails, ccCandidates] = await Promise.all([
       resolveRecipientEmails(template.to_recipients ?? []),
       resolveRecipientEmails(template.cc_recipients ?? []),
     ]);
     const cc = ccCandidates.filter((email) => !toEmails.includes(email));
     if (!toEmails.length) return skipped;
+
+    if (!thread && mailboxMode() === "microsoft" && payload.senderUserId) {
+      const ref = await sendMicrosoftMail(payload.senderUserId, {
+        to: toEmails,
+        cc,
+        subject: renderSubject(template.subject_email, variables),
+        text,
+        attachments: payload.attachments,
+      });
+      if (ref) await saveThread(payload.requestFormId, payload.senderUserId, ref.internetMessageId, ref.conversationId);
+      return { sent: toEmails.length, recipients: toEmails, cc };
+    }
+
+    if (!env.mailHost || !env.mailUsername || !env.mailPassword || !env.mailFromAddress) return skipped;
     const transport = nodemailer.createTransport({
       host: env.mailHost,
       port: env.mailPort,
@@ -303,11 +356,10 @@ export async function sendRequestFormUpdateEmail(
       from: { name: env.mailFromName, address: env.mailFromAddress },
       to: toEmails,
       ...(cc.length ? { cc } : {}),
-      subject: `Re: ${renderSubject(template.subject_email, variables)}`,
+      subject: thread ? `Re: ${renderSubject(template.subject_email, variables)}` : renderSubject(template.subject_email, variables),
       text,
       attachments: payload.attachments,
-      inReplyTo: thread.internet_message_id,
-      references: [thread.internet_message_id],
+      ...(thread ? { inReplyTo: thread.internet_message_id, references: [thread.internet_message_id] } : {}),
     });
     console.info(`[Email Notification] Sent update (${payload.event}) for ${payload.requestFormNumber} to ${toEmails.length} recipient(s).`);
     return { sent: toEmails.length, recipients: toEmails, cc };

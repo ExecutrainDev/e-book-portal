@@ -45,11 +45,12 @@ export const TRIGGER_DEFINITIONS: Record<string, TriggerDefinition> = {
       "training_title",
       "update_title",
       "update_detail",
+      "field_changes",
       "updated_by",
       "updated_at",
       "request_form_url",
     ],
-    requiredVariables: ["request_form_url"],
+    requiredVariables: ["request_form_url", "field_changes"],
   },
   [REQUEST_FORM_SUBMITTED_IN_APP_TRIGGER]: {
     variables: ["form_type", "request_form_number", "account_name", "training_title", "submitted_at"],
