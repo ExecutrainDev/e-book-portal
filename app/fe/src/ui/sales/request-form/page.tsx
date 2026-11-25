@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
 import { Button, AddButton } from "@mis/ui/button";
@@ -21,6 +21,7 @@ import { TimePicker } from "@mis/ui/time-picker";
 import { useToast } from "@mis/ui/toast";
 import { useApi } from "@/hooks/use-api";
 import { formatDate } from "@/lib/date-format";
+import { beginSalesMailboxConnection } from "@/lib/auth/quotation-mailbox-callback";
 import { WithdrawConfirmation } from "./dialog/withdraw-confirmation";
 
 type Account = { id: string; name: string; address?: string | null; fax_number?: string | null };
@@ -361,6 +362,11 @@ export default function RequestFormPage({
 }) {
   const api = useApi();
   const { showToast } = useToast();
+  const [mailboxGate, setMailboxGate] = useState<"checking" | "connecting" | "ready" | "error">(
+    mode === "REGISTRATION" ? "ready" : "checking"
+  );
+  const [mailboxGateError, setMailboxGateError] = useState("");
+  const mailboxGateStarted = useRef(false);
   const [items, setItems] = useState<Row[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -400,6 +406,33 @@ export default function RequestFormPage({
   const [existingAttachments, setExistingAttachments] = useState<
     Array<{ id: string; file_name: string; file_size: number; download_url: string }>
   >([]);
+
+  useEffect(() => {
+    if (mode === "REGISTRATION") return;
+    let active = true;
+    void api<{ mode: "smtp" | "microsoft"; mailbox: string | null }>("/api/v1/internal/quotations/mailbox")
+      .then((mailboxStatus) => {
+        if (!active) return;
+        if (mailboxStatus.mode === "smtp" || mailboxStatus.mailbox) {
+          setMailboxGate("ready");
+          return;
+        }
+        if (mailboxGateStarted.current) return;
+        mailboxGateStarted.current = true;
+        setMailboxGate("connecting");
+        void beginSalesMailboxConnection(api, "/sales/request-form").catch((cause) => {
+          if (!active) return;
+          setMailboxGateError(cause instanceof Error ? cause.message : "Could not start Microsoft mailbox connection");
+          setMailboxGate("error");
+        });
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setMailboxGateError(cause instanceof Error ? cause.message : "Could not verify Microsoft mailbox connection");
+        setMailboxGate("error");
+      });
+    return () => { active = false; };
+  }, [api, mode]);
 
   const formName = mode === "REGISTRATION" ? "Registration Form" : "Request Form";
   const deliveryOptions: Array<[string, string]> =
@@ -458,8 +491,9 @@ export default function RequestFormPage({
   }, [api, page, status, deliveryType, accountFilter, search, mode, formName]);
 
   useEffect(() => {
+    if (mailboxGate !== "ready") return;
     void load();
-  }, [load]);
+  }, [load, mailboxGate]);
 
   useEffect(() => {
     if (!accountId || quotationId) {
@@ -1028,6 +1062,37 @@ export default function RequestFormPage({
       ))}
     </div>
   );
+
+  if (mailboxGate !== "ready") {
+    return (
+      <div className="min-h-screen bg-neutral-50 p-6 flex items-center justify-center">
+        <section className="w-full max-w-lg rounded-3xl border border-rose-50 bg-white p-6 text-center">
+          <h1 className="text-2xl font-medium text-gray-700">Connect your Outlook account</h1>
+          <p className="mt-2 text-sm text-zinc-600">
+            {mailboxGateError || (mailboxGate === "connecting"
+              ? "Redirecting you to Microsoft sign-in…"
+              : "Checking your mailbox connection…")}
+          </p>
+          {mailboxGate === "error" && (
+            <Button
+              className="mt-5"
+              onClick={() => {
+                mailboxGateStarted.current = false;
+                setMailboxGateError("");
+                setMailboxGate("checking");
+                void beginSalesMailboxConnection(api, "/sales/request-form").catch((cause) => {
+                  setMailboxGateError(cause instanceof Error ? cause.message : "Could not start Microsoft mailbox connection");
+                  setMailboxGate("error");
+                });
+              }}
+            >
+              Connect Microsoft 365
+            </Button>
+          )}
+        </section>
+      </div>
+    );
+  }
 
   return (
     <AppShell title={`Main | ${formName}`}>

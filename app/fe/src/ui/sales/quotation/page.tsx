@@ -15,7 +15,12 @@ import { Modal } from "@mis/ui/modal";
 import { Pagination } from "@mis/ui/pagination";
 import { useToast } from "@mis/ui/toast";
 import { useApi } from "@/hooks/use-api";
-import { MAILBOX_CALLBACK_KEY, MAILBOX_OAUTH_KEY } from "@/lib/auth/quotation-mailbox-callback";
+import {
+  beginSalesMailboxConnection,
+  MAILBOX_CALLBACK_KEY,
+  MAILBOX_OAUTH_KEY,
+  MAILBOX_RETURN_KEY,
+} from "@/lib/auth/quotation-mailbox-callback";
 import {
   QuotationDetailsDialog,
   type QuotationDetail,
@@ -67,10 +72,6 @@ const statusVariant = (value: Status) =>
         ? ("danger" as const)
         : ("neutral" as const);
 const money = (value: number) => `Rp ${Math.round(value || 0).toLocaleString("id-ID")}`;
-function base64Url(bytes: Uint8Array) {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 export default function QuotationPage() {
   const api = useApi();
   const { showToast } = useToast();
@@ -89,7 +90,9 @@ export default function QuotationPage() {
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [mailboxError, setMailboxError] = useState<string | null>(null);
   const [mailbox, setMailbox] = useState<{ mode: "smtp" | "microsoft"; mailbox: string | null } | null>(null);
+  const [mailboxStatusLoaded, setMailboxStatusLoaded] = useState(false);
   const mailboxCallbackHandled = useRef(false);
+  const autoConnectStarted = useRef(false);
   const [editor, setEditor] = useState<QuoteDetail | null | undefined>(undefined);
   const [editAction, setEditAction] = useState<"" | "APPROVED" | "CANCELLED" | "REVISION">("");
   const [selected, setSelected] = useState<QuoteDetail | null>(null);
@@ -119,7 +122,10 @@ export default function QuotationPage() {
   );
 
   const loadMailbox = useCallback(async () => {
-    setMailbox(await api<{ mode: "smtp" | "microsoft"; mailbox: string | null }>("/api/v1/internal/quotations/mailbox"));
+    const status = await api<{ mode: "smtp" | "microsoft"; mailbox: string | null }>("/api/v1/internal/quotations/mailbox");
+    setMailbox(status);
+    setMailboxStatusLoaded(true);
+    return status;
   }, [api]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -145,10 +151,22 @@ export default function QuotationPage() {
             typeof pending.created !== "number" || Date.now() - pending.created > 10 * 60 * 1000) throw new Error("Microsoft connection expired or could not be verified. Please try again.");
         if (oauthError || !code) throw new Error("Microsoft mailbox connection was cancelled or rejected.");
         void api("/api/v1/internal/quotations/mailbox/connect", { method: "POST", body: JSON.stringify({ code, verifier: pending.verifier }) })
-          .then(() => { showToast("Microsoft mailbox connected."); })
-          .catch((cause) => setMailboxError(cause instanceof Error ? cause.message : "Could not connect mailbox"))
-          .finally(() => void loadMailbox().catch((cause) => setMailboxError(cause instanceof Error ? cause.message : "Could not load mailbox status")));
+          .then(() => {
+            showToast("Microsoft mailbox connected.");
+            const returnPath = window.sessionStorage.getItem(MAILBOX_RETURN_KEY);
+            window.sessionStorage.removeItem(MAILBOX_RETURN_KEY);
+            if ((returnPath === "/sales/request-form" || returnPath === "/sales/quotation") && returnPath !== window.location.pathname) {
+              window.location.replace(returnPath);
+              return;
+            }
+            return loadMailbox();
+          })
+          .catch((cause) => {
+            window.sessionStorage.removeItem(MAILBOX_RETURN_KEY);
+            setMailboxError(cause instanceof Error ? cause.message : "Could not connect mailbox");
+          });
       } catch (cause) {
+        window.sessionStorage.removeItem(MAILBOX_RETURN_KEY);
         setMailboxError(cause instanceof Error ? cause.message : "Could not verify mailbox connection");
         void loadMailbox().catch((loadCause) => setMailboxError(loadCause instanceof Error ? loadCause.message : "Could not load mailbox status"));
       }
@@ -158,18 +176,19 @@ export default function QuotationPage() {
   const connectSalesMailbox = async () => {
     setMailboxError(null);
     try {
-      const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
-      const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
-      const challenge = base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
-      const result = await api<{ url: string }>("/api/v1/internal/quotations/mailbox/authorize", { method: "POST", body: JSON.stringify({ state, challenge }) });
-      const url = new URL(result.url);
-      if (url.protocol !== "https:" || url.hostname !== "login.microsoftonline.com") throw new Error("Invalid Microsoft authorization URL");
-      window.sessionStorage.setItem(MAILBOX_OAUTH_KEY, JSON.stringify({ state, verifier, created: Date.now() }));
-      window.location.assign(url.href);
+      await beginSalesMailboxConnection(api, "/sales/quotation");
     } catch (cause) {
       setMailboxError(cause instanceof Error ? cause.message : "Could not start Microsoft mailbox connection");
     }
   };
+  useEffect(() => {
+    if (mailbox?.mode !== "microsoft" || mailbox.mailbox || autoConnectStarted.current || mailboxCallbackHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("code") || params.has("error") || window.sessionStorage.getItem(MAILBOX_CALLBACK_KEY)) return;
+    autoConnectStarted.current = true;
+    void beginSalesMailboxConnection(api, "/sales/quotation")
+      .catch((cause) => setMailboxError(cause instanceof Error ? cause.message : "Could not start Microsoft mailbox connection"));
+  }, [api, mailbox]);
   const disconnectSalesMailbox = async () => {
     setMailboxError(null);
     try {
@@ -199,10 +218,13 @@ export default function QuotationPage() {
       setLoading(false);
     }
   }, [api, page, statusFilter, courseFilter, search]);
+  const mailboxAccessReady = mailboxStatusLoaded && (mailbox?.mode !== "microsoft" || Boolean(mailbox.mailbox));
   useEffect(() => {
+    if (!mailboxAccessReady) return;
     void load();
-  }, [load]);
+  }, [load, mailboxAccessReady]);
   useEffect(() => {
+    if (!mailboxAccessReady) return;
     void api<{ accounts: AccountOption[]; courses: CourseOption[] }>(
       "/api/v1/internal/quotations/options"
     )
@@ -213,7 +235,7 @@ export default function QuotationPage() {
       .catch((cause) =>
         setError(cause instanceof Error ? cause.message : "Could not load quotation options")
       );
-  }, [api]);
+  }, [api, mailboxAccessReady]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setPage(1);
@@ -406,6 +428,22 @@ export default function QuotationPage() {
       ...current,
       lines: current.lines.map((line, i) => (i === index ? { ...line, ...patch } : line)),
     }));
+
+  if (!mailboxAccessReady) {
+    return (
+      <div className="min-h-screen bg-neutral-50 p-6 flex items-center justify-center">
+        <section className="w-full max-w-lg rounded-3xl border border-rose-50 bg-white p-6 text-center">
+          <h1 className="text-2xl font-medium text-gray-700">Connect your Outlook account</h1>
+          <p className="mt-2 text-sm text-zinc-600">
+            {mailboxError ?? (mailboxStatusLoaded ? "Redirecting you to Microsoft sign-in…" : "Checking your mailbox connection…")}
+          </p>
+          {(mailboxError || (mailboxStatusLoaded && mailbox?.mode === "microsoft" && !mailbox.mailbox)) && (
+            <Button className="mt-5" onClick={() => void connectSalesMailbox()}>Connect Microsoft 365</Button>
+          )}
+        </section>
+      </div>
+    );
+  }
 
   return (
     <AppShell title="Main | Quotation">
