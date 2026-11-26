@@ -1,4 +1,5 @@
 const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
+export const REQUEST_FORM_SLA_DURATION_MS = 24 * 60 * 60 * 1000;
 const WORK_START_MINUTE = 8 * 60;
 const WORK_END_MINUTE = 17 * 60;
 

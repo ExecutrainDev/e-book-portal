@@ -54,6 +54,7 @@ import { sendRequestFormSubmissionEmail, sendRequestFormUpdateEmail, type Reques
 import { REQUEST_FORM_SUBMITTED_IN_APP_TRIGGER, renderInAppNotification } from "../notifications/notification-template.service";
 import { generateRequestFormPdf } from "./request-form-document";
 import { createRequestFormRevisionSnapshot, renderRequestFormRevisionChanges } from "./request-form-revision.service";
+import { REQUEST_FORM_SLA_DURATION_MS } from "./request-form-sla";
 import type { MailAttachment } from "../quotations/sales-mailbox.service";
 import { recordExpiredAttendance } from "../trainings/attendance.service";
 
@@ -1515,7 +1516,7 @@ requestFormsRouter.post(
           )
         : undefined;
       const now = new Date();
-      const slaDueAt = new Date(now.getTime() + 60 * 1000);
+      const slaDueAt = new Date(now.getTime() + REQUEST_FORM_SLA_DURATION_MS);
       await sequelize.transaction(async (transaction) => {
         const proposedCourses = await RequestFormCourse.findAll({
           where: { request_form_id: item.id, proposed_course_name: { [Op.ne]: null } },
