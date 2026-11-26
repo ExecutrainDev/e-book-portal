@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PageFlip as PageFlipType } from "page-flip";
-import { Button } from "@mis/ui/button";
 import { LordIcon } from "@mis/ui/lord-icon";
 
 type Props = {
@@ -36,7 +35,6 @@ export function PageFlipReader({
   const [totalPages, setTotalPages] = useState(0);
   const [zoom, setZoom] = useState(100);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isProtected, setIsProtected] = useState(false);
   const [pagesLoadedCount, setPagesLoadedCount] = useState(0);
   const [orientation, setOrientation] = useState<"portrait" | "landscape">("landscape");
   const [dimensions, setDimensions] = useState<{ width: number; height: number }>({ width: 680, height: 920 });
@@ -367,32 +365,21 @@ export function PageFlipReader({
     void loadAroundCurrent();
   }, [currentPage, documentInfo, documentPath, getAccessToken, loading]);
 
-  // Anti-download, print & comprehensive screenshot interception (blur, Snipping Tool, PrintScreen)
+  // Keep print and save shortcuts disabled while the reader is open.
   useEffect(() => {
     const handleContextMenu = (e: MouseEvent) => e.preventDefault();
 
-    // Trigger paused screen immediately if window loses focus (e.g. Win+Shift+S snipping tool or switching apps)
-    const handleBlur = () => {
-      setIsProtected(true);
-    };
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Intercept PrintScreen
-      if (e.key === "PrintScreen" || e.code === "PrintScreen" || e.keyCode === 44) {
-        e.preventDefault();
-        setIsProtected(true);
-      }
       // Intercept Ctrl+P / Cmd+P
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
         e.preventDefault();
-        setIsProtected(true);
       }
       // Intercept Ctrl+S / Cmd+S
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
       }
       // Keyboard page turn shortcuts
-      if (!isProtected && pageFlipRef.current) {
+      if (pageFlipRef.current) {
         if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
           e.preventDefault();
           pageFlipRef.current.flipNext();
@@ -406,25 +393,6 @@ export function PageFlipReader({
           e.preventDefault();
           pageFlipRef.current.flip(totalPages - 1);
         }
-      }
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "PrintScreen" || e.code === "PrintScreen" || e.keyCode === 44) {
-        setIsProtected(true);
-        try {
-          if (navigator.clipboard?.writeText) {
-            void navigator.clipboard.writeText("");
-          }
-        } catch {
-          // Ignore clipboard error
-        }
-      }
-    };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        setIsProtected(true);
       }
     };
 
@@ -442,21 +410,15 @@ export function PageFlipReader({
     };
 
     window.addEventListener("contextmenu", handleContextMenu);
-    window.addEventListener("blur", handleBlur);
     window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("keyup", handleKeyUp);
-    document.addEventListener("visibilitychange", handleVisibility);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
 
     return () => {
       window.removeEventListener("contextmenu", handleContextMenu);
-      window.removeEventListener("blur", handleBlur);
       window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("keyup", handleKeyUp);
-      document.removeEventListener("visibilitychange", handleVisibility);
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
     };
-  }, [isProtected, totalPages]);
+  }, [totalPages]);
 
   // Flip controls
   const handleFlipPrev = () => {
@@ -646,33 +608,12 @@ export function PageFlipReader({
           </div>
         )}
 
-        {/* Reading Paused Screen: Exact requested title "Reading Paused" without description, using Red Button Component */}
-        {isProtected && (
-          <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-neutral-950/98 p-6 text-center text-white backdrop-blur-xl">
-            <div className="size-16 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-rose-500 shadow-xl">
-              <LordIcon src="info-circle" size={34} trigger="loop" colors="primary:#de1641,secondary:#de1641" />
-            </div>
-            <h2 className="text-xl font-medium text-white tracking-wide">Reading Paused</h2>
-            <Button
-              variant="primary"
-              size="default"
-              onClick={() => setIsProtected(false)}
-              className="mt-2 !px-8 shadow-xl shadow-rose-950/50"
-            >
-              Resume Reading
-            </Button>
-          </div>
-        )}
-
         {/* Book Container with Dynamic Centering (Single Page on Cover) and Zoom Transform */}
         <div
           className="relative flex items-center justify-center transition-all duration-300 ease-out"
           style={{
             transform: `scale(${zoom / 100}) translateX(${horizontalShiftPx}px)`,
             transformOrigin: "center center",
-            opacity: isProtected ? 0 : 1,
-            filter: isProtected ? "blur(40px)" : "none",
-            pointerEvents: isProtected ? "none" : "auto",
           }}
         >
           {/* PageFlip Canvas Mounting Node */}
