@@ -1507,9 +1507,10 @@ requestFormsRouter.post(
           "Add at least one scheduled session for every Course before submitting"
         );
       const before = item.status;
-      const revisionChanges = before === "REVISION"
+      const revisionSnapshot = (item as any).revision_snapshot;
+      const revisionChanges = before === "REVISION" || revisionSnapshot
         ? renderRequestFormRevisionChanges(
-            (item as any).revision_snapshot,
+            revisionSnapshot,
             detail as unknown as Parameters<typeof renderRequestFormRevisionChanges>[1],
           )
         : undefined;

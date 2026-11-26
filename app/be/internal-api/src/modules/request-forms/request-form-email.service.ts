@@ -313,7 +313,7 @@ export async function sendRequestFormUpdateEmail(
       update_title: updateText.title,
       update_detail: detail,
       field_changes: payload.fieldChanges ?? (payload.event === "RESUBMITTED"
-        ? "Perubahan data tidak tersedia karena form tidak dikirim dari status revisi."
+        ? "Perubahan data tidak tersedia karena snapshot revisi tidak ditemukan."
         : "Tidak ada perbandingan data untuk pemberitahuan ini."),
       updated_by: payload.updatedBy,
       updated_at: `${JAKARTA_FORMATTER.format(new Date())} WIB`,
