@@ -10,7 +10,7 @@ import { StudentPortalShell } from "@/components/student-portal-shell";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 
 type Question = { id: string; prompt: string; choices: string[]; imageUrl: string | null };
-type Test = { id: string; published: boolean; trainingId: string; courseName: string; classType: "Public" | "Private"; status: "DRAFT" | "SCHEDULED" | "ONGOING" | "COMPLETED" | "CANCELLED"; firstSessionAt: string | null; lastSessionAt: string | null; kind: "PRE_TEST" | "POST_TEST"; title: string; opensAt: string; closesAt: string; available: boolean; submitted: boolean; score: number | null; questions: Question[] };
+type Test = { id: string; published: boolean; trainingId: string; courseName: string; classType: "Public" | "Private"; status: "DRAFT" | "SCHEDULED" | "ONGOING" | "COMPLETED" | "CANCELLED"; firstSessionAt: string | null; lastSessionAt: string | null; kind: "PRE_TEST" | "POST_TEST"; title: string; opensAt: string; closesAt: string; available: boolean; blockedByPreTest: boolean; submitted: boolean; score: number | null; questions: Question[] };
 type Phase = "intro" | "taking" | "review" | "result";
 
 const apiRequest = createApiClient(process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000");
@@ -19,9 +19,14 @@ const testLabel = (test: Test) => test.kind === "PRE_TEST" ? "Pre-Test" : "Post-
 
 function TrainingTestCard({ group, onOpen }: { group: Test[]; onOpen: (test: Test) => void }) {
   const training = group[0];
-  const nextTest = group.find(test => test.published && !test.submitted);
-  const hasPublishedTests = group.some(test => test.published);
   const now = Date.now();
+  const preTest = group.find(test => test.kind === "PRE_TEST" && test.published);
+  const postTest = group.find(test => test.kind === "POST_TEST" && test.published);
+  const preWasMissed = Boolean(preTest && !preTest.submitted && now >= new Date(preTest.closesAt).getTime());
+  const nextTest = preTest && !preTest.submitted && !preWasMissed
+    ? preTest
+    : postTest && !postTest.submitted ? postTest : undefined;
+  const hasPublishedTests = group.some(test => test.published);
   const trainingState = training.status === "ONGOING" ? "Running" : training.status === "SCHEDULED" ? "Oncoming" : "Finished";
 
   return <article className="rounded-2xl border border-rose-100 bg-[#fff9fa] p-4 sm:p-5">
@@ -34,7 +39,7 @@ function TrainingTestCard({ group, onOpen }: { group: Test[]; onOpen: (test: Tes
       {(["PRE_TEST", "POST_TEST"] as const).map(kind => {
         const test = group.find(item => item.kind === kind);
         if (!test || !test.published) return <div key={kind} className="rounded-2xl border border-dashed border-rose-100 bg-white/70 p-4 text-sm text-gray-400">{kind === "PRE_TEST" ? "Pre-Test" : "Post-Test"} not available</div>;
-        const timing = now < new Date(test.opensAt).getTime() ? `Available ${displayTime(test.opensAt)}` : now >= new Date(test.closesAt).getTime() ? "Test period ended" : "Available now";
+        const timing = test.blockedByPreTest ? "Complete Pre-Test before the Post-Test" : now < new Date(test.opensAt).getTime() ? `Available ${displayTime(test.opensAt)}` : now >= new Date(test.closesAt).getTime() ? "Test period ended" : "Available now";
         return <div key={test.id} className="rounded-2xl border border-rose-100 bg-white p-4">
           <span className={`rounded-full border px-3 py-1 text-xs ${kind === "PRE_TEST" ? "border-orange-300 text-orange-600" : "border-blue-300 text-blue-600"}`}>{testLabel(test)} Score</span>
           <p className="mt-3 text-2xl font-semibold text-rose-600">{test.submitted ? test.score ?? "—" : "—"}</p>
@@ -43,7 +48,7 @@ function TrainingTestCard({ group, onOpen }: { group: Test[]; onOpen: (test: Tes
       })}
     </div>
     <div className="mt-4 flex flex-wrap items-center gap-3">
-      {nextTest ? <><button type="button" disabled={!nextTest.available} onClick={() => onOpen(nextTest)} className="rounded-full bg-gradient-to-r from-rose-600 to-rose-500 px-5 py-2.5 text-sm font-medium text-white disabled:bg-none disabled:bg-gray-200 disabled:text-gray-500">{nextTest.available ? `Take ${testLabel(nextTest)}` : now < new Date(nextTest.opensAt).getTime() ? "Not Open Yet" : "Test Closed"}<ChevronRight className="ml-2 inline" size={18} /></button><span className="text-xs text-gray-500">{testLabel(nextTest)} closes {displayTime(nextTest.closesAt)}</span></> : <p className={`text-sm font-medium ${hasPublishedTests ? "text-green-700" : "text-gray-500"}`}>{hasPublishedTests ? "All tests have been submitted." : "No Pre / Post Test is configured for this training."}</p>}
+      {nextTest ? <><button type="button" disabled={!nextTest.available} onClick={() => onOpen(nextTest)} className="rounded-full bg-gradient-to-r from-rose-600 to-rose-500 px-5 py-2.5 text-sm font-medium text-white disabled:bg-none disabled:bg-gray-200 disabled:text-gray-500">{nextTest.available ? `Take ${testLabel(nextTest)}` : nextTest.blockedByPreTest ? "Complete Pre-Test first" : now < new Date(nextTest.opensAt).getTime() ? "Not Open Yet" : "Test Closed"}<ChevronRight className="ml-2 inline" size={18} /></button><span className="text-xs text-gray-500">{testLabel(nextTest)} closes {displayTime(nextTest.closesAt)}</span></> : <p className={`text-sm font-medium ${hasPublishedTests ? "text-green-700" : "text-gray-500"}`}>{hasPublishedTests ? "All tests have been submitted." : "No Pre / Post Test is configured for this training."}</p>}
     </div>
   </article>;
 }
