@@ -164,7 +164,7 @@ coursewareRouter.get(
           id: training.id,
           courseName: courseInfo.name,
           category: courseInfo.category,
-          book: book ? { fileName: "Book.pdf", readerAvailable: Boolean(book.cloudinary_public_id) } : null,
+          book: book ? { fileName: `${courseInfo.name} (Course Book)`, readerAvailable: Boolean(book.cloudinary_public_id) } : null,
           status,
           isShared,
           sharedBy: `${trainerName} (Trainer)`,
@@ -182,7 +182,8 @@ coursewareRouter.get(
             fileName: m.name,
             isPdf: m.isPdf,
             readerAvailable: m.readerAvailable,
-            downloadUrl: m.isPdf ? null : m.downloadUrl,
+            downloadUrl: m.downloadUrl || null,
+            type: m.uploadedByTrainer ? "additional_file" : "practice_file",
             sharedAt: m.sharedAt,
           })),
         };
