@@ -1686,9 +1686,13 @@ requestFormsRouter.post(
         if (!form) throw new AppError(404, "Request Form not found");
         if (form.status !== "WAITING")
           throw new AppError(409, "Only a Waiting Request Form can be withdrawn");
+        const revisionSnapshot = createRequestFormRevisionSnapshot(
+          await readForm(form.id, req.auth!) as unknown as Parameters<typeof createRequestFormRevisionSnapshot>[0],
+        );
         const [updated] = await RequestForm.update(
           {
             status: "DRAFT",
+            revision_snapshot: revisionSnapshot,
             review_note: null,
             reviewed_by_subject: null,
             sla_due_at: null,
