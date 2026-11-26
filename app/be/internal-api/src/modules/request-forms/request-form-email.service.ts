@@ -312,7 +312,9 @@ export async function sendRequestFormUpdateEmail(
       training_title: payload.trainingTitle || "-",
       update_title: updateText.title,
       update_detail: detail,
-      field_changes: payload.fieldChanges ?? "Tidak ada daftar perubahan untuk pemberitahuan ini.",
+      field_changes: payload.fieldChanges ?? (payload.event === "RESUBMITTED"
+        ? "Perubahan data tidak tersedia karena snapshot revisi tidak ditemukan."
+        : "Tidak ada perbandingan data untuk pemberitahuan ini."),
       updated_by: payload.updatedBy,
       updated_at: `${JAKARTA_FORMATTER.format(new Date())} WIB`,
       request_form_url: `${env.internalFrontendUrl}/admin/trainings?tab=requested&requestFormId=${encodeURIComponent(payload.requestFormId)}`,

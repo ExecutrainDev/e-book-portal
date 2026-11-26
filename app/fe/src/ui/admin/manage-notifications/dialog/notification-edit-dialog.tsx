@@ -140,6 +140,7 @@ export function NotificationEditDialog({
   const contentSelection = useRef<[number, number]>([template.bodyPreview.length, template.bodyPreview.length]);
   const isPortalActivation = template.triggerKey === "PORTAL_ACCOUNT_ACTIVATION";
   const isRequestFormSubmission = template.triggerKey === "REQUEST_FORM_SUBMITTED";
+  const isRequestFormUpdate = template.triggerKey === "REQUEST_FORM_UPDATED";
 
   function rememberSelection(field: "subject" | "content") {
     const element = field === "subject" ? subjectRef.current : contentRef.current;
@@ -258,6 +259,8 @@ export function NotificationEditDialog({
             ? "Click a variable to insert it at the cursor. Keep {{activation_url}} in the body so users can activate their account."
             : isRequestFormSubmission
               ? "Click a variable to insert it at the cursor. The {{email_subject}} tag selects the subject from the Request Form training type."
+            : isRequestFormUpdate
+              ? "Click a variable to insert it at the cursor. Keep {{field_changes}} in the body to show the changes."
             : template.channel === "In-app"
               ? "Click a variable to insert it at the cursor."
               : "Click a variable to insert it at the cursor. The body must contain {{request_form_url}} so the email links to the Request Form detail."}
