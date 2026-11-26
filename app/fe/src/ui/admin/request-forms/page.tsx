@@ -1006,22 +1006,28 @@ export default function RequestFormReviewPage() {
   const selectedRoomIds = allocationSelections.map((selection) => selection.roomId).filter(Boolean);
   const duplicateRoom = new Set(selectedRoomIds).size !== selectedRoomIds.length;
   const selectedTrainers = (approvalOptions?.trainers ?? []).filter((trainer) => selectedTrainerIds.includes(trainer.id));
-  const hasTrainerBooking = selectedTrainers.some((trainer) => trainer.booking_conflicts.length > 0);
+  const hasTrainerBooking = selectedTrainers.some((trainer) =>
+    trainer.booking_conflicts.some((conflict) => conflict.reason !== "TRAINING_CLASS")
+  );
+  const hasTrainerClassConflict = selectedTrainers.some((trainer) =>
+    trainer.booking_conflicts.some((conflict) => conflict.reason === "TRAINING_CLASS")
+  );
   const hasTrainerConflict = selectedTrainers.some((trainer) => trainer.unavailable_conflicts.length > 0);
   const trainerOptions = [
     { value: "", label: "Pick a Trainer (& Status)" },
     ...(approvalOptions?.trainers ?? []).map((trainer) => {
-      const hasTemporaryBooking = (trainer.booking_conflicts?.length ?? 0) > 0;
+      const hasClassConflict = trainer.booking_conflicts.some((conflict) => conflict.reason === "TRAINING_CLASS");
+      const hasTemporaryBooking = trainer.booking_conflicts.some((conflict) => conflict.reason !== "TRAINING_CLASS");
       const isUnavailable = (trainer.unavailable_conflicts?.length ?? 0) > 0;
       return {
         value: trainer.id,
-        disabled: isUnavailable,
+        disabled: isUnavailable || hasClassConflict,
         label: (
           <span className="flex items-center justify-between gap-2 w-full">
-            <span className="truncate">{trainer.name} · {trainer.status} · Rating: {Number(trainer.rating ?? 0).toFixed(1)}/5</span>
-            {(hasTemporaryBooking || isUnavailable) && (
+            <span className="truncate">{trainer.name} | {trainer.status} | Rating: {Number(trainer.rating ?? 0).toFixed(1)}/5</span>
+            {(hasTemporaryBooking || isUnavailable || hasClassConflict) && (
               <Badge variant="danger" showDot className="shrink-0 text-[10px] px-2 py-0.5">
-                {isUnavailable ? "Unavailable" : "Booked"}
+                {isUnavailable ? "Unavailable" : hasClassConflict ? "Class conflict" : "Booked (will be replaced)"}
               </Badge>
             )}
           </span>
@@ -1029,7 +1035,6 @@ export default function RequestFormReviewPage() {
       };
     }),
   ];
-
   const choice = (label: string, selected: boolean) => (
     <Checkbox
       key={label}
@@ -3466,9 +3471,14 @@ export default function RequestFormReviewPage() {
                     A selected Trainer is marked unavailable on one of the requested dates.
                   </p>
                 )}
+                {hasTrainerClassConflict && (
+                  <InfoBox variant="destructive" title="Trainer Schedule Conflict">
+                    The selected Trainer already has a Training session that overlaps with the requested date and time. Choose another Trainer.
+                  </InfoBox>
+                )}
                 {hasTrainerBooking && (
                   <InfoBox title="Temporary Trainer Booking">
-                    The selected Trainer has a temporary booking on a requested date. Approving this RF will replace that booking with the Training schedule.
+                    The selected Trainer has a standalone booking on a requested date. Approving this form will replace that booking with the Training schedule.
                   </InfoBox>
                 )}
                 {remainingAfterSelection > 0 && selectedAllocationStudents > 0 && !canSplitFit && (
@@ -3496,7 +3506,7 @@ export default function RequestFormReviewPage() {
                       duplicateTrainer ||
                       duplicateRoom ||
                       hasTrainerConflict ||
-                      hasTrainerBooking
+                      hasTrainerClassConflict
                     }
                     onClick={() => void approve()}
                   >

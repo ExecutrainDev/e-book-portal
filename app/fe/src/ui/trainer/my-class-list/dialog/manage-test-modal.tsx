@@ -197,9 +197,9 @@ export function ManageTestModal({
       dates.some(value => !value || !Number.isFinite(value.getTime())) ||
       dates[0]! >= dates[1]! ||
       dates[2]! >= dates[3]! ||
-      dates[2]! < dates[1]!
+      dates[2]! < dates[0]!
     ) {
-      setError("Set complete pre-test and post-test schedules in order.");
+      setError("Set complete schedules, with the post-test opening at or after the pre-test opens.");
       return;
     }
     if (

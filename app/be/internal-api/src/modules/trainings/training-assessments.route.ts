@@ -70,7 +70,7 @@ trainingAssessmentsRouter.put("/trainings/:id/publish", authorizeActiveRole(ROLE
   if (body.questions.some(q => q.correctChoiceIndex === undefined || q.correctChoiceIndex >= q.choices.length || new Set(q.choices.map(choice => choice.trim().toLowerCase())).size !== q.choices.length || Boolean(q.imagePublicId) !== Boolean(q.imageFormat) || (q.imagePublicId && !q.imagePublicId.startsWith(`training-tests/${scoped.id}-`)))) throw new AppError(400, "Every question needs distinct choices, a valid answer key and image reference");
   const preOpen = new Date(body.pre.opensAt), preClose = new Date(body.pre.closesAt), postOpen = new Date(body.post.opensAt), postClose = new Date(body.post.closesAt);
   const now = new Date();
-  if (preOpen >= preClose || postOpen >= postClose || postOpen < preClose || preClose <= now || postClose <= now) throw new AppError(400, "Set valid pre-test and post-test schedules in order, with future closing times");
+  if (preOpen >= preClose || postOpen >= postClose || postOpen < preOpen || preClose <= now || postClose <= now) throw new AppError(400, "Set valid schedules with the post-test opening at or after the pre-test opens and future closing times");
   if (settings.hours && [preOpen, preClose, postOpen, postClose].some(date => !withinTrainingHours(date, settings.hours!))) throw new AppError(400, `Test times must be within RF Training Hours (${settings.hours.start} - ${settings.hours.end} WIB)`);
   const saved = await sequelize.transaction(async transaction => {
     const training = await Training.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
@@ -146,10 +146,15 @@ trainingAssessmentsRouter.get("/me", authorizeActiveRole(ROLES.STUDENT), authori
     const firstSessionAt = trainingSessions[0]?.starts_at ?? null;
     const lastSessionAt = trainingSessions.length ? trainingSessions[trainingSessions.length - 1].ends_at : null;
     const open = isTestOpen(a.status, a.opens_at, a.closes_at, new Date(now));
+    const preTest = a.kind === "POST_TEST" ? assessments.find(item => item.training_id === a.training_id && item.kind === "PRE_TEST") : null;
+    const preSubmitted = Boolean(preTest && submittedById.has(preTest.id));
+    const preWindowMissed = Boolean(preTest?.closes_at && preTest.closes_at.getTime() <= now && !preSubmitted);
+    const blockedByPreTest = a.kind === "POST_TEST" && !preSubmitted && !preWindowMissed;
+    const available = open && !submittedById.has(a.id) && !blockedByPreTest;
     return { id: a.id, published: true, trainingId: training.id, year: training.class_code_year,
       courseName: courses.find(c => c.id === training.course_id)?.name ?? "", classType: training.training_type.includes("PUBLIC") ? "Public" : "Private", status: training.status, firstSessionAt, lastSessionAt, kind: a.kind, title: a.title,
-      opensAt: a.opens_at, closesAt: a.closes_at, available: open && !submittedById.has(a.id),
-      questions: open && !submittedById.has(a.id) ? shuffledQuestions(a.questions, a.id, enrollmentByTraining.get(a.training_id)!.id).map(q => publicQuestion(q, imageUrl(q))) : [],
+      opensAt: a.opens_at, closesAt: a.closes_at, available, blockedByPreTest,
+      questions: available ? shuffledQuestions(a.questions, a.id, enrollmentByTraining.get(a.training_id)!.id).map(q => publicQuestion(q, imageUrl(q))) : [],
       submitted: submittedById.has(a.id), score: submittedById.get(a.id)?.score ?? null };
   });
   const visibleItems = items.sort((left, right) => {
@@ -181,6 +186,14 @@ trainingAssessmentsRouter.post("/me/:id/submission", authorizeActiveRole(ROLES.S
     if (!locked || !locked.questions.length) throw new AppError(409, "This test is not ready yet");
     const existing = await TrainingAssessmentSubmission.findOne({ where: { assessment_id: locked.id, participant_id: participant.id }, transaction, lock: transaction.LOCK.UPDATE });
     if (existing) throw new AppError(409, "This test has already been submitted");
+    if (locked.kind === "POST_TEST") {
+      const preTest = await TrainingAssessment.findOne({ where: { training_id: locked.training_id, kind: "PRE_TEST" }, transaction, lock: transaction.LOCK.UPDATE });
+      const preSubmission = preTest
+        ? await TrainingAssessmentSubmission.findOne({ where: { assessment_id: preTest.id, participant_id: participant.id }, transaction, lock: transaction.LOCK.UPDATE })
+        : null;
+      const preWindowMissed = Boolean(preTest?.closes_at && preTest.closes_at <= submittedAt);
+      if (!preSubmission && !preWindowMissed) throw new AppError(409, "Complete the pre-test before starting the post-test");
+    }
     const questionIds = locked.questions.map(q => q.id);
     if (Object.keys(body.answers).length !== questionIds.length || questionIds.some(id => !body.answers[id])) throw new AppError(400, "Answer every question before submitting");
     for (const q of locked.questions) if (!q.choices.some(c => c === body.answers[q.id])) throw new AppError(400, "Choose a listed answer for every question");
