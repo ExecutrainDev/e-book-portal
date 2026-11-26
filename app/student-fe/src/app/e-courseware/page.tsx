@@ -74,39 +74,45 @@ export default function ECoursewarePage() {
     return () => { mounted = false; };
   }, [keycloak, activeRole]);
 
-  const [openedFileIds, setOpenedFileIds] = useState<string[]>([]);
+  const [openedBookCourseIds, setOpenedBookCourseIds] = useState<string[]>([]);
 
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem("student-opened-courseware-files");
-      if (raw) setOpenedFileIds(JSON.parse(raw));
+      const raw = window.localStorage.getItem("student-opened-courseware-books");
+      if (raw) setOpenedBookCourseIds(JSON.parse(raw));
     } catch {
       // Ignore local storage error
     }
   }, []);
 
-  const openCourse = (course: CoursewareItem) => {
+  const openCourseBook = (course: CoursewareItem) => {
     if (!course.book?.readerAvailable) return;
-    const cleanTitle = course.courseName.replace(/\.pdf$/i, "").trim();
-    const url = `/e-courseware/reader?courseId=${encodeURIComponent(course.id)}&type=book&title=${encodeURIComponent(cleanTitle)}`;
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
-
-  const openPdf = (course: CoursewareItem, file: PracticeFile) => {
-    setOpenedFileIds((prev) => {
-      if (prev.includes(file.id)) return prev;
-      const updated = [...prev, file.id];
+    setOpenedBookCourseIds((prev) => {
+      if (prev.includes(course.id)) return prev;
+      const updated = [...prev, course.id];
       try {
-        window.localStorage.setItem("student-opened-courseware-files", JSON.stringify(updated));
+        window.localStorage.setItem("student-opened-courseware-books", JSON.stringify(updated));
       } catch {
         // Ignore local storage error
       }
       return updated;
     });
 
-    const cleanTitle = file.fileName.replace(/\.pdf$/i, "").trim();
-    const url = `/e-courseware/reader?courseId=${encodeURIComponent(course.id)}&fileId=${encodeURIComponent(file.id)}&type=material&title=${encodeURIComponent(cleanTitle)}`;
+    const cleanTitle = (course.book.fileName || course.courseName).replace(/\.pdf$/i, "").trim();
+    const url = `/e-courseware/reader?courseId=${encodeURIComponent(course.id)}&type=book&title=${encodeURIComponent(cleanTitle)}`;
     window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const handleDownload = (file: PracticeFile) => {
+    if (!file.downloadUrl) return;
+    const a = document.createElement("a");
+    a.href = file.downloadUrl;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.download = file.fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   };
 
   const closeReader = () => setSelectedFile(null);
@@ -132,7 +138,7 @@ export default function ECoursewarePage() {
         )}
 
         {!loading && courses.length > 0 && (
-          <div className="w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {courses.map((course) => (
               <article key={course.id} className={`p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] flex flex-col justify-between gap-4 shadow-xs transition-all ${course.isShared ? "outline-rose-50 hover:shadow-md" : "outline-neutral-200/60 bg-neutral-50/50 opacity-90"}`}>
                 <div className="flex flex-col gap-3">
@@ -143,43 +149,77 @@ export default function ECoursewarePage() {
                     </div>
                     <Badge variant={course.status === "In Progress" ? "warning" : course.status === "Completed" ? "success" : "neutral"} showDot>{course.status}</Badge>
                   </div>
-                  <p className="text-xs text-zinc-500 line-clamp-2">{course.description}</p>
 
-                  {course.files.length > 0 && (
+                  {/* Percentage Progress Bar positioned above the list */}
+                  <div className="flex flex-col gap-1.5 mt-0.5">
+                    <div className="flex justify-between items-center text-[11px] text-zinc-500">
+                      <span className="truncate pr-2">{course.isShared ? course.description : "Access Locked"}</span>
+                      <span className="shrink-0 tabular-nums font-medium text-zinc-600">{course.progress}%</span>
+                    </div>
+                    <div className="h-2 relative bg-gray-200 rounded-xl overflow-hidden">
+                      <div
+                        className={`h-full rounded-xl transition-all duration-300 ${course.isShared ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600" : "bg-neutral-300"}`}
+                        style={{ width: `${course.progress}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {(course.book || course.files.length > 0) && (
                     <div className="flex flex-col gap-2 mt-1">
+                      {/* 1. Course Book is ALWAYS on the top of the list and opens as flip page */}
+                      {course.book && (
+                        <div className="flex items-center justify-between gap-2 p-2 bg-rose-50/50 hover:bg-rose-50/80 rounded-xl border border-rose-100/90 text-xs transition-colors">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <LordIcon src="book" size={18} trigger="hover" colors="primary:#de1641,secondary:#de1641" />
+                            <span className="text-zinc-900 font-medium truncate text-xs" title={course.book.fileName || course.courseName}>
+                              {course.book.fileName || `${course.courseName} (Book)`}
+                            </span>
+                          </div>
+                          {course.book.readerAvailable ? (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              leftIcon="eye"
+                              onClick={() => openCourseBook(course)}
+                              className="shrink-0 !h-7 !px-2.5 !text-[11px]"
+                            >
+                              Read Book
+                            </Button>
+                          ) : (
+                            <span className="shrink-0 text-[10px] text-zinc-400">Book unavailable</span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* 2. Practice Files & Additional Files below the Book with Download button */}
                       {course.files.map((file) => {
-                        const displayName = file.fileName.replace(/\.pdf$/i, "").trim();
-                        const isOpened = openedFileIds.includes(file.id);
+                        const displayName = file.fileName.trim();
                         return (
-                          <div key={file.id} className="flex items-center justify-between gap-2 p-2 bg-neutral-50/80 hover:bg-neutral-100/70 rounded-xl border border-neutral-200/70 text-xs transition-colors">
-                            <span className="text-zinc-800 font-medium truncate text-xs flex-1" title={displayName}>{displayName}</span>
-                            {file.isPdf ? (
-                              file.readerAvailable ? (
-                                <Button
-                                  variant={isOpened ? "soft" : "primary"}
-                                  size="sm"
-                                  leftIcon="eye"
-                                  onClick={() => openPdf(course, file)}
-                                  className="shrink-0 !h-7 !px-2.5 !text-[11px]"
-                                >
-                                  Read PDF
-                                </Button>
-                              ) : (
-                                <span className="shrink-0 text-[10px] text-zinc-400" title="Ask an Admin to upload this PDF to private Course storage">Secure reader unavailable</span>
-                              )
-                            ) : file.downloadUrl ? (
-                              <a href={file.downloadUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-100 transition-colors">Open file</a>
-                            ) : <span className="text-[10px] text-zinc-400">Unavailable</span>}
+                          <div
+                            key={file.id}
+                            className="flex items-center justify-between gap-2 p-2 bg-neutral-50/80 hover:bg-neutral-100/70 rounded-xl border border-neutral-200/70 text-xs transition-colors"
+                          >
+                            <span className="text-zinc-800 font-medium truncate text-xs flex-1" title={displayName}>
+                              {displayName}
+                            </span>
+                            {file.downloadUrl ? (
+                              <Button
+                                variant="soft"
+                                size="sm"
+                                leftIcon="download"
+                                onClick={() => handleDownload(file)}
+                                className="shrink-0 !h-7 !px-2.5 !text-[11px]"
+                              >
+                                Download
+                              </Button>
+                            ) : (
+                              <span className="shrink-0 text-[10px] text-zinc-400">Unavailable</span>
+                            )}
                           </div>
                         );
                       })}
                     </div>
                   )}
-
-                  <div className="flex flex-col gap-1 mt-2">
-                    <div className="flex justify-between text-[11px] text-zinc-500"><span>{course.isShared ? `${course.files.length} Shared Materials` : "Access Locked"}</span><span>{course.progress}%</span></div>
-                    <div className="h-2 relative bg-gray-200 rounded-xl overflow-hidden"><div className={`h-full rounded-xl transition-all duration-300 ${course.isShared ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600" : "bg-neutral-300"}`} style={{ width: `${course.progress}%` }} /></div>
-                  </div>
                 </div>
               </article>
             ))}
