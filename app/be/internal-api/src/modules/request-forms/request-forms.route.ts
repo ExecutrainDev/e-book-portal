@@ -2947,7 +2947,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
         throw new AppError(409, "Target Training course does not match Registration Form course");
       }
 
-      const isOnlineCourse = lockedCourse.delivery_type === "ONLINE_PUBLIC" || lockedCourse.location_type === "ONLINE" || lockedForm.training_type === "ONLINE";
+      const isOnlineCourse = (lockedCourse.delivery_type as string) === "ONLINE_PUBLIC" || lockedCourse.location_type === "ONLINE" || lockedForm.training_type === "ONLINE";
       const expectedTrainingType = isOnlineCourse ? "ONLINE_PUBLIC" : "PUBLIC";
       if (targetTraining.training_type !== expectedTrainingType) {
         throw new AppError(409, `Cannot join: Target training type (${targetTraining.training_type}) does not match Registration Form delivery type (${expectedTrainingType}). Offline and Online public classes cannot be merged.`);

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "predev": "npm --prefix ../../ run build --workspace @mis/shared-types && npm --prefix ../../ run build --workspace @mis/auth && npm --prefix ../../ run build --workspace @mis/api-client && npm --prefix ../../ run build --workspace @mis/ui",
+    "predev": "node -e 'process.exit(0)'",
     "dev": "next dev --turbopack --hostname 0.0.0.0",
     "build": "next build",
     "prestart": "npm --prefix ../../ run build --workspace @mis/shared-types && npm --prefix ../../ run build --workspace @mis/auth && npm --prefix ../../ run build --workspace @mis/api-client && npm --prefix ../../ run build --workspace @mis/ui",
@@ -11,15 +11,16 @@
     "lint": "eslint src"
   },
   "dependencies": {
+    "@lordicon/element": "^3.0.2",
     "@mis/api-client": "*",
     "@mis/auth": "*",
     "@mis/shared-types": "*",
     "@mis/ui": "*",
-    "@lordicon/element": "^3.0.2",
     "keycloak-js": "^26.2.3",
     "lottie-web": "^5.13.0",
     "lucide-react": "^1.47.0",
     "next": "15.5.25",
+    "page-flip": "^2.0.7",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },

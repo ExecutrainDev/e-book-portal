@@ -16,7 +16,7 @@ export function authorizeBoundary(allowedRoles: readonly Role[]) {
 export function authorizeInternalBoundary(req: Request, res: Response, next: NextFunction) {
   const path = req.originalUrl?.split("?")[0] ?? "";
   const isStudentCoursewareDocumentRead = req.method === "GET"
-    && /^\/api\/v1\/internal\/courseware\/me\/[0-9a-f-]+\/(?:materials\/[0-9a-f-]+\/document|syllabus\/document)(?:\/pages\/\d+)?$/i.test(path);
+    && /^\/api\/v1\/internal\/courseware\/me\/[0-9a-f-]+\/(?:materials\/[0-9a-f-]+\/document|(?:book|syllabus)\/document)(?:\/pages\/\d+)?$/i.test(path);
   const isStudentRead = req.method === "GET" && (
     path === "/api/v1/internal/attendance/me"
     || path === "/api/v1/internal/assessments/me"

@@ -12,7 +12,7 @@ import { AppError } from "../../errors/app-error";
 const execFile = promisify(execFileCallback);
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const MAX_PDF_PAGES = 1000;
-const MAX_RENDER_PIXELS = 1800;
+const MAX_RENDER_PIXELS = 2200;
 const MAX_PAGE_IMAGE_BYTES = 12 * 1024 * 1024;
 const CACHE_TTL_MS = 2 * 60 * 1000;
 const CACHE_MAX_BYTES = 30 * 1024 * 1024;

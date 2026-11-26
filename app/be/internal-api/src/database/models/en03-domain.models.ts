@@ -29,7 +29,7 @@ export class Quotation extends Model { declare id: string; declare account_id: s
 Quotation.init({ id, account_id: { type: DataTypes.UUID, allowNull: false }, created_by_subject: { type: DataTypes.STRING(255), allowNull: true }, status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "DRAFT" }, sent_at: { type: DataTypes.DATE, allowNull: true }, quotation_code: { type: DataTypes.STRING(30), allowNull: true }, pic_profile_id: { type: DataTypes.UUID, allowNull: true }, class_type: { type: DataTypes.STRING(20), allowNull: true }, deleted_at: { type: DataTypes.DATE, allowNull: true } }, { sequelize, tableName: "quotation", ...timestamps });
 
 export type TrainingType = "PUBLIC" | "PRIVATE";
-export type QuotationClassType = TrainingType | "INHOUSE" | "ONLINE";
+export type QuotationClassType = TrainingType | "INHOUSE" | "ONLINE" | "ONLINE_PUBLIC" | "ONLINE_PRIVATE";
 export class QuotationOrder extends Model { declare id: string; declare quotation_id: string; declare course_id: string; declare class_type: QuotationClassType; declare amount_student: number; declare price: string; declare location: string | null; declare created_at: Date; declare updated_at: Date; }
 QuotationOrder.init({ id, quotation_id: { type: DataTypes.UUID, allowNull: false }, course_id: { type: DataTypes.UUID, allowNull: false }, class_type: { type: DataTypes.STRING(20), allowNull: false }, amount_student: { type: DataTypes.INTEGER, allowNull: false }, price: { type: DataTypes.DECIMAL(19, 4), allowNull: false }, location: { type: DataTypes.STRING(255), allowNull: true } }, { sequelize, tableName: "quotation_order", ...timestamps });
 

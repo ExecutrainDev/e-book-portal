@@ -21,11 +21,21 @@ const keycloak = new Keycloak({
 let initPromise: Promise<boolean> | null = null;
 function initializeKeycloak() {
   if (!initPromise) {
+    let redirectUri: string | undefined;
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("code");
+      url.searchParams.delete("state");
+      url.searchParams.delete("session_state");
+      url.searchParams.delete("iss");
+      const isRoot = url.pathname === "/" || url.pathname === "";
+      redirectUri = isRoot ? `${url.origin}/dashboard` : url.toString();
+    }
     initPromise = keycloak.init({
       onLoad: "login-required",
       checkLoginIframe: false,
       pkceMethod: "S256",
-      redirectUri: `${window.location.origin}/dashboard`,
+      redirectUri,
     });
   }
   return initPromise;
