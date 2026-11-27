@@ -40,7 +40,6 @@ const departmentLordIcons: Record<string, LordIconName> = {
   "manage-notifications": "bell",
   "account-credentials": "avatar-circle",
   "audit-trail": "clock",
-  "personal-account-links": "avatars-group",
   "access-logs": "clock",
 
   // Finance specific keys

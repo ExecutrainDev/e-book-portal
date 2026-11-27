@@ -10,7 +10,7 @@ import { authorizeCapability } from "../../middlewares/authorize-capability.midd
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { keycloakAccountProvisioner } from "./keycloak-account-provisioner";
-import { accountTypeForIndustry, assertAccountDeletable, assertAccountTypeChangeAllowed } from "./account-policy";
+import { accountTypeForIndustry, assertAccountDeletable, assertAccountTypeChangeAllowed, PERSONAL_INDUSTRY_CODE } from "./account-policy";
 import { studentPicClient, type PicRecord } from "../../integrations/student-api/student-api.client";
 
 export const accountsRouter = Router();
@@ -61,20 +61,14 @@ accountsRouter.get("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("A
     ids.length ? Training.findAll({ where: { account_id: { [Op.in]: ids } }, attributes: ["account_id"], raw: true }) : Promise.resolve([] as Array<{ account_id: string }>),
   ]);
   const picAssignments = picResponse.items.flatMap((pic) => pic.assignments.filter((assignment) => !assignment.ended_at).map((assignment) => ({ account_id: assignment.account_id, name: pic.name })));
-  const personalSubjects = rows.map((row) => row.personal_student_subject).filter((subject): subject is string => Boolean(subject));
-  const linkedProfiles = personalSubjects.length ? await StudentMasterProfile.findAll({ where: { keycloak_subject: { [Op.in]: personalSubjects } }, attributes: ["account_id", "keycloak_subject", "portal_enabled"], raw: true }) : [];
   const items = rows.map((model) => {
     const item = model.toJSON() as Record<string, any>;
-    const activeForAccount = linkedProfiles.find((profile) => profile.account_id === model.id && profile.keycloak_subject === model.personal_student_subject && profile.portal_enabled);
-    const inactiveForSubject = linkedProfiles.find((profile) => profile.keycloak_subject === model.personal_student_subject && !profile.portal_enabled);
-    const personalExtra = model.account_type === "PERSONAL" && model.personal_student_subject && !activeForAccount && !inactiveForSubject ? 1 : 0;
     const industry = model.get("industry") as Industry | null;
     const accountPics = picAssignments.filter((pic) => pic.account_id === model.id);
-    return { ...item, industry_code: industry?.industry_code ?? null, industry_name: industry?.name ?? null, student_count: students.filter((student) => student.account_id === model.id).length + personalExtra, pic_count: accountPics.length, training_count: trainings.filter((training) => training.account_id === model.id).length, pics: accountPics.map((pic) => pic.name).filter(Boolean) };
+    return { ...item, industry_code: industry?.industry_code ?? null, industry_name: industry?.name ?? null, student_count: students.filter((student) => student.account_id === model.id).length, pic_count: accountPics.length, training_count: trainings.filter((training) => training.account_id === model.id).length, pics: accountPics.map((pic) => pic.name).filter(Boolean) };
   });
   return res.json({ items, page, pageSize, total: count });
 }));
-
 accountsRouter.get("/industries", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, _req, res) => {
   const items = await Industry.findAll({ attributes: ["id", "industry_code", "name", "status"], order: [["name", "ASC"]], raw: true });
   return res.json({ items });
@@ -83,14 +77,12 @@ accountsRouter.get("/industries", authorizeActiveRole(ROLES.SALES), authorizeCap
 accountsRouter.get("/:id/students", authorizeActiveRole(ROLES.SALES), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
   const account = await Account.findByPk(req.params.id);
   if (!account) return res.status(404).json({ message: "Account not found" });
-  const [rows, personalRows, masterStudents] = await Promise.all([
+  const [rows, masterStudents] = await Promise.all([
     Participant.findAll({ where: { student_subject: { [Op.ne]: null } }, include: [{ model: Training, as: "training", where: { account_id: req.params.id }, attributes: ["name", "status"], required: true }], order: [[{ model: Training, as: "training" }, "name", "ASC"]] }),
-    Promise.resolve([{ personal_student_subject: account.personal_student_subject }]),
     StudentMasterProfile.findAll({ where: { account_id: req.params.id }, attributes: [[col("keycloak_subject"), "student_subject"], "name", "email", "student_id"], raw: true }) as unknown as Promise<Array<{ student_subject: string; name: string; email: string; student_id: string | null }>>,
   ]);
   const subjects = [...new Set([
     ...rows.map((row) => row.student_subject).filter((subject): subject is string => Boolean(subject)),
-    ...personalRows.map((row) => row.personal_student_subject).filter((subject): subject is string => Boolean(subject)),
     ...masterStudents.map((student) => student.student_subject),
   ])];
   const directory = subjects.length ? await keycloakAccountProvisioner.listRoleMembers(ROLES.STUDENT, true) : [];
@@ -132,9 +124,13 @@ accountsRouter.post("/", authorizeActiveRole(ROLES.SALES), authorizeCapability("
     const industry = await Industry.findByPk(industryId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!industry || industry.status !== "ACTIVE") { await transaction.rollback(); return res.status(400).json({ message: "Choose an active Industry" }); }
     const accountType = accountTypeForIndustry(industry.industry_code);
+    if (accountType === "PERSONAL") {
+      await transaction.rollback();
+      return res.status(409).json({ message: "Use the shared Personal Account for individual Students; another Personal Account cannot be created." });
+    }
     const item = await Account.create({
       id: randomUUID(), account_code: await nextAccountCode(transaction), name: name.trim(), account_type: accountType,
-      industry_id: industry.id, address: resolvedAddress || null, fax_number: resolvedFax || null, personal_student_subject: null, status: "ACTIVE",
+      industry_id: industry.id, address: resolvedAddress || null, fax_number: resolvedFax || null, status: "ACTIVE",
     }, { transaction });
     await SalesAccountAssignment.create({ id: randomUUID(), sales_subject: req.auth!.userId, account_id: item.id, assigned_by_subject: req.auth!.userId, ended_at: null }, { transaction });
     await appendRequestAuditTrail(req, { action: "CREATE", objectType: "ACCOUNT", objectId: item.id, after: { account_code: item.account_code, name: item.name, industry_id: item.industry_id, account_type: item.account_type, address: item.address, fax_number: item.fax_number, status: item.status, sales_subject: req.auth!.userId }, processName: "account-create" }, transaction);
@@ -161,13 +157,22 @@ accountsRouter.put("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapability
     const industry = await Industry.findByPk(industryId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!account) { await transaction.rollback(); return res.status(404).json({ message: "Account not found" }); }
     if (!industry || (industry.status !== "ACTIVE" && industry.id !== account.industry_id)) { await transaction.rollback(); return res.status(400).json({ message: "Choose an active Industry" }); }
+    if (account.account_type === "PERSONAL" && account.name === "Personal"
+      && (name.trim() !== "Personal" || industry.industry_code !== PERSONAL_INDUSTRY_CODE || status !== "ACTIVE")) {
+      await transaction.rollback();
+      return res.status(409).json({ message: "The shared Personal Account cannot be renamed or deactivated." });
+    }
     const nextType = accountTypeForIndustry(industry.industry_code);
+    if (nextType === "PERSONAL" && name.trim() !== "Personal") {
+      await transaction.rollback();
+      return res.status(409).json({ message: "Individual Students must use the shared Account named Personal." });
+    }
     if (nextType !== account.account_type) {
       const [trainingCount, participantCount] = await Promise.all([
         Training.count({ where: { account_id: account.id }, transaction }),
         Participant.count({ include: [{ model: Training, as: "training", where: { account_id: account.id }, attributes: [], required: true }], transaction }),
       ]);
-      try { assertAccountTypeChangeAllowed({ linkedPersonalStudent: Boolean(account.personal_student_subject), trainingCount, participantCount }); }
+      try { assertAccountTypeChangeAllowed({ trainingCount, participantCount }); }
       catch (error) { await transaction.rollback(); return res.status(409).json({ message: (error as Error).message }); }
     }
     const before = { name: account.name, industry_id: account.industry_id, account_type: account.account_type, address: account.address, fax_number: account.fax_number, status: account.status };
@@ -208,6 +213,10 @@ accountsRouter.delete("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapabil
   try {
     const account = await Account.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!account) { await transaction.rollback(); return res.status(404).json({ message: "Account not found" }); }
+    if (account.account_type === "PERSONAL" && account.name === "Personal") {
+      await transaction.rollback();
+      return res.status(409).json({ message: "The shared Personal Account cannot be deleted." });
+    }
     const trainingCount = await Training.count({ where: { account_id: account.id }, transaction });
     try { assertAccountDeletable(trainingCount); }
     catch (error) { await transaction.rollback(); return res.status(409).json({ message: (error as Error).message }); }
@@ -226,7 +235,7 @@ accountsRouter.delete("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapabil
     }
     await appendRequestAuditTrail(req, {
       action: "DELETE", objectType: "ACCOUNT", objectId: account.id,
-      before: { account_code: account.account_code, name: account.name, account_type: account.account_type, industry_id: account.industry_id, status: account.status, personal_student_subject: account.personal_student_subject },
+      before: { account_code: account.account_code, name: account.name, account_type: account.account_type, industry_id: account.industry_id, status: account.status },
       processName: "account-delete",
     }, transaction);
     // Non-document references are removed only after the reference checks.
@@ -243,43 +252,6 @@ accountsRouter.delete("/:id", authorizeActiveRole(ROLES.SALES), authorizeCapabil
     return res.status(204).end();
   } catch (error) {
     await transaction.rollback();
-    throw error;
-  }
-}));
-
-// Admin may link a Student Portal identity to a Personal Account. This does not create student_profile.
-accountsRouter.get("/admin/personal-links", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, _req, res) => {
-  const [accounts, students, linked] = await Promise.all([
-    Account.findAll({ where: { account_type: "PERSONAL" }, attributes: ["id", "account_code", "name", "status", "personal_student_subject"], order: [["name", "ASC"]], raw: true }),
-    keycloakAccountProvisioner.listRoleMembers(ROLES.STUDENT),
-    Account.findAll({ where: { personal_student_subject: { [Op.ne]: null } }, attributes: ["personal_student_subject"], raw: true }),
-  ]);
-  const linkedSubjects = new Set(linked.map((row) => row.personal_student_subject));
-  return res.json({
-    accounts: accounts.map((item) => ({ ...item, student_name: students.find((student) => student.userId === item.personal_student_subject) ? displayName(students.find((student) => student.userId === item.personal_student_subject)!) : null })),
-    students: students.filter((student) => !linkedSubjects.has(student.userId)).map((student) => ({ subject: student.userId, name: displayName(student), username: student.username, email: student.email ?? null })),
-  });
-}));
-
-accountsRouter.put("/admin/personal-links/:accountId", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ACCOUNT", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "ACCOUNT", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
-  const studentSubject = req.body?.studentSubject;
-  if (typeof studentSubject !== "string" || !studentSubject.trim() || studentSubject.length > 255) return res.status(400).json({ message: "A Student Keycloak subject is required" });
-  const students = await keycloakAccountProvisioner.listRoleMembers(ROLES.STUDENT);
-  const student = students.find((candidate) => candidate.userId === studentSubject);
-  if (!student) return res.status(400).json({ message: "Selected identity is not an enabled Keycloak Student" });
-  const transaction = await sequelize.transaction();
-  try {
-    const account = await Account.findByPk(req.params.accountId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!account || account.account_type !== "PERSONAL") { await transaction.rollback(); return res.status(404).json({ message: "Personal Account not found" }); }
-    const before = { personal_student_subject: account.personal_student_subject };
-    if (before.personal_student_subject === studentSubject) { await transaction.commit(); return res.json({ item: account }); }
-    await account.update({ personal_student_subject: studentSubject }, { transaction });
-    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "ACCOUNT_PERSONAL_STUDENT", objectId: account.id, before, after: { personal_student_subject: studentSubject }, processName: "personal-account-student-link" }, transaction);
-    await transaction.commit();
-    return res.json({ item: account, student: { subject: student.userId, name: displayName(student) } });
-  } catch (error) {
-    await transaction.rollback();
-    if ((error as { name?: string }).name === "SequelizeUniqueConstraintError") return res.status(409).json({ message: "Student is already linked to another Personal Account" });
     throw error;
   }
 }));
