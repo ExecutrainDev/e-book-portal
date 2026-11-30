@@ -1,3 +1,5 @@
-import PersonalAccountLinksPage from "@/ui/admin/personal-account-links/page";
+import { notFound } from "next/navigation";
 
-export default function Page() { return <PersonalAccountLinksPage />; }
+export default function RetiredPersonalAccountLinksPage(): never {
+  notFound();
+}

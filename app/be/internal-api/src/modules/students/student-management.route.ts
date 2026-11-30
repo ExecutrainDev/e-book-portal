@@ -678,10 +678,6 @@ studentManagementRouter.delete(
         },
         transaction
       );
-      await Account.update({ personal_student_subject: null }, {
-        where: { personal_student_subject: profile.keycloak_subject },
-        transaction,
-      });
       await profile.destroy({ transaction });
       await transaction.commit();
       return res.status(204).end();

@@ -48,7 +48,7 @@ export default function AccountsPage() {
                 <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
                     <div>
                         <h1 className="text-3xl font-medium text-gray-600">Account</h1>
-                        <p className="mt-1 text-sm text-zinc-600">Manage client Accounts and Personal Accounts shared with all Sales.</p>
+                        <p className="mt-1 text-sm text-zinc-600">Manage client Accounts, including the shared Personal Account used for individual Students.</p>
                     </div>
                     <AddButton onClick={() => { setDialogError(null); setEditor(null); }}>Add Account</AddButton>
                 </section>

@@ -6,8 +6,8 @@ import { Account, InAppNotification, RequestForm } from "../../database/models";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { backgroundFailure } from "../monitoring/background-failure";
 import { REQUEST_FORM_SLA_IN_APP_TRIGGER, renderInAppNotification } from "../notifications/notification-template.service";
-// Notify Admin when a waiting Request Form has been untouched for one minute.
-const SLA_DURATION_MS = 60 * 1000;
+import { REQUEST_FORM_SLA_DURATION_MS } from "./request-form-sla";
+// Notify Admin when a Request Form has been waiting for 24 hours.
 const INTERVAL_MS = 60 * 1000;
 const SENT_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jakarta",
@@ -46,7 +46,7 @@ export async function processRequestFormSla(now = new Date()) {
     // recalculating it on every poll would keep moving the deadline forward.
     const dueAt = form.sla_due_at
       ? asDate(form.sla_due_at)
-      : new Date(asDate(form.updated_at).getTime() + SLA_DURATION_MS);
+      : new Date(asDate(form.updated_at).getTime() + REQUEST_FORM_SLA_DURATION_MS);
     if (!form.sla_due_at) {
       await RequestForm.update(
         { sla_due_at: dueAt },
@@ -63,7 +63,7 @@ export async function processRequestFormSla(now = new Date()) {
   if (!admins.length) return 0;
   let notifiedCount = 0;
   for (const { form, dueAt } of dueForms) {
-    const submittedAt = new Date(dueAt.getTime() - SLA_DURATION_MS);
+    const submittedAt = new Date(dueAt.getTime() - REQUEST_FORM_SLA_DURATION_MS);
     const eventKey = `REQUEST_FORM_SLA:${form.id}:${submittedAt.toISOString()}`;
     await sequelize.transaction(async (transaction) => {
       const [claimedCount] = await RequestForm.update(

@@ -14,8 +14,8 @@ export function assertAccountDeletable(trainingCount: number) {
   }
 }
 
-export function assertAccountTypeChangeAllowed(input: { linkedPersonalStudent: boolean; trainingCount: number; participantCount: number }) {
-  if (input.linkedPersonalStudent || input.trainingCount > 0 || input.participantCount > 0) {
+export function assertAccountTypeChangeAllowed(input: { trainingCount: number; participantCount: number }) {
+  if (input.trainingCount > 0 || input.participantCount > 0) {
     const error = new Error("Account type cannot be changed after Student or Training history is linked");
     Object.assign(error, { statusCode: 409 });
     throw error;

@@ -11,7 +11,8 @@
     "monitor": "tsx src/modules/monitoring/monitor.ts",
     "premonitor": "npm run build --workspace @mis/shared-types && npm run build --workspace @mis/logger && npm run build --workspace @mis/internal-api",
     "test": "npm run build && node --test test/*.test.cjs",
-    "migrate": "sequelize-cli db:migrate --config config/database.cjs",
+    "migrate": "npm run migrate:personal-students && sequelize-cli db:migrate --config config/database.cjs",
+    "migrate:personal-students": "tsx scripts/migrate-personal-student-profiles.ts",
     "migrate:undo": "sequelize-cli db:migrate:undo --config config/database.cjs",
     "seed": "sequelize-cli db:seed:all --config config/database.cjs"
   },
