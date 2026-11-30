@@ -435,9 +435,9 @@ export default function CourseHistoryPage() {
       <Modal
         open={Boolean(selectedCertCourse)}
         onClose={closeCertificate}
-        className="max-w-[720px] p-0 border-0 bg-transparent shadow-none"
+        className="max-w-[720px] p-6"
       >
-        <div className="w-[680px] p-6 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col gap-6 font-sans">
+        <div className="flex flex-col gap-6 font-sans">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-rose-50 pb-4">
             <div className="flex items-center gap-3">
