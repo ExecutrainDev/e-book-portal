@@ -85,15 +85,11 @@ export function CourseDialog({
   const [localError, setLocalError] = useState<string | null>(null);
 
   const addPracticeFiles = (files: File[]) => {
-    const oversized = files.filter((item) => item.size > 10 * 1024 * 1024);
-    if (oversized.length)
-      setLocalError(`These files exceed the 10 MB per-file limit: ${oversized.map((item) => item.name).join(", ")}.`);
-    else setLocalError(null);
-    const accepted = files.filter((item) => item.size <= 10 * 1024 * 1024);
-    if (accepted.length)
+    setLocalError(null);
+    if (files.length)
       setPracticeDrafts((items) => [
         ...items,
-        ...accepted.map((file) => ({ key: crypto.randomUUID(), kind: "UPLOAD" as const, file })),
+        ...files.map((file) => ({ key: crypto.randomUUID(), kind: "UPLOAD" as const, file })),
       ]);
   };
 
@@ -102,18 +98,17 @@ export function CourseDialog({
     setLocalError(null);
     let book: CoursePayload["book"];
     if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        setLocalError("PDF size must be 10 MB or less.");
-        return;
-      }
-      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-        setLocalError("Choose a PDF file.");
+      const lowerName = file.name.toLowerCase();
+      const isPdf = file.type === "application/pdf" || lowerName.endsWith(".pdf");
+      const isEpub = file.type === "application/epub+zip" || lowerName.endsWith(".epub");
+      if (!isPdf && !isEpub) {
+        setLocalError("Choose a PDF or EPUB file.");
         return;
       }
       try {
         book = { kind: "UPLOAD", fileName: file.name, contentBase64: await fileAsBase64(file) };
       } catch (cause) {
-        setLocalError(cause instanceof Error ? cause.message : "Unable to read the PDF.");
+        setLocalError(cause instanceof Error ? cause.message : "Unable to read the book file.");
         return;
       }
     }
@@ -236,14 +231,14 @@ export function CourseDialog({
           <h3 className="mb-2 text-sm text-gray-600">Book</h3>
           <DropBox
             label={null}
-            description="PDF, maximum 10 MB"
+            description="PDF or EPUB"
             file={file}
             onFileChange={setFile}
-            accept="application/pdf,.pdf"
+            accept="application/pdf,.pdf,application/epub+zip,.epub"
             showFilePreview={true}
             dropMessage={
               <span className="text-sm text-gray-600 font-sans">
-                Drag / Drop book PDF here or <span className="text-rose-600 font-medium">Choose from Computer</span>
+                Drag / Drop book PDF or EPUB here or <span className="text-rose-600 font-medium">Choose from Computer</span>
               </span>
             }
           />
@@ -304,7 +299,7 @@ export function CourseDialog({
           <h3 className="mb-2 text-sm text-gray-600">Practice File</h3>
           <DropBox
             label={null}
-            description="Multiple files, maximum 10 MB each"
+            description="Multiple files"
             multiple
             onFilesChange={addPracticeFiles}
             showFilePreview={false}
@@ -391,7 +386,7 @@ export function CourseDialog({
         </section>
         {!value && (
           <InfoBox className="mb-6">
-            A PDF is stored in Cloudinary. Previous book versions remain available for Training to select.
+            PDF and EPUB books are stored in Cloudinary. Previous book versions remain available for Training to select.
           </InfoBox>
         )}
         <footer className="flex justify-end gap-3">

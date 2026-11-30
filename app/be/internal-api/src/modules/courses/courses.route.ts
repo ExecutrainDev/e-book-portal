@@ -32,7 +32,7 @@ function parseInput(body: unknown, editing = false): CourseInput {
     status: editing ? Joi.string().valid("ACTIVE", "INACTIVE").optional() : Joi.forbidden(),
     book: Joi.alternatives().try(
       Joi.object({ kind: Joi.valid("URL").required(), url: Joi.string().uri({ scheme: ["http", "https"] }).max(2048).required() }).unknown(false),
-      Joi.object({ kind: Joi.valid("UPLOAD").required(), fileName: Joi.string().max(255).required(), contentBase64: Joi.string().max(14_000_000).pattern(/^[A-Za-z0-9+/]+={0,2}$/).required() }).unknown(false),
+      Joi.object({ kind: Joi.valid("UPLOAD").required(), fileName: Joi.string().max(255).required(), contentBase64: Joi.string().pattern(/^[A-Za-z0-9+/]+={0,2}$/).required() }).unknown(false),
     ).allow(null).optional(),
   }).unknown(false), body);
   if (typeof raw.courseCode !== "string" || !raw.courseCode.trim() || raw.courseCode.trim().length > 50 || typeof raw.name !== "string" || !raw.name.trim() || raw.name.trim().length > 150 || typeof raw.categoryId !== "string" || !/^[0-9a-f-]{36}$/i.test(raw.categoryId) || !Number.isSafeInteger(raw.durationDays) || Number(raw.durationDays) < 1 || Number(raw.durationDays) > 365 || !LEVELS.includes(raw.level as typeof LEVELS[number])) throw new AppError(400, "Enter a course code, name, category, duration, and course level");
@@ -45,11 +45,16 @@ function parseInput(body: unknown, editing = false): CourseInput {
       try { parsed = new URL(value.url.trim()); } catch { throw new AppError(400, "Enter a valid book URL"); }
       if (!(["https:", "http:"].includes(parsed.protocol))) throw new AppError(400, "Book URL must use HTTP or HTTPS");
       book = { kind: "URL", url: parsed.toString() };
-    } else if (value.kind === "UPLOAD" && typeof value.fileName === "string" && value.fileName.toLowerCase().endsWith(".pdf") && typeof value.contentBase64 === "string" && value.contentBase64.length <= 14_000_000 && /^[A-Za-z0-9+/]+={0,2}$/.test(value.contentBase64)) {
-      const pdf = Buffer.from(value.contentBase64, "base64");
-      if (!pdf.subarray(0, 5).equals(Buffer.from("%PDF-")) || pdf.byteLength > 10 * 1024 * 1024) throw new AppError(400, "Book must be a valid PDF no larger than 10 MB");
+    } else if (value.kind === "UPLOAD" && typeof value.fileName === "string" && (value.fileName.toLowerCase().endsWith(".pdf") || value.fileName.toLowerCase().endsWith(".epub")) && typeof value.contentBase64 === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(value.contentBase64)) {
+      const buffer = Buffer.from(value.contentBase64, "base64");
+      const isEpub = value.fileName.toLowerCase().endsWith(".epub");
+      if (isEpub) {
+        if (!buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) throw new AppError(400, "Book must be a valid EPUB file");
+      } else {
+        if (!buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) throw new AppError(400, "Book must be a valid PDF file");
+      }
       book = { kind: "UPLOAD", fileName: value.fileName.slice(0, 255), contentBase64: value.contentBase64 };
-    } else throw new AppError(400, "Choose a PDF upload or enter a book URL");
+    } else throw new AppError(400, "Choose a valid PDF or EPUB file");
   }
   const status = editing ? raw.status as "ACTIVE" | "INACTIVE" : undefined;
   return { courseCode: raw.courseCode.trim(), name: raw.name.trim(), categoryId: raw.categoryId, durationDays: Number(raw.durationDays), level: raw.level as typeof LEVELS[number], ...(status ? { status } : {}), book };
@@ -60,10 +65,16 @@ function configureCloudinary() {
   cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
 }
 
-async function uploadBook(buffer: Buffer, publicId: string) {
+async function uploadBook(buffer: Buffer, publicId: string, fileName: string) {
   configureCloudinary();
+  const isEpub = fileName.toLowerCase().endsWith(".epub");
+  const useRaw = isEpub || buffer.byteLength > 10 * 1024 * 1024;
   return new Promise<{ url: string; publicId: string }>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream({ resource_type: "image", type: "authenticated", access_mode: "authenticated", folder: "course-books", public_id: publicId, overwrite: false, format: "pdf" }, (error, result) => {
+    const ext = isEpub ? "epub" : "pdf";
+    const options = useRaw
+      ? { resource_type: "raw" as const, type: "authenticated" as const, access_mode: "authenticated" as const, folder: "course-books", public_id: `${publicId}.${ext}`, overwrite: false }
+      : { resource_type: "image" as const, type: "authenticated" as const, access_mode: "authenticated" as const, folder: "course-books", public_id: publicId, overwrite: false, format: "pdf" };
+    const stream = cloudinary.uploader.upload_stream(options, (error, result) => {
       if (error || !result?.secure_url) return reject(error ?? new Error("Cloudinary returned no book URL"));
       resolve({ url: result.secure_url, publicId: result.public_id });
     });
@@ -71,9 +82,18 @@ async function uploadBook(buffer: Buffer, publicId: string) {
   });
 }
 
-function bookDownloadUrl(publicId: unknown) {
+function bookDownloadUrl(publicId: unknown, fileUrl?: unknown) {
   if (typeof publicId !== "string" || !publicId || !env.cloudinaryConfigured) return null;
   configureCloudinary();
+  const lowerId = publicId.toLowerCase();
+  const lowerUrl = typeof fileUrl === "string" ? fileUrl.toLowerCase() : "";
+  const isEpub = lowerId.endsWith(".epub") || lowerUrl.endsWith(".epub");
+  const isRaw = isEpub || lowerId.endsWith(".pdf") || lowerUrl.includes("/raw/");
+  if (isRaw) {
+    const ext = isEpub ? "epub" : "pdf";
+    const format = lowerId.endsWith(`.${ext}`) ? "" : ext;
+    return cloudinary.utils.private_download_url(publicId, format, { resource_type: "raw", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 300 });
+  }
   return cloudinary.utils.private_download_url(publicId, "pdf", { resource_type: "image", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 300 });
 }
 
@@ -81,14 +101,14 @@ async function persistBook(courseId: string, input: BookInput, transaction: Tran
   if (input.kind === "URL") {
     return Book.create({ id: randomUUID(), course_id: courseId, file_url: input.url, cloudinary_public_id: null }, { transaction });
   }
-  const uploaded = await uploadBook(Buffer.from(input.contentBase64, "base64"), `course-${courseId}-${randomUUID()}`);
+  const uploaded = await uploadBook(Buffer.from(input.contentBase64, "base64"), `course-${courseId}-${randomUUID()}`, input.fileName);
   return Book.create({ id: randomUUID(), course_id: courseId, file_url: uploaded.url, cloudinary_public_id: uploaded.publicId }, { transaction });
 }
 
 function parsePracticeFileInput(body: unknown): PracticeFileInput {
   const raw = validateBody<Record<string, unknown>>(Joi.alternatives().try(
     Joi.object({ kind: Joi.valid("URL").required(), url: Joi.string().uri({ scheme: ["http", "https"] }).max(2048).required() }).unknown(false),
-    Joi.object({ kind: Joi.valid("UPLOAD").required(), fileName: Joi.string().trim().min(1).max(255).required(), contentBase64: Joi.string().max(14_000_000).pattern(/^[A-Za-z0-9+/]+={0,2}$/).required() }).unknown(false),
+    Joi.object({ kind: Joi.valid("UPLOAD").required(), fileName: Joi.string().trim().min(1).max(255).required(), contentBase64: Joi.string().pattern(/^[A-Za-z0-9+/]+={0,2}$/).required() }).unknown(false),
   ), body);
   if (raw.kind === "URL" && typeof raw.url === "string") {
     let parsed: URL;
@@ -99,7 +119,7 @@ function parsePracticeFileInput(body: unknown): PracticeFileInput {
   if (raw.kind === "UPLOAD" && typeof raw.fileName === "string" && typeof raw.contentBase64 === "string") {
     const fileName = raw.fileName.replaceAll("\\", "/").split("/").pop()?.trim();
     const buffer = Buffer.from(raw.contentBase64, "base64");
-    if (!fileName || !buffer.length || buffer.byteLength > 10 * 1024 * 1024) throw new AppError(400, "Each Practice File must be no larger than 10 MB");
+    if (!fileName || !buffer.length) throw new AppError(400, "Practice File must not be empty");
     return { kind: "UPLOAD", fileName: fileName.slice(0, 255), contentBase64: raw.contentBase64 };
   }
   throw new AppError(400, "Choose a Practice File upload or enter a URL");
@@ -170,7 +190,7 @@ function withLatestBook<T extends Record<string, unknown>>(rows: T[], versions: 
   const byCourse = new Map<string, Record<string, unknown>[]>();
   for (const version of versions) {
     const courseId = String(version.course_id);
-    byCourse.set(courseId, [...(byCourse.get(courseId) ?? []), { id: version.id, url: version.file_url, download_url: bookDownloadUrl(version.cloudinary_public_id), created_at: version.created_at, version: versionLabel(version.created_at) }]);
+    byCourse.set(courseId, [...(byCourse.get(courseId) ?? []), { id: version.id, url: version.file_url, download_url: bookDownloadUrl(version.cloudinary_public_id, version.file_url), created_at: version.created_at, version: versionLabel(version.created_at) }]);
   }
   return rows.map(row => {
     const books = byCourse.get(String(row.id)) ?? [];
@@ -221,7 +241,7 @@ coursesRouter.get("/:id/books", authorizeActiveRole(ROLES.ADMIN), authorizeCapab
   const course = await Course.findByPk(req.params.id);
   if (!course) return res.status(404).json({ message: "Course not found" });
   const rows = await Book.findAll({ where: { course_id: course.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
-  return res.json({ items: rows.map(row => ({ id: row.id, url: row.file_url, download_url: bookDownloadUrl(row.cloudinary_public_id), created_at: row.created_at, version: versionLabel(row.created_at) })) });
+  return res.json({ items: rows.map(row => ({ id: row.id, url: row.file_url, download_url: bookDownloadUrl(row.cloudinary_public_id, row.file_url), created_at: row.created_at, version: versionLabel(row.created_at) })) });
 }));
 
 coursesRouter.post("/:id/practice-files", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {

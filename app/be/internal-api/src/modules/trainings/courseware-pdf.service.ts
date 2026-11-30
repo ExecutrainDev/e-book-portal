@@ -10,12 +10,12 @@ import { ClassMaterial, CoursePracticeFile, Participant, StudentMasterProfile, B
 import { AppError } from "../../errors/app-error";
 
 const execFile = promisify(execFileCallback);
-const MAX_PDF_BYTES = 10 * 1024 * 1024;
-const MAX_PDF_PAGES = 1000;
+const MAX_PDF_BYTES = 500 * 1024 * 1024;
+const MAX_PDF_PAGES = 2000;
 const MAX_RENDER_PIXELS = 2200;
 const MAX_PAGE_IMAGE_BYTES = 12 * 1024 * 1024;
 const CACHE_TTL_MS = 2 * 60 * 1000;
-const CACHE_MAX_BYTES = 30 * 1024 * 1024;
+const CACHE_MAX_BYTES = 150 * 1024 * 1024;
 const pdfCache = new Map<string, { buffer: Buffer; pageCount: number; expiresAt: number }>();
 
 async function readLimitedBody(response: Response, maxBytes: number) {
@@ -97,12 +97,19 @@ export async function authorizeCoursewareBookPdf(trainingId: string, subject: st
   if (!book) throw new AppError(404, "No book is assigned to this Training");
   if (!book.cloudinary_public_id) throw new AppError(409, "This book is not stored in private Course storage");
 
+  const lowerId = book.cloudinary_public_id.toLowerCase();
+  const lowerUrl = (book.file_url ?? "").toLowerCase();
+  const isEpub = lowerId.endsWith(".epub") || lowerUrl.endsWith(".epub");
+  const isRaw = isEpub || lowerId.endsWith(".pdf") || lowerUrl.includes("/raw/");
+  const ext = isEpub ? "epub" : "pdf";
+  const format = isRaw && lowerId.endsWith(`.${ext}`) ? "" : ext;
+
   return {
     cacheKey: `book:${trainingId}:${book.id}`,
-    fileName: "Book.pdf",
+    fileName: isEpub ? "Book.epub" : "Book.pdf",
     cloudinaryPublicId: book.cloudinary_public_id,
-    resourceType: "image",
-    format: "pdf",
+    resourceType: isRaw ? "raw" : "image",
+    format,
   };
 }
 
@@ -123,19 +130,35 @@ async function loadPdfBuffer(document: AuthorizedCoursewarePdf) {
     type: "authenticated",
     expires_at: Math.floor(now / 1000) + 60,
   });
-  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new AppError(502, "Could not retrieve the private Courseware PDF");
+  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  if (!response.ok) throw new AppError(502, "Could not retrieve the private Courseware book");
   const declaredLength = Number(response.headers.get("content-length") ?? 0);
-  if (declaredLength > MAX_PDF_BYTES) throw new AppError(413, "Courseware PDF exceeds the 10 MB limit");
-  const buffer = await readLimitedBody(response, MAX_PDF_BYTES);
-  if (!buffer.length || buffer.byteLength > MAX_PDF_BYTES || !buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) {
-    throw new AppError(415, "Stored Courseware document is not a valid PDF within the size limit");
+  if (declaredLength > MAX_PDF_BYTES) throw new AppError(413, "Courseware book exceeds the maximum allowed size");
+  const rawBuffer = await readLimitedBody(response, MAX_PDF_BYTES);
+  const isPdfHeader = rawBuffer.subarray(0, 5).equals(Buffer.from("%PDF-"));
+  const isZipHeader = rawBuffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  const isEpub = document.fileName.toLowerCase().endsWith(".epub") || document.cloudinaryPublicId.toLowerCase().endsWith(".epub") || (!isPdfHeader && isZipHeader);
+
+  if (!rawBuffer.length || rawBuffer.byteLength > MAX_PDF_BYTES || (!isPdfHeader && !isEpub)) {
+    throw new AppError(415, "Stored Courseware document is not a valid PDF or EPUB");
   }
 
   const workspace = await mkdtemp(join(tmpdir(), "mis-courseware-pdf-"));
   try {
     const sourcePath = join(workspace, "source.pdf");
-    await writeFile(sourcePath, buffer, { mode: 0o600 });
+    let buffer = rawBuffer;
+    if (isEpub) {
+      const epubPath = join(workspace, "source.epub");
+      await writeFile(epubPath, rawBuffer, { mode: 0o600 });
+      try {
+        await execFile("mutool", ["convert", "-W", "595", "-H", "842", "-S", "11", "-F", "pdf", "-o", sourcePath, epubPath], { timeout: 60_000, maxBuffer: 1024 * 1024 });
+        buffer = await readFile(sourcePath);
+      } catch {
+        throw new AppError(415, "Could not convert this EPUB book for reading");
+      }
+    } else {
+      await writeFile(sourcePath, buffer, { mode: 0o600 });
+    }
     let stdout: string;
     try {
       ({ stdout } = await execFile("pdfinfo", [sourcePath], { timeout: 10_000, maxBuffer: 256 * 1024 }));

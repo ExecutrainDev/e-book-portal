@@ -49,7 +49,7 @@ export function PageFlipReader({
   const currentPageRef = useRef(0);
   const dimensionsRef = useRef<{ width: number; height: number }>({ width: 680, height: 920 });
 
-  const cleanTitle = documentTitle.replace(/\.pdf$/i, "").trim();
+  const cleanTitle = documentTitle.replace(/\.(pdf|epub)$/i, "").trim();
 
   // Dynamic viewport sizing for a prominent, crisp book
   useEffect(() => {
@@ -177,14 +177,30 @@ export function PageFlipReader({
 
       pageFlip.loadFromImages(images);
 
-      // Enhance canvas image smoothing for razor-sharp text
-      const canvas = bookDiv.querySelector("canvas");
-      if (canvas) {
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = "high";
+      // Scale canvas backing store for HiDPI / zoom clarity so 1555x2200 page images are not downscaled to 1x CSS pixels
+      const renderScale = Math.min(3, Math.max(window.devicePixelRatio || 1, 2.5));
+      try {
+        const ui = (pageFlip as unknown as { getUI: () => { resizeCanvas?: () => void; canvas?: HTMLCanvasElement } }).getUI();
+        if (ui && typeof ui.resizeCanvas === "function" && ui.canvas) {
+          const origResize = ui.resizeCanvas.bind(ui);
+          ui.resizeCanvas = function () {
+            origResize();
+            if (!this.canvas) return;
+            const cssW = this.canvas.width;
+            const cssH = this.canvas.height;
+            this.canvas.width = Math.round(cssW * renderScale);
+            this.canvas.height = Math.round(cssH * renderScale);
+            const ctx = this.canvas.getContext("2d");
+            if (ctx) {
+              ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = "high";
+            }
+          };
+          ui.resizeCanvas();
         }
+      } catch {
+        // Fallback to default canvas sizing
       }
 
       // Override render.clear to clear canvas transparently instead of filling solid white on left side of cover

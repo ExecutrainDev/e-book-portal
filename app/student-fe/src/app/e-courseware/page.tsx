@@ -98,7 +98,7 @@ export default function ECoursewarePage() {
       return updated;
     });
 
-    const cleanTitle = (course.book.fileName || course.courseName).replace(/\.pdf$/i, "").trim();
+    const cleanTitle = (course.book.fileName || course.courseName).replace(/\.(pdf|epub)$/i, "").trim();
     const url = `/e-courseware/reader?courseId=${encodeURIComponent(course.id)}&type=book&title=${encodeURIComponent(cleanTitle)}`;
     window.open(url, "_blank", "noopener,noreferrer");
   };

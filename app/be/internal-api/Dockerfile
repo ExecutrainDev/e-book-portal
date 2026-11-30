@@ -17,7 +17,7 @@ RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
 # ---------- 2. build ----------
 FROM deps AS development
-RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont poppler-utils
+RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont poppler-utils mupdf-tools
 ENV CHROMIUM_PATH=/usr/bin/chromium-browser
 COPY . .
 
@@ -30,7 +30,7 @@ RUN npm run build
 
 # ---------- 3. runtime ----------
 FROM node:24-alpine AS runner
-RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont poppler-utils
+RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont poppler-utils mupdf-tools
 ENV CHROMIUM_PATH=/usr/bin/chromium-browser \
     NODE_ENV=production
 WORKDIR /workspace
