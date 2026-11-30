@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
+import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { useApi } from "@/hooks/use-api";
 import { CERTIFICATES_API, errorMessage, type IssuedCertificateRecord, type TrainingEligibility } from "../types";
@@ -41,7 +42,14 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
         {!detail && !error && <p role="status">Loading certificates...</p>}
         <div className="flex-1 overflow-y-auto"><h3 className="mb-3 font-medium text-rose-600">All Participants</h3>
           {participants.filter(p => account === "ALL" || p.accountId === account).map(p => <div key={p.id} className="flex items-center gap-3 border-b border-rose-50 py-3">
-            <div className="min-w-0 flex-1"><p className="text-sm font-medium text-gray-600">{p.name}</p><p className="text-sm text-zinc-500">{p.accountName ?? "—"}</p><p className="text-xs text-zinc-500">{p.serialNumber}</p></div>
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <LordIcon src="avatar" size={18} colors="primary:#de1641,secondary:#de1641" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-gray-600 truncate">{p.name}</p>
+              <p className="text-xs text-zinc-500 truncate">{p.accountName || "Public Participant"}</p>
+              <p className="text-xs text-zinc-400">{p.serialNumber}</p>
+            </div>
             <IconButton label={`Preview ${p.name}'s certificate`} icon="eye" disabled={busy} onClick={() => void view(p.certificateId!, p.name)} />
           </div>)}
           {detail && !participants.length && <p className="text-sm text-zinc-500">No certificates have been issued for this Training.</p>}

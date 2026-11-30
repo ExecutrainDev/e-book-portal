@@ -39,10 +39,12 @@
     "build:shared": "turbo run build --filter=@mis/shared-types --filter=@mis/config --filter=@mis/logger --filter=@mis/ui --filter=@mis/auth --filter=@mis/api-client"
   },
   "devDependencies": {
+    "@types/qrcode": "^1.5.6",
     "turbo": "^2.11.10"
   },
   "dependencies": {
     "@lordicon/element": "^3.0.2",
-    "lottie-web": "^5.13.0"
+    "lottie-web": "^5.13.0",
+    "qrcode": "^1.5.4"
   }
 }

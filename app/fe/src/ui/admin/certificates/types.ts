@@ -1,6 +1,6 @@
 export type CourseAlias = { id: string; courseId: string; courseName: string; aliasName: string; usedSince: string };
-export type CertificateTemplate = { id: string; name: string; serialFormat: string; signee: string };
-export type TrainingOption = { id: string; classCode: string; year: number; courseName: string };
+export type CertificateTemplate = { id: string; name: string; serialFormat: string; signee: string; signeeRole: string; signatureImage?: string | null };
+export type TrainingOption = { id: string; classCode: string; year: number; courseId?: string; courseName: string; status?: string };
 export type IssuedCertificateRecord = TrainingOption & { courseId: string; generatedDate: string; accountIds: string[]; accounts: string; count: number };
 export type CertificateData = {
   templates: CertificateTemplate[]; criteria: string; aliases: CourseAlias[];

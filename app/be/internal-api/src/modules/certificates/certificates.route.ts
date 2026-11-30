@@ -22,10 +22,10 @@ certificatesRouter.get("/", authorizedBusinessHandler(permission(ACCESS_ACTIONS.
     Training.findAll({ attributes: ["id", "name", "course_id", "class_code", "class_code_year", "status"], order: [["created_at", "DESC"]] }),
     Certificate.findAll({ order: [["created_at", "DESC"]] }), Account.findAll({ attributes: ["id", "name"], order: [["name", "ASC"]] }),
   ]);
-  return res.json({ templates: templates.map(t => ({ id: t.id, name: t.template_name, serialFormat: t.series_format ?? "", signee: t.signature ?? "" })), criteria: CERTIFICATE_CRITERIA,
+  return res.json({ templates: templates.map(t => ({ id: t.id, name: t.template_name, serialFormat: t.series_format ?? "", signee: t.signature ?? "", signeeRole: t.signee_role ?? "Director", signatureImage: t.signature_image ?? null })), criteria: CERTIFICATE_CRITERIA,
     aliases: aliases.map(a => ({ id: a.id, courseId: a.course_id, courseName: courses.find(c => c.id === a.course_id)?.name ?? "", aliasName: a.alias_name, usedSince: a.created_at })),
     courses, accounts,
-    trainings: trainings.filter(t => t.status === "COMPLETED").map(t => ({ id: t.id, classCode: t.class_code, year: t.class_code_year, courseName: courses.find(c => c.id === t.course_id)?.name ?? t.name })),
+    trainings: trainings.filter(t => !["DRAFT", "CANCELLED"].includes(t.status)).map(t => ({ id: t.id, classCode: t.class_code, year: t.class_code_year, courseId: t.course_id, courseName: courses.find(c => c.id === t.course_id)?.name ?? t.name, status: t.status })),
     issued: trainings.filter(t => certificates.some(c => c.training_id === t.id)).map(t => {
       const issued = certificates.filter(c => c.training_id === t.id);
       return { id: t.id, classCode: t.class_code, year: t.class_code_year, courseId: t.course_id, courseName: courses.find(c => c.id === t.course_id)?.name ?? t.name,
@@ -36,12 +36,26 @@ certificatesRouter.get("/", authorizedBusinessHandler(permission(ACCESS_ACTIONS.
 }));
 
 certificatesRouter.post("/templates", authorizedBusinessHandler(permission(ACCESS_ACTIONS.CREATE), async (_auth, req, res) => {
-  const body = validateBody<{ id?: string; name: string; serialFormat: string; signee: string }>(Joi.object({ id: Joi.string().guid(), name: Joi.string().trim().max(150).required(), serialFormat: Joi.string().trim().max(100).required(), signee: Joi.string().trim().max(200).required() }).unknown(false), req.body);
+  const body = validateBody<{ id?: string; name: string; serialFormat: string; signee: string; signeeRole?: string; signatureImage?: string | null }>(Joi.object({
+    id: Joi.string().guid(),
+    name: Joi.string().trim().max(150).required(),
+    serialFormat: Joi.string().trim().max(100).required(),
+    signee: Joi.string().trim().max(200).required(),
+    signeeRole: Joi.string().trim().max(100).allow("").optional(),
+    signatureImage: Joi.string().pattern(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/).max(5_000_000).allow(null, "").optional(),
+  }).unknown(false), req.body);
   formatCertificateSerial(body.serialFormat, new Date(), "1");
   const item = await sequelize.transaction(async transaction => {
     const before = body.id ? await CertificateTemplate.findByPk(body.id, { transaction, lock: transaction.LOCK.UPDATE }) : null;
     if (body.id && !before) throw new AppError(404, "Template not found");
-    const values = { template_name: body.name, series_format: body.serialFormat, signature: body.signee, publish_criteria: CERTIFICATE_CRITERIA };
+    const values = {
+      template_name: body.name,
+      series_format: body.serialFormat,
+      signature: body.signee,
+      signee_role: body.signeeRole?.trim() || "Director",
+      signature_image: body.signatureImage ? body.signatureImage : null,
+      publish_criteria: CERTIFICATE_CRITERIA,
+    };
     const old = before ? Object.fromEntries(Object.keys(values).map(k => [k, before.get(k)])) : null;
     const item = before ? await before.update(values, { transaction }) : await CertificateTemplate.create(values, { transaction });
     if (!old || JSON.stringify(old) !== JSON.stringify(values)) await appendRequestAuditTrail(req, { action: old ? "UPDATE" : "CREATE", objectType: "CERTIFICATE_TEMPLATE", objectId: item.id, ...(old ? { before: old } : {}), after: values }, transaction);

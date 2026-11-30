@@ -1,30 +1,44 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
+import { InfoBox } from "@mis/ui/info-box";
+import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { useApi } from "@/hooks/use-api";
-import { CERTIFICATES_API, errorMessage, type TrainingOption, type CertificateTemplate, type TrainingEligibility } from "../types";
+import { CertificatePreview } from "../certificate-preview";
+import { CERTIFICATES_API, errorMessage, type TrainingOption, type CertificateTemplate, type CourseAlias, type TrainingEligibility } from "../types";
 
-export function BatchIssuanceDialog({ trainings, templates, onClose, onGenerated }: {
-  trainings: TrainingOption[]; templates: CertificateTemplate[]; onClose: () => void; onGenerated: (count: number) => void;
+export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClose, onGenerated }: {
+  trainings: TrainingOption[]; templates: CertificateTemplate[]; aliases?: CourseAlias[]; onClose: () => void; onGenerated: (count: number) => void;
 }) {
   const api = useApi();
   const [trainingId, setTrainingId] = useState("");
   const [templateId, setTemplateId] = useState(templates.length === 1 ? templates[0].id : "");
   const [detail, setDetail] = useState<TrainingEligibility | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    let active = true; setDetail(null); setError("");
+    let active = true; setDetail(null); setError(""); setPreviewing(false);
     if (!trainingId) return;
     setLoading(true);
     api<TrainingEligibility>(`${CERTIFICATES_API}/trainings/${trainingId}`).then(value => { if (active) setDetail(value); }).catch(e => { if (active) setError(errorMessage(e)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [api, trainingId]);
-  const eligible = detail?.participants.filter(p => p.eligible && !p.certificateId).length ?? 0;
+  const eligibleParticipants = detail?.participants.filter(p => p.eligible && !p.certificateId) ?? [];
+  const eligible = eligibleParticipants.length;
+  const selectedTemplate = templates.find(t => t.id === templateId);
+  const selectedTraining = trainings.find(t => t.id === trainingId);
+  const sampleParticipant = eligibleParticipants[0] ?? detail?.participants[0];
+  const courseId = detail?.training.courseId ?? selectedTraining?.courseId;
+  const printedCourseName = aliases.find(a => a.courseId === courseId)?.aliasName ?? detail?.training.courseName ?? selectedTraining?.courseName ?? "";
+  const todayLabel = `Jakarta, ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Jakarta" })}`;
+  const hasFinishedTraining = trainings.some(t => !t.status || t.status === "COMPLETED");
+
   const submit = async () => {
     if (!detail?.ready || !eligible || !templateId || busy) return;
     setBusy(true); setError("");
@@ -32,31 +46,145 @@ export function BatchIssuanceDialog({ trainings, templates, onClose, onGenerated
     catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   };
-  return <Modal open onClose={() => { if (!busy) onClose(); }} className="w-full max-w-lg p-5">
-    <div className="flex max-h-[85vh] flex-col gap-6 overflow-y-auto">
-      <header className="flex items-start justify-between"><h2 className="text-2xl font-medium text-gray-600">Generate Certificate</h2><IconButton label="Close" icon="cross" onClick={onClose} disabled={busy} /></header>
-      <Dropdown label="Pick a Finished Training" placeholder="Pick a Training" value={trainingId} onChange={setTrainingId} options={trainings.map(t => ({ value: t.id, label: `${t.classCode} / ${t.year} | ${t.courseName}` }))} searchable disabled={busy} />
-      {!trainings.length && <p className="text-sm text-zinc-500">No completed Training is available.</p>}
-      <Dropdown label="Certificate Template" placeholder="Pick a Template" value={templateId} onChange={setTemplateId} options={templates.map(t => ({ value: t.id, label: t.name }))} disabled={busy} />
-      {!templates.length && <p className="text-sm text-zinc-500">Save a template in the Template tab first.</p>}
-      {loading && <p role="status">Checking eligibility...</p>}
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {detail && <>
-        <div className="rounded-2xl border border-blue-500 bg-blue-50 p-3 text-sm text-slate-600">
-          <p className="font-medium text-blue-600">Generate Batch Certificate</p>
-          <p>{eligible} of {detail.participants.length} participants are eligible for a new certificate.</p>
-          <p>Required: all RF batches completed and at least 50% session attendance.</p>
-        </div>
-        {!detail.ready && <div role="status" className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">
-          <p>Wait until all batches of {detail.requestFormNumber} are fully allocated and completed.</p>
-          {detail.batches.map(b => <p key={b.id}>{b.classCode} / {b.year}: {b.status}</p>)}
-        </div>}
-        <ul className="divide-y divide-rose-50 text-sm">{detail.participants.map(p => <li key={p.id} className="py-2">
-          <p className="font-medium text-gray-600">{p.name}{p.certificateId ? " — Already issued" : p.eligible ? " — Eligible" : " — Not eligible"}</p>
-          {!p.certificateId && <><p className="text-zinc-500">Attendance {p.attendanceCount}/{p.sessionCount}; tests {p.submittedCount}/{p.assessmentCount}</p>{p.reasons.map(reason => <p className="text-zinc-500" key={reason}>{reason}</p>)}</>}
-        </li>)}</ul>
-      </>}
-      <footer className="flex justify-end gap-3"><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void submit()} disabled={busy || loading || !detail?.ready || !eligible || !templateId}>{busy ? "Generating..." : "Generate Certificate"}</Button></footer>
+
+  if (previewing && detail && selectedTemplate) {
+    return <Modal open onClose={() => { if (!busy) onClose(); }} className="!w-fit max-w-[calc(100vw-2rem)] p-5">
+      <div className="flex max-h-[88vh] w-full flex-col gap-5 overflow-y-auto sm:w-[600px]">
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-medium text-gray-600">Preview Certificate</h2>
+            <p className="text-xs text-zinc-500">
+              Sample preview for <span className="font-medium text-gray-700">{sampleParticipant?.name ?? "Participant"}</span>.
+            </p>
+          </div>
+          <IconButton label="Close" icon="cross" onClick={onClose} disabled={busy} />
+        </header>
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        <CertificatePreview
+          templateName={selectedTemplate.name}
+          serialFormat={selectedTemplate.serialFormat}
+          signee={selectedTemplate.signee}
+          signeeRole={selectedTemplate.signeeRole}
+          signatureImage={selectedTemplate.signatureImage}
+          participantName={sampleParticipant?.name}
+          courseName={printedCourseName}
+          issuedDateLabel={todayLabel}
+        />
+        <footer className="flex justify-end gap-3">
+          <Button variant="ghost" onClick={() => setPreviewing(false)} disabled={busy}>Back</Button>
+          <Button onClick={() => void submit()} disabled={busy}>{busy ? "Generating..." : "Confirm Generate"}</Button>
+        </footer>
+      </div>
+    </Modal>;
+  }
+
+  const showSideModal = Boolean(trainingId && (loading || detail));
+
+  return <Modal
+    open
+    onClose={() => { if (!busy) onClose(); }}
+    className={showSideModal ? "max-w-5xl !border-0 !bg-transparent !p-0 shadow-none" : "w-full max-w-lg p-5"}
+  >
+    <div className={showSideModal ? "flex flex-col items-start justify-center gap-4 lg:flex-row" : "w-full"}>
+      {/* Main Modal */}
+      <div className={showSideModal ? "flex max-h-[85vh] w-full flex-col gap-5 overflow-y-auto rounded-3xl border border-rose-50 bg-white p-5 shadow-xl lg:w-[480px] shrink-0" : "flex max-h-[85vh] flex-col gap-5 overflow-y-auto"}>
+        <header className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-2xl font-medium text-gray-600">Generate Certificate</h2>
+            {detail && (
+              <Badge variant={detail.training.status === "COMPLETED" ? "success" : "warning"} showDot>
+                {detail.training.status === "COMPLETED" ? "Finished" : detail.training.status}
+              </Badge>
+            )}
+          </div>
+          <IconButton label="Close" icon="cross" onClick={onClose} disabled={busy} />
+        </header>
+        <Dropdown
+          label="Pick a Finished Training"
+          placeholder="Pick a Training"
+          value={trainingId}
+          onChange={setTrainingId}
+          options={trainings.map(t => {
+            const isFinished = !t.status || t.status === "COMPLETED";
+            return {
+              value: t.id,
+              label: `${t.classCode} / ${t.year} | ${t.courseName}`,
+              disabled: !isFinished,
+              description: isFinished ? "Finished — Ready for certificate issuance" : `${t.status} — Not finished yet`,
+            };
+          })}
+          searchable
+          disabled={busy}
+        />
+        {!hasFinishedTraining && <p className="text-sm text-zinc-500">No completed Training is available.</p>}
+        <Dropdown label="Certificate Template" placeholder="Pick a Template" value={templateId} onChange={setTemplateId} options={templates.map(t => ({ value: t.id, label: t.name }))} disabled={busy} />
+        {!templates.length && <p className="text-sm text-zinc-500">Save a template in the Template tab first.</p>}
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {detail && <>
+          <InfoBox title="Generate Batch Certificate">
+            <p>{eligible} of {detail.participants.length} participants are eligible for a new certificate.</p>
+            <p>Required: all RF batches completed and at least 50% session attendance.</p>
+          </InfoBox>
+          {!detail.ready && <div role="status" className="flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            <p className="font-medium">Wait until all batches of {detail.requestFormNumber} are fully allocated and completed.</p>
+            <ul className="flex flex-col gap-1.5">
+              {detail.batches.map(b => (
+                <li key={b.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white/90 px-3 py-2 text-xs text-gray-700 outline outline-1 outline-offset-[-1px] outline-amber-200/80">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <LordIcon src="bookmark" size={16} colors="primary:#de1641,secondary:#de1641" />
+                    <span className="font-medium truncate">{b.classCode} / {b.year}</span>
+                  </div>
+                  <Badge variant={b.status === "COMPLETED" ? "success" : b.status === "ONGOING" ? "warning" : "neutral"} showDot>
+                    {b.status === "COMPLETED" ? "Finished" : b.status}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </div>}
+        </>}
+        <footer className="flex justify-end gap-3"><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => setPreviewing(true)} disabled={busy || loading || !detail?.ready || !eligible || !templateId}>Generate Certificate</Button></footer>
+      </div>
+
+      {/* Floating Right Side Modal for Participant Eligibility Details */}
+      {showSideModal && (
+        <aside className="flex max-h-[85vh] w-full flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-5 shadow-xl lg:w-[440px] shrink-0">
+          <header className="flex items-center justify-between gap-2">
+            <h3 className="text-lg font-medium text-gray-600">Participant Eligibility</h3>
+            {detail && (
+              <Badge variant={eligible > 0 ? "success" : "danger"} showDot>
+                {eligible} / {detail.participants.length} Eligible
+              </Badge>
+            )}
+          </header>
+          {loading ? (
+            <p role="status" className="py-8 text-center text-sm text-zinc-500">Checking participant eligibility…</p>
+          ) : detail ? (
+            <ul className="max-h-[62vh] divide-y divide-rose-50 overflow-y-auto pr-1 text-sm">
+              {detail.participants.map(p => (
+                <li key={p.id} className="flex flex-col gap-1.5 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-gray-700 truncate">{p.name}</span>
+                    <Badge
+                      variant={p.certificateId ? "info" : p.eligible ? "success" : "danger"}
+                      showDot
+                    >
+                      {p.certificateId ? "Already Issued" : p.eligible ? "Eligible" : "Not Eligible"}
+                    </Badge>
+                  </div>
+                  {!p.certificateId && (
+                    <div className="flex flex-col gap-0.5 text-xs text-zinc-500">
+                      <span>Attendance {p.attendanceCount}/{p.sessionCount} · Tests {p.submittedCount}/{p.assessmentCount}</span>
+                      {p.reasons.map(reason => (
+                        <span key={reason} className="text-rose-600/80">{reason}</span>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </aside>
+      )}
     </div>
   </Modal>;
 }

@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import PDFDocument from "pdfkit";
+import QRCode from "qrcode";
 import { Op, QueryTypes, type Transaction } from "sequelize";
 import { sequelize } from "../../database/sequelize";
 import { Account, Attendance, Certificate, CertificateCourseAlias, CertificateTemplate, Course, Participant, StudentMasterProfile, Training, TrainingAssessment, TrainingAssessmentSubmission } from "../../database/models";
@@ -52,7 +55,7 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
 export type CertificateSnapshot = {
   version: 1; participantName: string; accountName: string | null; accountId: string | null;
   courseName: string; classCode: string; year: number; requestFormNumber: string;
-  sessionDates: string[]; templateName: string; signee: string; serialNumber: string; issuedOn: string;
+  sessionDates: string[]; templateName: string; signee: string; signeeRole?: string | null; signatureImage?: string | null; serialNumber: string; issuedOn: string;
 };
 
 export async function issueCertificates(trainingId: string, templateId: string, transaction: Transaction, now = new Date()) {
@@ -78,29 +81,112 @@ export async function issueCertificates(trainingId: string, templateId: string, 
     const snapshot: CertificateSnapshot = { version: 1, participantName: participant.name, accountName: participant.accountName, accountId: participant.accountId,
       courseName: alias?.alias_name ?? detail.training.courseName, classCode: detail.training.classCode, year: detail.training.year,
       requestFormNumber: detail.requestFormNumber, sessionDates: detail.sessionDates, templateName: template.template_name,
-      signee: template.signature, serialNumber: serial, issuedOn: jakartaDate(now) };
+      signee: template.signature, signeeRole: template.signee_role ?? "Director", signatureImage: template.signature_image ?? null, serialNumber: serial, issuedOn: jakartaDate(now) };
     created.push(await Certificate.create({ id: randomUUID(), template_id: template.id, training_id: trainingId, participant_id: participant.id,
       alias_name: alias?.alias_name ?? null, is_alias: Boolean(alias), serial_number: serial, publish_date: jakartaDate(now), snapshot }, { transaction }));
   }
   return { created, skipped: detail.participants.filter(p => !p.eligible).map(p => ({ id: p.id, name: p.name, reasons: p.reasons })), alreadyIssued: detail.participants.filter(p => p.certificateId).length };
 }
 
+const LOGO_PATH = join(__dirname, "../../assets/ExecuTrain_logo.png");
+const LOGO_BUFFER = existsSync(LOGO_PATH) ? readFileSync(LOGO_PATH) : null;
+const SEAL_PATH = join(__dirname, "../../assets/gold-seal.png");
+const SEAL_BUFFER = existsSync(SEAL_PATH) ? readFileSync(SEAL_PATH) : null;
+
 export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: 50, info: { Title: `Certificate ${snapshot.serialNumber}`, Author: snapshot.templateName } });
+    const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: 0, info: { Title: `Certificate ${snapshot.serialNumber}`, Author: snapshot.templateName } });
     const chunks: Buffer[] = [];
     doc.on("data", chunk => chunks.push(chunk)); doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject);
-    const width = doc.page.width - 100;
-    doc.lineWidth(2).strokeColor("#de1641").rect(24, 24, doc.page.width - 48, doc.page.height - 48).stroke();
-    doc.fillColor("#555555").fontSize(14).text(snapshot.templateName, 50, 65, { width, align: "center" });
-    doc.fillColor("#333333").fontSize(28).text("CERTIFICATE OF COMPLETION", 50, 115, { width, align: "center" });
-    doc.fontSize(12).text("Awarded to", 50, 175, { width, align: "center" });
-    doc.fillColor("#de1641").fontSize(26).text(snapshot.participantName, 50, 200, { width, align: "center", height: 60, ellipsis: true });
-    doc.fillColor("#333333").fontSize(16).text(snapshot.courseName, 50, 275, { width, align: "center", height: 60, ellipsis: true });
-    doc.fontSize(11).text(snapshot.sessionDates.join(" / "), 50, 345, { width, align: "center", height: 60, ellipsis: true });
-    doc.fontSize(10).text(`${snapshot.classCode} / ${snapshot.year}  |  ${snapshot.requestFormNumber}`, 50, 410, { width, align: "center" });
-    doc.text(`Serial: ${snapshot.serialNumber}\nIssued: ${snapshot.issuedOn}`, 50, 465, { width: width / 2 });
-    doc.text(snapshot.signee, 50 + width / 2, 465, { width: width / 2, align: "right" });
+
+    const pageW = doc.page.width;   // 841.89
+    const pageH = doc.page.height;  // 595.28
+    const marginX = pageW * 0.068;  // ~57.25
+    const marginY = pageH * 0.07;   // ~41.67
+    const centerW = pageW - pageW * 0.16;
+
+    // Warm ivory background
+    doc.rect(0, 0, pageW, pageH).fill("#FDFBF7");
+
+    // Double maroon border matching 3.2% and 4.2% insets
+    const outerX = pageW * 0.032;
+    const outerY = pageH * 0.032;
+    const innerX = pageW * 0.042;
+    const innerY = pageH * 0.042;
+    doc.lineWidth(1.5).strokeColor("#7D2923").rect(outerX, outerY, pageW - outerX * 2, pageH - outerY * 2).stroke();
+    doc.lineWidth(0.9).strokeColor("#7D2923").rect(innerX, innerY, pageW - innerX * 2, pageH - innerY * 2).stroke();
+
+    // Top-left real scannable QR code -> https://executrain.co.id (left 6.8%, top 7%, width 10.5%)
+    const qr = QRCode.create("https://executrain.co.id", { errorCorrectionLevel: "M" });
+    const qrModules = qr.modules.size;
+    const qrBox = pageW * 0.105;
+    const qrInner = qrBox - 6;
+    const cell = qrInner / qrModules;
+    const qrX = marginX;
+    const qrY = marginY;
+    doc.rect(qrX, qrY, qrBox, qrBox).fillAndStroke("#FFFFFF", "#E5E5E5");
+    for (let r = 0; r < qrModules; r++) {
+      for (let c = 0; c < qrModules; c++) {
+        if (qr.modules.get(r, c)) {
+          doc.rect(qrX + 3 + c * cell, qrY + 3 + r * cell, cell, cell).fill("#111111");
+        }
+      }
+    }
+
+    // Header: ExecuTrain (top 8.5%, scaled to match 600px preview ratio)
+    doc.fillColor("#2B2B2B").font("Helvetica").fontSize(25).text("ExecuTrain", pageW * 0.08, pageH * 0.085, { width: centerW, align: "center" });
+
+    // Center Body text (larger font sizes, vertically centered between header and footer)
+    doc.fillColor("#333333").font("Times-Italic").fontSize(18).text("certifies that", pageW * 0.08, pageH * 0.255, { width: centerW, align: "center" });
+    doc.fillColor("#111111").font("Times-Italic").fontSize(34).text(snapshot.participantName, pageW * 0.08, pageH * 0.315, { width: centerW, align: "center", height: 48, ellipsis: true });
+    doc.fillColor("#333333").font("Times-Italic").fontSize(18).text("has successfully completed the requirements", pageW * 0.08, pageH * 0.425, { width: centerW, align: "center" });
+    doc.fillColor("#333333").font("Times-Italic").fontSize(18).text("of the training course", pageW * 0.08, pageH * 0.465, { width: centerW, align: "center" });
+    doc.fillColor("#111111").font("Times-Roman").fontSize(20).text(snapshot.courseName, pageW * 0.08, pageH * 0.53, { width: centerW, align: "center", height: 42, ellipsis: true });
+
+    const issuedDateObj = new Date(snapshot.issuedOn);
+    const formattedDate = Number.isNaN(issuedDateObj.getTime())
+      ? snapshot.issuedOn
+      : issuedDateObj.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Jakarta" });
+    doc.fillColor("#333333").font("Times-Roman").fontSize(15).text(`Jakarta, ${formattedDate}`, pageW * 0.08, pageH * 0.605, { width: centerW, align: "center" });
+
+    // Gold Seal: top 28%, right 6.8%, width 17% (exact PNG rendered from GoldSealSvg)
+    const sealDiameter = pageW * 0.17;
+    const sealX = pageW - marginX - sealDiameter;
+    const sealY = pageH * 0.28;
+    if (SEAL_BUFFER) {
+      doc.image(SEAL_BUFFER, sealX, sealY, { width: sealDiameter, height: sealDiameter });
+    }
+
+    // Bottom Bar (bottom 7%, left 6.8%, right 6.8%)
+    const bottomBaseline = pageH - marginY;
+    const logoWidth = pageW * 0.30;
+    if (LOGO_BUFFER) {
+      doc.image(LOGO_BUFFER, marginX, bottomBaseline - 62, { fit: [logoWidth, 62], valign: "bottom" });
+    } else {
+      doc.fillColor("#8B2E24").font("Helvetica").fontSize(22).text("ExecuTrain", marginX, bottomBaseline - 40);
+      doc.fillColor("#555555").font("Helvetica-Oblique").fontSize(9).text("performance is the bottom line", marginX, bottomBaseline - 14);
+    }
+
+    // Bottom-right Serial Number & Signature Column (scaled to match 600px preview ratio)
+    const serialWidth = 155;
+    const serialX = pageW - marginX - serialWidth;
+    const sigWidth = 185;
+    const sigLeft = serialX - 18 - sigWidth;
+    const sigLineY = bottomBaseline - 18;
+
+    if (snapshot.signatureImage && snapshot.signatureImage.startsWith("data:image/png;base64,")) {
+      try {
+        const sigBuf = Buffer.from(snapshot.signatureImage.slice("data:image/png;base64,".length), "base64");
+        doc.image(sigBuf, sigLeft + 7, sigLineY - 68, { fit: [170, 48], align: "center", valign: "bottom" });
+      } catch {
+        // Ignore invalid signature PNG
+      }
+    }
+    doc.fillColor("#222222").font("Times-Italic").fontSize(14).text(snapshot.signee, sigLeft, sigLineY - 19, { width: sigWidth, align: "center" });
+    doc.lineWidth(0.9).strokeColor("#333333").moveTo(sigLeft, sigLineY).lineTo(sigLeft + sigWidth, sigLineY).stroke();
+    doc.fillColor("#222222").font("Times-Italic").fontSize(12).text(snapshot.signeeRole?.trim() || "Director", sigLeft, sigLineY + 5, { width: sigWidth, align: "center" });
+    doc.fillColor("#333333").font("Helvetica").fontSize(12).text(snapshot.serialNumber, serialX, sigLineY + 5, { width: serialWidth, align: "right" });
+
     doc.end();
   });
 }
