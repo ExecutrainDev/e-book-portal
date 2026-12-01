@@ -87,6 +87,12 @@ export function CourseDialog({
   const [practiceDrafts, setPracticeDrafts] = useState<PracticeDraft[]>([]);
   const [removedPracticeFileIds, setRemovedPracticeFileIds] = useState<string[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
+  const existingBooks = value?.books?.length
+    ? value.books
+    : value?.latest_book
+      ? [value.latest_book]
+      : [];
+  const hasBook = Boolean(file || existingBooks.length);
 
   const addPracticeFiles = (files: File[]) => {
     setLocalError(null);
@@ -132,9 +138,9 @@ export function CourseDialog({
       level,
       ...(value && value.status !== "UNASSIGNED" ? { status } : {}),
       ...(book ? { book } : {}),
-      ...(newOutlineFile ? { outlineToAdd: newOutlineFile } : {}),
-      ...(practiceFilesToAdd.length ? { practiceFilesToAdd } : {}),
-      ...(removedPracticeFileIds.length ? { practiceFileIdsToRemove: removedPracticeFileIds } : {}),
+      ...(hasBook && newOutlineFile ? { outlineToAdd: newOutlineFile } : {}),
+      ...(hasBook && practiceFilesToAdd.length ? { practiceFilesToAdd } : {}),
+      ...(hasBook && removedPracticeFileIds.length ? { practiceFileIdsToRemove: removedPracticeFileIds } : {}),
     });
   };
 
@@ -242,7 +248,13 @@ export function CourseDialog({
             label={null}
             description="PDF or EPUB"
             file={file}
-            onFileChange={setFile}
+            onFileChange={(nextFile) => {
+              setFile(nextFile);
+              if (!nextFile && existingBooks.length === 0) {
+                setNewOutlineFile(null);
+                setPracticeDrafts([]);
+              }
+            }}
             accept="application/pdf,.pdf,application/epub+zip,.epub"
             showFilePreview={true}
             dropMessage={
@@ -252,14 +264,7 @@ export function CourseDialog({
             }
           />
           {/* Existing Book Versions List */}
-          {(() => {
-            const existingBooks = value?.books?.length
-              ? value.books
-              : value?.latest_book
-              ? [value.latest_book]
-              : [];
-            if (!existingBooks.length) return null;
-            return (
+          {existingBooks.length > 0 && (
               <div className="mt-3 space-y-2">
                 <span className="text-xs font-medium text-gray-600 font-sans">
                   Existing Book Versions ({existingBooks.length})
@@ -296,14 +301,13 @@ export function CourseDialog({
                     </li>
                   ))}
                 </ul>
-                <p className="text-[11px] text-zinc-500 font-sans">Adding a new Book above creates a version independent of Course Outline.</p>
               </div>
-            );
-          })()}
+          )}
         </section>
+        {hasBook && <>
         <section className="mb-6 rounded-xl bg-white p-3">
           <h3 className="mb-2 text-sm text-gray-600">Course Outline</h3>
-          <p className="mb-2 text-xs text-zinc-500">Upload an Outline PDF independently. It can be added before or after a Book.</p>
+          <p className="mb-2 text-xs text-zinc-500">Upload the training outline for this Book.</p>
           <DropBox
             label={null}
             description="PDF only"
@@ -420,6 +424,7 @@ export function CourseDialog({
             <p className="mt-3 text-xs text-zinc-500 font-sans">No Practice File added.</p>
           )}
         </section>
+        </>}
         {!value && (
           <InfoBox className="mb-6">
             PDF and EPUB books are stored in Cloudinary. Previous book versions remain available for Training to select.
