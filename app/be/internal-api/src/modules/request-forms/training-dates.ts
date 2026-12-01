@@ -12,3 +12,13 @@ export function trainingDates(values: Array<Date | string>): string {
   }).filter((date): date is string => date !== null);
   return [...new Set(dates)].sort().join(",");
 }
+
+export function jakartaToday(): string {
+  const parts = jakartaDate.formatToParts(new Date());
+  const part = (type: string) => parts.find((entry) => entry.type === type)!.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+export function isPastJakartaDate(value: string): boolean {
+  return value < jakartaToday();
+}

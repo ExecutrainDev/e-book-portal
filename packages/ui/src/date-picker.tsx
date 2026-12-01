@@ -31,6 +31,9 @@ export interface DatePickerProps {
   /** Disabled state */
   disabled?: boolean;
 
+  /** Prevent selecting dates before today in Asia/Jakarta. Existing selected dates remain removable. */
+  disablePast?: boolean;
+
   /** Required field indicator */
   required?: boolean;
 
@@ -87,6 +90,7 @@ export function DatePicker({
   onChange,
   mode = "multiple",
   disabled = false,
+  disablePast = false,
   required = false,
   className = "",
   containerClassName = "",
@@ -138,7 +142,14 @@ export function DatePicker({
   const dateFor = (day: number) =>
     `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const todayPart = (type: string) => todayParts.find((part) => part.type === type)?.value ?? "";
+  const todayStr = `${todayPart("year")}-${todayPart("month")}-${todayPart("day")}`;
 
   // Position calculation when opening or scrolling
   const updatePosition = useCallback(() => {
@@ -407,19 +418,23 @@ export function DatePicker({
                 const dStr = dateFor(day);
                 const isSelected = chosenSet.has(dStr);
                 const isToday = dStr === todayStr;
+                const isPastDisabled = disablePast && dStr < todayStr && !isSelected;
 
                 return (
                   <button
                     type="button"
                     key={dStr}
                     aria-pressed={isSelected}
+                    disabled={isPastDisabled}
                     onClick={() => toggleDate(dStr)}
                     className={`mx-auto flex size-8 items-center justify-center rounded-full text-xs font-sans transition-all ${
-                      isSelected
-                        ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 font-medium text-white shadow-sm"
-                        : isToday
-                          ? "border border-rose-500 font-medium text-rose-600 hover:bg-rose-50"
-                          : "text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+                      isPastDisabled
+                        ? "cursor-not-allowed text-slate-300"
+                        : isSelected
+                          ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 font-medium text-white shadow-sm"
+                          : isToday
+                            ? "border border-rose-500 font-medium text-rose-600 hover:bg-rose-50"
+                            : "text-slate-700 hover:bg-rose-50 hover:text-rose-600"
                     }`}
                   >
                     {day}
