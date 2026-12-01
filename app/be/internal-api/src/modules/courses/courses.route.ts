@@ -136,18 +136,18 @@ function bookDto(row: Record<string, unknown>) {
 
 function courseOutlineDto(row: CourseOutline | Record<string, unknown>) {
   const value = row instanceof CourseOutline ? row.get({ plain: true }) as Record<string, unknown> : row as Record<string, unknown>;
-  return { id: value.id, file_name: value.file_name, file_url: value.file_url, download_url: outlineDownloadUrl(value.cloudinary_public_id), created_at: value.created_at, version: versionLabel(value.created_at) };
+  return { id: value.id, course_id: value.course_id, book_id: value.book_id ?? null, file_name: value.file_name, file_url: value.file_url, download_url: outlineDownloadUrl(value.cloudinary_public_id), created_at: value.created_at, version: versionLabel(value.created_at) };
 }
 
-async function courseOutlines(courseId: string) {
-  const rows = await CourseOutline.findAll({ where: { course_id: courseId }, order: [["created_at", "DESC"], ["id", "DESC"]] });
+async function courseOutlines(courseId: string, bookId?: string) {
+  const rows = await CourseOutline.findAll({ where: { course_id: courseId, ...(bookId ? { book_id: bookId } : {}) }, order: [["created_at", "DESC"], ["id", "DESC"]] });
   return rows.map(courseOutlineDto);
 }
 
 function parsePracticeFileInput(body: unknown): PracticeFileInput {
   const raw = validateBody<Record<string, unknown>>(Joi.alternatives().try(
-    Joi.object({ kind: Joi.valid("URL").required(), url: Joi.string().uri({ scheme: ["http", "https"] }).max(2048).required() }).unknown(false),
-    Joi.object({ kind: Joi.valid("UPLOAD").required(), fileName: Joi.string().trim().min(1).max(255).required(), contentBase64: Joi.string().pattern(/^[A-Za-z0-9+/]+={0,2}$/).required() }).unknown(false),
+    Joi.object({ kind: Joi.valid("URL").required(), url: Joi.string().uri({ scheme: ["http", "https"] }).max(2048).required(), bookId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).optional() }).unknown(false),
+    Joi.object({ kind: Joi.valid("UPLOAD").required(), fileName: Joi.string().trim().min(1).max(255).required(), contentBase64: Joi.string().pattern(/^[A-Za-z0-9+/]+={0,2}$/).required(), bookId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).optional() }).unknown(false),
   ), body);
   if (raw.kind === "URL" && typeof raw.url === "string") {
     let parsed: URL;
@@ -188,25 +188,33 @@ function practiceDownloadUrl(row: Record<string, unknown>) {
 }
 
 function practiceFileDto(row: Record<string, unknown>) {
-  return { id: row.id, name: row.file_name, url: row.file_url, download_url: practiceDownloadUrl(row), source_type: row.source_type, created_at: row.created_at };
+  return { id: row.id, course_id: row.course_id, book_id: row.book_id ?? null, name: row.file_name, url: row.file_url, download_url: practiceDownloadUrl(row), source_type: row.source_type, created_at: row.created_at };
 }
 
-async function practiceFilesForCourse(courseId: string) {
-  const rows = await CoursePracticeFile.findAll({ where: { course_id: courseId }, order: [["created_at", "ASC"], ["id", "ASC"]], raw: true }) as unknown as Record<string, unknown>[];
+async function practiceFilesForCourse(courseId: string, bookId?: string) {
+  const rows = await CoursePracticeFile.findAll({ where: { course_id: courseId, ...(bookId ? { book_id: bookId } : {}) }, order: [["created_at", "ASC"], ["id", "ASC"]], raw: true }) as unknown as Record<string, unknown>[];
   return rows.map(practiceFileDto);
 }
 
-async function persistPracticeFile(courseId: string, input: PracticeFileInput, transaction: Transaction) {
+async function persistPracticeFile(courseId: string, bookId: string, input: PracticeFileInput, transaction: Transaction) {
   if (input.kind === "URL") {
     const parsed = new URL(input.url);
     const lastPathPart = parsed.pathname.split("/").filter(Boolean).pop();
     let fileName = lastPathPart ?? parsed.hostname;
     try { fileName = decodeURIComponent(fileName); } catch { /* Keep the encoded filename if its URL escape is malformed. */ }
     fileName = fileName.slice(0, 255);
-    return CoursePracticeFile.create({ id: randomUUID(), course_id: courseId, file_name: fileName, file_url: input.url, source_type: "URL", cloudinary_public_id: null, cloudinary_resource_type: null, cloudinary_format: null }, { transaction });
+    return CoursePracticeFile.create({ id: randomUUID(), course_id: courseId, book_id: bookId, file_name: fileName, file_url: input.url, source_type: "URL", cloudinary_public_id: null, cloudinary_resource_type: null, cloudinary_format: null }, { transaction });
   }
   const uploaded = await uploadPracticeFile(Buffer.from(input.contentBase64, "base64"), input.fileName, `practice-${randomUUID()}`);
-  return CoursePracticeFile.create({ id: randomUUID(), course_id: courseId, file_name: input.fileName, file_url: uploaded.url, source_type: "UPLOAD", cloudinary_public_id: uploaded.publicId, cloudinary_resource_type: uploaded.resourceType, cloudinary_format: uploaded.format }, { transaction });
+  return CoursePracticeFile.create({ id: randomUUID(), course_id: courseId, book_id: bookId, file_name: input.fileName, file_url: uploaded.url, source_type: "UPLOAD", cloudinary_public_id: uploaded.publicId, cloudinary_resource_type: uploaded.resourceType, cloudinary_format: uploaded.format }, { transaction });
+}
+
+async function resolveCourseBook(courseId: string, requestedBookId?: string, transaction?: Transaction) {
+  const book = requestedBookId
+    ? await Book.findOne({ where: { id: requestedBookId, course_id: courseId }, attributes: ["id"], transaction })
+    : await Book.findOne({ where: { course_id: courseId }, attributes: ["id"], order: [["created_at", "DESC"], ["id", "DESC"]], transaction });
+  if (!book) throw new AppError(409, requestedBookId ? "Choose a Book belonging to this Course" : "Add a Book to this Course before attaching its Outline or Practice Files");
+  return book.id;
 }
 
 function versionLabel(createdAt: unknown) {
@@ -286,13 +294,17 @@ coursesRouter.get("/:id/books", authorizeActiveRole(ROLES.ADMIN), authorizeCapab
 coursesRouter.get("/:id/outlines", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const course = await Course.findByPk(req.params.id);
   if (!course) return res.status(404).json({ message: "Course not found" });
-  return res.json({ items: await courseOutlines(course.id) });
+  const bookId = req.query.bookId;
+  if (bookId !== undefined && (typeof bookId !== "string" || Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).validate(bookId).error)) throw new AppError(400, "Choose a valid Book");
+  if (typeof bookId === "string" && !await Book.findOne({ where: { id: bookId, course_id: course.id }, attributes: ["id"] })) throw new AppError(404, "Book not found for this Course");
+  return res.json({ items: await courseOutlines(course.id, typeof bookId === "string" ? bookId : undefined) });
 }));
 
 coursesRouter.post("/:id/outlines", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const course = await Course.findByPk(req.params.id);
   if (!course) return res.status(404).json({ message: "Course not found" });
-  const raw = validateBody<{ fileName: string; contentBase64: string }>(Joi.object({ fileName: Joi.string().trim().min(1).max(255).required(), contentBase64: Joi.string().pattern(/^[A-Za-z0-9+/]+={0,2}$/).required() }).unknown(false), req.body);
+  const raw = validateBody<{ fileName: string; contentBase64: string; bookId?: string }>(Joi.object({ fileName: Joi.string().trim().min(1).max(255).required(), contentBase64: Joi.string().pattern(/^[A-Za-z0-9+/]+={0,2}$/).required(), bookId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).optional() }).unknown(false), req.body);
+  const bookId = await resolveCourseBook(course.id, raw.bookId);
   const fileName = raw.fileName.replaceAll("\\", "/").split("/").pop()!;
   const buffer = Buffer.from(raw.contentBase64, "base64");
   if (!fileName.toLowerCase().endsWith(".pdf") || !buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) throw new AppError(400, "Course Outline must be a valid PDF file");
@@ -306,8 +318,8 @@ coursesRouter.post("/:id/outlines", authorizeActiveRole(ROLES.ADMIN), authorizeC
   let uploaded: { url: string; publicId: string } | null = null;
   try {
     uploaded = await uploadBookOutline(buffer, `outline-${course.id}-${randomUUID()}`, fileName);
-    const outline = await CourseOutline.create({ id: randomUUID(), course_id: course.id, file_name: fileName, file_url: uploaded.url, cloudinary_public_id: uploaded.publicId }, { transaction });
-    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE_OUTLINE", objectId: outline.id, after: { course_id: course.id, file_name: fileName }, processName: "course-outline-create" }, transaction);
+    const outline = await CourseOutline.create({ id: randomUUID(), course_id: course.id, book_id: bookId, file_name: fileName, file_url: uploaded.url, cloudinary_public_id: uploaded.publicId }, { transaction });
+    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE_OUTLINE", objectId: outline.id, after: { course_id: course.id, book_id: bookId, file_name: fileName }, processName: "course-outline-create" }, transaction);
     await transaction.commit();
     return res.status(201).json({ item: courseOutlineDto(outline) });
   } catch (error) {
@@ -317,14 +329,26 @@ coursesRouter.post("/:id/outlines", authorizeActiveRole(ROLES.ADMIN), authorizeC
   }
 }));
 
+coursesRouter.get("/:id/practice-files", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+  const course = await Course.findByPk(req.params.id);
+  if (!course) return res.status(404).json({ message: "Course not found" });
+  const bookId = req.query.bookId;
+  if (bookId !== undefined && (typeof bookId !== "string" || Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).validate(bookId).error)) throw new AppError(400, "Choose a valid Book");
+  if (typeof bookId === "string" && !await Book.findOne({ where: { id: bookId, course_id: course.id }, attributes: ["id"] })) throw new AppError(404, "Book not found for this Course");
+  return res.json({ items: await practiceFilesForCourse(course.id, typeof bookId === "string" ? bookId : undefined) });
+}));
+
 coursesRouter.post("/:id/practice-files", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const course = await Course.findByPk(req.params.id);
   if (!course) return res.status(404).json({ message: "Course not found" });
+  const requestedBookId = req.body?.bookId;
+  if (requestedBookId !== undefined && (typeof requestedBookId !== "string" || Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).validate(requestedBookId).error)) throw new AppError(400, "Choose a valid Book");
+  const bookId = await resolveCourseBook(course.id, requestedBookId);
   const input = parsePracticeFileInput(req.body);
   const transaction = await sequelize.transaction();
   try {
-    const item = await persistPracticeFile(course.id, input, transaction);
-    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE_PRACTICE_FILE", objectId: item.id, after: { course_id: course.id, file_name: item.file_name, source_type: item.source_type }, processName: "course-practice-file-create" }, transaction);
+    const item = await persistPracticeFile(course.id, bookId, input, transaction);
+    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE_PRACTICE_FILE", objectId: item.id, after: { course_id: course.id, book_id: bookId, file_name: item.file_name, source_type: item.source_type }, processName: "course-practice-file-create" }, transaction);
     await transaction.commit();
     return res.status(201).json({ item: practiceFileDto(item.get({ plain: true }) as Record<string, unknown>) });
   } catch (error) { await transaction.rollback(); throw error; }
@@ -336,7 +360,7 @@ coursesRouter.delete("/:id/practice-files/:fileId", authorizeActiveRole(ROLES.AD
   try {
     asset = await CoursePracticeFile.findOne({ where: { id: req.params.fileId, course_id: req.params.id }, transaction, lock: transaction.LOCK.UPDATE });
     if (!asset) { await transaction.rollback(); return res.status(404).json({ message: "Practice File not found" }); }
-    await appendRequestAuditTrail(req, { action: "DELETE", objectType: "COURSE_PRACTICE_FILE", objectId: asset.id, before: { course_id: asset.course_id, file_name: asset.file_name, source_type: asset.source_type }, processName: "course-practice-file-delete" }, transaction);
+    await appendRequestAuditTrail(req, { action: "DELETE", objectType: "COURSE_PRACTICE_FILE", objectId: asset.id, before: { course_id: asset.course_id, book_id: asset.book_id, file_name: asset.file_name, source_type: asset.source_type }, processName: "course-practice-file-delete" }, transaction);
     await asset.destroy({ transaction });
     await transaction.commit();
   } catch (error) { await transaction.rollback(); throw error; }

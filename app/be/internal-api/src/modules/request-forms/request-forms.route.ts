@@ -3430,9 +3430,14 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     if (!lockedForm || lockedForm.status !== "WAITING") throw new AppError(409, "The Request Form is no longer waiting for allocation");
     const lockedCourse = await RequestFormCourse.findOne({ where: { request_form_id: lockedForm.id }, transaction, lock: transaction.LOCK.UPDATE });
     if (!lockedCourse) throw new AppError(409, "The Request Form no longer has a Course to allocate");
-    const coursePracticeFiles = lockedCourse.course_id
+    const lockedBook = bookId
+      ? await Book.findOne({ where: { id: bookId, course_id: lockedCourse.course_id }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE })
+      : null;
+    if (bookId && !lockedBook) throw new AppError(409, "The selected Book is no longer available for this Course.");
+    const effectiveBookId = lockedBook?.id ?? null;
+    const coursePracticeFiles = lockedCourse.course_id && lockedBook
       ? await CoursePracticeFile.findAll({
-        where: { course_id: lockedCourse.course_id },
+        where: { course_id: lockedCourse.course_id, book_id: lockedBook.id },
         attributes: ["id", "file_name", "file_url"],
         order: [["created_at", "ASC"], ["id", "ASC"]],
         transaction,
@@ -3447,10 +3452,6 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     const remainingBefore = requestedStudents - allocatedBefore;
     if (remainingBefore <= 0) throw new AppError(409, "All requested participants have already been allocated");
 
-    const lockedBook = bookId
-      ? await Book.findOne({ where: { id: bookId, course_id: lockedCourse.course_id }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE })
-      : null;
-    if (bookId && !lockedBook) throw new AppError(409, "The selected Book is no longer available for this Course.");
     const preparedAllocations: Array<{ trainerId: string; roomId: string | null; expectedStudents: number }> = [];
     let remainingToAllocate = remainingBefore;
     for (const allocation of allocations) {
@@ -3497,7 +3498,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       const classCode = `E${String(sequenceRows[0].last_number).padStart(3, "0")}`;
       trainingIds.push(trainingId);
       createdTrainings.push({ id: trainingId, classCode, expectedStudents: allocation.expectedStudents, trainerId: allocation.trainerId, roomId: allocation.roomId });
-      await Training.create({ id: trainingId, account_id: lockedForm.account_id, name: String(lockedForm.training_title ?? "").slice(0, 255), course_id: lockedCourse.course_id, book_id: bookId, request_form_id: lockedForm.id, class_code: classCode, class_code_year: classCodeYear, pic_profile_id: lockedForm.pic_profile_id, expected_students: allocation.expectedStudents, training_type: lockedCourse.delivery_type, status: "SCHEDULED", base_fee: baseFee }, { transaction });
+      await Training.create({ id: trainingId, account_id: lockedForm.account_id, name: String(lockedForm.training_title ?? "").slice(0, 255), course_id: lockedCourse.course_id, book_id: effectiveBookId, request_form_id: lockedForm.id, class_code: classCode, class_code_year: classCodeYear, pic_profile_id: lockedForm.pic_profile_id, expected_students: allocation.expectedStudents, training_type: lockedCourse.delivery_type, status: "SCHEDULED", base_fee: baseFee }, { transaction });
       const sessionRows: Array<Record<string, unknown>> = [];
       const roomRows: Array<Record<string, unknown>> = [];
       for (let index = 0; index < dates.length; index += 1) {
@@ -3538,7 +3539,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
           shared_at: null,
         })), { transaction });
       }
-      await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINING", objectId: trainingId, after: { request_form_id: lockedForm.id, request_form_number: lockedForm.request_form_number, class_code: classCode, class_code_year: classCodeYear, account_id: lockedForm.account_id, pic_profile_id: lockedForm.pic_profile_id, course_id: lockedCourse.course_id, book_id: bookId, practice_file_ids: coursePracticeFiles.map((file) => file.id), expected_students: allocation.expectedStudents, status: "SCHEDULED", training_type: lockedCourse.delivery_type, trainer_id: allocation.trainerId, room_id: allocation.roomId, base_fee: baseFee, session_dates: dates }, processName: "request-form-approve-create-training" }, transaction);
+      await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINING", objectId: trainingId, after: { request_form_id: lockedForm.id, request_form_number: lockedForm.request_form_number, class_code: classCode, class_code_year: classCodeYear, account_id: lockedForm.account_id, pic_profile_id: lockedForm.pic_profile_id, course_id: lockedCourse.course_id, book_id: effectiveBookId, practice_file_ids: coursePracticeFiles.map((file) => file.id), expected_students: allocation.expectedStudents, status: "SCHEDULED", training_type: lockedCourse.delivery_type, trainer_id: allocation.trainerId, room_id: allocation.roomId, base_fee: baseFee, session_dates: dates }, processName: "request-form-approve-create-training" }, transaction);
     }
 
     const allocatedAfter = allocatedBefore + createdTrainings.reduce((sum, allocation) => sum + allocation.expectedStudents, 0);

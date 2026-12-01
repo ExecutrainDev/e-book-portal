@@ -25,10 +25,14 @@ import type { RecapData, RecapParticipant } from "./recap-report.types";
 const JAKARTA_TZ = "Asia/Jakarta";
 
 export async function getRecapOutlinePdf(trainingId: string): Promise<Buffer> {
-  const training = await Training.findByPk(trainingId, { attributes: ["id", "course_id"] });
+  const training = await Training.findByPk(trainingId, { attributes: ["id", "course_id", "book_id"] });
   if (!training) throw new AppError(404, "Training not found");
-  const outline = await CourseOutline.findOne({ where: { course_id: training.course_id }, attributes: ["id", "cloudinary_public_id"], order: [["created_at", "DESC"], ["id", "DESC"]] });
-  if (!outline?.cloudinary_public_id) throw new AppError(409, "Upload a Course Outline to this Course before generating its report");
+  const outline = await CourseOutline.findOne({
+    where: { course_id: training.course_id, ...(training.book_id ? { book_id: training.book_id } : {}) },
+    attributes: ["id", "cloudinary_public_id"],
+    order: [["created_at", "DESC"], ["id", "DESC"]],
+  });
+  if (!outline?.cloudinary_public_id) throw new AppError(409, "Upload a Course Outline to the Book assigned to this Training before generating its report");
   if (!env.cloudinaryConfigured) throw new AppError(503, "Course Outline storage is not configured");
 
   cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });

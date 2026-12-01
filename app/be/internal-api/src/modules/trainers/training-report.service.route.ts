@@ -28,9 +28,11 @@ picTrainingReportsServiceRouter.post("/me", authorizedBusinessHandler({ roles: [
     assessments.filter(assessment => assessment.training_id === training.id),
   ));
   const courseIds = [...new Set(assessmentReady.map(training => training.course_id))];
-  const outlinedCourses = courseIds.length ? await CourseOutline.findAll({ where: { course_id: { [Op.in]: courseIds } }, attributes: ["course_id"] }) : [];
-  const outlinedCourseIds = new Set(outlinedCourses.map(outline => outline.course_id));
-  const ready = assessmentReady.filter(training => outlinedCourseIds.has(training.course_id));
+  const outlinedCourses = courseIds.length ? await CourseOutline.findAll({ where: { course_id: { [Op.in]: courseIds } }, attributes: ["course_id", "book_id"] }) : [];
+  const outlinedBookKeys = new Set(outlinedCourses.map(outline => `${outline.course_id}:${outline.book_id ?? ""}`));
+  const ready = assessmentReady.filter(training => training.book_id
+    ? outlinedBookKeys.has(`${training.course_id}:${training.book_id}`)
+    : outlinedCourses.some(outline => outline.course_id === training.course_id));
   if (!ready.length) return res.json({ items: [] });
   const [courses, forms, sessions, accounts] = await Promise.all([
     Course.findAll({ where: { id: { [Op.in]: [...new Set(ready.map(training => training.course_id))] } }, attributes: ["id", "name"] }),
