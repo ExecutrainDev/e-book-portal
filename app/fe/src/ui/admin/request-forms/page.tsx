@@ -27,7 +27,7 @@ type Item = {
   request_form_number: string;
   training_id?: string | null;
   form_type?: "REQUEST" | "REGISTRATION";
-  status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED";
+  status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED" | "CANCELLED";
   account_id: string;
   account_name: string;
   pic_name: string;
@@ -226,10 +226,10 @@ const deliveryLabel = (value: unknown) =>
   } as Record<string, string>)[String(value)] ?? String(value ?? "-");
 
 const statusLabel = (value: Item["status"]) =>
-  ({ DRAFT: "Draft", WAITING: "Waiting", REVISION: "Declined", APPROVED: "Approved" })[value];
+  ({ DRAFT: "Draft", WAITING: "Waiting", REVISION: "Declined", APPROVED: "Approved", CANCELLED: "Cancelled" })[value];
 
 const statusVariant = (value: Item["status"]) =>
-  value === "WAITING" ? ("warning" as const) : value === "APPROVED" ? ("success" as const) : value === "REVISION" ? ("danger" as const) : ("neutral" as const);
+  value === "WAITING" ? ("warning" as const) : value === "APPROVED" ? ("success" as const) : value === "REVISION" || value === "CANCELLED" ? ("danger" as const) : ("neutral" as const);
 
 function formatDates(values: string[]) {
   const sorted = normalizeCalendarDates(values);
@@ -457,6 +457,9 @@ export default function RequestFormReviewPage() {
   const [participantIds, setParticipantIds] = useState<string[]>([]);
   const [participantError, setParticipantError] = useState("");
   const [participantBusy, setParticipantBusy] = useState(false);
+  const [cancelTrainingOpen, setCancelTrainingOpen] = useState(false);
+  const [cancelTrainingBusy, setCancelTrainingBusy] = useState(false);
+  const [cancelTrainingError, setCancelTrainingError] = useState("");
   const [trainingTotal, setTrainingTotal] = useState(0);
   const [trainingSearch, setTrainingSearch] = useState("");
   const [trainingStatus, setTrainingStatus] = useState("ALL");
@@ -819,6 +822,31 @@ export default function RequestFormReviewPage() {
     }
   }
 
+  async function cancelTrainingGroup() {
+    if (!trainingDetail || trainingDetail.training.status !== "SCHEDULED" || cancelTrainingBusy) return;
+    setCancelTrainingBusy(true);
+    setCancelTrainingError("");
+    try {
+      const result = await api<{
+        item: { cancelledTrainingCount: number; cancelledRequestFormCount: number };
+      }>(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/cancel`, { method: "PATCH" });
+      const trainingCount = result.item.cancelledTrainingCount;
+      const formCount = result.item.cancelledRequestFormCount;
+      showToast(`${trainingCount} Training batch(es) cancelled. ${formCount} connected Request/Registration Form(s) returned as Cancelled.`);
+      setCancelTrainingOpen(false);
+      setTrainingDetail(null);
+      setParticipants([]);
+      setActiveTab("REQUESTED");
+      setStatusFilter("CANCELLED");
+      setPage(1);
+      setTrainingStatus("ALL");
+    } catch (cause) {
+      setCancelTrainingError(cause instanceof Error ? cause.message : "Could not cancel Training");
+    } finally {
+      setCancelTrainingBusy(false);
+    }
+  }
+
   useEffect(() => {
     if (activeTab === "TRAININGS") {
       void loadTrainings();
@@ -1063,6 +1091,7 @@ export default function RequestFormReviewPage() {
     { value: "WAITING", label: "Waiting" },
     { value: "REVISION", label: "Declined" },
     { value: "APPROVED", label: "Approved" },
+    { value: "CANCELLED", label: "Cancelled" },
   ];
 
   const availableRooms = (approvalOptions?.roomRequired ? approvalOptions.rooms.filter((r) => r.is_available !== false) : []) ?? [];
@@ -1249,11 +1278,13 @@ export default function RequestFormReviewPage() {
                                       ? "success"
                                       : training.status === "ONGOING"
                                         ? "warning"
+                                        : training.status === "CANCELLED"
+                                          ? "danger"
                                         : "neutral"
                                   }
                                   showDot
                                 >
-                                  {training.status === "ONGOING" ? "Running" : training.status}
+                                  {training.status === "ONGOING" ? "Running" : training.status === "CANCELLED" ? "Cancelled" : training.status}
                                 </Badge>
                               )}
                             </td>
@@ -2340,14 +2371,29 @@ export default function RequestFormReviewPage() {
                   Open Merged Class {trainingDetail.training.merged_into_class_code ? `(${trainingDetail.training.merged_into_class_code})` : ""}
                 </Button>
               ) : (
-                <Button
-                  className="w-full"
-                  leftIcon="users"
-                  disabled={participantBusy}
-                  onClick={() => void beginManageParticipants()}
-                >
-                  {participantBusy ? "Loading Students…" : "Manage Participant"}
-                </Button>
+                <>
+                  <Button
+                    className="w-full"
+                    leftIcon="users"
+                    disabled={participantBusy}
+                    onClick={() => void beginManageParticipants()}
+                  >
+                    {participantBusy ? "Loading Students…" : "Manage Participant"}
+                  </Button>
+                  {trainingDetail.training.status === "SCHEDULED" && (
+                    <Button
+                      className="w-full"
+                      variant="danger"
+                      leftIcon="trash"
+                      onClick={() => {
+                        setCancelTrainingError("");
+                        setCancelTrainingOpen(true);
+                      }}
+                    >
+                      Cancel Training
+                    </Button>
+                  )}
+                </>
               )}
             </div>
           </aside>
@@ -2527,6 +2573,46 @@ export default function RequestFormReviewPage() {
             </Button>
             <Button disabled={participantBusy} onClick={() => void saveParticipants()}>
               {participantBusy ? "Saving…" : "Save Participant"}
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {cancelTrainingOpen && trainingDetail && (
+        <Modal
+          open
+          onClose={() => {
+            if (!cancelTrainingBusy) setCancelTrainingOpen(false);
+          }}
+          className="w-full max-w-md space-y-5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-2xl font-medium text-gray-600">Cancel Training</h2>
+            <IconButton
+              label="Close"
+              icon="close"
+              size="sm"
+              disabled={cancelTrainingBusy}
+              onClick={() => setCancelTrainingOpen(false)}
+            />
+          </div>
+          <InfoBox variant="destructive" title="This action cannot be undone">
+            {isPublicTraining
+              ? "All batches in this split Training and every connected Request/Registration Form will be cancelled. Trainer and Room schedules are released, and Students can be scheduled for another class."
+              : "All batches in this split Training and its connected Request Form will be cancelled. Trainer and Room schedules are released, and Students can be scheduled for another class."}
+            {" "}To schedule again, Sales must submit a new form.
+          </InfoBox>
+          {cancelTrainingError && (
+            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">
+              {cancelTrainingError}
+            </p>
+          )}
+          <div className="flex justify-end gap-3">
+            <Button variant="ghost" disabled={cancelTrainingBusy} onClick={() => setCancelTrainingOpen(false)}>
+              Keep Training
+            </Button>
+            <Button variant="danger" disabled={cancelTrainingBusy} onClick={() => void cancelTrainingGroup()}>
+              {cancelTrainingBusy ? "Cancelling…" : "Confirm Cancellation"}
             </Button>
           </div>
         </Modal>

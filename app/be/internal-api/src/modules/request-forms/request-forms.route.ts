@@ -104,7 +104,7 @@ type CourseInput = {
 type AttachmentInput = { fileName: string; contentBase64: string };
 type FormInput = { formType: "REQUEST" | "REGISTRATION"; quotationId: string | null; accountId: string; picId: string; fieldPicName: string; fieldPicNumber: string; poReference: string; trainingTitle: string; courses: CourseInput[] };
 type QuoteLine = { course_id: string; amount_student: number; class_type: DeliveryType; course_name: string; duration_minutes: number };
-type RequestFormRow = { id: string; request_form_number: string; quotation_id: string | null; account_id: string; pic_profile_id: string; created_by_subject: string; status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED"; review_note: string | null; po_reference: string | null; training_title: string | null; training_id?: string | null; account_name?: string; pic_name?: string; quotation_code?: string; created_at: Date; updated_at: Date };
+type RequestFormRow = { id: string; request_form_number: string; quotation_id: string | null; account_id: string; pic_profile_id: string; created_by_subject: string; status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED" | "CANCELLED"; review_note: string | null; po_reference: string | null; training_title: string | null; training_id?: string | null; account_name?: string; pic_name?: string; quotation_code?: string; created_at: Date; updated_at: Date };
 const pageNumber = (value: unknown, fallback: number, max: number) => value === undefined ? fallback : typeof value === "string" && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max ? Number(value) : null;
 const escapeLike = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 const isUuid = (value: unknown): value is string =>
@@ -1201,7 +1201,7 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
   if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
   const status = req.query.status ?? "ALL"; const search = req.query.search; const deliveryType = req.query.deliveryType ?? "ALL"; const accountId = req.query.accountId ?? "ALL"; const formType = req.query.formType ?? "REQUEST";
   if (formType !== "REQUEST" && formType !== "REGISTRATION") throw new AppError(400, "Invalid form type");
-  if (status !== "ALL" && !["DRAFT", "WAITING", "REVISION", "APPROVED"].includes(String(status))) throw new AppError(400, "Invalid Request Form status");
+  if (status !== "ALL" && !["DRAFT", "WAITING", "REVISION", "APPROVED", "CANCELLED"].includes(String(status))) throw new AppError(400, "Invalid Request Form status");
   if (deliveryType !== "ALL" && !DELIVERY_TYPES.includes(String(deliveryType) as DeliveryType)) throw new AppError(400, "Invalid Request Form class type");
   if (accountId !== "ALL" && !isUuid(accountId)) throw new AppError(400, "Invalid Request Form account");
   if (search !== undefined && (typeof search !== "string" || search.length > 150)) throw new AppError(400, "Invalid search");
@@ -2757,12 +2757,162 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
   const items = await getTrainingParticipantsWithAttendance(req.params.id);
   return res.json({ items });
 }));
-// Keep a defensive response for old clients. Approved Training cannot be cancelled.
-// The separate pre-approval RF return/cancellation flow is intentionally unchanged.
-requestFormReviewRouter.patch("/trainings/:id/cancel", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (_auth, req) => {
-  const training = await Training.findByPk(req.params.id);
-  if (!training) throw new AppError(404, "Training not found");
-  throw new AppError(409, "Approved Training cannot be cancelled. Cancellation is only available before Request Form approval.");
+requestFormReviewRouter.patch("/trainings/:id/cancel", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (_auth, req, res) => {
+  const result = await sequelize.transaction(async (transaction) => {
+    const selectedTraining = await Training.findByPk(req.params.id, { transaction });
+    if (!selectedTraining) throw new AppError(404, "Training not found");
+    if (selectedTraining.status !== "SCHEDULED") throw new AppError(409, "Only Scheduled Training can be cancelled");
+
+    // A split RF and all RFs merged into a shared Public Training form one
+    // cancellation group. Expand through RF ownership, participant provenance,
+    // and the existing Registration Form merge reference.
+    const trainingIds = new Set<string>([selectedTraining.id]);
+    const formIds = new Set<string>([selectedTraining.request_form_id]);
+    const trainingById = new Map<string, Training>([[selectedTraining.id, selectedTraining]]);
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      const linkedTrainings = await Training.findAll({
+        where: { request_form_id: { [Op.in]: [...formIds] }, status: { [Op.ne]: "CANCELLED" } },
+        attributes: ["id", "request_form_id", "class_code", "status", "training_type"],
+        order: [["id", "ASC"]],
+        transaction,
+      });
+      for (const linked of linkedTrainings) {
+        if (!trainingIds.has(linked.id)) {
+          trainingIds.add(linked.id);
+          trainingById.set(linked.id, linked);
+          expanded = true;
+        }
+      }
+
+      const participants = await Participant.findAll({
+        where: { training_id: { [Op.in]: [...trainingIds] }, source_request_form_id: { [Op.ne]: null } },
+        attributes: ["source_request_form_id"],
+        transaction,
+      });
+      for (const participant of participants) {
+        if (participant.source_request_form_id && !formIds.has(participant.source_request_form_id)) {
+          formIds.add(participant.source_request_form_id);
+          expanded = true;
+        }
+      }
+
+      const mergeReferences = [...trainingById.values()].flatMap((training) => [
+        { review_note: { [Op.like]: `%:::${training.id}%` } },
+        { review_note: { [Op.like]: `Approved into existing class ${training.class_code}%` } },
+      ]);
+      if (mergeReferences.length) {
+        const mergedForms = await RequestForm.findAll({
+          where: { id: { [Op.notIn]: [...formIds] }, [Op.or]: mergeReferences },
+          attributes: ["id"],
+          order: [["id", "ASC"]],
+          transaction,
+        });
+        for (const form of mergedForms) {
+          if (!formIds.has(form.id)) {
+            formIds.add(form.id);
+            expanded = true;
+          }
+        }
+      }
+    }
+
+    const forms = await RequestForm.findAll({
+      where: { id: { [Op.in]: [...formIds] } },
+      order: [["id", "ASC"]],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (forms.length !== formIds.size) throw new AppError(409, "A connected Request Form could not be found; no Training was cancelled");
+    if (forms.some((form) => form.status !== "APPROVED")) {
+      throw new AppError(409, "All connected forms must still be Approved before this Training can be cancelled");
+    }
+
+    const affectedTrainings = await Training.findAll({
+      where: { id: { [Op.in]: [...trainingIds] } },
+      order: [["id", "ASC"]],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (affectedTrainings.length !== trainingIds.size) throw new AppError(409, "The Training cancellation group changed. Refresh and try again.");
+    if (affectedTrainings.some((training) => training.status !== "SCHEDULED")) {
+      throw new AppError(409, "All batches in this split Training must still be Scheduled before they can be cancelled together");
+    }
+    const latestParticipants = await Participant.findAll({
+      where: { training_id: { [Op.in]: [...trainingIds] }, source_request_form_id: { [Op.ne]: null } },
+      attributes: ["source_request_form_id"],
+      transaction,
+    });
+    if (latestParticipants.some((participant) => participant.source_request_form_id && !formIds.has(participant.source_request_form_id))) {
+      throw new AppError(409, "The Training participants changed while cancellation was starting. Refresh and try again.");
+    }
+
+    const now = new Date();
+    const sessionRows = await TrainingSession.findAll({
+      where: { training_id: { [Op.in]: [...trainingIds] } },
+      attributes: ["id", "training_id"],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    const sessionIds = sessionRows.map((session) => session.id);
+
+    if (sessionIds.length) {
+      await BookingRoom.destroy({ where: { session_id: { [Op.in]: sessionIds } }, transaction });
+      await SessionTrainerAssignment.update(
+        { ended_at: now, ended_by_subject: req.auth!.userId },
+        { where: { session_id: { [Op.in]: sessionIds }, ended_at: null }, transaction },
+      );
+    }
+    await TrainingTrainerAssignment.update(
+      { ended_at: now, ended_by_subject: req.auth!.userId },
+      { where: { training_id: { [Op.in]: [...trainingIds] }, ended_at: null }, transaction },
+    );
+
+    for (const training of affectedTrainings) {
+      await training.update({ status: "CANCELLED" }, { transaction });
+      await appendRequestAuditTrail(req, {
+        action: "UPDATE",
+        objectType: "TRAINING",
+        objectId: training.id,
+        before: { status: "SCHEDULED" },
+        after: { status: "CANCELLED" },
+        processName: "training-cancel-return-connected-request-forms",
+      }, transaction);
+    }
+
+    for (const form of forms) {
+      const courses = await RequestFormCourse.findAll({
+        where: { request_form_id: form.id },
+        attributes: ["id", "allocated_student"],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      const allocatedBefore = courses.reduce((sum, course) => sum + Number(course.allocated_student ?? 0), 0);
+      for (const course of courses) {
+        const previousAllocation = Number(course.allocated_student ?? 0);
+        if (previousAllocation > 0) await course.update({ allocated_student: 0 }, { transaction });
+      }
+      const beforeStatus = form.status;
+      await form.update({ status: "CANCELLED", sla_due_at: null, sla_notified_at: null }, { transaction });
+      await appendRequestAuditTrail(req, {
+        action: "UPDATE",
+        objectType: "REQUEST_FORM",
+        objectId: form.id,
+        before: { status: beforeStatus, allocated_students: allocatedBefore },
+        after: { status: "CANCELLED", allocated_students: 0 },
+        processName: "training-cancel-return-connected-request-forms",
+      }, transaction);
+      await InAppNotification.update(
+        { action_taken_at: now },
+        { where: { event_key: { [Op.like]: `%:${form.id}:%` }, action_taken_at: null }, transaction },
+      );
+    }
+
+    return { trainingIds: [...trainingIds], requestFormIds: [...formIds] };
+  });
+
+  return res.json({ item: { status: "CANCELLED", cancelledTrainingCount: result.trainingIds.length, cancelledRequestFormCount: result.requestFormIds.length, trainingIds: result.trainingIds, requestFormIds: result.requestFormIds } });
 }));
 requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
@@ -2837,7 +2987,7 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
   const status = typeof req.query.status === "string" ? req.query.status : "WAITING";
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
   const accountId = typeof req.query.accountId === "string" ? req.query.accountId : "ALL";
-  if (!["ALL", "WAITING", "REVISION", "APPROVED"].includes(status)) throw new AppError(400, "Invalid status filter");
+  if (!["ALL", "WAITING", "REVISION", "APPROVED", "CANCELLED"].includes(status)) throw new AppError(400, "Invalid status filter");
   const where: Record<string, unknown> = {};
   if (status !== "ALL") where.status = status;
   if (accountId !== "ALL") { if (!isUuid(accountId)) throw new AppError(400, "Invalid Account filter"); where.account_id = accountId; }

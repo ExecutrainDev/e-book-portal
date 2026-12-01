@@ -81,7 +81,7 @@ type Row = {
   request_form_number: string;
   training_id?: string | null;
   form_type?: "REQUEST" | "REGISTRATION";
-  status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED";
+  status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED" | "CANCELLED";
   invoice_issued?: boolean;
   account_name: string;
   pic_name: string;
@@ -123,14 +123,14 @@ type Details = {
 };
 
 const statusLabel = (status: Row["status"]) =>
-  ({ DRAFT: "Draft", WAITING: "Waiting", REVISION: "Declined", APPROVED: "Approved" })[status];
+  ({ DRAFT: "Draft", WAITING: "Waiting", REVISION: "Declined", APPROVED: "Approved", CANCELLED: "Cancelled" })[status];
 
 const statusVariant = (status: Row["status"]) =>
   status === "APPROVED"
     ? ("success" as const)
     : status === "WAITING"
       ? ("warning" as const)
-      : status === "REVISION"
+      : status === "REVISION" || status === "CANCELLED"
         ? ("danger" as const)
         : ("neutral" as const);
 
@@ -1165,6 +1165,7 @@ export default function RequestFormPage({
                   { label: "Waiting", value: "WAITING" },
                   { label: "Revision", value: "REVISION" },
                   { label: "Approved", value: "APPROVED" },
+                  { label: "Cancelled", value: "CANCELLED" },
                 ]}
                 containerClassName="min-w-40"
               />
