@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
 import { Button, AddButton } from "@mis/ui/button";
@@ -360,6 +361,7 @@ export default function RequestFormPage({
 }: {
   mode?: "REQUEST" | "REGISTRATION";
 }) {
+  const router = useRouter();
   const api = useApi();
   const { showToast } = useToast();
   const [mailboxGate, setMailboxGate] = useState<"checking" | "connecting" | "ready" | "error">(
@@ -2667,6 +2669,15 @@ export default function RequestFormPage({
           </div>
 
           <div className="mt-6 flex items-center justify-end gap-3 border-t border-zinc-950/10 pt-5">
+            {selected.item.status === "APPROVED" && (
+              <Button
+                variant="primary"
+                leftIcon="desktop-alt"
+                onClick={() => router.push(`/sales/monitoring-class?requestFormId=${encodeURIComponent(selected.item.id)}`)}
+              >
+                Monitor Class
+              </Button>
+            )}
             {selected.item.status === "DRAFT" ? (
               <>
                 <Button

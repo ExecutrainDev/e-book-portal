@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import PDFDocument from "pdfkit";
+import { PDFDocument as PDFLibDocument } from "pdf-lib";
 import type { RecapData, RecapParticipant } from "./recap-report.types";
 
 const COLOR_PRIMARY = "#9E1B32"; // ExecuTrain Crimson Red
@@ -258,12 +259,15 @@ export type RecapSections = {
 export async function generateRecapPdf(
   data: RecapData,
   lang: "en" | "id" = "en",
-  sections?: RecapSections
+  sections?: RecapSections,
+  outlinePdf?: Buffer,
 ): Promise<Buffer> {
   const logoPath = findLogoPath();
   const isId = lang === "id";
+  const includeCourseOutline = Boolean(outlinePdf && (!sections || sections.courseOutline !== false));
 
   return new Promise((resolve, reject) => {
+    let outlineInsertIndex: number | null = null;
     const doc = new PDFDocument({
       size: "A4",
       layout: "portrait",
@@ -278,7 +282,19 @@ export async function generateRecapPdf(
 
     const chunks: Buffer[] = [];
     doc.on("data", (c) => chunks.push(c));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("end", async () => {
+      try {
+        const report = Buffer.concat(chunks);
+        if (!includeCourseOutline || !outlinePdf || outlineInsertIndex === null) return resolve(report);
+        const merged = await PDFLibDocument.load(report);
+        const outline = await PDFLibDocument.load(outlinePdf);
+        const copiedPages = await merged.copyPages(outline, outline.getPageIndices());
+        copiedPages.forEach((page, index) => merged.insertPage(outlineInsertIndex! + index, page));
+        resolve(Buffer.from(await merged.save()));
+      } catch (error) {
+        reject(error);
+      }
+    });
     doc.on("error", reject);
 
     const printableWidth = 515.28; // 595.28 - 80
@@ -579,7 +595,7 @@ export async function generateRecapPdf(
 
     const attachmentsList = [
       { code: "Attachment 1", name: isId ? "Hasil Pre dan Post Test" : "Pre and Post Test Results" },
-      { code: "Attachment 2", name: isId ? "Course Outline dan Agenda" : "Course Outline and Agenda" },
+      ...(includeCourseOutline ? [{ code: "Attachment 2", name: isId ? "Course Outline dan Agenda" : "Course Outline and Agenda" }] : []),
       { code: "Attachment 3", name: isId ? "Daftar Kehadiran Partisipan" : "Participant Attendance List" },
       { code: "Attachment 4", name: isId ? "Evaluasi Pelatihan Partisipan" : "Participant Training Evaluation" },
       { code: "Attachment 5", name: isId ? "Evaluasi Kelas" : "Class Evaluation" },
@@ -744,292 +760,20 @@ export async function generateRecapPdf(
     // ==========================================
     // PAGE 6: ATTACHMENT 2 DIVIDER
     // ==========================================
-    if (!sections || sections.courseOutline !== false) {
+    if (includeCourseOutline) {
       drawDividerPage(
         doc,
         "Attachment 2",
-      isId ? "Course Outline dan Agenda" : "Course Outline and Agenda",
-      data.courseName,
-      logoPath,
-      data.accountName,
-      data.dateDisplay,
-      lang
-    );
-
-    // ==========================================
-    // PAGE 7: ATTACHMENT 2 - COURSE OUTLINE (PART 1)
-    // ==========================================
-    doc.addPage({ size: "A4", layout: "portrait" });
-    drawPageHeader(doc, "Attachment 2: Course Outline", logoPath);
-
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(14)
-      .fillColor(COLOR_PRIMARY)
-      .text(data.courseName.toUpperCase(), 40, 75);
-
-    doc
-      .font("Helvetica")
-      .fontSize(9)
-      .fillColor(COLOR_MUTED)
-      .text(`Durasi: ${data.book.durationText}  •  Course Code: ${data.courseCode}`, 40, 95);
-
-    let outlineY = 120;
-
-    // 1. Description
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(11)
-      .fillColor(COLOR_SECONDARY)
-      .text("1. Deskripsi Pelatihan (Course Description)", 40, outlineY);
-
-    doc
-      .font("Helvetica")
-      .fontSize(9)
-      .fillColor(COLOR_TEXT)
-      .text(data.book.description, 40, outlineY + 18, {
-        width: printableWidth,
-        align: "justify",
-        lineGap: 3,
-      });
-
-    outlineY += 100;
-
-    // 2. Target Audience
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(11)
-      .fillColor(COLOR_SECONDARY)
-      .text("2. Target Peserta (Target Audience)", 40, outlineY);
-
-    outlineY += 18;
-    for (const aud of data.book.targetAudience) {
-      doc.circle(46, outlineY + 5, 2).fill(COLOR_PRIMARY);
-      doc
-        .font("Helvetica")
-        .fontSize(9)
-        .fillColor(COLOR_TEXT)
-        .text(aud, 56, outlineY, { width: printableWidth - 20 });
-      outlineY += 20;
-    }
-
-    outlineY += 10;
-
-    // 3. Prerequisites
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(11)
-      .fillColor(COLOR_SECONDARY)
-      .text("3. Prasyarat Peserta (Prerequisites)", 40, outlineY);
-
-    outlineY += 18;
-    for (const pre of data.book.prerequisites) {
-      doc.circle(46, outlineY + 5, 2).fill(COLOR_PRIMARY);
-      doc
-        .font("Helvetica")
-        .fontSize(9)
-        .fillColor(COLOR_TEXT)
-        .text(pre, 56, outlineY, { width: printableWidth - 20 });
-      outlineY += 20;
-    }
-
-    outlineY += 10;
-
-    // 4. Requirements
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(11)
-      .fillColor(COLOR_SECONDARY)
-      .text("4. Kebutuhan Perangkat (Requirements)", 40, outlineY);
-
-    outlineY += 18;
-    const allReqs = [
-      ...data.book.hardwareRequirements,
-      ...data.book.softwareRequirements,
-      ...data.book.accessRequirements,
-    ];
-    for (const req of allReqs) {
-      doc.circle(46, outlineY + 5, 2).fill(COLOR_PRIMARY);
-      doc
-        .font("Helvetica")
-        .fontSize(9)
-        .fillColor(COLOR_TEXT)
-        .text(req, 56, outlineY, { width: printableWidth - 20 });
-      outlineY += 20;
-    }
-
-    // ==========================================
-    // PAGE 8: ATTACHMENT 2 - COURSE OUTLINE (PART 2)
-    // ==========================================
-    doc.addPage({ size: "A4", layout: "portrait" });
-    drawPageHeader(doc, "Attachment 2: Course Objectives & Modules", logoPath);
-
-    let p8Y = 75;
-
-    // 5. Course Objectives
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(12)
-      .fillColor(COLOR_PRIMARY)
-      .text("5. Tujuan Pelatihan (Course Objectives)", 40, p8Y);
-
-    p8Y += 20;
-    for (const obj of data.book.objectives) {
-      doc.circle(46, p8Y + 5, 2).fill(COLOR_PRIMARY);
-      doc
-        .font("Helvetica")
-        .fontSize(9)
-        .fillColor(COLOR_TEXT)
-        .text(obj, 56, p8Y, { width: printableWidth - 20 });
-      p8Y += 22;
-    }
-
-    p8Y += 15;
-
-    // 6. Detailed Modules (Modules 1 & 2)
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(12)
-      .fillColor(COLOR_PRIMARY)
-      .text("6. Rincian Modul Pembelajaran (Course Modules)", 40, p8Y);
-
-    p8Y += 20;
-
-    for (let m = 0; m < Math.min(2, data.book.modules.length); m++) {
-      const mod = data.book.modules[m];
-
-      doc
-        .roundedRect(40, p8Y, printableWidth, 24, 4)
-        .fillAndStroke(COLOR_BG_LIGHT, COLOR_BORDER);
-
-      doc
-        .font("Helvetica-Bold")
-        .fontSize(10)
-        .fillColor(COLOR_PRIMARY)
-        .text(mod.title, 50, p8Y + 6);
-
-      p8Y += 32;
-
-      for (const lesson of mod.lessons) {
-        doc.circle(52, p8Y + 5, 2).fill(COLOR_MUTED);
-        doc
-          .font("Helvetica")
-          .fontSize(9)
-          .fillColor(COLOR_TEXT)
-          .text(lesson, 62, p8Y, { width: printableWidth - 30 });
-        p8Y += 18;
-      }
-      p8Y += 10;
-    }
-
-    // ==========================================
-    // PAGE 9: ATTACHMENT 2 - COURSE OUTLINE (PART 3)
-    // ==========================================
-    doc.addPage({ size: "A4", layout: "portrait" });
-    drawPageHeader(doc, "Attachment 2: Course Modules (Cont.)", logoPath);
-
-    let p9Y = 75;
-
-    for (let m = 2; m < data.book.modules.length; m++) {
-      const mod = data.book.modules[m];
-
-      doc
-        .roundedRect(40, p9Y, printableWidth, 24, 4)
-        .fillAndStroke(COLOR_BG_LIGHT, COLOR_BORDER);
-
-      doc
-        .font("Helvetica-Bold")
-        .fontSize(10)
-        .fillColor(COLOR_PRIMARY)
-        .text(mod.title, 50, p9Y + 6);
-
-      p9Y += 32;
-
-      for (const lesson of mod.lessons) {
-        doc.circle(52, p9Y + 5, 2).fill(COLOR_MUTED);
-        doc
-          .font("Helvetica")
-          .fontSize(9)
-          .fillColor(COLOR_TEXT)
-          .text(lesson, 62, p9Y, { width: printableWidth - 30 });
-        p9Y += 18;
-      }
-      p9Y += 15;
-    }
-
-    // Methodology Box
-    p9Y += 10;
-    doc
-      .roundedRect(40, p9Y, printableWidth, 120, 6)
-      .fillAndStroke(COLOR_BG_LIGHT, COLOR_BORDER);
-
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(11)
-      .fillColor(COLOR_PRIMARY)
-      .text("Metodologi Pelatihan (Training Methodology)", 55, p9Y + 15);
-
-    doc
-      .font("Helvetica")
-      .fontSize(9)
-      .fillColor(COLOR_TEXT)
-      .text(
-        "Pelatihan disampaikan menggunakan pendekatan pembelajaran orang dewasa (adult learning) yang memadukan 30% paparan konsep teoritis dan 70% simulasi praktis, roleplay interaktif, analisis studi kasus nyata di tempat kerja, serta diskusi interaktif terarah. Instruktur memberikan umpan balik langsung (constructive direct feedback) terhadap latihan setiap peserta untuk memastikan materi dapat langsung diterapkan dalam pekerjaan sehari-hari.",
-        55,
-        p9Y + 35,
-        { width: printableWidth - 30, align: "justify", lineGap: 3 }
+        isId ? "Course Outline dan Agenda" : "Course Outline and Agenda",
+        data.courseName,
+        logoPath,
+        data.accountName,
+        data.dateDisplay,
+        lang,
       );
+      outlineInsertIndex = doc.bufferedPageRange().count;
+    }
 
-    // ==========================================
-    // PAGE 10: ATTACHMENT 2 - TRAINING AGENDA
-    // ==========================================
-    doc.addPage({ size: "A4", layout: "portrait" });
-    drawPageHeader(doc, "Attachment 2: Training Agenda", logoPath);
-
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(14)
-      .fillColor(COLOR_PRIMARY)
-      .text("AGENDA & JADWAL PELATIHAN", 40, 75);
-
-    doc
-      .font("Helvetica")
-      .fontSize(9)
-      .fillColor(COLOR_MUTED)
-      .text(`Training Schedule  •  ${data.dateDisplay}`, 40, 95);
-
-    const agendaTop = 120;
-    const aRowH = 26;
-    doc.rect(40, agendaTop, printableWidth, aRowH).fill(COLOR_PRIMARY);
-
-    doc.font("Helvetica-Bold").fontSize(9).fillColor("#FFFFFF");
-    doc.text("WAKTU (TIME)", 50, agendaTop + 8, { width: 120 });
-    doc.text("SESI / MATERI PELATIHAN (TOPIC & ACTIVITY)", 180, agendaTop + 8, { width: 320 });
-
-    let aCurrentY = agendaTop + aRowH;
-    data.book.agenda.forEach((item, idx) => {
-      const isBreak = item.topic.toLowerCase().includes("break") || item.topic.toLowerCase().includes("lunch");
-      const isEven = idx % 2 === 0;
-
-      doc
-        .rect(40, aCurrentY, printableWidth, aRowH)
-        .fill(isBreak ? "#FEF3C7" : isEven ? "#FFFFFF" : COLOR_BG_LIGHT);
-
-      doc.strokeColor(COLOR_BORDER).lineWidth(0.5).rect(40, aCurrentY, printableWidth, aRowH).stroke();
-
-      doc
-        .font(isBreak ? "Helvetica-Bold" : "Helvetica")
-        .fontSize(9)
-        .fillColor(isBreak ? "#B45309" : COLOR_TEXT);
-
-      doc.text(item.time, 50, aCurrentY + 8, { width: 120 });
-      doc.text(item.topic, 180, aCurrentY + 8, { width: 320 });
-
-      aCurrentY += aRowH;
-    });
-  }
-
-    // ==========================================
     // PAGE 11: ATTACHMENT 3 DIVIDER
     // ==========================================
     if (!sections || sections.attendanceList !== false) {

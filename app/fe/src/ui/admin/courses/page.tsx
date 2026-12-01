@@ -78,7 +78,7 @@ export default function CoursesPage() {
     setDialogError(null);
     try {
       const id = editor && editor.id;
-      const { practiceFilesToAdd = [], practiceFileIdsToRemove = [], ...coursePayload } = payload;
+      const { practiceFilesToAdd = [], practiceFileIdsToRemove = [], outlineToAdd, ...coursePayload } = payload;
       const saved = await api<{ item: { id: string } }>(`/api/v1/internal/courses${id ? `/${id}` : ""}`, {
         method: id ? "PUT" : "POST",
         body: JSON.stringify(coursePayload),
@@ -103,9 +103,19 @@ export default function CoursesPage() {
           practiceUpdateFailed = true;
         }
       }
+      if (outlineToAdd) {
+        try {
+          await api(`/api/v1/internal/courses/${courseId}/outlines`, {
+            method: "POST",
+            body: JSON.stringify({ fileName: outlineToAdd.name, contentBase64: await fileAsBase64(outlineToAdd) }),
+          });
+        } catch {
+          practiceUpdateFailed = true;
+        }
+      }
       showToast(
         practiceUpdateFailed
-          ? "Course saved, but some Practice Files could not be updated. Reopen Edit Course and retry."
+          ? "Course saved, but some Course Outlines or Practice Files could not be updated. Reopen Edit Course and retry."
           : id
           ? "Course updated successfully."
           : "Course added successfully."

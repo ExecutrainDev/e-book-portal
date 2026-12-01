@@ -35,6 +35,7 @@ import {
   StudentMasterProfile,
   Training,
   TrainingSession,
+  TrainingAssessment,
   TrainingAssessmentSubmission,
   TrainingTrainerAssignment,
   TrainerBooking,
@@ -947,6 +948,133 @@ async function uploadAttachment(formId: string, formType: RequestForm["form_type
 }
 
 requestFormsRouter.use(authorizeActiveRole(ROLES.SALES));
+
+requestFormsRouter.get(
+  "/:id/monitoring",
+  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
+  authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
+    res.set("Cache-Control", "no-store");
+    const form = await RequestForm.findOne({
+      where: { id: req.params.id, created_by_subject: auth.userId },
+      include: [{ model: RequestFormCourse, as: "courses", required: false }],
+    });
+    if (!form) throw new AppError(404, "Request Form not found");
+    if (form.status !== "APPROVED") throw new AppError(409, "Class monitoring is available after the form is approved");
+
+    const courses = (form.get("courses") as RequestFormCourse[] | undefined) ?? [];
+    const registrationStudents = form.form_type === "REGISTRATION"
+      ? courses.flatMap((course) => parseRegistrationStudentsHelper(course.special_instruction))
+      : [];
+    const registrationEmails = new Set(registrationStudents.map((student) => student.email.trim().toLowerCase()).filter(Boolean));
+
+    const trainings = await Training.findAll({
+      where: { request_form_id: form.id },
+      include: [
+        { model: Course, as: "course", attributes: ["name"], required: false },
+        { model: TrainingSession, as: "sessions", attributes: ["id", "session_number", "starts_at", "ends_at"], required: false },
+      ],
+      order: [["created_at", "ASC"]],
+    });
+
+    // A Registration Form can join a public class created from another form.
+    // Approval records the joined Training ID in its review note.
+    const joinedTrainingId = form.form_type === "REGISTRATION"
+      ? form.review_note?.match(/:::([0-9a-f-]{36})$/i)?.[1]
+      : null;
+    if (joinedTrainingId && !trainings.some((training) => training.id === joinedTrainingId)) {
+      const joinedTraining = await Training.findByPk(joinedTrainingId, {
+        include: [
+          { model: Course, as: "course", attributes: ["name"], required: false },
+          { model: TrainingSession, as: "sessions", attributes: ["id", "session_number", "starts_at", "ends_at"], required: false },
+        ],
+      });
+      if (joinedTraining) trainings.push(joinedTraining);
+    }
+
+    if (!trainings.length) return res.json({ requestForm: { id: form.id, number: form.request_form_number }, items: [] });
+    const trainingIds = trainings.map((training) => training.id);
+    const trainingParticipants = await Participant.findAll({ where: { training_id: { [Op.in]: trainingIds } }, order: [["full_name", "ASC"]] });
+    const allParticipantIds = trainingParticipants.map((participant) => participant.id);
+    const subjects = [...new Set(trainingParticipants.map((participant) => participant.student_subject).filter((value): value is string => Boolean(value)))];
+    const studentIds = [...new Set(trainingParticipants.map((participant) => participant.student_id).filter((value): value is string => Boolean(value)))];
+    const profiles = subjects.length || studentIds.length
+      ? await StudentMasterProfile.findAll({ where: { [Op.or]: [...(subjects.length ? [{ keycloak_subject: { [Op.in]: subjects } }] : []), ...(studentIds.length ? [{ id: { [Op.in]: studentIds } }] : [])] }, attributes: ["id", "keycloak_subject", "email"] })
+      : [];
+    const profileBySubject = new Map(profiles.map((profile) => [profile.keycloak_subject, profile]));
+    const profileById = new Map(profiles.map((profile) => [profile.id, profile]));
+    const participantProfile = (participant: Participant) => (participant.student_subject ? profileBySubject.get(participant.student_subject) : undefined)
+      ?? (participant.student_id ? profileById.get(participant.student_id) : undefined);
+
+    const sessions = trainings.flatMap((training) => (training.get("sessions") as TrainingSession[] | undefined) ?? []);
+    const sessionIds = sessions.map((session) => session.id);
+    const [attendanceRows, evaluationRows, assessments] = await Promise.all([
+      sessionIds.length && allParticipantIds.length
+        ? Attendance.findAll({ where: { session_id: { [Op.in]: sessionIds }, participant_id: { [Op.in]: allParticipantIds } }, attributes: ["participant_id", "session_id", "status"] })
+        : [],
+      allParticipantIds.length
+        ? Evaluation.findAll({ where: { participant_id: { [Op.in]: allParticipantIds }, training_id: { [Op.in]: trainingIds } }, attributes: ["participant_id", "training_id"] })
+        : [],
+      TrainingAssessment.findAll({ where: { training_id: { [Op.in]: trainingIds }, status: "PUBLISHED" }, attributes: ["id", "training_id", "kind"] }),
+    ]);
+    const assessmentIds = assessments.map((assessment) => assessment.id);
+    const submissionRows = assessmentIds.length && allParticipantIds.length
+      ? await TrainingAssessmentSubmission.findAll({ where: { assessment_id: { [Op.in]: assessmentIds }, participant_id: { [Op.in]: allParticipantIds } }, attributes: ["assessment_id", "participant_id", "score"] })
+      : [];
+
+    const items = trainings.map((training) => {
+      const course = training.get("course") as Course | null;
+      const trainingSessions = ((training.get("sessions") as TrainingSession[] | undefined) ?? [])
+        .slice().sort((left, right) => left.session_number - right.session_number);
+      let participants = trainingParticipants.filter((participant) => participant.training_id === training.id);
+      if (form.form_type === "REGISTRATION") {
+        participants = participants.filter((participant) => {
+          if (participant.source_request_form_id) return participant.source_request_form_id === form.id;
+          const profile = participantProfile(participant);
+          const email = profile?.email?.trim().toLowerCase();
+          return Boolean(email && registrationEmails.has(email));
+        });
+      } else {
+        // A public class may also contain participants brought in by other
+        // Registration Forms. Keep those participants private to their source Sales.
+        participants = participants.filter((participant) =>
+          !participant.source_request_form_id || participant.source_request_form_id === form.id,
+        );
+      }
+      const currentAssessments = assessments.filter((assessment) => assessment.training_id === training.id);
+      const preTest = currentAssessments.find((assessment) => assessment.kind === "PRE_TEST");
+      const postTest = currentAssessments.find((assessment) => assessment.kind === "POST_TEST");
+      const submissionsFor = (assessmentId: string | undefined, participantId: string) => assessmentId
+        ? submissionRows.find((submission) => submission.assessment_id === assessmentId && submission.participant_id === participantId)
+        : undefined;
+      return {
+        id: training.id,
+        name: training.name,
+        courseName: course?.name ?? training.name,
+        classCode: training.class_code,
+        status: training.status,
+        trainingType: training.training_type,
+        sessions: trainingSessions.map((session) => ({ id: session.id, number: session.session_number, startsAt: session.starts_at })),
+        participants: participants.map((participant) => {
+          const evaluation = evaluationRows.find((row) => row.training_id === training.id && row.participant_id === participant.id);
+          const preSubmission = submissionsFor(preTest?.id, participant.id);
+          const postSubmission = submissionsFor(postTest?.id, participant.id);
+          return {
+            id: participant.id,
+            name: participant.full_name,
+            attendance: trainingSessions.map((session) => ({
+              sessionId: session.id,
+              status: attendanceRows.find((row) => row.participant_id === participant.id && row.session_id === session.id)?.status ?? "WAITING",
+            })),
+            evaluationStatus: evaluation ? "SUBMITTED" : "NOT_SUBMITTED",
+            preTest: { status: !preTest ? "NOT_CONFIGURED" : preSubmission ? "SUBMITTED" : "NOT_SUBMITTED", score: preSubmission?.score ?? null },
+            postTest: { status: !postTest ? "NOT_CONFIGURED" : postSubmission ? "SUBMITTED" : "NOT_SUBMITTED", score: postSubmission?.score ?? null },
+          };
+        }),
+      };
+    });
+    return res.json({ requestForm: { id: form.id, number: form.request_form_number }, items });
+  }),
+);
 
 requestFormsRouter.get(
   "/options",
@@ -2622,7 +2750,7 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
       await Participant.destroy({ where: { id: participant.id }, transaction });
     }
     const currentSubjects = new Set(current.map((participant) => participant.student_subject).filter(Boolean));
-    const additions = profiles.filter((profile) => !currentSubjects.has(profile.keycloak_subject)).map((profile) => ({ id: randomUUID(), training_id: req.params.id, student_id: null, student_subject: profile.keycloak_subject, full_name: profile.name, registered_at: new Date() }));
+    const additions = profiles.filter((profile) => !currentSubjects.has(profile.keycloak_subject)).map((profile) => ({ id: randomUUID(), training_id: req.params.id, student_id: null, student_subject: profile.keycloak_subject, full_name: profile.name, source_request_form_id: training.request_form_id ?? null, registered_at: new Date() }));
     if (additions.length) await Participant.bulkCreate(additions, { transaction });
     await transaction.commit();
   } catch (error) { await transaction.rollback(); throw error; }
@@ -3008,6 +3136,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
             student_id: profile?.id ?? null,
             student_subject: profile?.keycloak_subject ?? null,
             full_name: st.name || profile?.name || st.email,
+            source_request_form_id: lockedForm.id,
             registered_at: now,
           }, { transaction });
         }

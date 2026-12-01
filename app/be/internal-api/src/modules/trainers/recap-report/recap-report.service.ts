@@ -1,7 +1,9 @@
 import { Op } from "sequelize";
+import { v2 as cloudinary } from "cloudinary";
 import {
   Account,
   Attendance,
+  CourseOutline,
   BookingRoom,
   Course,
   Evaluation,
@@ -16,10 +18,36 @@ import {
   TrainingSession,
   TrainingTrainerAssignment,
 } from "../../../database/models";
+import { env } from "../../../config/env";
 import { AppError } from "../../../errors/app-error";
 import type { RecapData, RecapParticipant } from "./recap-report.types";
 
 const JAKARTA_TZ = "Asia/Jakarta";
+
+export async function getRecapOutlinePdf(trainingId: string): Promise<Buffer> {
+  const training = await Training.findByPk(trainingId, { attributes: ["id", "course_id"] });
+  if (!training) throw new AppError(404, "Training not found");
+  const outline = await CourseOutline.findOne({ where: { course_id: training.course_id }, attributes: ["id", "cloudinary_public_id"], order: [["created_at", "DESC"], ["id", "DESC"]] });
+  if (!outline?.cloudinary_public_id) throw new AppError(409, "Upload a Course Outline to this Course before generating its report");
+  if (!env.cloudinaryConfigured) throw new AppError(503, "Course Outline storage is not configured");
+
+  cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
+  const url = cloudinary.utils.private_download_url(outline.cloudinary_public_id, "pdf", {
+    resource_type: "raw",
+    type: "authenticated",
+    expires_at: Math.floor(Date.now() / 1000) + 300,
+  });
+  let response: Response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+  } catch {
+    throw new AppError(502, "Unable to retrieve the Course Outline for this Training Report");
+  }
+  if (!response.ok) throw new AppError(502, "Unable to retrieve the Course Outline for this Training Report");
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (!buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) throw new AppError(502, "The Course Outline file is not a readable PDF");
+  return buffer;
+}
 
 function formatDateDisplay(dates: Date[]): string {
   if (!dates.length) return "24, 28 Oct 2026";
@@ -57,89 +85,6 @@ function formatCheckinTime(d: Date): string {
     hour12: false,
   }).format(d);
 }
-
-const DEFAULT_COURSE_BOOK = {
-  durationText: "2 Days (16 Hours)",
-  description:
-    "Effective communication is the cornerstone of professional and personal success. Communication Fundamentals equips participants with the core skills needed to express ideas clearly, listen actively, collaborate across diverse teams, and manage challenging conversations constructively. Participants will explore practical techniques for verbal, non-verbal, and written communication in modern workplace settings.",
-  targetAudience: [
-    "Professionals, team leads, and managers seeking to enhance interpersonal communication.",
-    "Individual contributors looking to build cross-functional collaboration and presentation confidence.",
-    "Anyone aiming to minimize misunderstandings and resolve workplace conflicts effectively.",
-  ],
-  prerequisites: [
-    "No specific technical prerequisites are required.",
-    "Basic familiarity with day-to-day office teamwork and communication channels.",
-  ],
-  hardwareRequirements: [
-    "Laptop or PC with internet connection (for online or hybrid classes).",
-    "Audio headset / microphone and webcam.",
-  ],
-  softwareRequirements: [
-    "Web browser (Google Chrome, Microsoft Edge, or Mozilla Firefox).",
-    "PDF Reader and word processing software (e.g. Microsoft Word or Google Docs).",
-  ],
-  accessRequirements: [
-    "ExecuTrain Student Portal access.",
-    "Video conference platform account (Zoom / MS Teams) if conducted remotely.",
-  ],
-  objectives: [
-    "Understand the communication process, common barriers, and how to overcome them.",
-    "Master active listening techniques and constructive feedback models.",
-    "Apply persuasive communication and assertive expression in professional interactions.",
-    "Adapt communication style to different personality types and organizational cultures.",
-    "Handle difficult conversations and navigate conflict with empathy and composure.",
-  ],
-  modules: [
-    {
-      title: "Module 1: Principles of Effective Communication",
-      lessons: [
-        "The Communication Loop: Sender, Receiver, Message, and Channel",
-        "Identifying and Removing Barriers to Clear Communication",
-        "The 7 Cs of Professional Communication (Clear, Concise, Concrete, Correct, Coherent, Complete, Courteous)",
-        "Verbal vs Non-Verbal Dynamics: Body Language, Tone, and Micro-expressions",
-      ],
-    },
-    {
-      title: "Module 2: Active Listening & Empathic Engagement",
-      lessons: [
-        "Hearing vs. Listening: Overcoming Distractions and Bias",
-        "Reflective and Clarifying Questioning Techniques",
-        "Demonstrating Empathy and Psychological Safety in Discussions",
-        "Practical Roleplay: High-Stakes Listening Scenarios",
-      ],
-    },
-    {
-      title: "Module 3: Assertive & Persuasive Communication",
-      lessons: [
-        "Passive, Aggressive, and Assertive Behavioral Styles",
-        "The DESC Script for Assertive Expression (Describe, Express, Specify, Consequences)",
-        "Structuring Ideas for Maximum Influence and Clarity",
-        "Crafting Impactful Written Messages and Emails",
-      ],
-    },
-    {
-      title: "Module 4: Conflict Resolution & Difficult Conversations",
-      lessons: [
-        "Root Causes of Workplace Misunderstanding",
-        "The Interest-Based Relational (IBR) Approach to Conflict",
-        "De-escalating Emotional Tension in Difficult Meetings",
-        "Action Planning and Sustainable Agreement Formulation",
-      ],
-    },
-  ],
-  agenda: [
-    { time: "08:30 - 09:00", topic: "Participant Registration & Opening Session" },
-    { time: "09:00 - 10:15", topic: "Module 1: Principles of Effective Communication" },
-    { time: "10:15 - 10:30", topic: "Morning Coffee Break" },
-    { time: "10:30 - 12:00", topic: "Module 2: Active Listening & Empathic Engagement" },
-    { time: "12:00 - 13:00", topic: "Lunch Break & Networking" },
-    { time: "13:00 - 14:45", topic: "Interactive Workshop & Small-Group Practice" },
-    { time: "14:45 - 15:00", topic: "Afternoon Refreshment Break" },
-    { time: "15:00 - 16:30", topic: "Module 3: Assertive & Persuasive Communication" },
-    { time: "16:30 - 17:00", topic: "Daily Wrap-up, Q&A, and Day 1 Reflections" },
-  ],
-};
 
 export async function getRecapData(trainingId: string): Promise<RecapData> {
   const training = await Training.findByPk(trainingId);
@@ -403,7 +348,18 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     postTestAvg,
     improvedCount,
     overallRatingAvg,
-    book: DEFAULT_COURSE_BOOK,
+    book: {
+      durationText: "",
+      description: "",
+      targetAudience: [],
+      prerequisites: [],
+      hardwareRequirements: [],
+      softwareRequirements: [],
+      accessRequirements: [],
+      objectives: [],
+      modules: [],
+      agenda: [],
+    },
     evaluationSummary: {
       totalParticipants: recapParticipants.length,
       totalFeedbackForms: evaluatedParticipants.length,

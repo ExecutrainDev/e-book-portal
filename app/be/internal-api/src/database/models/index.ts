@@ -24,5 +24,5 @@ export {
   Attendance, AuditTrail, BookingRoom, Certificate, CertificateTemplate, ClassMaterial, Course,
   CourseCategory, Evaluation, ImportBatch, ImportRow, Industry, Invoice, InvoiceDetail, InvoiceAttachment, QuotationDocument,
   NotificationLog, NotificationTemplate, ProvisioningLog, Quotation, QuotationOrder, RequestForm,
-  RequestFormCourse, RequestFormSession, RequestFormAttachment, RequestFormNumberSequence, Room, Book, CoursePracticeFile,
+  RequestFormCourse, RequestFormSession, RequestFormAttachment, RequestFormNumberSequence, Room, Book, CourseOutline, CoursePracticeFile,
 } from "./en03-domain.models";

@@ -12,6 +12,7 @@ import { Modal } from "@mis/ui/modal";
 import { NumberInput } from "@mis/ui/number-input";
 
 export type CourseBook = { id: string; url: string; download_url?: string | null; version: string; created_at?: string };
+export type CourseOutline = { id: string; file_name: string; file_url: string; download_url?: string | null; version: string; created_at?: string };
 export type CoursePracticeFile = { id: string; name: string; url: string; download_url?: string | null; source_type: "URL" | "UPLOAD"; created_at?: string };
 export type CourseValue = {
   id: string;
@@ -26,6 +27,7 @@ export type CourseValue = {
   latest_book: CourseBook | null;
   book_version_count: number;
   books?: CourseBook[];
+  outlines?: CourseOutline[];
   practice_files?: CoursePracticeFile[];
 };
 export type CoursePayload = {
@@ -36,6 +38,7 @@ export type CoursePayload = {
   level: Exclude<CourseValue["level"], null>;
   status?: Exclude<CourseValue["status"], "UNASSIGNED">;
   book?: { kind: "URL"; url: string } | { kind: "UPLOAD"; fileName: string; contentBase64: string };
+  outlineToAdd?: File;
   practiceFilesToAdd?: Array<{ kind: "URL"; url: string } | { kind: "UPLOAD"; file: File }>;
   practiceFileIdsToRemove?: string[];
 };
@@ -80,6 +83,7 @@ export function CourseDialog({
   const [level, setLevel] = useState<Exclude<CourseValue["level"], null>>(value?.level ?? "BEGINNER");
   const [status, setStatus] = useState<Exclude<CourseValue["status"], "UNASSIGNED">>(value?.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
   const [file, setFile] = useState<File | null>(null);
+  const [newOutlineFile, setNewOutlineFile] = useState<File | null>(null);
   const [practiceDrafts, setPracticeDrafts] = useState<PracticeDraft[]>([]);
   const [removedPracticeFileIds, setRemovedPracticeFileIds] = useState<string[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -116,6 +120,10 @@ export function CourseDialog({
       kind: "UPLOAD" as const,
       file: item.file,
     }));
+    if (newOutlineFile && (!newOutlineFile.name.toLowerCase().endsWith(".pdf") || (newOutlineFile.type && newOutlineFile.type !== "application/pdf"))) {
+      setLocalError("Course Outline must be a PDF file.");
+      return;
+    }
     onSubmit({
       courseCode: courseCode.trim(),
       name: name.trim(),
@@ -124,6 +132,7 @@ export function CourseDialog({
       level,
       ...(value && value.status !== "UNASSIGNED" ? { status } : {}),
       ...(book ? { book } : {}),
+      ...(newOutlineFile ? { outlineToAdd: newOutlineFile } : {}),
       ...(practiceFilesToAdd.length ? { practiceFilesToAdd } : {}),
       ...(removedPracticeFileIds.length ? { practiceFileIdsToRemove: removedPracticeFileIds } : {}),
     });
@@ -242,7 +251,6 @@ export function CourseDialog({
               </span>
             }
           />
-
           {/* Existing Book Versions List */}
           {(() => {
             const existingBooks = value?.books?.length
@@ -260,7 +268,7 @@ export function CourseDialog({
                   {existingBooks.map((book, index) => (
                     <li
                       key={book.id}
-                      className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-2.5 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                      className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-2.5 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                     >
                       <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
                         <LordIcon src="file-text" size={18} colors="primary:#2563eb,secondary:#3b82f6" />
@@ -288,12 +296,40 @@ export function CourseDialog({
                     </li>
                   ))}
                 </ul>
-                <p className="text-[11px] text-zinc-500 font-sans">
-                  Adding a new book above will create a new version and keep older versions.
-                </p>
+                <p className="text-[11px] text-zinc-500 font-sans">Adding a new Book above creates a version independent of Course Outline.</p>
               </div>
             );
           })()}
+        </section>
+        <section className="mb-6 rounded-xl bg-white p-3">
+          <h3 className="mb-2 text-sm text-gray-600">Course Outline</h3>
+          <p className="mb-2 text-xs text-zinc-500">Upload an Outline PDF independently. It can be added before or after a Book.</p>
+          <DropBox
+            label={null}
+            description="PDF only"
+            file={newOutlineFile}
+            onFileChange={setNewOutlineFile}
+            accept="application/pdf,.pdf"
+            showFilePreview
+            dropMessage={<span className="text-sm text-gray-600 font-sans">Drag / Drop Outline PDF here or <span className="text-rose-600 font-medium">Choose from Computer</span></span>}
+          />
+          {value?.outlines?.length ? (
+            <ul className="mt-3 space-y-2 font-sans">
+              {value.outlines.map((outline, index) => (
+                <li key={outline.id} className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-gray-700">{outline.version}</span>
+                      {index === 0 && <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-600">Latest</span>}
+                    </div>
+                    <p className="truncate text-[11px] text-zinc-500">{outline.file_name}</p>
+                  </div>
+                  <a href={outline.download_url ?? undefined} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline">Open</a>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-2 text-xs text-zinc-500">No Course Outline uploaded.</p>}
+          {newOutlineFile && <p className="mt-2 text-xs text-rose-600">Saving this file adds a new Outline version and keeps earlier versions.</p>}
         </section>
         <section className="mb-6 rounded-xl bg-white p-3">
           <h3 className="mb-2 text-sm text-gray-600">Practice File</h3>

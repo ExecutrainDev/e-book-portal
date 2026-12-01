@@ -1,4 +1,4 @@
-import { Participant, TrainerParticipantAssessment } from "../../../database/models";
+import { CourseOutline, Participant, TrainerParticipantAssessment, Training } from "../../../database/models";
 
 export const TRAINER_ASSESSMENT_CRITERIA = [
   "participation",
@@ -25,9 +25,12 @@ export function hasCompleteTrainerAssessments(
 }
 
 export async function isTrainingReportReadyForPic(trainingId: string): Promise<boolean> {
-  const [participants, assessments] = await Promise.all([
+  const [training, participants, assessments] = await Promise.all([
+    Training.findByPk(trainingId, { attributes: ["id", "course_id"] }),
     Participant.findAll({ where: { training_id: trainingId }, attributes: ["id"] }),
     TrainerParticipantAssessment.findAll({ where: { training_id: trainingId }, attributes: ["participant_id", "scores"] }),
   ]);
-  return hasCompleteTrainerAssessments(participants.map(participant => participant.id), assessments);
+  if (!training) return false;
+  const outline = await CourseOutline.findOne({ where: { course_id: training.course_id }, attributes: ["id"], order: [["created_at", "DESC"], ["id", "DESC"]] });
+  return Boolean(outline) && hasCompleteTrainerAssessments(participants.map(participant => participant.id), assessments);
 }
