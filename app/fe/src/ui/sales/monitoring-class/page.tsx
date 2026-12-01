@@ -100,7 +100,6 @@ export default function SalesMonitoringClassPage() {
     setLoading(true);
     setError("");
     try {
-      let forms: Array<{ id: string; request_form_number: string; form_type: "REQUEST" | "REGISTRATION" }>;
       if (requestFormId) {
         const formResponse = await api<SalesMonitoringResponse>(`/api/v1/internal/request-forms/${encodeURIComponent(requestFormId)}/monitoring`);
         const formType = formResponse.requestForm.formType ?? "REQUEST";
@@ -131,7 +130,7 @@ export default function SalesMonitoringClassPage() {
           form_type: form.form_type ?? formType,
         })));
       })));
-      forms = formPages.flat();
+      const forms = formPages.flat();
       if (!forms.length) {
         setItems([]);
         setSelectedTrainingId("");
