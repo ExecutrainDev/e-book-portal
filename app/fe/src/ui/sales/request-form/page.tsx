@@ -766,12 +766,12 @@ export default function RequestFormPage({
         setBusy(false);
         return;
       }
-      if (!picId) {
+      if (mode === "REQUEST" && !picId) {
         setError("Please select a PIC");
         setBusy(false);
         return;
       }
-      if (!sameAsPicField) {
+      if (mode === "REQUEST" && !sameAsPicField) {
         if (!customPicName.trim()) {
           setError("Please enter a Field PIC Name");
           setBusy(false);
@@ -1561,7 +1561,7 @@ export default function RequestFormPage({
                     })()}
                     <Dropdown
                       label="PIC"
-                      required
+                      required={mode === "REQUEST"}
                       searchable
                       placeholder={accountId ? "Pick a PIC" : "Select an Account first"}
                       disabled={!accountId}
@@ -1607,14 +1607,14 @@ export default function RequestFormPage({
                         <div className="flex flex-col gap-3">
                           <Input
                             label="Field PIC Name"
-                            required
+                            required={mode === "REQUEST"}
                             placeholder="Enter Field PIC Name"
                             value={customPicName}
                             onChange={(e) => setCustomPicName(e.target.value)}
                           />
                           <Input
                             label="Field PIC Number"
-                            required
+                            required={mode === "REQUEST"}
                             placeholder="Enter Field PIC Number"
                             value={customPicNumber}
                             onChange={(e) => setCustomPicNumber(e.target.value)}
@@ -1922,6 +1922,7 @@ export default function RequestFormPage({
                     <DatePicker
                       label="Requested Date"
                       required
+                      disablePast
                       placeholder="Pick a Date / Time"
                       mode="multiple"
                       value={line.sessions.map((session) => session.date)}

@@ -18,6 +18,7 @@ import { assertPicReportAccess } from "./recap-report/recap-report-access";
 import { generateRecapPdf } from "./recap-report/recap-report.pdf";
 import { summarizeTrainingTests } from "./training-test-monitor";
 import { sendPortalActivationEmail } from "../notifications/portal-activation-email.service";
+import { isPastJakartaDate } from "../request-forms/training-dates";
 
 export const trainersRouter = Router();
 const pageNumber = (value: unknown, fallback: number, max: number) => {
@@ -207,7 +208,7 @@ trainersRouter.get(
     res.set("Cache-Control", "no-store");
     const rawDates = typeof req.query.dates === "string" ? req.query.dates.split(",") : typeof req.query.date === "string" ? [req.query.date] : [];
     const dates = [...new Set(rawDates.map((date) => date.trim()))].sort();
-    if (!dates.length || dates.length > 60 || dates.some((date) => !isDate(date))) return res.status(400).json({ message: "Choose between 1 and 60 valid booking dates." });
+    if (!dates.length || dates.length > 60 || dates.some((date) => !isDate(date) || isPastJakartaDate(date))) return res.status(400).json({ message: "Choose between 1 and 60 booking dates that are today or later." });
     const [busyInTraining, busyInBooking, unavailableProfiles, profiles] = await Promise.all([
       scheduledTrainerIds(dates),
       TrainerBooking.findAll({ where: { booking_date: { [Op.in]: dates }, status: "BOOKED" }, attributes: ["trainer_profile_id"] }),
@@ -235,6 +236,7 @@ trainersRouter.post(
     const { error: validationError, value } = schema.validate(req.body, { abortEarly: false, convert: false });
     if (validationError) return res.status(400).json({ message: "Choose a Trainer, one or more dates, Reason, and booking detail. Specify the Reason when you choose Others." });
     const dates: string[] = value.dates ?? [value.date];
+    if (dates.some(isPastJakartaDate)) return res.status(400).json({ message: "Past Trainer booking dates cannot be selected." });
     await sequelize.transaction(async (transaction) => {
       const trainer = await TrainerProfile.findByPk(value.trainerId, { transaction, lock: transaction.LOCK.UPDATE });
       if (!trainer || trainer.status !== "ACTIVE") throw new AppError(409, "Choose an active Trainer.");

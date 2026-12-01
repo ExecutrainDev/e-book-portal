@@ -48,7 +48,7 @@ import { AppError } from "../../errors/app-error";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import Joi from "joi";
 import { validateBody } from "../../utils/joi-validation";
-import { trainingDates } from "./training-dates";
+import { isPastJakartaDate, trainingDates } from "./training-dates";
 import { studentPicClient } from "../../integrations/student-api/student-api.client";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { sendRequestFormSubmissionEmail, sendRequestFormUpdateEmail, type RequestFormUpdateEvent } from "./request-form-email.service";
@@ -132,7 +132,7 @@ async function nextRequestFormNumber(transaction: Transaction) {
   return `RF-${year}-${String(sequence.last_number).padStart(4, "0")}`;
 }
 
-function parseInput(body: unknown): FormInput {
+function parseInput(body: unknown, existingSessionDates: ReadonlySet<string> = new Set()): FormInput {
   const raw = validateBody<Record<string, unknown>>(Joi.object({
     formType: Joi.string().valid("REQUEST", "REGISTRATION").optional(),
     quotationId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(null, "")).optional(),
@@ -173,7 +173,7 @@ function parseInput(body: unknown): FormInput {
   const hasPicId = isUuid(raw.picId);
   let fieldPicName = String(raw.fieldPicName ?? raw.customPicName ?? "").trim();
   let fieldPicNumber = String(raw.fieldPicNumber ?? raw.customPicNumber ?? "").trim();
-  if ((!quotationId && (!isUuid(raw.accountId) || !hasPicId)) || (quotationId && ((raw.accountId !== undefined && raw.accountId !== "" && !isUuid(raw.accountId)) || (raw.picId !== undefined && raw.picId !== "" && !isUuid(raw.picId)))) || !Array.isArray(raw.courses) || raw.courses.length !== 1) throw new AppError(400, "Select an Account, PIC, and exactly one Course");
+  if ((!quotationId && (!isUuid(raw.accountId) || (formType === "REQUEST" && !hasPicId))) || (quotationId && ((raw.accountId !== undefined && raw.accountId !== "" && !isUuid(raw.accountId)) || (raw.picId !== undefined && raw.picId !== "" && !isUuid(raw.picId)))) || !Array.isArray(raw.courses) || raw.courses.length !== 1) throw new AppError(400, formType === "REQUEST" ? "Select an Account, PIC, and exactly one Course" : "Select an Account and exactly one Course");
   if (raw.poReference !== undefined && (typeof raw.poReference !== "string" || raw.poReference.length > 150)) throw new AppError(400, "PO/SPK reference must be 150 characters or fewer");
   const courses = raw.courses.map((entry): CourseInput => {
     if (!entry || typeof entry !== "object") throw new AppError(400, "Invalid Course detail");
@@ -223,6 +223,8 @@ function parseInput(body: unknown): FormInput {
       const value = session as Record<string, unknown>;
       if (value.date === "") return [];
       if (!validDate(value.date)) throw new AppError(400, "Each session requires a valid date");
+      if (isPastJakartaDate(value.date) && !existingSessionDates.has(value.date))
+        throw new AppError(400, "Past training dates cannot be selected");
       return [{ date: value.date }];
     });
     if (new Set(sessions.map((session) => session.date)).size !== sessions.length)
@@ -288,10 +290,15 @@ async function deriveTrainingTitle(courses: CourseInput[]) {
 async function validateAccountAndPic(
   accountId: string,
   picId: string,
-  actor: ActiveRoleAuthContext
+  actor: ActiveRoleAuthContext,
+  formType: FormInput["formType"]
 ) {
   const account = await Account.findOne({
-    where: { id: accountId, status: "ACTIVE", account_type: "CORPORATE" },
+    where: {
+      id: accountId,
+      status: "ACTIVE",
+      account_type: formType === "REGISTRATION" ? { [Op.in]: ["CORPORATE", "PERSONAL"] } : "CORPORATE",
+    },
   });
   if (!account) throw new AppError(400, "Choose an active Account");
   if (isUuid(picId)) {
@@ -1087,7 +1094,10 @@ requestFormsRouter.get(
         throw new AppError(400, "Invalid form type");
       const [accounts, courses, allQuotations] = await Promise.all([
         Account.findAll({
-          where: { status: "ACTIVE", account_type: "CORPORATE" },
+          where: {
+            status: "ACTIVE",
+            account_type: formType === "REGISTRATION" ? { [Op.in]: ["CORPORATE", "PERSONAL"] } : "CORPORATE",
+          },
           attributes: ["id", "account_code", "name"],
           order: [["name", "ASC"]],
           raw: true,
@@ -1347,7 +1357,7 @@ requestFormsRouter.post(
             "Request Form Courses must come from the selected Approved Quotation"
           );
       } else {
-        await validateAccountAndPic(accountId, picId, req.auth!);
+        await validateAccountAndPic(accountId, picId, req.auth!, input.formType);
         const allowed =
           input.formType === "REGISTRATION"
             ? ["PUBLIC", "ONLINE_PUBLIC"]
@@ -1423,13 +1433,24 @@ requestFormsRouter.put(
   authorizedBusinessHandler(
     { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] },
     async (auth, req, res) => {
-      const input = parseInput(req.body);
       const old = await RequestForm.findOne({
         where: { id: req.params.id, created_by_subject: req.auth!.userId },
       });
       if (!old) throw new AppError(404, "Request Form not found");
       if (old.status !== "DRAFT" && old.status !== "REVISION")
         throw new AppError(409, "Only a Draft or returned Revision Request Form can be edited");
+      const oldCourses = await RequestFormCourse.findAll({
+        where: { request_form_id: old.id },
+        attributes: ["id"],
+      });
+      const oldSessions = oldCourses.length
+        ? await RequestFormSession.findAll({
+            where: { request_form_course_id: { [Op.in]: oldCourses.map((course) => course.id) } },
+            attributes: ["requested_date"],
+          })
+        : [];
+      const existingSessionDates = new Set(oldSessions.map((session) => String(session.requested_date).slice(0, 10)));
+      const input = parseInput(req.body, existingSessionDates);
       if (input.formType !== old.get("form_type"))
         throw new AppError(400, "Form type cannot be changed");
       let accountId = input.accountId;
@@ -1461,7 +1482,7 @@ requestFormsRouter.put(
           };
         });
       } else {
-        await validateAccountAndPic(accountId, picId, req.auth!);
+        await validateAccountAndPic(accountId, picId, req.auth!, input.formType);
         const allowed =
           input.formType === "REGISTRATION"
             ? ["PUBLIC", "ONLINE_PUBLIC"]
@@ -3395,6 +3416,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
   if (bookId && !selectedBook) throw new AppError(409, "Choose a Book belonging to the Request Form Course");
   const dates = (course.sessions as Array<{ date: string }>).map((session) => String(session.date).slice(0, 10));
   if (!dates.length) throw new AppError(409, "The Request Form has no requested session dates");
+  if (dates.some(isPastJakartaDate)) throw new AppError(409, "Past training dates cannot be booked. Ask Sales to update the Request Form dates.");
   const needsRoom = course.location_type === "INTERNAL";
   if (allocations.some((allocation) => needsRoom !== Boolean(allocation.roomId))) throw new AppError(400, needsRoom ? "Choose a Room for every internal Training" : "A Room must not be assigned to an external or online Training");
   if (!needsRoom && allocations.length !== 1) throw new AppError(400, "A non-room Training can only have one allocation");

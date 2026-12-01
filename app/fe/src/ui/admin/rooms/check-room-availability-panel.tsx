@@ -135,6 +135,7 @@ export function CheckRoomAvailabilityPanel({
           <DatePicker
             label="Pick a Date"
             mode="single"
+            disablePast
             value={selectedDate}
             onChange={(val) => {
               onSelectionChange();

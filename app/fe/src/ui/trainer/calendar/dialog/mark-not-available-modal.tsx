@@ -63,6 +63,7 @@ export function MarkNotAvailableModal({
           <DatePicker
             label={<span>Date <span className="text-red-500">*</span></span>}
             required
+            disablePast
             placeholder="Pick a Date"
             value={date}
             onChange={(val) => {

@@ -105,7 +105,7 @@ export function TrainerBookingDialog({ api, onClose, onBooked }: { api: ApiReque
       <Dropdown label="Reason *" required value={reason} onChange={(value) => { setReason(value); if (value !== "OTHERS") setReasonDetail(""); }} placeholder="Pick a Reason" options={[{ value: "MEETING", label: "Meeting" }, { value: "EVENTS", label: "Events" }, { value: "WORKSHOP", label: "Workshop" }, { value: "OTHERS", label: "Others" }]} className="border-rose-600" />
       {reason === "OTHERS" && <Textarea label="Specify Reason *" required value={reasonDetail} onChange={(event) => setReasonDetail(event.target.value)} maxLength={2000} placeholder="Enter the reason for this booking" />}
       <div>
-        <DatePicker label="Dates *" required mode="multiple" value={dates} onChange={(value) => setDates([...new Set((Array.isArray(value) ? value : value ? [value] : []).filter(Boolean))].sort())} placeholder="Pick one or more dates"/>
+        <DatePicker label="Dates *" required mode="multiple" disablePast value={dates} onChange={(value) => setDates([...new Set((Array.isArray(value) ? value : value ? [value] : []).filter(Boolean))].sort())} placeholder="Pick one or more dates"/>
         <span className="mt-1 block text-xs text-zinc-500">The Trainer is reserved for the full day on each selected date. Changing dates keeps your Trainer selection; availability is checked across all selected dates.</span>
       </div>
       <Textarea label="Detail Booking *" required value={detailBooking} onChange={(event) => setDetailBooking(event.target.value)} maxLength={4000} placeholder="Add booking details" />
