@@ -2674,7 +2674,7 @@ export default function RequestFormPage({
               <Button
                 variant="primary"
                 leftIcon="desktop-alt"
-                onClick={() => router.push(`/sales/monitoring-class?requestFormId=${encodeURIComponent(selected.item.id)}`)}
+                onClick={() => router.push(`/sales/monitoring-class?requestFormId=${encodeURIComponent(selected.item.id)}${selected.item.training_id ? `&trainingId=${encodeURIComponent(selected.item.training_id)}` : ""}`)}
               >
                 Monitor Class
               </Button>

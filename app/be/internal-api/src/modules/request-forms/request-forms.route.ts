@@ -991,7 +991,7 @@ requestFormsRouter.get(
       if (joinedTraining) trainings.push(joinedTraining);
     }
 
-    if (!trainings.length) return res.json({ requestForm: { id: form.id, number: form.request_form_number }, items: [] });
+    if (!trainings.length) return res.json({ requestForm: { id: form.id, number: form.request_form_number, formType: form.form_type }, items: [] });
     const trainingIds = trainings.map((training) => training.id);
     const trainingParticipants = await Participant.findAll({ where: { training_id: { [Op.in]: trainingIds } }, order: [["full_name", "ASC"]] });
     const allParticipantIds = trainingParticipants.map((participant) => participant.id);
@@ -1072,7 +1072,7 @@ requestFormsRouter.get(
         }),
       };
     });
-    return res.json({ requestForm: { id: form.id, number: form.request_form_number }, items });
+    return res.json({ requestForm: { id: form.id, number: form.request_form_number, formType: form.form_type }, items });
   }),
 );
 
