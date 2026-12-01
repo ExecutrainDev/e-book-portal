@@ -120,7 +120,8 @@ app.use(`${API_PREFIX}/certificates/verify`, createProxyMiddleware({
   target: env.internalApiUrl,
   changeOrigin: true,
   xfwd: true,
-  pathRewrite: (_path, req) => req.originalUrl,
+  pathRewrite: (_path, req) =>
+    (req as typeof req & { originalUrl?: string }).originalUrl ?? req.url ?? _path,
 }));
 
 app.use(API_BOUNDARIES.EXTERNAL, authenticate, authorizeBoundary(EXTERNAL_ROLES), externalProxy);
