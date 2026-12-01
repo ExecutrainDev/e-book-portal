@@ -11,6 +11,7 @@ import { AppError } from "../../errors/app-error";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import Joi from "joi";
 import { validateBody } from "../../utils/joi-validation";
+import { isPastJakartaDate } from "../request-forms/training-dates";
 
 export const roomsRouter = Router();
 
@@ -94,7 +95,7 @@ roomsRouter.get("/eligible", authorizeActiveRole(ROLES.ADMIN), authorizeCapabili
 
 roomsRouter.get("/availability", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("ROOM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "ROOM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const { date, startTime, endTime, roomId } = req.query;
-  if (!validDate(date) || !validTime(startTime) || !validTime(endTime) || endTime <= startTime || typeof roomId !== "string") return res.status(400).json({ message: "Choose a valid date, room, and time range." });
+  if (!validDate(date) || isPastJakartaDate(date) || !validTime(startTime) || !validTime(endTime) || endTime <= startTime || typeof roomId !== "string") return res.status(400).json({ message: "Choose today or a future date, room, and time range." });
   const room = await Room.findOne({ where: { id: roomId, status: "ACTIVE" } });
   if (!room) return res.status(404).json({ message: "Training Room not found or inactive." });
   const conflicts = await findRoomConflicts(roomId, date, `${startTime}:00`, `${endTime}:00`);
@@ -129,6 +130,7 @@ roomsRouter.post("/bookings", authorizeActiveRole(ROLES.ADMIN), authorizeCapabil
     const [year, month, day] = value.date.split("-").map(Number);
     const date = new Date(Date.UTC(year, month - 1, day));
     if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return helpers.error("any.invalid");
+    if (isPastJakartaDate(value.date)) return helpers.error("any.invalid");
     if (value.reason === "OTHERS" && !value.reasonDetail.trim()) return helpers.error("any.invalid");
     if (toMinutes(value.startTime) + value.durationMinutes >= 24 * 60) return helpers.error("any.invalid");
     return value;

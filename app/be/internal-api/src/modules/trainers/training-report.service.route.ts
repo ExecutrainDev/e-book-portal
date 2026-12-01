@@ -1,7 +1,7 @@
 import { Router } from "express";
 import Joi from "joi";
 import { Op } from "sequelize";
-import { Account, Course, Participant, RequestForm, TrainerParticipantAssessment, Training, TrainingSession } from "../../database/models";
+import { Account, CourseOutline, Course, Participant, RequestForm, TrainerParticipantAssessment, Training, TrainingSession } from "../../database/models";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
 import { hasCompleteTrainerAssessments } from "./recap-report/recap-report-readiness";
@@ -23,10 +23,14 @@ picTrainingReportsServiceRouter.post("/me", authorizedBusinessHandler({ roles: [
     Participant.findAll({ where: { training_id: { [Op.in]: trainingIds } }, attributes: ["id", "training_id"] }),
     TrainerParticipantAssessment.findAll({ where: { training_id: { [Op.in]: trainingIds } }, attributes: ["training_id", "participant_id", "scores"] }),
   ]);
-  const ready = trainings.filter(training => hasCompleteTrainerAssessments(
+  const assessmentReady = trainings.filter(training => hasCompleteTrainerAssessments(
     participants.filter(participant => participant.training_id === training.id).map(participant => participant.id),
     assessments.filter(assessment => assessment.training_id === training.id),
   ));
+  const courseIds = [...new Set(assessmentReady.map(training => training.course_id))];
+  const outlinedCourses = courseIds.length ? await CourseOutline.findAll({ where: { course_id: { [Op.in]: courseIds } }, attributes: ["course_id"] }) : [];
+  const outlinedCourseIds = new Set(outlinedCourses.map(outline => outline.course_id));
+  const ready = assessmentReady.filter(training => outlinedCourseIds.has(training.course_id));
   if (!ready.length) return res.json({ items: [] });
   const [courses, forms, sessions, accounts] = await Promise.all([
     Course.findAll({ where: { id: { [Op.in]: [...new Set(ready.map(training => training.course_id))] } }, attributes: ["id", "name"] }),

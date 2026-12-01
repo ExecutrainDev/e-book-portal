@@ -120,6 +120,7 @@ export const FEATURE_ACCESS_MATRIX: readonly FeatureAccessEntry[] = [
   { key: "quotation", label: "Quotation", icon: "file", roles: [ROLES.SALES], route: "/sales/quotation", placementByRole: { [ROLES.SALES]: { kind: "section", title: "Main Feature" } } },
   { key: "request-form", label: "Request Form", icon: "clipboard", roles: [ROLES.SALES], route: "/sales/request-form", placementByRole: { [ROLES.SALES]: { kind: "section", title: "Main Feature" } } },
   { key: "registration-form", label: "Registration Form", icon: "clipboard", roles: [ROLES.SALES], route: "/sales/registration-form", placementByRole: { [ROLES.SALES]: { kind: "section", title: "Main Feature" } } },
+  feature("monitoring-class", "Monitoring Class", "monitor", [ROLES.SALES], { [ROLES.SALES]: { kind: "section", title: "Main Feature" } }, "/sales/monitoring-class"),
   {
     key: "industry",
     label: "Industry",

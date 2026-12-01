@@ -35,6 +35,7 @@ import {
   StudentMasterProfile,
   Training,
   TrainingSession,
+  TrainingAssessment,
   TrainingAssessmentSubmission,
   TrainingTrainerAssignment,
   TrainerBooking,
@@ -47,7 +48,7 @@ import { AppError } from "../../errors/app-error";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import Joi from "joi";
 import { validateBody } from "../../utils/joi-validation";
-import { trainingDates } from "./training-dates";
+import { isPastJakartaDate, trainingDates } from "./training-dates";
 import { studentPicClient } from "../../integrations/student-api/student-api.client";
 import { keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { sendRequestFormSubmissionEmail, sendRequestFormUpdateEmail, type RequestFormUpdateEvent } from "./request-form-email.service";
@@ -103,7 +104,7 @@ type CourseInput = {
 type AttachmentInput = { fileName: string; contentBase64: string };
 type FormInput = { formType: "REQUEST" | "REGISTRATION"; quotationId: string | null; accountId: string; picId: string; fieldPicName: string; fieldPicNumber: string; poReference: string; trainingTitle: string; courses: CourseInput[] };
 type QuoteLine = { course_id: string; amount_student: number; class_type: DeliveryType; course_name: string; duration_minutes: number };
-type RequestFormRow = { id: string; request_form_number: string; quotation_id: string | null; account_id: string; pic_profile_id: string; created_by_subject: string; status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED"; review_note: string | null; po_reference: string | null; training_title: string | null; training_id?: string | null; account_name?: string; pic_name?: string; quotation_code?: string; created_at: Date; updated_at: Date };
+type RequestFormRow = { id: string; request_form_number: string; quotation_id: string | null; account_id: string; pic_profile_id: string; created_by_subject: string; status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED" | "CANCELLED"; review_note: string | null; po_reference: string | null; training_title: string | null; training_id?: string | null; account_name?: string; pic_name?: string; quotation_code?: string; created_at: Date; updated_at: Date };
 const pageNumber = (value: unknown, fallback: number, max: number) => value === undefined ? fallback : typeof value === "string" && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max ? Number(value) : null;
 const escapeLike = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 const isUuid = (value: unknown): value is string =>
@@ -131,7 +132,7 @@ async function nextRequestFormNumber(transaction: Transaction) {
   return `RF-${year}-${String(sequence.last_number).padStart(4, "0")}`;
 }
 
-function parseInput(body: unknown): FormInput {
+function parseInput(body: unknown, existingSessionDates: ReadonlySet<string> = new Set()): FormInput {
   const raw = validateBody<Record<string, unknown>>(Joi.object({
     formType: Joi.string().valid("REQUEST", "REGISTRATION").optional(),
     quotationId: Joi.alternatives().try(Joi.string().guid({ version: ["uuidv4", "uuidv5"] }), Joi.valid(null, "")).optional(),
@@ -172,7 +173,7 @@ function parseInput(body: unknown): FormInput {
   const hasPicId = isUuid(raw.picId);
   let fieldPicName = String(raw.fieldPicName ?? raw.customPicName ?? "").trim();
   let fieldPicNumber = String(raw.fieldPicNumber ?? raw.customPicNumber ?? "").trim();
-  if ((!quotationId && (!isUuid(raw.accountId) || !hasPicId)) || (quotationId && ((raw.accountId !== undefined && raw.accountId !== "" && !isUuid(raw.accountId)) || (raw.picId !== undefined && raw.picId !== "" && !isUuid(raw.picId)))) || !Array.isArray(raw.courses) || raw.courses.length !== 1) throw new AppError(400, "Select an Account, PIC, and exactly one Course");
+  if ((!quotationId && (!isUuid(raw.accountId) || (formType === "REQUEST" && !hasPicId))) || (quotationId && ((raw.accountId !== undefined && raw.accountId !== "" && !isUuid(raw.accountId)) || (raw.picId !== undefined && raw.picId !== "" && !isUuid(raw.picId)))) || !Array.isArray(raw.courses) || raw.courses.length !== 1) throw new AppError(400, formType === "REQUEST" ? "Select an Account, PIC, and exactly one Course" : "Select an Account and exactly one Course");
   if (raw.poReference !== undefined && (typeof raw.poReference !== "string" || raw.poReference.length > 150)) throw new AppError(400, "PO/SPK reference must be 150 characters or fewer");
   const courses = raw.courses.map((entry): CourseInput => {
     if (!entry || typeof entry !== "object") throw new AppError(400, "Invalid Course detail");
@@ -222,6 +223,8 @@ function parseInput(body: unknown): FormInput {
       const value = session as Record<string, unknown>;
       if (value.date === "") return [];
       if (!validDate(value.date)) throw new AppError(400, "Each session requires a valid date");
+      if (isPastJakartaDate(value.date) && !existingSessionDates.has(value.date))
+        throw new AppError(400, "Past training dates cannot be selected");
       return [{ date: value.date }];
     });
     if (new Set(sessions.map((session) => session.date)).size !== sessions.length)
@@ -287,10 +290,15 @@ async function deriveTrainingTitle(courses: CourseInput[]) {
 async function validateAccountAndPic(
   accountId: string,
   picId: string,
-  actor: ActiveRoleAuthContext
+  actor: ActiveRoleAuthContext,
+  formType: FormInput["formType"]
 ) {
   const account = await Account.findOne({
-    where: { id: accountId, status: "ACTIVE", account_type: "CORPORATE" },
+    where: {
+      id: accountId,
+      status: "ACTIVE",
+      account_type: formType === "REGISTRATION" ? { [Op.in]: ["CORPORATE", "PERSONAL"] } : "CORPORATE",
+    },
   });
   if (!account) throw new AppError(400, "Choose an active Account");
   if (isUuid(picId)) {
@@ -949,6 +957,133 @@ async function uploadAttachment(formId: string, formType: RequestForm["form_type
 requestFormsRouter.use(authorizeActiveRole(ROLES.SALES));
 
 requestFormsRouter.get(
+  "/:id/monitoring",
+  authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
+  authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
+    res.set("Cache-Control", "no-store");
+    const form = await RequestForm.findOne({
+      where: { id: req.params.id, created_by_subject: auth.userId },
+      include: [{ model: RequestFormCourse, as: "courses", required: false }],
+    });
+    if (!form) throw new AppError(404, "Request Form not found");
+    if (form.status !== "APPROVED") throw new AppError(409, "Class monitoring is available after the form is approved");
+
+    const courses = (form.get("courses") as RequestFormCourse[] | undefined) ?? [];
+    const registrationStudents = form.form_type === "REGISTRATION"
+      ? courses.flatMap((course) => parseRegistrationStudentsHelper(course.special_instruction))
+      : [];
+    const registrationEmails = new Set(registrationStudents.map((student) => student.email.trim().toLowerCase()).filter(Boolean));
+
+    const trainings = await Training.findAll({
+      where: { request_form_id: form.id },
+      include: [
+        { model: Course, as: "course", attributes: ["name"], required: false },
+        { model: TrainingSession, as: "sessions", attributes: ["id", "session_number", "starts_at", "ends_at"], required: false },
+      ],
+      order: [["created_at", "ASC"]],
+    });
+
+    // A Registration Form can join a public class created from another form.
+    // Approval records the joined Training ID in its review note.
+    const joinedTrainingId = form.form_type === "REGISTRATION"
+      ? form.review_note?.match(/:::([0-9a-f-]{36})$/i)?.[1]
+      : null;
+    if (joinedTrainingId && !trainings.some((training) => training.id === joinedTrainingId)) {
+      const joinedTraining = await Training.findByPk(joinedTrainingId, {
+        include: [
+          { model: Course, as: "course", attributes: ["name"], required: false },
+          { model: TrainingSession, as: "sessions", attributes: ["id", "session_number", "starts_at", "ends_at"], required: false },
+        ],
+      });
+      if (joinedTraining) trainings.push(joinedTraining);
+    }
+
+    if (!trainings.length) return res.json({ requestForm: { id: form.id, number: form.request_form_number, formType: form.form_type }, items: [] });
+    const trainingIds = trainings.map((training) => training.id);
+    const trainingParticipants = await Participant.findAll({ where: { training_id: { [Op.in]: trainingIds } }, order: [["full_name", "ASC"]] });
+    const allParticipantIds = trainingParticipants.map((participant) => participant.id);
+    const subjects = [...new Set(trainingParticipants.map((participant) => participant.student_subject).filter((value): value is string => Boolean(value)))];
+    const studentIds = [...new Set(trainingParticipants.map((participant) => participant.student_id).filter((value): value is string => Boolean(value)))];
+    const profiles = subjects.length || studentIds.length
+      ? await StudentMasterProfile.findAll({ where: { [Op.or]: [...(subjects.length ? [{ keycloak_subject: { [Op.in]: subjects } }] : []), ...(studentIds.length ? [{ id: { [Op.in]: studentIds } }] : [])] }, attributes: ["id", "keycloak_subject", "email"] })
+      : [];
+    const profileBySubject = new Map(profiles.map((profile) => [profile.keycloak_subject, profile]));
+    const profileById = new Map(profiles.map((profile) => [profile.id, profile]));
+    const participantProfile = (participant: Participant) => (participant.student_subject ? profileBySubject.get(participant.student_subject) : undefined)
+      ?? (participant.student_id ? profileById.get(participant.student_id) : undefined);
+
+    const sessions = trainings.flatMap((training) => (training.get("sessions") as TrainingSession[] | undefined) ?? []);
+    const sessionIds = sessions.map((session) => session.id);
+    const [attendanceRows, evaluationRows, assessments] = await Promise.all([
+      sessionIds.length && allParticipantIds.length
+        ? Attendance.findAll({ where: { session_id: { [Op.in]: sessionIds }, participant_id: { [Op.in]: allParticipantIds } }, attributes: ["participant_id", "session_id", "status"] })
+        : [],
+      allParticipantIds.length
+        ? Evaluation.findAll({ where: { participant_id: { [Op.in]: allParticipantIds }, training_id: { [Op.in]: trainingIds } }, attributes: ["participant_id", "training_id"] })
+        : [],
+      TrainingAssessment.findAll({ where: { training_id: { [Op.in]: trainingIds }, status: "PUBLISHED" }, attributes: ["id", "training_id", "kind"] }),
+    ]);
+    const assessmentIds = assessments.map((assessment) => assessment.id);
+    const submissionRows = assessmentIds.length && allParticipantIds.length
+      ? await TrainingAssessmentSubmission.findAll({ where: { assessment_id: { [Op.in]: assessmentIds }, participant_id: { [Op.in]: allParticipantIds } }, attributes: ["assessment_id", "participant_id", "score"] })
+      : [];
+
+    const items = trainings.map((training) => {
+      const course = training.get("course") as Course | null;
+      const trainingSessions = ((training.get("sessions") as TrainingSession[] | undefined) ?? [])
+        .slice().sort((left, right) => left.session_number - right.session_number);
+      let participants = trainingParticipants.filter((participant) => participant.training_id === training.id);
+      if (form.form_type === "REGISTRATION") {
+        participants = participants.filter((participant) => {
+          if (participant.source_request_form_id) return participant.source_request_form_id === form.id;
+          const profile = participantProfile(participant);
+          const email = profile?.email?.trim().toLowerCase();
+          return Boolean(email && registrationEmails.has(email));
+        });
+      } else {
+        // A public class may also contain participants brought in by other
+        // Registration Forms. Keep those participants private to their source Sales.
+        participants = participants.filter((participant) =>
+          !participant.source_request_form_id || participant.source_request_form_id === form.id,
+        );
+      }
+      const currentAssessments = assessments.filter((assessment) => assessment.training_id === training.id);
+      const preTest = currentAssessments.find((assessment) => assessment.kind === "PRE_TEST");
+      const postTest = currentAssessments.find((assessment) => assessment.kind === "POST_TEST");
+      const submissionsFor = (assessmentId: string | undefined, participantId: string) => assessmentId
+        ? submissionRows.find((submission) => submission.assessment_id === assessmentId && submission.participant_id === participantId)
+        : undefined;
+      return {
+        id: training.id,
+        name: training.name,
+        courseName: course?.name ?? training.name,
+        classCode: training.class_code,
+        status: training.status,
+        trainingType: training.training_type,
+        sessions: trainingSessions.map((session) => ({ id: session.id, number: session.session_number, startsAt: session.starts_at })),
+        participants: participants.map((participant) => {
+          const evaluation = evaluationRows.find((row) => row.training_id === training.id && row.participant_id === participant.id);
+          const preSubmission = submissionsFor(preTest?.id, participant.id);
+          const postSubmission = submissionsFor(postTest?.id, participant.id);
+          return {
+            id: participant.id,
+            name: participant.full_name,
+            attendance: trainingSessions.map((session) => ({
+              sessionId: session.id,
+              status: attendanceRows.find((row) => row.participant_id === participant.id && row.session_id === session.id)?.status ?? "WAITING",
+            })),
+            evaluationStatus: evaluation ? "SUBMITTED" : "NOT_SUBMITTED",
+            preTest: { status: !preTest ? "NOT_CONFIGURED" : preSubmission ? "SUBMITTED" : "NOT_SUBMITTED", score: preSubmission?.score ?? null },
+            postTest: { status: !postTest ? "NOT_CONFIGURED" : postSubmission ? "SUBMITTED" : "NOT_SUBMITTED", score: postSubmission?.score ?? null },
+          };
+        }),
+      };
+    });
+    return res.json({ requestForm: { id: form.id, number: form.request_form_number, formType: form.form_type }, items });
+  }),
+);
+
+requestFormsRouter.get(
   "/options",
   authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.CREATE),
   authorizedBusinessHandler(
@@ -959,7 +1094,10 @@ requestFormsRouter.get(
         throw new AppError(400, "Invalid form type");
       const [accounts, courses, allQuotations] = await Promise.all([
         Account.findAll({
-          where: { status: "ACTIVE", account_type: "CORPORATE" },
+          where: {
+            status: "ACTIVE",
+            account_type: formType === "REGISTRATION" ? { [Op.in]: ["CORPORATE", "PERSONAL"] } : "CORPORATE",
+          },
           attributes: ["id", "account_code", "name"],
           order: [["name", "ASC"]],
           raw: true,
@@ -1073,7 +1211,7 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
   if (!page || !pageSize) throw new AppError(400, "Invalid pagination");
   const status = req.query.status ?? "ALL"; const search = req.query.search; const deliveryType = req.query.deliveryType ?? "ALL"; const accountId = req.query.accountId ?? "ALL"; const formType = req.query.formType ?? "REQUEST";
   if (formType !== "REQUEST" && formType !== "REGISTRATION") throw new AppError(400, "Invalid form type");
-  if (status !== "ALL" && !["DRAFT", "WAITING", "REVISION", "APPROVED"].includes(String(status))) throw new AppError(400, "Invalid Request Form status");
+  if (status !== "ALL" && !["DRAFT", "WAITING", "REVISION", "APPROVED", "CANCELLED"].includes(String(status))) throw new AppError(400, "Invalid Request Form status");
   if (deliveryType !== "ALL" && !DELIVERY_TYPES.includes(String(deliveryType) as DeliveryType)) throw new AppError(400, "Invalid Request Form class type");
   if (accountId !== "ALL" && !isUuid(accountId)) throw new AppError(400, "Invalid Request Form account");
   if (search !== undefined && (typeof search !== "string" || search.length > 150)) throw new AppError(400, "Invalid search");
@@ -1219,7 +1357,7 @@ requestFormsRouter.post(
             "Request Form Courses must come from the selected Approved Quotation"
           );
       } else {
-        await validateAccountAndPic(accountId, picId, req.auth!);
+        await validateAccountAndPic(accountId, picId, req.auth!, input.formType);
         const allowed =
           input.formType === "REGISTRATION"
             ? ["PUBLIC", "ONLINE_PUBLIC"]
@@ -1295,13 +1433,24 @@ requestFormsRouter.put(
   authorizedBusinessHandler(
     { resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["sales"] },
     async (auth, req, res) => {
-      const input = parseInput(req.body);
       const old = await RequestForm.findOne({
         where: { id: req.params.id, created_by_subject: req.auth!.userId },
       });
       if (!old) throw new AppError(404, "Request Form not found");
       if (old.status !== "DRAFT" && old.status !== "REVISION")
         throw new AppError(409, "Only a Draft or returned Revision Request Form can be edited");
+      const oldCourses = await RequestFormCourse.findAll({
+        where: { request_form_id: old.id },
+        attributes: ["id"],
+      });
+      const oldSessions = oldCourses.length
+        ? await RequestFormSession.findAll({
+            where: { request_form_course_id: { [Op.in]: oldCourses.map((course) => course.id) } },
+            attributes: ["requested_date"],
+          })
+        : [];
+      const existingSessionDates = new Set(oldSessions.map((session) => String(session.requested_date).slice(0, 10)));
+      const input = parseInput(req.body, existingSessionDates);
       if (input.formType !== old.get("form_type"))
         throw new AppError(400, "Form type cannot be changed");
       let accountId = input.accountId;
@@ -1333,7 +1482,7 @@ requestFormsRouter.put(
           };
         });
       } else {
-        await validateAccountAndPic(accountId, picId, req.auth!);
+        await validateAccountAndPic(accountId, picId, req.auth!, input.formType);
         const allowed =
           input.formType === "REGISTRATION"
             ? ["PUBLIC", "ONLINE_PUBLIC"]
@@ -2622,19 +2771,169 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
       await Participant.destroy({ where: { id: participant.id }, transaction });
     }
     const currentSubjects = new Set(current.map((participant) => participant.student_subject).filter(Boolean));
-    const additions = profiles.filter((profile) => !currentSubjects.has(profile.keycloak_subject)).map((profile) => ({ id: randomUUID(), training_id: req.params.id, student_id: null, student_subject: profile.keycloak_subject, full_name: profile.name, registered_at: new Date() }));
+    const additions = profiles.filter((profile) => !currentSubjects.has(profile.keycloak_subject)).map((profile) => ({ id: randomUUID(), training_id: req.params.id, student_id: null, student_subject: profile.keycloak_subject, full_name: profile.name, source_request_form_id: training.request_form_id ?? null, registered_at: new Date() }));
     if (additions.length) await Participant.bulkCreate(additions, { transaction });
     await transaction.commit();
   } catch (error) { await transaction.rollback(); throw error; }
   const items = await getTrainingParticipantsWithAttendance(req.params.id);
   return res.json({ items });
 }));
-// Keep a defensive response for old clients. Approved Training cannot be cancelled.
-// The separate pre-approval RF return/cancellation flow is intentionally unchanged.
-requestFormReviewRouter.patch("/trainings/:id/cancel", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (_auth, req) => {
-  const training = await Training.findByPk(req.params.id);
-  if (!training) throw new AppError(404, "Training not found");
-  throw new AppError(409, "Approved Training cannot be cancelled. Cancellation is only available before Request Form approval.");
+requestFormReviewRouter.patch("/trainings/:id/cancel", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (_auth, req, res) => {
+  const result = await sequelize.transaction(async (transaction) => {
+    const selectedTraining = await Training.findByPk(req.params.id, { transaction });
+    if (!selectedTraining) throw new AppError(404, "Training not found");
+    if (selectedTraining.status !== "SCHEDULED") throw new AppError(409, "Only Scheduled Training can be cancelled");
+
+    // A split RF and all RFs merged into a shared Public Training form one
+    // cancellation group. Expand through RF ownership, participant provenance,
+    // and the existing Registration Form merge reference.
+    const trainingIds = new Set<string>([selectedTraining.id]);
+    const formIds = new Set<string>([selectedTraining.request_form_id]);
+    const trainingById = new Map<string, Training>([[selectedTraining.id, selectedTraining]]);
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      const linkedTrainings = await Training.findAll({
+        where: { request_form_id: { [Op.in]: [...formIds] }, status: { [Op.ne]: "CANCELLED" } },
+        attributes: ["id", "request_form_id", "class_code", "status", "training_type"],
+        order: [["id", "ASC"]],
+        transaction,
+      });
+      for (const linked of linkedTrainings) {
+        if (!trainingIds.has(linked.id)) {
+          trainingIds.add(linked.id);
+          trainingById.set(linked.id, linked);
+          expanded = true;
+        }
+      }
+
+      const participants = await Participant.findAll({
+        where: { training_id: { [Op.in]: [...trainingIds] }, source_request_form_id: { [Op.ne]: null } },
+        attributes: ["source_request_form_id"],
+        transaction,
+      });
+      for (const participant of participants) {
+        if (participant.source_request_form_id && !formIds.has(participant.source_request_form_id)) {
+          formIds.add(participant.source_request_form_id);
+          expanded = true;
+        }
+      }
+
+      const mergeReferences = [...trainingById.values()].flatMap((training) => [
+        { review_note: { [Op.like]: `%:::${training.id}%` } },
+        { review_note: { [Op.like]: `Approved into existing class ${training.class_code}%` } },
+      ]);
+      if (mergeReferences.length) {
+        const mergedForms = await RequestForm.findAll({
+          where: { id: { [Op.notIn]: [...formIds] }, [Op.or]: mergeReferences },
+          attributes: ["id"],
+          order: [["id", "ASC"]],
+          transaction,
+        });
+        for (const form of mergedForms) {
+          if (!formIds.has(form.id)) {
+            formIds.add(form.id);
+            expanded = true;
+          }
+        }
+      }
+    }
+
+    const forms = await RequestForm.findAll({
+      where: { id: { [Op.in]: [...formIds] } },
+      order: [["id", "ASC"]],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (forms.length !== formIds.size) throw new AppError(409, "A connected Request Form could not be found; no Training was cancelled");
+    if (forms.some((form) => form.status !== "APPROVED")) {
+      throw new AppError(409, "All connected forms must still be Approved before this Training can be cancelled");
+    }
+
+    const affectedTrainings = await Training.findAll({
+      where: { id: { [Op.in]: [...trainingIds] } },
+      order: [["id", "ASC"]],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (affectedTrainings.length !== trainingIds.size) throw new AppError(409, "The Training cancellation group changed. Refresh and try again.");
+    if (affectedTrainings.some((training) => training.status !== "SCHEDULED")) {
+      throw new AppError(409, "All batches in this split Training must still be Scheduled before they can be cancelled together");
+    }
+    const latestParticipants = await Participant.findAll({
+      where: { training_id: { [Op.in]: [...trainingIds] }, source_request_form_id: { [Op.ne]: null } },
+      attributes: ["source_request_form_id"],
+      transaction,
+    });
+    if (latestParticipants.some((participant) => participant.source_request_form_id && !formIds.has(participant.source_request_form_id))) {
+      throw new AppError(409, "The Training participants changed while cancellation was starting. Refresh and try again.");
+    }
+
+    const now = new Date();
+    const sessionRows = await TrainingSession.findAll({
+      where: { training_id: { [Op.in]: [...trainingIds] } },
+      attributes: ["id", "training_id"],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    const sessionIds = sessionRows.map((session) => session.id);
+
+    if (sessionIds.length) {
+      await BookingRoom.destroy({ where: { session_id: { [Op.in]: sessionIds } }, transaction });
+      await SessionTrainerAssignment.update(
+        { ended_at: now, ended_by_subject: req.auth!.userId },
+        { where: { session_id: { [Op.in]: sessionIds }, ended_at: null }, transaction },
+      );
+    }
+    await TrainingTrainerAssignment.update(
+      { ended_at: now, ended_by_subject: req.auth!.userId },
+      { where: { training_id: { [Op.in]: [...trainingIds] }, ended_at: null }, transaction },
+    );
+
+    for (const training of affectedTrainings) {
+      await training.update({ status: "CANCELLED" }, { transaction });
+      await appendRequestAuditTrail(req, {
+        action: "UPDATE",
+        objectType: "TRAINING",
+        objectId: training.id,
+        before: { status: "SCHEDULED" },
+        after: { status: "CANCELLED" },
+        processName: "training-cancel-return-connected-request-forms",
+      }, transaction);
+    }
+
+    for (const form of forms) {
+      const courses = await RequestFormCourse.findAll({
+        where: { request_form_id: form.id },
+        attributes: ["id", "allocated_student"],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      const allocatedBefore = courses.reduce((sum, course) => sum + Number(course.allocated_student ?? 0), 0);
+      for (const course of courses) {
+        const previousAllocation = Number(course.allocated_student ?? 0);
+        if (previousAllocation > 0) await course.update({ allocated_student: 0 }, { transaction });
+      }
+      const beforeStatus = form.status;
+      await form.update({ status: "CANCELLED", sla_due_at: null, sla_notified_at: null }, { transaction });
+      await appendRequestAuditTrail(req, {
+        action: "UPDATE",
+        objectType: "REQUEST_FORM",
+        objectId: form.id,
+        before: { status: beforeStatus, allocated_students: allocatedBefore },
+        after: { status: "CANCELLED", allocated_students: 0 },
+        processName: "training-cancel-return-connected-request-forms",
+      }, transaction);
+      await InAppNotification.update(
+        { action_taken_at: now },
+        { where: { event_key: { [Op.like]: `%:${form.id}:%` }, action_taken_at: null }, transaction },
+      );
+    }
+
+    return { trainingIds: [...trainingIds], requestFormIds: [...formIds] };
+  });
+
+  return res.json({ item: { status: "CANCELLED", cancelledTrainingCount: result.trainingIds.length, cancelledRequestFormCount: result.requestFormIds.length, trainingIds: result.trainingIds, requestFormIds: result.requestFormIds } });
 }));
 requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const page = pageNumber(req.query.page, 1, 1_000_000); const pageSize = pageNumber(req.query.pageSize, 8, 100);
@@ -2709,7 +3008,7 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
   const status = typeof req.query.status === "string" ? req.query.status : "WAITING";
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
   const accountId = typeof req.query.accountId === "string" ? req.query.accountId : "ALL";
-  if (!["ALL", "WAITING", "REVISION", "APPROVED"].includes(status)) throw new AppError(400, "Invalid status filter");
+  if (!["ALL", "WAITING", "REVISION", "APPROVED", "CANCELLED"].includes(status)) throw new AppError(400, "Invalid status filter");
   const where: Record<string, unknown> = {};
   if (status !== "ALL") where.status = status;
   if (accountId !== "ALL") { if (!isUuid(accountId)) throw new AppError(400, "Invalid Account filter"); where.account_id = accountId; }
@@ -3008,6 +3307,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
             student_id: profile?.id ?? null,
             student_subject: profile?.keycloak_subject ?? null,
             full_name: st.name || profile?.name || st.email,
+            source_request_form_id: lockedForm.id,
             registered_at: now,
           }, { transaction });
         }
@@ -3116,6 +3416,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
   if (bookId && !selectedBook) throw new AppError(409, "Choose a Book belonging to the Request Form Course");
   const dates = (course.sessions as Array<{ date: string }>).map((session) => String(session.date).slice(0, 10));
   if (!dates.length) throw new AppError(409, "The Request Form has no requested session dates");
+  if (dates.some(isPastJakartaDate)) throw new AppError(409, "Past training dates cannot be booked. Ask Sales to update the Request Form dates.");
   const needsRoom = course.location_type === "INTERNAL";
   if (allocations.some((allocation) => needsRoom !== Boolean(allocation.roomId))) throw new AppError(400, needsRoom ? "Choose a Room for every internal Training" : "A Room must not be assigned to an external or online Training");
   if (!needsRoom && allocations.length !== 1) throw new AppError(400, "A non-room Training can only have one allocation");

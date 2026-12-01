@@ -1,12 +1,13 @@
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
+import { PDFDocument } from "pdf-lib";
 import { Op, type Transaction } from "sequelize";
 import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
-import { Course, CourseCategory, CoursePracticeFile, QuotationOrder, Book, Training } from "../../database/models";
+import { Course, CourseCategory, CourseOutline, CoursePracticeFile, QuotationOrder, Book, Training } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
@@ -105,6 +106,44 @@ async function persistBook(courseId: string, input: BookInput, transaction: Tran
   return Book.create({ id: randomUUID(), course_id: courseId, file_url: uploaded.url, cloudinary_public_id: uploaded.publicId }, { transaction });
 }
 
+async function uploadBookOutline(buffer: Buffer, publicId: string, fileName: string) {
+  if (!env.cloudinaryConfigured) throw new AppError(503, "Course Outline storage is not configured");
+  configureCloudinary();
+  try {
+    const pdf = await PDFDocument.load(buffer);
+    if (pdf.getPageCount() < 1) throw new Error("The PDF has no pages");
+  } catch {
+    throw new AppError(400, "Course Outline must be a readable, unencrypted PDF file");
+  }
+  return new Promise<{ url: string; publicId: string }>((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream({ resource_type: "raw", type: "authenticated", access_mode: "authenticated", folder: "course-outlines", public_id: `${publicId}.pdf`, filename_override: fileName, use_filename: false, unique_filename: false, overwrite: false }, (error, result) => {
+      if (error || !result?.secure_url || !result.public_id) return reject(error ?? new Error("Cloudinary returned no Course Outline URL"));
+      resolve({ url: result.secure_url, publicId: result.public_id });
+    });
+    stream.end(buffer);
+  });
+}
+
+function outlineDownloadUrl(publicId: unknown) {
+  if (typeof publicId !== "string" || !publicId || !env.cloudinaryConfigured) return null;
+  configureCloudinary();
+  return cloudinary.utils.private_download_url(publicId, "pdf", { resource_type: "raw", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 300 });
+}
+
+function bookDto(row: Record<string, unknown>) {
+  return { id: row.id, url: row.file_url ?? row.url, download_url: bookDownloadUrl(row.cloudinary_public_id, row.file_url ?? row.url), created_at: row.created_at, version: versionLabel(row.created_at) };
+}
+
+function courseOutlineDto(row: CourseOutline | Record<string, unknown>) {
+  const value = row instanceof CourseOutline ? row.get({ plain: true }) as Record<string, unknown> : row as Record<string, unknown>;
+  return { id: value.id, file_name: value.file_name, file_url: value.file_url, download_url: outlineDownloadUrl(value.cloudinary_public_id), created_at: value.created_at, version: versionLabel(value.created_at) };
+}
+
+async function courseOutlines(courseId: string) {
+  const rows = await CourseOutline.findAll({ where: { course_id: courseId }, order: [["created_at", "DESC"], ["id", "DESC"]] });
+  return rows.map(courseOutlineDto);
+}
+
 function parsePracticeFileInput(body: unknown): PracticeFileInput {
   const raw = validateBody<Record<string, unknown>>(Joi.alternatives().try(
     Joi.object({ kind: Joi.valid("URL").required(), url: Joi.string().uri({ scheme: ["http", "https"] }).max(2048).required() }).unknown(false),
@@ -190,7 +229,7 @@ function withLatestBook<T extends Record<string, unknown>>(rows: T[], versions: 
   const byCourse = new Map<string, Record<string, unknown>[]>();
   for (const version of versions) {
     const courseId = String(version.course_id);
-    byCourse.set(courseId, [...(byCourse.get(courseId) ?? []), { id: version.id, url: version.file_url, download_url: bookDownloadUrl(version.cloudinary_public_id, version.file_url), created_at: version.created_at, version: versionLabel(version.created_at) }]);
+    byCourse.set(courseId, [...(byCourse.get(courseId) ?? []), bookDto(version)]);
   }
   return rows.map(row => {
     const books = byCourse.get(String(row.id)) ?? [];
@@ -241,7 +280,41 @@ coursesRouter.get("/:id/books", authorizeActiveRole(ROLES.ADMIN), authorizeCapab
   const course = await Course.findByPk(req.params.id);
   if (!course) return res.status(404).json({ message: "Course not found" });
   const rows = await Book.findAll({ where: { course_id: course.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
-  return res.json({ items: rows.map(row => ({ id: row.id, url: row.file_url, download_url: bookDownloadUrl(row.cloudinary_public_id, row.file_url), created_at: row.created_at, version: versionLabel(row.created_at) })) });
+  return res.json({ items: rows.map(bookDto) });
+}));
+
+coursesRouter.get("/:id/outlines", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
+  const course = await Course.findByPk(req.params.id);
+  if (!course) return res.status(404).json({ message: "Course not found" });
+  return res.json({ items: await courseOutlines(course.id) });
+}));
+
+coursesRouter.post("/:id/outlines", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const course = await Course.findByPk(req.params.id);
+  if (!course) return res.status(404).json({ message: "Course not found" });
+  const raw = validateBody<{ fileName: string; contentBase64: string }>(Joi.object({ fileName: Joi.string().trim().min(1).max(255).required(), contentBase64: Joi.string().pattern(/^[A-Za-z0-9+/]+={0,2}$/).required() }).unknown(false), req.body);
+  const fileName = raw.fileName.replaceAll("\\", "/").split("/").pop()!;
+  const buffer = Buffer.from(raw.contentBase64, "base64");
+  if (!fileName.toLowerCase().endsWith(".pdf") || !buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) throw new AppError(400, "Course Outline must be a valid PDF file");
+  try {
+    const pdf = await PDFDocument.load(buffer);
+    if (pdf.getPageCount() < 1) throw new Error("The PDF has no pages");
+  } catch {
+    throw new AppError(400, "Course Outline must be a readable, unencrypted PDF file");
+  }
+  const transaction = await sequelize.transaction();
+  let uploaded: { url: string; publicId: string } | null = null;
+  try {
+    uploaded = await uploadBookOutline(buffer, `outline-${course.id}-${randomUUID()}`, fileName);
+    const outline = await CourseOutline.create({ id: randomUUID(), course_id: course.id, file_name: fileName, file_url: uploaded.url, cloudinary_public_id: uploaded.publicId }, { transaction });
+    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE_OUTLINE", objectId: outline.id, after: { course_id: course.id, file_name: fileName }, processName: "course-outline-create" }, transaction);
+    await transaction.commit();
+    return res.status(201).json({ item: courseOutlineDto(outline) });
+  } catch (error) {
+    await transaction.rollback();
+    if (uploaded && env.cloudinaryConfigured) await cloudinary.uploader.destroy(uploaded.publicId, { resource_type: "raw", type: "authenticated" }).catch(() => undefined);
+    throw error;
+  }
 }));
 
 coursesRouter.post("/:id/practice-files", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
@@ -281,8 +354,8 @@ coursesRouter.get("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability(
   const { category, ...courseFields } = courseRow;
   const row: Record<string, any> = { ...courseFields, category_name: category?.name ?? null };
   const versions = await Book.findAll({ where: { course_id: req.params.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
-  const books = versions.map(row => ({ id: row.id, url: row.file_url, download_url: bookDownloadUrl(row.cloudinary_public_id), created_at: row.created_at, version: versionLabel(row.created_at) }));
-  return res.json({ item: { ...row, duration_days: row.duration_minutes == null ? null : Math.max(1, Math.ceil(Number(row.duration_minutes) / 480)), books, latest_book: books[0] ?? null, book_version_count: books.length, practice_files: await practiceFilesForCourse(req.params.id) } });
+  const books = versions.map(bookDto);
+  return res.json({ item: { ...row, duration_days: row.duration_minutes == null ? null : Math.max(1, Math.ceil(Number(row.duration_minutes) / 480)), books, latest_book: books[0] ?? null, book_version_count: books.length, outlines: await courseOutlines(req.params.id), practice_files: await practiceFilesForCourse(req.params.id) } });
 }));
 
 coursesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
@@ -296,7 +369,7 @@ coursesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("C
     const book = input.book ? await persistBook(course.id, input.book, transaction) : null;
     await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE", objectId: course.id, after: { course_code: course.course_code, name: course.name, category_id: course.category_id, duration_days: input.durationDays, level: course.level, status: course.status, book_id: book?.id ?? null }, processName: "course-create" }, transaction);
     await transaction.commit();
-    return res.status(201).json({ item: { ...course.toJSON(), duration_days: input.durationDays, latest_book: book ? { id: book.id, url: book.file_url, version: versionLabel(book.created_at) } : null } });
+    return res.status(201).json({ item: { ...course.toJSON(), duration_days: input.durationDays, latest_book: book ? bookDto(book.get({ plain: true }) as unknown as Record<string, unknown>) : null } });
   } catch (error) { await transaction.rollback(); if ((error as { name?: string }).name === "SequelizeUniqueConstraintError") throw new AppError(409, "Course code is already in use"); throw error; }
 }));
 
@@ -341,17 +414,23 @@ coursesRouter.delete("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapabili
       Training.count({ where: { course_id: course.id }, transaction }),
     ]);
     if (quotationCount + trainingCount > 0) { await transaction.rollback(); return res.status(409).json({ message: "This Course is used by a Quotation or Training and cannot be deleted. You can deactivate it instead." }); }
-    const assets = await Book.findAll({ attributes: ["cloudinary_public_id"], where: { course_id: course.id, cloudinary_public_id: { [Op.ne]: null } }, transaction });
+    const assets = await Book.findAll({ attributes: ["cloudinary_public_id"], where: { course_id: course.id }, transaction });
+    const outlineAssets = await CourseOutline.findAll({ attributes: ["cloudinary_public_id"], where: { course_id: course.id }, transaction });
     const practiceAssets = await CoursePracticeFile.findAll({ attributes: ["cloudinary_public_id", "cloudinary_resource_type"], where: { course_id: course.id, cloudinary_public_id: { [Op.ne]: null } }, transaction });
     const before = { course_code: course.course_code, name: course.name, category_id: course.category_id };
     await appendRequestAuditTrail(req, { action: "DELETE", objectType: "COURSE", objectId: course.id, before, processName: "course-delete" }, transaction);
     await Book.destroy({ where: { course_id: course.id }, transaction });
+    await CourseOutline.destroy({ where: { course_id: course.id }, transaction });
     await CoursePracticeFile.destroy({ where: { course_id: course.id }, transaction });
     await course.destroy({ transaction });
     await transaction.commit();
     if (env.cloudinaryConfigured && assets.length) {
       configureCloudinary();
-      await Promise.all(assets.map(asset => cloudinary.uploader.destroy(asset.cloudinary_public_id!, { resource_type: "image", type: "authenticated" }).catch(() => undefined)));
+      await Promise.all(assets.filter(asset => asset.cloudinary_public_id).map(asset => cloudinary.uploader.destroy(asset.cloudinary_public_id!, { resource_type: "image", type: "authenticated" }).catch(() => undefined)));
+    }
+    if (env.cloudinaryConfigured && outlineAssets.length) {
+      configureCloudinary();
+      await Promise.all(outlineAssets.filter(asset => asset.cloudinary_public_id).map(asset => cloudinary.uploader.destroy(asset.cloudinary_public_id!, { resource_type: "raw", type: "authenticated" }).catch(() => undefined)));
     }
     if (env.cloudinaryConfigured && practiceAssets.length) {
       cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });

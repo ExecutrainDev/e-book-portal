@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
 import { Button, AddButton } from "@mis/ui/button";
@@ -80,7 +81,7 @@ type Row = {
   request_form_number: string;
   training_id?: string | null;
   form_type?: "REQUEST" | "REGISTRATION";
-  status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED";
+  status: "DRAFT" | "WAITING" | "REVISION" | "APPROVED" | "CANCELLED";
   invoice_issued?: boolean;
   account_name: string;
   pic_name: string;
@@ -122,14 +123,14 @@ type Details = {
 };
 
 const statusLabel = (status: Row["status"]) =>
-  ({ DRAFT: "Draft", WAITING: "Waiting", REVISION: "Declined", APPROVED: "Approved" })[status];
+  ({ DRAFT: "Draft", WAITING: "Waiting", REVISION: "Declined", APPROVED: "Approved", CANCELLED: "Cancelled" })[status];
 
 const statusVariant = (status: Row["status"]) =>
   status === "APPROVED"
     ? ("success" as const)
     : status === "WAITING"
       ? ("warning" as const)
-      : status === "REVISION"
+      : status === "REVISION" || status === "CANCELLED"
         ? ("danger" as const)
         : ("neutral" as const);
 
@@ -360,6 +361,7 @@ export default function RequestFormPage({
 }: {
   mode?: "REQUEST" | "REGISTRATION";
 }) {
+  const router = useRouter();
   const api = useApi();
   const { showToast } = useToast();
   const [mailboxGate, setMailboxGate] = useState<"checking" | "connecting" | "ready" | "error">(
@@ -764,12 +766,12 @@ export default function RequestFormPage({
         setBusy(false);
         return;
       }
-      if (!picId) {
+      if (mode === "REQUEST" && !picId) {
         setError("Please select a PIC");
         setBusy(false);
         return;
       }
-      if (!sameAsPicField) {
+      if (mode === "REQUEST" && !sameAsPicField) {
         if (!customPicName.trim()) {
           setError("Please enter a Field PIC Name");
           setBusy(false);
@@ -1163,6 +1165,7 @@ export default function RequestFormPage({
                   { label: "Waiting", value: "WAITING" },
                   { label: "Revision", value: "REVISION" },
                   { label: "Approved", value: "APPROVED" },
+                  { label: "Cancelled", value: "CANCELLED" },
                 ]}
                 containerClassName="min-w-40"
               />
@@ -1558,7 +1561,7 @@ export default function RequestFormPage({
                     })()}
                     <Dropdown
                       label="PIC"
-                      required
+                      required={mode === "REQUEST"}
                       searchable
                       placeholder={accountId ? "Pick a PIC" : "Select an Account first"}
                       disabled={!accountId}
@@ -1604,14 +1607,14 @@ export default function RequestFormPage({
                         <div className="flex flex-col gap-3">
                           <Input
                             label="Field PIC Name"
-                            required
+                            required={mode === "REQUEST"}
                             placeholder="Enter Field PIC Name"
                             value={customPicName}
                             onChange={(e) => setCustomPicName(e.target.value)}
                           />
                           <Input
                             label="Field PIC Number"
-                            required
+                            required={mode === "REQUEST"}
                             placeholder="Enter Field PIC Number"
                             value={customPicNumber}
                             onChange={(e) => setCustomPicNumber(e.target.value)}
@@ -1919,6 +1922,7 @@ export default function RequestFormPage({
                     <DatePicker
                       label="Requested Date"
                       required
+                      disablePast
                       placeholder="Pick a Date / Time"
                       mode="multiple"
                       value={line.sessions.map((session) => session.date)}
@@ -2667,6 +2671,15 @@ export default function RequestFormPage({
           </div>
 
           <div className="mt-6 flex items-center justify-end gap-3 border-t border-zinc-950/10 pt-5">
+            {selected.item.status === "APPROVED" && (
+              <Button
+                variant="primary"
+                leftIcon="desktop-alt"
+                onClick={() => router.push(`/sales/monitoring-class?requestFormId=${encodeURIComponent(selected.item.id)}${selected.item.training_id ? `&trainingId=${encodeURIComponent(selected.item.training_id)}` : ""}`)}
+              >
+                Monitor Class
+              </Button>
+            )}
             {selected.item.status === "DRAFT" ? (
               <>
                 <Button

@@ -123,6 +123,30 @@ export function CourseDetailsDialog({
             </section>
 
             <section className="flex flex-col gap-3">
+              <h3 className="text-base font-normal text-zinc-950/60">Course Outline Versions</h3>
+              {course.outlines?.length ? (
+                <ul className="space-y-2">
+                  {course.outlines.map((outline, index) => (
+                    <li key={outline.id} className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium text-sm text-gray-700">{outline.version}</p>
+                          {index === 0 && <Badge variant="info">Latest</Badge>}
+                        </div>
+                        <p className="truncate text-xs text-zinc-500">{outline.file_name}</p>
+                      </div>
+                      <a href={outline.download_url ?? undefined} target="_blank" rel="noreferrer" aria-label={`Open ${outline.file_name}`} className="flex size-8 items-center justify-center rounded-full text-blue-600 hover:bg-blue-50">
+                        <LordIcon src="arrow-right" size={16} colors="primary:#2563eb,secondary:#3b82f6" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-500">No Course Outline has been added.</p>
+              )}
+            </section>
+
+            <section className="flex flex-col gap-3">
               <h3 className="text-base font-normal text-zinc-950/60">Practice Files</h3>
               {course.practice_files?.length ? (
                 <ul className="space-y-2">
