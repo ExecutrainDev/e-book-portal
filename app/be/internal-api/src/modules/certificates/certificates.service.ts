@@ -88,6 +88,21 @@ export async function issueCertificates(trainingId: string, templateId: string, 
   return { created, skipped: detail.participants.filter(p => !p.eligible).map(p => ({ id: p.id, name: p.name, reasons: p.reasons })), alreadyIssued: detail.participants.filter(p => p.certificateId).length };
 }
 
+export async function verifyCertificateBySerial(serial: string) {
+  const certificate = await Certificate.findOne({ where: { serial_number: serial } });
+  if (!certificate || !certificate.publish_date) return null;
+  const snapshot = certificate.snapshot as CertificateSnapshot | null;
+  if (!snapshot) return null;
+  return {
+    serialNumber: certificate.serial_number,
+    participantName: snapshot.participantName,
+    companyName: snapshot.accountName ?? "Public Participant",
+    courseName: snapshot.courseName,
+    courseDate: snapshot.issuedOn,
+    trainingLocation: "Jakarta",
+  };
+}
+
 const LOGO_PATH = join(__dirname, "../../assets/ExecuTrain_logo.png");
 const LOGO_BUFFER = existsSync(LOGO_PATH) ? readFileSync(LOGO_PATH) : null;
 const SEAL_PATH = join(__dirname, "../../assets/gold-seal.png");
@@ -116,8 +131,14 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
     doc.lineWidth(1.5).strokeColor("#7D2923").rect(outerX, outerY, pageW - outerX * 2, pageH - outerY * 2).stroke();
     doc.lineWidth(0.9).strokeColor("#7D2923").rect(innerX, innerY, pageW - innerX * 2, pageH - innerY * 2).stroke();
 
-    // Top-left real scannable QR code -> https://executrain.co.id (left 6.8%, top 7%, width 10.5%)
-    const qr = QRCode.create("https://executrain.co.id", { errorCorrectionLevel: "M" });
+    // Top-left real scannable QR code -> portal certificate verification page (left 6.8%, top 7%, width 10.5%)
+    const verificationBaseUrl = (
+      process.env.CERTIFICATE_VERIFICATION_URL ??
+      process.env.FRONTEND_BASE_URL ??
+      "http://localhost:3000"
+    ).replace(/\/+$/, "");
+    const qrTargetUrl = `${verificationBaseUrl}/preview-certificate-verification?serial=${encodeURIComponent(snapshot.serialNumber)}`;
+    const qr = QRCode.create(qrTargetUrl, { errorCorrectionLevel: "M" });
     const qrModules = qr.modules.size;
     const qrBox = pageW * 0.105;
     const qrInner = qrBox - 6;

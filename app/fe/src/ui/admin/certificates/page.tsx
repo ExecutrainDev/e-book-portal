@@ -17,7 +17,7 @@ import { useToast } from "@mis/ui/toast";
 import { AliasDialog } from "./dialog/alias-dialog";
 import { BatchIssuanceDialog } from "./dialog/batch-issuance-dialog";
 import { IssuanceDetailsDialog } from "./dialog/issuance-details-dialog";
-import { CertificatePreview } from "./certificate-preview";
+import { buildPreviewVerificationPath, CertificatePreview } from "./certificate-preview";
 import { CERTIFICATES_API, errorMessage, type CertificateData, type CertificateTemplate, type CourseAlias, type IssuedCertificateRecord } from "./types";
 
 const PAGE_SIZE = 8;
@@ -150,6 +150,20 @@ export default function CertificationPage() {
               <h2 className="text-2xl font-medium text-rose-600">Template Preview</h2>
               <p className="text-xs text-zinc-500">Live preview of the certificate layout with your selected template settings.</p>
             </div>
+            <Button
+              size="sm"
+              rightIcon="arrow-right"
+              className="shrink-0"
+              onClick={() =>
+                window.open(
+                  buildPreviewVerificationPath(),
+                  "_blank",
+                  "noopener,noreferrer",
+                )
+              }
+            >
+              Portal Preview
+            </Button>
           </div>
           <CertificatePreview
             templateName={template.name}

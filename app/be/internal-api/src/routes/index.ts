@@ -21,6 +21,7 @@ import { inAppNotificationsRouter } from "../modules/notifications/in-app-notifi
 import { notificationTemplatesRouter } from "../modules/notifications/notification-templates.route";
 import { monitoringAlertRouter } from "../modules/monitoring/monitoring-alert.route";
 import { certificatesRouter } from "../modules/certificates/certificates.route";
+import { verifyCertificateBySerial } from "../modules/certificates/certificates.service";
 import { trainingAssessmentsRouter } from "../modules/trainings/training-assessments.route";
 import { trainerAssessmentsRouter } from "../modules/trainers/trainer-assessments.route";
 import { attendanceRouter } from "../modules/trainings/attendance.route";
@@ -31,6 +32,17 @@ import { studentCourseHistoryRouter } from "../modules/students/student-course-h
 import { invoicesRouter } from "../modules/invoice/invoice.route";
 export const routes = Router();
 routes.use(healthRouter);
+routes.get("/api/v1/certificates/verify", async (req, res, next) => {
+  try {
+    const serial = typeof req.query.serial === "string" ? req.query.serial.trim() : "";
+    if (!serial) return res.status(400).json({ message: "Certificate serial is required" });
+    const detail = await verifyCertificateBySerial(serial);
+    if (!detail) return res.status(404).json({ message: "Certificate not found" });
+    return res.json(detail);
+  } catch (error) {
+    return next(error);
+  }
+});
 routes.use("/api/v1/monitoring/alerts", monitoringAlertRouter);
 routes.use("/api/v1/internal", authContext);
 routes.get("/api/v1/internal/me", (req, res) => res.json({ service: "internal-api", auth: req.auth }));

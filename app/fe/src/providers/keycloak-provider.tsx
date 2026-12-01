@@ -40,7 +40,10 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
   const hasTrainerRole = availableRoles.includes(ROLES.TRAINER);
   const pathname = usePathname();
   const router = useRouter();
-  const isPublicAuthRoute = pathname === "/login" || pathname === "/forgot-password";
+  const isPublicAuthRoute =
+    pathname === "/login" ||
+    pathname === "/forgot-password" ||
+    pathname === "/preview-certificate-verification";
 
   const refreshAvailableRoles = useCallback(() => {
     const nextRoles = getAvailableBusinessRoles(keycloak.realmAccess?.roles ?? []);
