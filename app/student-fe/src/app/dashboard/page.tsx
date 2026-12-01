@@ -6,7 +6,9 @@ import { ROLES } from "@mis/shared-types";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { EmptyState } from "@mis/ui/empty-state";
+import { IconButton } from "@mis/ui/icon-button";
 import { LordIcon } from "@mis/ui/lord-icon";
+import { Modal } from "@mis/ui/modal";
 import { StudentPortalShell } from "@/components/student-portal-shell";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 import { DashboardWelcomePanel } from "@mis/ui/dashboard-welcome-panel";
@@ -29,6 +31,21 @@ export type RunningCourseData = {
 
 type AttendanceOverview = { finishedCourses: number; certificates: number; attendedSessions: number; totalSessions: number };
 type StudentProfile = { accountName: string | null; companyRole: string | null; createdAt: string | null };
+type LatestCertificateCourse = {
+  id: string;
+  courseName: string;
+  category: string;
+  trainer: string;
+  sessionCount: number;
+  sessionDates: string;
+  type: "Public" | "In-House";
+  attendance: string;
+  trainingHours: number | null;
+  status: "Running" | "Not Pass" | "Finished";
+  evaluationSubmitted: boolean;
+  certificate: { id: string; serialNumber: string; date: string | null } | null;
+};
+type CertificateDocument = { fileName: string; url: string };
 
 function formatJakartaDate(value: string | null | undefined) {
   if (!value) return null;
@@ -45,6 +62,12 @@ export default function DashboardPage() {
   const [loadingCourse, setLoadingCourse] = useState(true);
   const [overview, setOverview] = useState<AttendanceOverview | null>(null);
   const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(null);
+  const [finishedCourses, setFinishedCourses] = useState<LatestCertificateCourse[]>([]);
+  const [selectedCertCourse, setSelectedCertCourse] = useState<LatestCertificateCourse | null>(null);
+  const [certificateDocument, setCertificateDocument] = useState<CertificateDocument | null>(null);
+  const [certificateLoading, setCertificateLoading] = useState(false);
+  const [certificateError, setCertificateError] = useState("");
+  const [downloadSuccess, setDownloadSuccess] = useState(false);
 
   const loadRunningCourse = useCallback(async () => {
     if (!keycloak.token || activeRole !== ROLES.STUDENT) {
@@ -53,13 +76,23 @@ export default function DashboardPage() {
     }
     try {
       await keycloak.updateToken(30);
-      const res = await apiRequest<{ items: any[]; summary: AttendanceOverview; profile: StudentProfile }>(
-        "/api/v1/internal/attendance/me",
-        keycloak.token,
-        activeRole,
-      );
+      const [res, historyRes] = await Promise.all([
+        apiRequest<{ items: any[]; summary: AttendanceOverview; profile: StudentProfile }>(
+          "/api/v1/internal/attendance/me",
+          keycloak.token,
+          activeRole,
+        ),
+        apiRequest<{ items: LatestCertificateCourse[] }>(
+          "/api/v1/internal/course-history/me",
+          keycloak.token,
+          activeRole,
+        ),
+      ]);
       setOverview(res.summary);
       setStudentProfile(res.profile);
+      setFinishedCourses(
+        (historyRes.items || []).filter((item) => item.status === "Finished"),
+      );
 
       const ongoing =
         (res.items || []).find((t: any) => t.status === "ONGOING") ||
@@ -118,19 +151,57 @@ export default function DashboardPage() {
     void loadRunningCourse();
   }, [loadRunningCourse]);
 
+  useEffect(() => () => {
+    if (certificateDocument?.url) URL.revokeObjectURL(certificateDocument.url);
+  }, [certificateDocument?.url]);
+
+  const handleViewCertificate = async (course: LatestCertificateCourse) => {
+    if (!course.certificate?.id || !keycloak.token || !activeRole) return;
+    setSelectedCertCourse(course);
+    setCertificateDocument(null);
+    setCertificateError("");
+    setDownloadSuccess(false);
+    setCertificateLoading(true);
+    try {
+      await keycloak.updateToken(30);
+      const document = await apiRequest<{ fileName: string; contentBase64: string }>(
+        `/api/v1/internal/certificates/me/${course.certificate.id}/document`,
+        keycloak.token,
+        activeRole,
+      );
+      const bytes = Uint8Array.from(atob(document.contentBase64), (character) => character.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      setCertificateDocument({ fileName: document.fileName, url });
+    } catch (error) {
+      setCertificateError(error instanceof Error ? error.message : "Unable to load certificate.");
+    } finally {
+      setCertificateLoading(false);
+    }
+  };
+
+  const closeCertificate = () => {
+    setSelectedCertCourse(null);
+    setCertificateDocument(null);
+    setCertificateError("");
+    setDownloadSuccess(false);
+  };
+
+  const handleDownloadCertificate = () => {
+    if (!certificateDocument) return;
+    const link = document.createElement("a");
+    link.href = certificateDocument.url;
+    link.download = certificateDocument.fileName;
+    link.click();
+    setDownloadSuccess(true);
+    setTimeout(() => {
+      setDownloadSuccess(false);
+    }, 2500);
+  };
+
   const userDisplayName =
     keycloak.tokenParsed?.name ||
     keycloak.tokenParsed?.preferred_username ||
     "Student";
-  const userEmail = keycloak.tokenParsed?.email || "—";
-
-  const userInitials = useMemo(() => {
-    const parts = userDisplayName.trim().split(/\s+/);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
-    }
-    return userDisplayName.slice(0, 2).toUpperCase();
-  }, [userDisplayName]);
 
   // Format dynamic login timestamp from Keycloak auth_time or current time
   const loginActivityInfo = useMemo(() => {
@@ -434,156 +505,314 @@ export default function DashboardPage() {
             )}
           </div>
 
-          {/* Right: My Profile */}
+          {/* Right: My Activity */}
           <div className="flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
             <div className="flex items-center gap-2">
               <LordIcon
-                src="avatar-circle"
+                src="clock"
                 size={20}
                 trigger="hover"
                 colors="primary:#4b5563,secondary:#9ca3af"
               />
               <h2 className="text-base font-medium text-slate-900">
-                My Profile
+                My Activity
               </h2>
             </div>
             <div className="h-px w-full bg-zinc-950/10" />
 
-            {/* Inner Details Box */}
-            <div className="flex flex-1 flex-col justify-between gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-4">
-              <div className="flex flex-col gap-4">
-                {/* User Info Header */}
-                <div className="flex items-center gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600 text-base font-medium text-white">
-                    {userInitials}
-                  </div>
-                  <div className="flex flex-1 min-w-0 flex-col gap-0.5">
-                    <h3 className="truncate text-2xl font-medium text-gray-600">
-                      {userDisplayName}
-                    </h3>
-                    <span className="truncate text-base font-normal text-zinc-950/60">
-                      {userEmail}
-                    </span>
-                  </div>
-                  <Badge variant="success" showDot>
-                    Active
-                  </Badge>
-                </div>
-
-                <div className="h-px w-full bg-zinc-950/10" />
-
-                {/* Profile Meta Rows */}
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-start gap-4">
-                    <div className="flex w-28 shrink-0 items-center gap-2 text-zinc-950/60">
-                      <LordIcon
-                        src="building"
-                        size={18}
-                        colors="primary:#71717a"
+            <div className="flex flex-1 flex-col">
+              {activities.map((act, index) => {
+                const isCurrent = index === 0;
+                const isLast = index === activities.length - 1;
+                return (
+                  <div key={act.id} className="flex items-stretch gap-4">
+                    {/* Timeline Track with Dot per Activity */}
+                    <div className="flex w-3 shrink-0 flex-col items-center">
+                      <div
+                        className={
+                          index === 0
+                            ? "h-5 w-0.5 shrink-0"
+                            : index === 1
+                              ? "h-5 w-0.5 shrink-0 bg-gradient-to-b from-rose-300 to-zinc-300"
+                              : "h-5 w-0.5 shrink-0 bg-zinc-300"
+                        }
                       />
-                      <span className="text-base font-normal">Account</span>
-                    </div>
-                    <div className="flex-1 text-base font-medium text-gray-600">
-                      {studentProfile?.accountName || "—"}
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-4">
-                    <div className="flex w-28 shrink-0 items-center gap-2 text-zinc-950/60">
-                      <LordIcon
-                        src="briefcase"
-                        size={18}
-                        colors="primary:#71717a"
+                      <div
+                        className={
+                          isCurrent
+                            ? "size-3 shrink-0 rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600"
+                            : "size-3 shrink-0 rounded-full bg-zinc-300"
+                        }
                       />
-                      <span className="text-base font-normal">Role</span>
+                      {!isLast && (
+                        <div
+                          className={
+                            isCurrent
+                              ? "w-0.5 flex-1 bg-gradient-to-b from-rose-500 to-rose-300"
+                              : "w-0.5 flex-1 bg-zinc-300"
+                          }
+                        />
+                      )}
                     </div>
-                    <div className="flex-1 text-base font-medium text-gray-600">
-                      {studentProfile?.companyRole || "—"}
+
+                    {/* Activity Card */}
+                    <div className={`flex-1 ${isLast ? "" : "pb-3"}`}>
+                      <div
+                        className={
+                          isCurrent
+                            ? "flex flex-col gap-0.5 rounded-xl border border-rose-50 bg-neutral-50 p-3"
+                            : "flex flex-col gap-0.5 rounded-xl border border-zinc-200/70 bg-neutral-50/60 p-3"
+                        }
+                      >
+                        <div
+                          className={
+                            isCurrent
+                              ? "text-base font-medium text-rose-600"
+                              : "text-base font-medium text-zinc-400"
+                          }
+                        >
+                          {act.title}
+                        </div>
+                        <div
+                          className={
+                            isCurrent
+                              ? "text-xs font-normal text-zinc-950/60"
+                              : "text-xs font-normal text-zinc-400"
+                          }
+                        >
+                          {act.detail}
+                        </div>
+                      </div>
                     </div>
                   </div>
-
-                  <div className="flex items-start gap-4">
-                    <div className="flex w-28 shrink-0 items-center gap-2 text-zinc-950/60">
-                      <LordIcon
-                        src="clock"
-                        size={18}
-                        colors="primary:#71717a"
-                      />
-                      <span className="text-base font-normal">Last Login</span>
-                    </div>
-                    <div className="flex-1 text-base text-gray-600">
-                      <span className="font-medium">
-                        {loginActivityInfo.dateFormatted},{" "}
-                      </span>
-                      <span className="font-normal">
-                        {loginActivityInfo.timeFormatted} WIB
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="h-px w-full bg-zinc-950/10" />
-
-                <div className="flex w-full justify-center text-center text-base font-normal text-zinc-950/60">
-                  {profileCreatedDate ? `Created on ${profileCreatedDate}` : "Account creation date unavailable"}
-                </div>
-              </div>
-
-              {/* Password Action */}
-              <Button
-                variant="ghost"
-                fullWidth
-                rightIcon="arrow-right"
-                className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                onClick={() => router.push("/my-profile")}
-              >
-                Change My Password
-              </Button>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* 4. Bottom Row: My Activity */}
-        <div className="order-4 flex w-full flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
-          <div className="flex items-center gap-2">
-            <LordIcon
-              src="clock"
-              size={20}
-              trigger="hover"
-              colors="primary:#4b5563,secondary:#9ca3af"
-            />
-            <h2 className="text-base font-medium text-slate-900">
-              My Activity
-            </h2>
+        {/* 4. Bottom Row: Certificate Ready to Download */}
+        <div className="order-4 flex w-full flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <LordIcon
+                src="certificate"
+                size={20}
+                trigger="hover"
+                colors="primary:#4b5563,secondary:#9ca3af"
+              />
+              <h2 className="text-base font-medium text-slate-900">
+                Certificate Ready to Download
+              </h2>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              rightIcon="arrow-right"
+              onClick={() => router.push("/course-history")}
+            >
+              View All Course History
+            </Button>
           </div>
+          <div className="h-px w-full bg-zinc-950/10" />
 
-          <div className="flex items-stretch gap-4">
-            {/* Timeline Track with Dots */}
-            <div className="flex flex-col items-center pt-4">
-              <div className="size-3 shrink-0 rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600" />
-              <div className="my-1 min-h-[48px] w-0.5 flex-1 rounded-full bg-gradient-to-b from-rose-500 to-rose-300" />
-              <div className="mb-4 size-3 shrink-0 rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 outline outline-1 outline-red-500" />
-            </div>
-
-            {/* Activity Entries */}
-            <div className="flex flex-1 flex-col gap-3">
-              {activities.map((act) => (
-                <div
-                  key={act.id}
-                  className="flex flex-col gap-0.5 rounded-xl border border-rose-50 bg-neutral-50 p-3"
-                >
-                  <div className="text-base font-medium text-gray-600">
-                    {act.title}
-                  </div>
-                  <div className="text-sm font-normal text-zinc-950/60">
-                    {act.detail}
-                  </div>
-                </div>
-              ))}
-            </div>
+          <div className="flex flex-col gap-4">
+            {loadingCourse ? (
+              <div className="flex min-h-[180px] items-center justify-center rounded-xl border border-rose-50 bg-neutral-50 text-sm text-zinc-950/60">
+                Loading certificates...
+              </div>
+            ) : finishedCourses.length === 0 ? (
+              <EmptyState
+                icon="certificate"
+                iconSize={48}
+                description="No finished courses yet"
+                className="min-h-[180px] rounded-xl border border-rose-50 bg-neutral-50"
+              />
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
+                <table className="w-full min-w-[1050px] text-left text-sm font-sans">
+                  <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
+                    <tr>
+                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
+                        COURSE & CATEGORY
+                      </th>
+                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
+                        TRAINER
+                      </th>
+                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
+                        DATE SESSION
+                      </th>
+                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
+                        TYPE
+                      </th>
+                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
+                        ATTENDANCE
+                      </th>
+                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
+                        TRAINING HOURS
+                      </th>
+                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
+                        STATUS
+                      </th>
+                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
+                        ACTION
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E9E9E9]">
+                    {finishedCourses.map((course) => (
+                      <tr
+                        key={course.id}
+                        className="transition-colors hover:bg-neutral-50/50"
+                      >
+                        <td className="px-3.5 py-3 font-medium text-zinc-950/70">
+                          <div className="text-sm font-medium text-zinc-950/80">
+                            {course.courseName}
+                          </div>
+                          <div className="mt-0.5 inline-flex items-center gap-1.5">
+                            <LordIcon
+                              src="category"
+                              size={14}
+                              colors="primary:#de1641,secondary:#de1641"
+                              className="shrink-0"
+                            />
+                            <span className="text-xs font-medium text-rose-600">
+                              {course.category}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3.5 py-3 text-sm font-medium text-zinc-950/70">
+                          {course.trainer}
+                        </td>
+                        <td className="px-3.5 py-3 text-sm font-medium">
+                          <div className="text-xs font-medium text-rose-600">
+                            {course.sessionCount} Sessions
+                          </div>
+                          <div className="whitespace-pre-line text-xs font-medium text-zinc-950/60">
+                            {course.sessionDates}
+                          </div>
+                        </td>
+                        <td className="px-3.5 py-3 whitespace-nowrap">
+                          <Badge variant="warning" showDot>
+                            {course.type}
+                          </Badge>
+                        </td>
+                        <td className="px-3.5 py-3 text-sm font-medium text-zinc-950/70">
+                          {course.attendance}
+                        </td>
+                        <td className="px-3.5 py-3 text-sm font-medium text-zinc-950/70">
+                          {course.trainingHours === null
+                            ? "-"
+                            : `${Number.isInteger(course.trainingHours) ? course.trainingHours : course.trainingHours.toFixed(1)} Hours`}
+                        </td>
+                        <td className="px-3.5 py-3 whitespace-nowrap">
+                          <Badge variant="success" showDot>
+                            Finished
+                          </Badge>
+                        </td>
+                        <td className="px-3.5 py-3 whitespace-nowrap">
+                          {!course.evaluationSubmitted ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              leftIcon="file-check"
+                              className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
+                              onClick={() => router.push(`/evaluation-form?trainingId=${encodeURIComponent(course.id)}`)}
+                            >
+                              Waiting for Evaluation
+                            </Button>
+                          ) : course.certificate ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              leftIcon="certificate"
+                              className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
+                              onClick={() => void handleViewCertificate(course)}
+                            >
+                              View Certificate
+                            </Button>
+                          ) : (
+                            <span className="text-sm font-medium text-zinc-950/60">
+                              -
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      <Modal
+        open={Boolean(selectedCertCourse)}
+        onClose={closeCertificate}
+        className="max-w-[720px] p-6"
+      >
+        <div className="flex flex-col gap-6 font-sans">
+          <div className="flex items-center justify-between border-b border-rose-50 pb-4">
+            <div className="flex items-center gap-3">
+              <LordIcon
+                src="certificate"
+                size={24}
+                colors="primary:#de1641,secondary:#de1641"
+              />
+              <h3 className="text-rose-600 text-lg font-medium font-sans">
+                Course Certificate
+              </h3>
+            </div>
+            <IconButton
+              label="Close"
+              icon="cross"
+              onClick={closeCertificate}
+            />
+          </div>
+
+          <div className="rounded-2xl border border-rose-100 bg-neutral-50 p-4">
+            <div className="mb-3 flex items-center justify-between gap-4 text-sm">
+              <div className="flex flex-col">
+                <span className="font-medium text-gray-700">{selectedCertCourse?.courseName}</span>
+                <span className="text-xs text-zinc-500">{selectedCertCourse?.certificate?.serialNumber}</span>
+              </div>
+              <span className="text-zinc-500">
+                {selectedCertCourse?.certificate?.date
+                  ? `Issued ${new Date(selectedCertCourse.certificate.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}`
+                  : ""}
+              </span>
+            </div>
+            {certificateLoading && <div className="flex h-[455px] items-center justify-center text-sm text-zinc-500">Loading certificate...</div>}
+            {certificateError && <div className="flex h-[455px] items-center justify-center text-sm text-rose-600" role="alert">{certificateError}</div>}
+            {certificateDocument && <iframe title="Course certificate preview" src={certificateDocument.url} className="h-[455px] w-full rounded-lg border border-gray-200 bg-white" />}
+          </div>
+
+          {downloadSuccess && (
+            <div className="p-3 bg-green-500/10 border border-green-500/30 rounded-xl flex items-center gap-2 text-green-700 text-xs font-sans">
+              <LordIcon
+                src="flat-check-circle"
+                size={18}
+                colors="primary:#16a34a,secondary:#16a34a"
+              />
+              <span>Certificate downloaded successfully as PDF!</span>
+            </div>
+          )}
+
+          <div className="flex justify-end items-center gap-3 pt-2">
+            <Button variant="gray" onClick={closeCertificate}>
+              Close
+            </Button>
+            <Button
+              variant="primary"
+              leftIcon="download"
+              onClick={handleDownloadCertificate}
+            >
+              Download PDF
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </StudentPortalShell>
   );
 }

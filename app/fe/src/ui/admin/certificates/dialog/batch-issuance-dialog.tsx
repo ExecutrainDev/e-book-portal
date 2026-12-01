@@ -8,7 +8,7 @@ import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { useApi } from "@/hooks/use-api";
-import { CertificatePreview } from "../certificate-preview";
+import { buildPreviewVerificationPath, CertificatePreview } from "../certificate-preview";
 import { CERTIFICATES_API, errorMessage, type TrainingOption, type CertificateTemplate, type CourseAlias, type TrainingEligibility } from "../types";
 
 export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClose, onGenerated }: {
@@ -72,6 +72,13 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
         />
         <footer className="flex justify-end gap-3">
           <Button variant="ghost" onClick={() => setPreviewing(false)} disabled={busy}>Back</Button>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => window.open(buildPreviewVerificationPath(), "_blank", "noopener,noreferrer")}
+          >
+            Preview Portal
+          </Button>
           <Button onClick={() => void submit()} disabled={busy}>{busy ? "Generating..." : "Confirm Generate"}</Button>
         </footer>
       </div>

@@ -85,6 +85,11 @@ function GoldSealSvg() {
   );
 }
 
+export function buildPreviewVerificationPath(serial?: string) {
+  const id = serial?.trim() || "dummy-preview";
+  return `/preview-certificate-verification?id=${encodeURIComponent(id)}`;
+}
+
 export function CertificatePreview({
   templateName,
   serialFormat,
@@ -110,6 +115,9 @@ export function CertificatePreview({
   const displayParticipant = participantName?.trim() || "Thomas Gustin Alifan";
   const displayCourse = courseName?.trim() || "Microsoft Excel 365 Customized for Allianz Indonesia";
   const displayDate = issuedDateLabel?.trim() || "Jakarta, May 20, 2026";
+  const verificationPath = buildPreviewVerificationPath();
+  const qrTargetUrl =
+    typeof window !== "undefined" ? `${window.location.origin}${verificationPath}` : verificationPath;
 
   return (
     <div className="mx-auto w-full max-w-[600px] overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 p-3 shadow-inner">
@@ -121,10 +129,16 @@ export function CertificatePreview({
         <div className="pointer-events-none absolute inset-[3.2%] border-[1.5px] border-[#7D2923]" />
         <div className="pointer-events-none absolute inset-[4.2%] border border-[#7D2923]" />
 
-        {/* Top-Left Real Scannable QR Code -> https://executrain.co.id */}
-        <div className="absolute left-[6.8%] top-[7%] aspect-square w-[10.5%] border border-neutral-200 bg-white">
-          <PreviewQrSvg url="https://executrain.co.id" />
-        </div>
+        {/* Top-Left Scannable & Clickable QR Code -> /preview-certificate-verification */}
+        <a
+          href={verificationPath}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open Certificate Verification Preview"
+          className="absolute left-[6.8%] top-[7%] aspect-square w-[10.5%] border border-neutral-200 bg-white transition-opacity hover:opacity-85"
+        >
+          <PreviewQrSvg url={qrTargetUrl} />
+        </a>
 
         {/* Top-Center Header */}
         <div className="absolute inset-x-[18%] top-[8.5%] text-center">

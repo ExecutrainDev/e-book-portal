@@ -7,6 +7,7 @@ import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { useApi } from "@/hooks/use-api";
 import { CERTIFICATES_API, errorMessage, type IssuedCertificateRecord, type TrainingEligibility } from "../types";
+import { buildPreviewVerificationPath } from "../certificate-preview";
 
 export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedCertificateRecord; onClose: () => void }) {
   const api = useApi();
@@ -14,7 +15,7 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
   const [account, setAccount] = useState("ALL");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<{ url: string; fileName: string; name: string } | null>(null);
+  const [preview, setPreview] = useState<{ url: string; fileName: string; name: string; serialNumber?: string } | null>(null);
   useEffect(() => {
     let active = true;
     api<TrainingEligibility>(`${CERTIFICATES_API}/trainings/${issuance.id}`).then(value => { if (active) setDetail(value); }).catch(e => { if (active) setError(errorMessage(e)); });
@@ -22,12 +23,12 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
   }, [api, issuance.id]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   useEffect(() => { const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !preview) onClose(); }; window.addEventListener("keydown", escape); return () => window.removeEventListener("keydown", escape); }, [onClose, preview]);
-  const view = async (certificateId: string, name: string) => {
+  const view = async (certificateId: string, name: string, serialNumber?: string) => {
     setBusy(true); setError("");
     try {
       const doc = await api<{ contentBase64: string; fileName: string }>(`${CERTIFICATES_API}/${certificateId}/document`);
       const bytes = Uint8Array.from(atob(doc.contentBase64), c => c.charCodeAt(0));
-      setPreview({ url: URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), fileName: doc.fileName, name });
+      setPreview({ url: URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), fileName: doc.fileName, name, serialNumber });
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   };
@@ -50,7 +51,7 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
               <p className="text-xs text-zinc-500 truncate">{p.accountName || "Public Participant"}</p>
               <p className="text-xs text-zinc-400">{p.serialNumber}</p>
             </div>
-            <IconButton label={`Preview ${p.name}'s certificate`} icon="eye" disabled={busy} onClick={() => void view(p.certificateId!, p.name)} />
+            <IconButton label={`Preview ${p.name}'s certificate`} icon="eye" disabled={busy} onClick={() => void view(p.certificateId!, p.name, p.serialNumber ?? undefined)} />
           </div>)}
           {detail && !participants.length && <p className="text-sm text-zinc-500">No certificates have been issued for this Training.</p>}
         </div>
@@ -61,7 +62,15 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
       <div className="flex flex-col gap-5"><header className="flex justify-between"><h2 className="text-2xl font-medium text-gray-600">Preview Certificate</h2><IconButton label="Close Preview" icon="cross" onClick={() => setPreview(null)} /></header>
         <div className="rounded-xl bg-neutral-50 p-3"><p>{preview.name}</p><p className="text-sm text-rose-600">{issuance.classCode} / {issuance.year} | {issuance.courseName}</p></div>
         <iframe title={`Certificate for ${preview.name}`} src={preview.url} className="h-[55vh] w-full rounded-xl border border-rose-50" />
-        <footer className="flex justify-end gap-3"><Button variant="ghost" onClick={() => setPreview(null)}>Close</Button><Button onClick={() => { const anchor = document.createElement("a"); anchor.href = preview.url; anchor.download = preview.fileName; anchor.click(); }}>Download Certificate</Button></footer>
+        <footer className="flex justify-end gap-3">
+          <Button
+            variant="ghost"
+            onClick={() => window.open(buildPreviewVerificationPath(preview.serialNumber), "_blank", "noopener,noreferrer")}
+          >
+            Preview Portal
+          </Button>
+          <Button onClick={() => { const anchor = document.createElement("a"); anchor.href = preview.url; anchor.download = preview.fileName; anchor.click(); }}>Download Certificate</Button>
+        </footer>
       </div>
     </Modal>}
   </>;

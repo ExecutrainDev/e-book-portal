@@ -1,6 +1,7 @@
 import express from "express";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
+import { createProxyMiddleware } from "http-proxy-middleware";
 import { randomUUID } from "node:crypto";
 import { apiErrorFormatter, createCentralAlertReporter, createHttp5xxMonitor, createLogger } from "@mis/logger";
 import { API_BOUNDARIES, API_PREFIX } from "@mis/config";
@@ -113,6 +114,14 @@ app.use("/api/v1/monitoring/alerts", authenticateGatewaySecret, monitoringAlertP
 // Separate administrative identity route; it intentionally does not select or union a business activeRole.
 app.use(`${API_PREFIX}/admin/accounts`, authenticateUserProvisioner, accountAdminProxy);
 app.use(`${API_PREFIX}/admin/access-logs`, authenticateUserProvisioner, accessLogsAdminProxy);
+
+// Public certificate verification lookup (used by QR codes on issued certificates)
+app.use(`${API_PREFIX}/certificates/verify`, createProxyMiddleware({
+  target: env.internalApiUrl,
+  changeOrigin: true,
+  xfwd: true,
+  pathRewrite: (_path, req) => req.originalUrl,
+}));
 
 app.use(API_BOUNDARIES.EXTERNAL, authenticate, authorizeBoundary(EXTERNAL_ROLES), externalProxy);
 
