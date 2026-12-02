@@ -2514,7 +2514,7 @@ export default function RequestFormReviewPage() {
               <span>EMAIL</span>
               <span>ROLE</span>
               <span>ATTENDANCE</span>
-              <span>{trainingDetail.training.class_format === "HYBRID" ? "MODE" : ""}</span>
+              <span>{trainingDetail.training.class_format === "HYBRID" ? "PARTICIPATION TYPE" : ""}</span>
               <span>ACTION</span>
             </div>
             <div>
@@ -2559,9 +2559,15 @@ export default function RequestFormReviewPage() {
                       )}
                     </div>
                     {trainingDetail.training.class_format === "HYBRID" ? (
-                      <select aria-label={`Attendance mode for ${student.name}`} className="min-w-0 rounded-full border border-rose-200 bg-white px-2 py-1.5 text-xs" value={participantModes[id] ?? ""} onChange={(event) => setParticipantModes((modes) => ({ ...modes, [id]: event.target.value as "ONLINE" | "OFFLINE" | "" }))}>
-                        <option value="">Pick mode</option><option value="OFFLINE">Offline</option><option value="ONLINE">Online</option>
-                      </select>
+                      <Dropdown
+                        ariaLabel={`Participation Type for ${student.name}`}
+                        placeholder="Select Participation Type"
+                        value={participantModes[id] ?? ""}
+                        onChange={(value) => setParticipantModes((modes) => ({ ...modes, [id]: value as "ONLINE" | "OFFLINE" | "" }))}
+                        options={[{ value: "OFFLINE", label: "Offline" }, { value: "ONLINE", label: "Online" }]}
+                        containerClassName="min-w-0 w-full"
+                        className="!rounded-full !px-2 !py-1.5 text-xs"
+                      />
                     ) : <span className="text-zinc-400">-</span>}
                     <IconButton
                       label={hasAttendance ? `Cannot remove ${student.name} (has attendance records)` : `Remove ${student.name}`}
