@@ -5,18 +5,36 @@ import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import { Op, QueryTypes, type Transaction } from "sequelize";
 import { sequelize } from "../../database/sequelize";
-import { Account, Attendance, Certificate, CertificateCourseAlias, CertificateTemplate, Course, Participant, StudentMasterProfile, Training, TrainingAssessment, TrainingAssessmentSubmission } from "../../database/models";
+import { Account, Attendance, Certificate, CertificateCourseAlias, CertificateTemplate, Course, CourseCategory, Participant, RequestFormCourse, StudentMasterProfile, Training, TrainingAssessment, TrainingAssessmentSubmission } from "../../database/models";
 import { requiresPrePostTest } from "../trainings/assessment-requirement";
 import { AppError } from "../../errors/app-error";
 import { participantEligibility } from "../trainings/training-completion.policy";
 import { refreshRequestFormCompletion } from "../trainings/training-completion.service";
 
 export const CERTIFICATE_CRITERIA = "All RF Training batches completed; at least 50% session attendance";
+export const DEFAULT_CERTIFICATE_SERIAL_FORMAT = "{CLASS}-{MMYY}-{PRODUCT}-{seq6}";
 export const jakartaDate = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
-export function formatCertificateSerial(format: string, date: Date, sequence: string) {
-  if (!/\{seq[1-9]\}/.test(format) || /\{(?!YYYY\}|MM\}|seq[1-9]\})/.test(format)) throw new AppError(400, "Serial format must include {seq4} or another width from 1 to 9; optional {YYYY} and {MM} are supported");
+export function formatCertificateSerial(
+  format: string,
+  date: Date,
+  sequence: string,
+  context?: { classPrefix?: "50" | "30"; productType?: string },
+) {
+  const effectiveFormat = format.trim() || DEFAULT_CERTIFICATE_SERIAL_FORMAT;
+  if (!/\{seq[1-9]\}/.test(effectiveFormat) || /\{(?!YYYY\}|MM\}|MMYY\}|CLASS\}|PRODUCT\}|seq[1-9]\})/.test(effectiveFormat)) {
+    throw new AppError(400, "Serial format must include {seq1}-{seq9}; {CLASS}, {MMYY}, {PRODUCT}, {YYYY}, and {MM} are supported");
+  }
   const [year, month] = jakartaDate(date).split("-");
-  return format.replaceAll("{YYYY}", year).replaceAll("{MM}", month).replace(/\{seq([1-9])\}/g, (_, width) => sequence.padStart(Number(width), "0"));
+  const mmyy = `${month}${year.slice(-2)}`;
+  const classPrefix = context?.classPrefix ?? "50";
+  const productType = context?.productType?.trim() || "A";
+  return effectiveFormat
+    .replaceAll("{CLASS}", classPrefix)
+    .replaceAll("{MMYY}", mmyy)
+    .replaceAll("{PRODUCT}", productType)
+    .replaceAll("{YYYY}", year)
+    .replaceAll("{MM}", month)
+    .replace(/\{seq([1-9])\}/g, (_, width) => sequence.padStart(Number(width), "0"));
 }
 
 export async function certificateTrainingDetail(trainingId: string, transaction: Transaction, now = new Date()) {
@@ -37,8 +55,15 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
   const profiles = ids.length ? await StudentMasterProfile.findAll({ where: { keycloak_subject: { [Op.in]: participants.map(p => p.student_subject).filter((id): id is string => Boolean(id)) } }, transaction }) : [];
   const accounts = profiles.length ? await Account.findAll({ where: { id: { [Op.in]: profiles.map(p => p.account_id) } }, transaction }) : [];
   const course = await Course.findByPk(training.course_id, { transaction });
+  const [category, rfCourse] = await Promise.all([
+    course?.category_id ? CourseCategory.findByPk(course.category_id, { transaction }) : Promise.resolve(null),
+    RequestFormCourse.findOne({ where: { request_form_id: group.form.id, course_id: training.course_id }, transaction }),
+  ]);
+  const isOnline = Boolean(rfCourse?.delivery_type?.startsWith("ONLINE") || rfCourse?.location_type === "ONLINE");
+  const classPrefix: "50" | "30" = isOnline ? "30" : "50";
+  const productType = category?.product_type ?? "A";
   return {
-    training: { id: training.id, classCode: training.class_code, year: training.class_code_year, name: training.name, courseId: training.course_id, courseName: course?.name ?? training.name, status: training.status },
+    training: { id: training.id, classCode: training.class_code, year: training.class_code_year, name: training.name, courseId: training.course_id, courseName: course?.name ?? training.name, status: training.status, classPrefix, productType },
     requestFormNumber: group.form.request_form_number, ready: group.ready,
     batches: group.trainings.map(t => ({ id: t.id, classCode: t.class_code, year: t.class_code_year, status: t.status })),
     sessionDates: [...new Set(sessions.map(s => jakartaDate(new Date(s.starts_at))))].sort(),
@@ -63,8 +88,9 @@ export async function issueCertificates(trainingId: string, templateId: string, 
   const detail = await certificateTrainingDetail(trainingId, transaction, now);
   if (!detail.ready) throw new AppError(409, "All Training batches from this Request Form must be completed before generating certificates");
   const template = await CertificateTemplate.findByPk(templateId, { transaction, lock: transaction.LOCK.UPDATE });
-  if (!template || !template.signature || !template.series_format) throw new AppError(409, "Configure a certificate template, signee and serial format first");
-  formatCertificateSerial(template.series_format, now, "1");
+  if (!template || !template.signature) throw new AppError(409, "Configure a certificate template and signee first");
+  const serialContext = { classPrefix: detail.training.classPrefix, productType: detail.training.productType };
+  formatCertificateSerial(DEFAULT_CERTIFICATE_SERIAL_FORMAT, now, "1", serialContext);
   const alias = await CertificateCourseAlias.findOne({ where: { course_id: detail.training.courseId }, transaction });
   const eligible = detail.participants.filter(p => p.eligible && !p.certificateId);
   if (!eligible.length && !detail.participants.some(p => p.certificateId)) throw new AppError(409, "No participant meets the attendance and pre-test/post-test requirements");
@@ -76,7 +102,7 @@ export async function issueCertificates(trainingId: string, templateId: string, 
     do {
       const rows = await sequelize.query<{ last_number: string }>(`INSERT INTO certificate_serial_sequence (id,last_number) VALUES (1,1)
         ON CONFLICT (id) DO UPDATE SET last_number=certificate_serial_sequence.last_number+1 RETURNING last_number`, { transaction, type: QueryTypes.SELECT });
-      serial = formatCertificateSerial(template.series_format, now, String(rows[0].last_number));
+      serial = formatCertificateSerial(DEFAULT_CERTIFICATE_SERIAL_FORMAT, now, String(rows[0].last_number), serialContext);
     } while (await Certificate.count({ where: { serial_number: serial }, transaction }));
     const snapshot: CertificateSnapshot = { version: 1, participantName: participant.name, accountName: participant.accountName, accountId: participant.accountId,
       courseName: alias?.alias_name ?? detail.training.courseName, classCode: detail.training.classCode, year: detail.training.year,

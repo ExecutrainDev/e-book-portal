@@ -22,6 +22,11 @@ function validName(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.trim().length <= 150;
 }
 
+const PRODUCT_TYPES = new Set(["A", "B", "C", "D", "E"]);
+function validProductType(value: unknown): value is "A" | "B" | "C" | "D" | "E" {
+  return typeof value === "string" && PRODUCT_TYPES.has(value.trim());
+}
+
 function codeFor(value: string | number | bigint): string {
   return `CAT-${String(value).padStart(2, "0")}`;
 }
@@ -46,12 +51,12 @@ courseCategoriesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapab
   const [total, items] = await Promise.all([
     CourseCategory.count({ where }),
     CourseCategory.findAll({
-      attributes: ["id", "category_code", "name", "created_at", "updated_at", [fn("COUNT", col("courses.id")), "amount_courses"]],
+      attributes: ["id", "category_code", "name", "product_type", "created_at", "updated_at", [fn("COUNT", col("courses.id")), "amount_courses"]],
       where,
       include: [{ model: Course, as: "courses", attributes: [], required: false }],
       // Count the joined courses before applying pagination to category groups.
       subQuery: false,
-      group: ["CourseCategory.id", "CourseCategory.category_code", "CourseCategory.name", "CourseCategory.created_at", "CourseCategory.updated_at"],
+      group: ["CourseCategory.id", "CourseCategory.category_code", "CourseCategory.name", "CourseCategory.product_type", "CourseCategory.created_at", "CourseCategory.updated_at"],
       order: [["category_code", "ASC"]],
       limit: pageSize,
       offset: (page - 1) * pageSize,
@@ -61,12 +66,13 @@ courseCategoriesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapab
 }));
 
 courseCategoriesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE_CATEGORY", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "COURSE_CATEGORY", action: ACCESS_ACTIONS.CREATE, roles: ["admin"] }, async (auth, req, res) => {
-  const { name } = req.body ?? {};
+  const { name, product_type } = req.body ?? {};
   if (!validName(name)) return res.status(400).json({ message: "Course Category name is invalid" });
+  if (!validProductType(product_type)) return res.status(400).json({ message: "Product Type is required (A, B, C, D, or E)" });
   const transaction = await sequelize.transaction();
   try {
-    const category = await CourseCategory.create({ id: randomUUID(), category_code: await nextCategoryCode(transaction), name: name.trim() }, { transaction });
-    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE_CATEGORY", objectId: category.id, after: { category_code: category.category_code, name: category.name }, processName: "course-category-create" }, transaction);
+    const category = await CourseCategory.create({ id: randomUUID(), category_code: await nextCategoryCode(transaction), name: name.trim(), product_type: product_type.trim() }, { transaction });
+    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE_CATEGORY", objectId: category.id, after: { category_code: category.category_code, name: category.name, product_type: category.product_type }, processName: "course-category-create" }, transaction);
     await transaction.commit();
     return res.status(201).json({ item: category });
   } catch (error) {
@@ -76,17 +82,19 @@ courseCategoriesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapa
 }));
 
 courseCategoriesRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE_CATEGORY", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE_CATEGORY", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
-  const { name } = req.body ?? {};
+  const { name, product_type } = req.body ?? {};
   if (!validName(name)) return res.status(400).json({ message: "Course Category name is invalid" });
+  if (!validProductType(product_type)) return res.status(400).json({ message: "Product Type is required (A, B, C, D, or E)" });
   const transaction = await sequelize.transaction();
   try {
     const category = await CourseCategory.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!category) { await transaction.rollback(); return res.status(404).json({ message: "Course Category not found" }); }
     const nextName = name.trim();
-    if (category.name === nextName) { await transaction.commit(); return res.json({ item: category }); }
-    const before = { name: category.name };
-    await category.update({ name: nextName }, { transaction });
-    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "COURSE_CATEGORY", objectId: category.id, before, after: { name: nextName }, processName: "course-category-update" }, transaction);
+    const nextProductType = product_type.trim() as "A" | "B" | "C" | "D" | "E";
+    if (category.name === nextName && category.product_type === nextProductType) { await transaction.commit(); return res.json({ item: category }); }
+    const before = { name: category.name, product_type: category.product_type };
+    await category.update({ name: nextName, product_type: nextProductType }, { transaction });
+    await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "COURSE_CATEGORY", objectId: category.id, before, after: { name: nextName, product_type: nextProductType }, processName: "course-category-update" }, transaction);
     await transaction.commit();
     return res.json({ item: category });
   } catch (error) {

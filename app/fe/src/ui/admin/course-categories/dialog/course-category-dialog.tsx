@@ -2,11 +2,26 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@mis/ui/button";
+import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
 import { Input } from "@mis/ui/input";
 import { Modal } from "@mis/ui/modal";
 
-export type CourseCategoryFormValue = { id?: string; category_code?: string; name: string };
+export const PRODUCT_TYPE_OPTIONS = [
+  { value: "A", label: "A - Business User" },
+  { value: "B", label: "B - Power User" },
+  { value: "C", label: "C - Technical" },
+  { value: "D", label: "D - Blended" },
+  { value: "E", label: "E - Softskill" },
+] as const;
+
+export type CourseProductType = (typeof PRODUCT_TYPE_OPTIONS)[number]["value"];
+export type CourseCategoryFormValue = {
+  id?: string;
+  category_code?: string;
+  name: string;
+  product_type?: CourseProductType | "";
+};
 
 export function CourseCategoryDialog({
   value,
@@ -17,13 +32,15 @@ export function CourseCategoryDialog({
   value: CourseCategoryFormValue;
   busy: boolean;
   onClose: () => void;
-  onSubmit: (input: { name: string }) => void;
+  onSubmit: (input: { name: string; product_type: CourseProductType }) => void;
 }) {
   const [name, setName] = useState(value.name);
+  const [productType, setProductType] = useState<string>(value.product_type ?? "");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSubmit({ name: name.trim() });
+    if (!productType) return;
+    onSubmit({ name: name.trim(), product_type: productType as CourseProductType });
   };
 
   return (
@@ -64,6 +81,16 @@ export function CourseCategoryDialog({
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Example: Data Analytics"
+          containerClassName="mb-4"
+        />
+
+        <Dropdown
+          label="Product Type *"
+          placeholder="Select Product Type"
+          options={[...PRODUCT_TYPE_OPTIONS]}
+          value={productType}
+          onChange={setProductType}
+          disabled={busy}
           containerClassName="mb-6"
         />
 
@@ -74,7 +101,7 @@ export function CourseCategoryDialog({
           <Button
             type="submit"
             rightIcon={value.id ? "floppy-disk" : "plus"}
-            disabled={busy || !name.trim()}
+            disabled={busy || !name.trim() || !productType}
           >
             {busy ? "Saving…" : value.id ? "Save Changes" : "Add Category"}
           </Button>

@@ -10,10 +10,11 @@ import { Input } from "@mis/ui/input";
 import { Pagination } from "@mis/ui/pagination";
 import { useApi } from "@/hooks/use-api";
 import { useToast } from "@mis/ui/toast";
-import { CourseCategoryDialog, type CourseCategoryFormValue } from "./dialog/course-category-dialog";
+import { CourseCategoryDialog, PRODUCT_TYPE_OPTIONS, type CourseCategoryFormValue, type CourseProductType } from "./dialog/course-category-dialog";
 
-type CourseCategory = CourseCategoryFormValue & { id: string; category_code: string; amount_courses: number | string };
+type CourseCategory = CourseCategoryFormValue & { id: string; category_code: string; product_type: CourseProductType; amount_courses: number | string };
 type CourseCategoryList = { items: CourseCategory[]; page: number; pageSize: number; total: number };
+const productTypeLabel = (code?: string) => PRODUCT_TYPE_OPTIONS.find((opt) => opt.value === code)?.label ?? code ?? "-";
 
 export default function CourseCategoryPage() {
   const api = useApi();
@@ -46,7 +47,7 @@ export default function CourseCategoryPage() {
     return () => window.clearTimeout(timeout);
   }, [draftSearch]);
 
-  const save = async (value: { name: string }) => {
+  const save = async (value: { name: string; product_type: CourseProductType }) => {
     setBusy(true); setError(null);
     try {
       const id = editor?.id;
@@ -114,6 +115,7 @@ export default function CourseCategoryPage() {
                     <tr>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Code</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Category Name</th>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Product Type</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Amount Courses</th>
                       <th className="w-44 whitespace-nowrap px-6 py-3 font-normal text-zinc-950/60 uppercase">Action</th>
                     </tr>
@@ -125,6 +127,7 @@ export default function CourseCategoryPage() {
                         <tr key={category.id} className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50">
                           <td className="px-3 py-3">{category.category_code}</td>
                           <td className="px-3 py-3">{category.name}</td>
+                          <td className="px-3 py-3">{productTypeLabel(category.product_type)}</td>
                           <td className="px-3 py-3">{Number(category.amount_courses)}</td>
                           <td className="w-44 whitespace-nowrap px-6 py-2">
                             <div className="flex items-center gap-1">
@@ -155,7 +158,7 @@ export default function CourseCategoryPage() {
                     })}
                     {loading && (
                       <tr>
-                        <td colSpan={4} className="px-3 py-10 text-center text-zinc-500">
+                        <td colSpan={5} className="px-3 py-10 text-center text-zinc-500">
                           Loading Course Categories…
                         </td>
                       </tr>

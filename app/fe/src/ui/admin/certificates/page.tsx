@@ -98,8 +98,6 @@ export default function CertificationPage() {
           <h2 className="text-2xl font-medium text-rose-600">Template Settings</h2>
           <Dropdown label="Template" placeholder="Select or create a template" value={template.id} onChange={id => { setSignatureFile(null); setTemplate(data.templates.find(t => t.id === id) ?? blankTemplate); }} options={[{ value: "", label: "New Template" }, ...data.templates.map(t => ({ value: t.id, label: t.name }))]} disabled={busy} />
           <Input label="Template Name *" placeholder="Example: Base" value={template.name} onChange={e => setTemplate({ ...template, name: e.target.value })} maxLength={150} required disabled={busy} />
-          <Input label="Serial Number Format *" placeholder="Example: 30-{MM}-{YYYY}-A-{seq6}" value={template.serialFormat} onChange={e => setTemplate({ ...template, serialFormat: e.target.value })} maxLength={100} required disabled={busy} />
-          <p className="text-xs text-zinc-500">Use {"{YYYY}"} for the year, {"{MM}"} for the month, and {"{seq4}"} for a unique running number.</p>
           <Input label="Certificate Signee *" placeholder="Example: Maja Dewijani" value={template.signee} onChange={e => setTemplate({ ...template, signee: e.target.value })} maxLength={200} required disabled={busy} />
           <Input label="Signee Role *" placeholder="Example: Director" value={template.signeeRole} onChange={e => setTemplate({ ...template, signeeRole: e.target.value })} maxLength={100} required disabled={busy} />
           <div className="flex flex-col gap-2">
@@ -142,7 +140,7 @@ export default function CertificationPage() {
             <p>{data.criteria}</p>
             <p>Admin generates certificates after these requirements are met.</p>
           </InfoBox>
-          <Button onClick={() => void saveTemplate()} disabled={busy || !template.name.trim() || !template.serialFormat.trim() || !template.signee.trim() || !template.signeeRole.trim()}>{busy ? "Saving..." : "Save Template"}</Button>
+          <Button onClick={() => void saveTemplate()} disabled={busy || !template.name.trim() || !template.signee.trim() || !template.signeeRole.trim()}>{busy ? "Saving..." : "Save Template"}</Button>
         </section>
         <section className={`${card} w-full max-w-[600px] shrink-0`}>
           <div className="flex items-center justify-between gap-3">

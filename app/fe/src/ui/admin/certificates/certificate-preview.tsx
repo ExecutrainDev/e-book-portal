@@ -3,15 +3,12 @@
 import { useMemo } from "react";
 import QRCode from "qrcode";
 
-function formatPreviewSerial(format: string) {
-  if (!format.trim()) return "30-0526-A-000550";
+export function formatPreviewSerial(classPrefix = "50", productType = "A") {
   const now = new Date();
   const year = String(now.getFullYear());
   const month = String(now.getMonth() + 1).padStart(2, "0");
-  return format
-    .replaceAll("{YYYY}", year)
-    .replaceAll("{MM}", month)
-    .replace(/\{seq([1-9])\}/g, (_, width) => "550".padStart(Number(width), "0"));
+  const mmyy = `${month}${year.slice(-2)}`;
+  return `${classPrefix}-${mmyy}-${productType.trim() || "A"}-000001`;
 }
 
 function PreviewQrSvg({ url = "https://executrain.co.id" }: { url?: string }) {
@@ -85,37 +82,80 @@ function GoldSealSvg() {
   );
 }
 
-export function buildPreviewVerificationPath(serial?: string) {
-  const id = serial?.trim() || "dummy-preview";
-  return `/preview-certificate-verification?id=${encodeURIComponent(id)}`;
+export type PreviewVerificationInput =
+  | string
+  | {
+      serial?: string;
+      name?: string;
+      company?: string;
+      course?: string;
+      date?: string;
+      location?: string;
+    };
+
+export function buildPreviewVerificationPath(input?: PreviewVerificationInput) {
+  if (!input) return "/preview-certificate-verification?id=dummy-preview";
+  if (typeof input === "string") {
+    const serial = input.trim();
+    return serial
+      ? `/preview-certificate-verification?serial=${encodeURIComponent(serial)}`
+      : "/preview-certificate-verification?id=dummy-preview";
+  }
+  const params = new URLSearchParams();
+  if (input.serial?.trim()) params.set("serial", input.serial.trim());
+  if (input.name?.trim()) params.set("name", input.name.trim());
+  if (input.company?.trim()) params.set("company", input.company.trim());
+  if (input.course?.trim()) params.set("course", input.course.trim());
+  if (input.date?.trim()) params.set("date", input.date.trim());
+  if (input.location?.trim()) params.set("location", input.location.trim());
+  const query = params.toString();
+  return query ? `/preview-certificate-verification?${query}` : "/preview-certificate-verification?id=dummy-preview";
 }
 
 export function CertificatePreview({
   templateName,
   serialFormat,
+  classPrefix,
+  productType,
   signee,
   signeeRole,
   signatureImage,
   participantName,
+  companyName,
   courseName,
   issuedDateLabel,
 }: {
   templateName: string;
   serialFormat: string;
+  classPrefix?: "50" | "30";
+  productType?: string;
   signee: string;
   signeeRole?: string;
   signatureImage?: string | null;
   participantName?: string;
+  companyName?: string;
   courseName?: string;
   issuedDateLabel?: string;
 }) {
-  const previewSerial = formatPreviewSerial(serialFormat);
+  const previewSerial = formatPreviewSerial(classPrefix, productType);
   const displaySignee = signee.trim() || "Maja Dewijani";
   const displayRole = signeeRole?.trim() || "Director";
   const displayParticipant = participantName?.trim() || "Thomas Gustin Alifan";
   const displayCourse = courseName?.trim() || "Microsoft Excel 365 Customized for Allianz Indonesia";
   const displayDate = issuedDateLabel?.trim() || "Jakarta, May 20, 2026";
-  const verificationPath = buildPreviewVerificationPath();
+  const isTrainingPreview = Boolean(participantName?.trim() || courseName?.trim());
+  const verificationPath = buildPreviewVerificationPath(
+    isTrainingPreview
+      ? {
+          serial: previewSerial,
+          name: displayParticipant,
+          company: companyName?.trim() || "Public Participant",
+          course: displayCourse,
+          date: displayDate.replace(/^Jakarta,\s*/i, ""),
+          location: "Jakarta",
+        }
+      : undefined,
+  );
   const qrTargetUrl =
     typeof window !== "undefined" ? `${window.location.origin}${verificationPath}` : verificationPath;
 

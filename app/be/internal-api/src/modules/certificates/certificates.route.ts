@@ -8,7 +8,7 @@ import { AppError } from "../../errors/app-error";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
-import { CERTIFICATE_CRITERIA, certificatePdf, certificateTrainingDetail, formatCertificateSerial, issueCertificates, type CertificateSnapshot } from "./certificates.service";
+import { CERTIFICATE_CRITERIA, certificatePdf, certificateTrainingDetail, DEFAULT_CERTIFICATE_SERIAL_FORMAT, formatCertificateSerial, issueCertificates, type CertificateSnapshot } from "./certificates.service";
 
 export const certificatesRouter = Router();
 const permission = (action: typeof ACCESS_ACTIONS[keyof typeof ACCESS_ACTIONS]) => ({ roles: [ROLES.ADMIN], resourceGroup: "CERTIFICATE" as const, action });
@@ -36,21 +36,22 @@ certificatesRouter.get("/", authorizedBusinessHandler(permission(ACCESS_ACTIONS.
 }));
 
 certificatesRouter.post("/templates", authorizedBusinessHandler(permission(ACCESS_ACTIONS.CREATE), async (_auth, req, res) => {
-  const body = validateBody<{ id?: string; name: string; serialFormat: string; signee: string; signeeRole?: string; signatureImage?: string | null }>(Joi.object({
+  const body = validateBody<{ id?: string; name: string; serialFormat?: string; signee: string; signeeRole?: string; signatureImage?: string | null }>(Joi.object({
     id: Joi.string().guid(),
     name: Joi.string().trim().max(150).required(),
-    serialFormat: Joi.string().trim().max(100).required(),
+    serialFormat: Joi.string().trim().max(100).allow("").optional(),
     signee: Joi.string().trim().max(200).required(),
     signeeRole: Joi.string().trim().max(100).allow("").optional(),
     signatureImage: Joi.string().pattern(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/).max(5_000_000).allow(null, "").optional(),
   }).unknown(false), req.body);
-  formatCertificateSerial(body.serialFormat, new Date(), "1");
+  const serialFormat = body.serialFormat?.trim() || DEFAULT_CERTIFICATE_SERIAL_FORMAT;
+  formatCertificateSerial(serialFormat, new Date(), "1");
   const item = await sequelize.transaction(async transaction => {
     const before = body.id ? await CertificateTemplate.findByPk(body.id, { transaction, lock: transaction.LOCK.UPDATE }) : null;
     if (body.id && !before) throw new AppError(404, "Template not found");
     const values = {
       template_name: body.name,
-      series_format: body.serialFormat,
+      series_format: serialFormat,
       signature: body.signee,
       signee_role: body.signeeRole?.trim() || "Director",
       signature_image: body.signatureImage ? body.signatureImage : null,

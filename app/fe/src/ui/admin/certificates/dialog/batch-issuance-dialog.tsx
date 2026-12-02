@@ -8,7 +8,7 @@ import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { useApi } from "@/hooks/use-api";
-import { buildPreviewVerificationPath, CertificatePreview } from "../certificate-preview";
+import { buildPreviewVerificationPath, CertificatePreview, formatPreviewSerial } from "../certificate-preview";
 import { CERTIFICATES_API, errorMessage, type TrainingOption, type CertificateTemplate, type CourseAlias, type TrainingEligibility } from "../types";
 
 export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClose, onGenerated }: {
@@ -63,10 +63,13 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
         <CertificatePreview
           templateName={selectedTemplate.name}
           serialFormat={selectedTemplate.serialFormat}
+          classPrefix={detail.training.classPrefix}
+          productType={detail.training.productType}
           signee={selectedTemplate.signee}
           signeeRole={selectedTemplate.signeeRole}
           signatureImage={selectedTemplate.signatureImage}
           participantName={sampleParticipant?.name}
+          companyName={sampleParticipant?.accountName || "Public Participant"}
           courseName={printedCourseName}
           issuedDateLabel={todayLabel}
         />
@@ -75,7 +78,20 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
           <Button
             variant="ghost"
             disabled={busy}
-            onClick={() => window.open(buildPreviewVerificationPath(), "_blank", "noopener,noreferrer")}
+            onClick={() =>
+              window.open(
+                buildPreviewVerificationPath({
+                  serial: formatPreviewSerial(detail.training.classPrefix, detail.training.productType),
+                  name: sampleParticipant?.name,
+                  company: sampleParticipant?.accountName || "Public Participant",
+                  course: printedCourseName,
+                  date: todayLabel.replace(/^Jakarta,\s*/i, ""),
+                  location: "Jakarta",
+                }),
+                "_blank",
+                "noopener,noreferrer",
+              )
+            }
           >
             Preview Portal
           </Button>

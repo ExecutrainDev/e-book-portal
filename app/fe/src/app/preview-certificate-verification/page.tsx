@@ -29,13 +29,45 @@ function PreviewCertificateVerificationContent() {
   const searchParams = useSearchParams();
   const serialParam = searchParams.get("serial")?.trim() || "";
   const idParam = searchParams.get("id")?.trim() || "";
-  const lookupSerial = serialParam || (idParam && idParam !== "dummy-preview" ? idParam : "");
+  const nameParam = searchParams.get("name")?.trim() || "";
+  const companyParam = searchParams.get("company")?.trim() || "";
+  const courseParam = searchParams.get("course")?.trim() || "";
+  const dateParam = searchParams.get("date")?.trim() || "";
+  const locationParam = searchParams.get("location")?.trim() || "";
+  const isPreIssuancePreview = Boolean(serialParam && (nameParam || courseParam));
+  const lookupSerial = isPreIssuancePreview ? "" : serialParam || (idParam && idParam !== "dummy-preview" ? idParam : "");
 
-  const [data, setData] = useState<VerificationData | null>(lookupSerial ? null : DUMMY_CERTIFICATE);
+  const preIssuanceData: VerificationData | null = isPreIssuancePreview
+    ? {
+        serialNumber: serialParam,
+        participantName: nameParam || "Participant",
+        companyName: companyParam || "Public Participant",
+        courseName: courseParam || "Training Course",
+        courseDate: dateParam || "-",
+        trainingLocation: locationParam || "Jakarta",
+      }
+    : null;
+
+  const [data, setData] = useState<VerificationData | null>(
+    preIssuanceData ?? (lookupSerial ? null : DUMMY_CERTIFICATE),
+  );
   const [loading, setLoading] = useState(Boolean(lookupSerial));
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (isPreIssuancePreview) {
+      setData({
+        serialNumber: serialParam,
+        participantName: nameParam || "Participant",
+        companyName: companyParam || "Public Participant",
+        courseName: courseParam || "Training Course",
+        courseDate: dateParam || "-",
+        trainingLocation: locationParam || "Jakarta",
+      });
+      setLoading(false);
+      setError("");
+      return;
+    }
     if (!lookupSerial) {
       setData(DUMMY_CERTIFICATE);
       setLoading(false);
@@ -70,7 +102,7 @@ function PreviewCertificateVerificationContent() {
     return () => {
       cancelled = true;
     };
-  }, [lookupSerial]);
+  }, [companyParam, courseParam, dateParam, isPreIssuancePreview, locationParam, lookupSerial, nameParam, serialParam]);
 
   const rows = data
     ? [
