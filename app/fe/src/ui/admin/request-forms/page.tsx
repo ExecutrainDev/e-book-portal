@@ -148,6 +148,7 @@ type TrainingItem = {
   trainer_name: string | null;
   room_name: string | null;
   training_type: string;
+  class_format?: "ONLINE" | "OFFLINE" | "INHOUSE" | "HYBRID";
   expected_students: number | null;
   training_dates: string | null;
   session_count?: number;
@@ -192,6 +193,7 @@ type TrainingDetail = {
 
 type Participant = {
   id: string;
+  delivery_mode: "ONLINE" | "OFFLINE" | null;
   student_id: string | null;
   student_subject: string | null;
   name: string;
@@ -218,6 +220,9 @@ const formName = (item: Item) => (item.form_type === "REGISTRATION" ? "Registrat
 
 const deliveryLabel = (value: unknown) =>
   ({
+    ONLINE: "Online",
+    OFFLINE: "Offline",
+    HYBRID: "Hybrid",
     PUBLIC: "Public",
     PRIVATE: "Private",
     INHOUSE: "In-house",
@@ -455,6 +460,7 @@ export default function RequestFormReviewPage() {
   const [participantSearch, setParticipantSearch] = useState("");
   const [participantDropdownOpen, setParticipantDropdownOpen] = useState(false);
   const [participantIds, setParticipantIds] = useState<string[]>([]);
+  const [participantModes, setParticipantModes] = useState<Record<string, "ONLINE" | "OFFLINE" | "">>({});
   const [participantError, setParticipantError] = useState("");
   const [participantBusy, setParticipantBusy] = useState(false);
   const [cancelTrainingOpen, setCancelTrainingOpen] = useState(false);
@@ -598,6 +604,7 @@ export default function RequestFormReviewPage() {
       setParticipantIds(
         participants.map((participant) => participant.student_id).filter((id): id is string => Boolean(id))
       );
+      setParticipantModes(Object.fromEntries(participants.filter((participant) => participant.student_id).map((participant) => [participant.student_id!, participant.delivery_mode ?? ""])));
       setParticipantOptions(
         participants
           .filter((person) => person.student_id)
@@ -739,7 +746,7 @@ export default function RequestFormReviewPage() {
     try {
       const result = await api<{ items: Participant[] }>(
         `/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/participants`,
-        { method: "PUT", body: JSON.stringify({ studentIds: participantIds }) }
+        { method: "PUT", body: JSON.stringify({ studentIds: participantIds, studentModes: participantModes }) }
       );
       setParticipants(result.items);
       setParticipantModalOpen(false);
@@ -1254,7 +1261,7 @@ export default function RequestFormReviewPage() {
                                 </span>
                               </div>
                             </td>
-                            <td className="px-3 py-3">{deliveryLabel(training.training_type)}</td>
+                            <td className="px-3 py-3">{deliveryLabel(training.class_format ?? training.training_type)}</td>
                             <td className="px-3 py-3">
                               <span className="block">
                                 {formatDates(datesFromItem({ requested_dates: training.training_dates } as Item))}
@@ -1550,7 +1557,7 @@ export default function RequestFormReviewPage() {
                           {trainingDetail.training.expected_students ?? 0} Students
                         </p>
                       </div>
-                      <Badge variant="neutral">Type: {deliveryLabel(trainingDetail.training.training_type)}</Badge>
+                      <Badge variant="neutral">Type: {deliveryLabel(trainingDetail.training.training_type)} · {deliveryLabel(trainingDetail.training.class_format ?? "OFFLINE")}</Badge>
                     </div>
                     <div className="w-full p-3 bg-blue-500/20 rounded-xl outline outline-1 outline-offset-[-1px] outline-blue-500 flex flex-col justify-start items-start gap-[3px]">
                       <div className="w-full flex flex-col justify-start items-start gap-6">
@@ -2464,6 +2471,7 @@ export default function RequestFormReviewPage() {
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => {
                             setParticipantIds((ids) => [...ids, student.id]);
+                            if (trainingDetail.training.class_format === "HYBRID") setParticipantModes((modes) => ({ ...modes, [student.id]: "" }));
                             setParticipantSearch("");
                           }}
                         >
@@ -2500,12 +2508,13 @@ export default function RequestFormReviewPage() {
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <p className="mb-2 text-sm text-gray-600">Student Preview</p>
-            <div className="grid grid-cols-[1fr_1fr_1.2fr_0.8fr_0.9fr_3rem] gap-2 rounded-xl bg-neutral-100 p-3 text-xs font-medium text-gray-600">
+            <div className="grid grid-cols-[1fr_1fr_1.2fr_0.8fr_0.9fr_0.8fr_3rem] gap-2 rounded-xl bg-neutral-100 p-3 text-xs font-medium text-gray-600">
               <span>NAME</span>
               <span>ACCOUNT NAME</span>
               <span>EMAIL</span>
               <span>ROLE</span>
               <span>ATTENDANCE</span>
+              <span>{trainingDetail.training.class_format === "HYBRID" ? "MODE" : ""}</span>
               <span>ACTION</span>
             </div>
             <div>
@@ -2522,7 +2531,7 @@ export default function RequestFormReviewPage() {
                 return (
                   <div
                     key={id}
-                    className={`grid grid-cols-[1fr_1fr_1.2fr_0.8fr_0.9fr_3rem] items-center gap-2 border-b border-[#E9E9E9] p-3 text-xs ${isLow ? "bg-red-50/70 text-red-950 font-medium" : "text-zinc-700"
+                    className={`grid grid-cols-[1fr_1fr_1.2fr_0.8fr_0.9fr_0.8fr_3rem] items-center gap-2 border-b border-[#E9E9E9] p-3 text-xs ${isLow ? "bg-red-50/70 text-red-950 font-medium" : "text-zinc-700"
                       }`}
                   >
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -2549,13 +2558,18 @@ export default function RequestFormReviewPage() {
                         <span className="text-zinc-400 text-xs">-</span>
                       )}
                     </div>
+                    {trainingDetail.training.class_format === "HYBRID" ? (
+                      <select aria-label={`Attendance mode for ${student.name}`} className="min-w-0 rounded-full border border-rose-200 bg-white px-2 py-1.5 text-xs" value={participantModes[id] ?? ""} onChange={(event) => setParticipantModes((modes) => ({ ...modes, [id]: event.target.value as "ONLINE" | "OFFLINE" | "" }))}>
+                        <option value="">Pick mode</option><option value="OFFLINE">Offline</option><option value="ONLINE">Online</option>
+                      </select>
+                    ) : <span className="text-zinc-400">-</span>}
                     <IconButton
                       label={hasAttendance ? `Cannot remove ${student.name} (has attendance records)` : `Remove ${student.name}`}
                       icon="trash"
                       variant="destructive"
                       size="sm"
                       disabled={hasAttendance}
-                      onClick={() => setParticipantIds((ids) => ids.filter((value) => value !== id))}
+                      onClick={() => { setParticipantIds((ids) => ids.filter((value) => value !== id)); setParticipantModes((modes) => { const next = { ...modes }; delete next[id]; return next; }); }}
                     />
                   </div>
                 );
@@ -2571,7 +2585,7 @@ export default function RequestFormReviewPage() {
             <Button variant="ghost" disabled={participantBusy} onClick={() => setParticipantModalOpen(false)}>
               Cancel
             </Button>
-            <Button disabled={participantBusy} onClick={() => void saveParticipants()}>
+            <Button disabled={participantBusy || Boolean(trainingDetail.training.class_format === "HYBRID" && participantIds.some((id) => !participantModes[id]))} onClick={() => void saveParticipants()}>
               {participantBusy ? "Saving…" : "Save Participant"}
             </Button>
           </div>
@@ -2784,6 +2798,16 @@ export default function RequestFormReviewPage() {
                         {detail.item.quotation_class_type
                           ? deliveryLabel(detail.item.quotation_class_type)
                           : detail.courses.map((c) => deliveryLabel(String(c.delivery_type))).join(", ") || "-"}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="monitor" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>Class Format</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">
+                        {detail.courses.map((course) => deliveryLabel(course.class_format ?? "OFFLINE")).join(", ") || "-"}
                       </span>
                     </div>
 

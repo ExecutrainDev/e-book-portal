@@ -10,6 +10,7 @@ export class Participant extends Model {
   declare student_subject: string | null;
   declare source_request_form_id: string | null;
   declare full_name: string;
+  declare delivery_mode: "ONLINE" | "OFFLINE" | null;
   declare registered_at: Date;
   declare created_at: Date;
   declare updated_at: Date;
@@ -26,6 +27,7 @@ Participant.init(
     // Identifies which Sales-owned form introduced this participant to a shared Public Training.
     source_request_form_id: { type: DataTypes.UUID, allowNull: true },
     full_name: { type: DataTypes.STRING(200), allowNull: false },
+    delivery_mode: { type: DataTypes.STRING(20), allowNull: true, validate: { isIn: [["ONLINE", "OFFLINE"]] } },
     registered_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   },
   {

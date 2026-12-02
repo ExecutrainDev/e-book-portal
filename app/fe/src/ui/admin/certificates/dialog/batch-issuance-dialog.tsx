@@ -34,13 +34,15 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
   const selectedTemplate = templates.find(t => t.id === templateId);
   const selectedTraining = trainings.find(t => t.id === trainingId);
   const sampleParticipant = eligibleParticipants[0] ?? detail?.participants[0];
+  const hybridModesMissing = detail?.training.classFormat === "HYBRID" && detail.participants.some(p => !p.deliveryMode);
+  const sampleClassPrefix = detail?.training.classFormat === "HYBRID" ? (sampleParticipant?.deliveryMode === "ONLINE" ? "30" : "50") : detail?.training.classPrefix;
   const courseId = detail?.training.courseId ?? selectedTraining?.courseId;
   const printedCourseName = aliases.find(a => a.courseId === courseId)?.aliasName ?? detail?.training.courseName ?? selectedTraining?.courseName ?? "";
   const todayLabel = `Jakarta, ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Jakarta" })}`;
   const hasFinishedTraining = trainings.some(t => !t.status || t.status === "COMPLETED");
 
   const submit = async () => {
-    if (!detail?.ready || !eligible || !templateId || busy) return;
+    if (!detail?.ready || !eligible || !templateId || busy || hybridModesMissing) return;
     setBusy(true); setError("");
     try { const result = await api<{ createdCount: number }>(`${CERTIFICATES_API}/generate`, { method: "POST", body: JSON.stringify({ trainingId, templateId }) }); onGenerated(result.createdCount); }
     catch (e) { setError(errorMessage(e)); }
@@ -56,6 +58,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
             <p className="text-xs text-zinc-500">
               Sample preview for <span className="font-medium text-gray-700">{sampleParticipant?.name ?? "Participant"}</span>.
             </p>
+            {hybridModesMissing && <p className="text-xs text-amber-700">Set Online/Offline for every Hybrid participant in Manage Participant before preview or issuance.</p>}
           </div>
           <IconButton label="Close" icon="cross" onClick={onClose} disabled={busy} />
         </header>
@@ -63,7 +66,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
         <CertificatePreview
           templateName={selectedTemplate.name}
           serialFormat={selectedTemplate.serialFormat}
-          classPrefix={detail.training.classPrefix}
+          classPrefix={sampleClassPrefix}
           productType={detail.training.productType}
           signee={selectedTemplate.signee}
           signeeRole={selectedTemplate.signeeRole}
@@ -148,6 +151,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
             <p>{eligible} of {detail.participants.length} participants are eligible for a new certificate.</p>
             <p>Required: all RF batches completed and at least 50% session attendance.</p>
           </InfoBox>
+          {hybridModesMissing && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Set Online/Offline for every Hybrid participant in Manage Participant before generating certificates.</p>}
           {!detail.ready && <div role="status" className="flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
             <p className="font-medium">Wait until all batches of {detail.requestFormNumber} are fully allocated and completed.</p>
             <ul className="flex flex-col gap-1.5">
@@ -165,7 +169,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
             </ul>
           </div>}
         </>}
-        <footer className="flex justify-end gap-3"><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => setPreviewing(true)} disabled={busy || loading || !detail?.ready || !eligible || !templateId}>Generate Certificate</Button></footer>
+        <footer className="flex justify-end gap-3"><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => setPreviewing(true)} disabled={busy || loading || !detail?.ready || !eligible || !templateId || Boolean(hybridModesMissing)}>Generate Certificate</Button></footer>
       </div>
 
       {/* Floating Right Side Modal for Participant Eligibility Details */}

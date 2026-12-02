@@ -11,7 +11,7 @@ export type RequestFormPdfInput = {
   fieldPicName: string;
   fieldPicPhone: string;
   location: string;
-  classFormat: "ONLINE" | "OFFLINE" | "HYBRID";
+  classFormat: "ONLINE" | "OFFLINE" | "INHOUSE" | "HYBRID";
   serviceType: string;
   language: string;
   trainingHours: string;
@@ -147,7 +147,7 @@ function buildHtml(input: RequestFormPdfInput) {
         <td colspan="2"><div class="pic-line"><span>Name</span><span>:</span><span>${escapeHtml(input.fieldPicName || "-")}</span></div><div class="pic-line"><span>Phone no</span><span>:</span><span>${escapeHtml(input.fieldPicPhone || "-")}</span></div></td>
         <td colspan="5">Location:<br />${escapeHtml(input.location || "-")}</td>
       </tr>
-      <tr class="format"><td colspan="7"><div class="checks"><span>Class Type:</span>${["ONLINE", "OFFLINE", "HYBRID"].map((name) => `<span class="check-item">${check(input.classFormat === name)} ${name[0]}${name.slice(1).toLowerCase()}</span>`).join("")}</div></td></tr>
+      <tr class="format"><td colspan="7"><div class="checks"><span>Class Type:</span>${["ONLINE", "OFFLINE", "INHOUSE", "HYBRID"].map((name) => `<span class="check-item">${check(input.classFormat === name)} ${name === "INHOUSE" ? "In-house" : name[0] + name.slice(1).toLowerCase()}</span>`).join("")}</div></td></tr>
       <tr class="type-options">
         ${classes.map((name, index) => `<td colspan="${index === 1 ? 1 : 2}"><span class="check-item">${check(service === name)} ${name === "CEO" ? name : name[0] + name.slice(1).toLowerCase()}</span></td>`).join("")}
         <td colspan="2">Language: ${escapeHtml(input.language || "-")}</td>

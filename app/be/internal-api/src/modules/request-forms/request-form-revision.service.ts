@@ -49,7 +49,8 @@ export function createRequestFormRevisionSnapshot(detail: RequestFormRevisionDet
     const instructions = String(course.special_instruction ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const knownInstruction = /^(?:Has (?:Souvenir|Hardcopy Certificate|Hardcopy Manual Book|Training Report):|Training Hours:|(?:Ada )?Pre-Training Assessment|(?:Pre & Post Test|Ada Pre dan Post Test)|Amount Observer:|(?:Field )?PIC (?:Name|Number):)/i;
     addField(fields, `${prefix}Course`, course.course_name ?? course.proposed_course_name);
-    addField(fields, `${prefix}Class Format`, course.delivery_type);
+    addField(fields, `${prefix}Class Format`, course.class_format ?? course.delivery_type);
+    addField(fields, `${prefix}Course Type`, course.delivery_type);
     addField(fields, `${prefix}Class Type`, course.service_type);
     addField(fields, `${prefix}Amount Student`, course.amount_student);
     addField(fields, `${prefix}Amount Observer`, course.amount_observer);
