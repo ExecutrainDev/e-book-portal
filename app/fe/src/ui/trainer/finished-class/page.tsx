@@ -12,7 +12,6 @@ import { EmptyState } from "@mis/ui/empty-state";
 import { Input } from "@mis/ui/input";
 import { Pagination } from "@mis/ui/pagination";
 import { useToast } from "@mis/ui/toast";
-import { LordIcon } from "@mis/ui/lord-icon";
 
 export type FinishedClassItem = {
   id: string;
@@ -53,7 +52,6 @@ export default function TrainerFinishedClassPage() {
 
   const [_loading, setLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [classes, setClasses] = useState<FinishedClassItem[]>(DUMMY_FINISHED_CLASS);
   const [searchQuery, setSearchQuery] = useState("");
   const [dateSessionFilter, setDateSessionFilter] = useState("");
@@ -319,71 +317,16 @@ export default function TrainerFinishedClassPage() {
                         </Badge>
                       </td>
                       <td className="whitespace-nowrap px-3.5 py-3">
-                        <div className="relative inline-block text-left">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            leftIcon="download"
-                            disabled={downloadingId === item.id}
-                            className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer disabled:opacity-50"
-                            onClick={() =>
-                              setOpenMenuId((prev) => (prev === item.id ? null : item.id))
-                            }
-                          >
-                            {downloadingId === item.id ? "Generating..." : "Download Recap"}
-                          </Button>
-
-                          {/* Dropdown Menu matching the More Menu style in monitor-class */}
-                          {openMenuId === item.id && (
-                            <>
-                              <div
-                                className="fixed inset-0 z-20"
-                                onClick={() => setOpenMenuId(null)}
-                              />
-                              <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-[28px] shadow-[0px_10px_36px_0px_rgba(0,0,0,0.12)] border border-rose-100 p-3 flex flex-col gap-1.5 z-30 animate-in fade-in slide-in-from-top-1 duration-150">
-                                <button
-                                  type="button"
-                                  disabled={downloadingId === item.id}
-                                  onClick={() => {
-                                    setOpenMenuId(null);
-                                    void handleDownloadRecap(item, "en");
-                                  }}
-                                  className="group self-stretch h-10 px-3.5 py-2 rounded-2xl inline-flex justify-start items-center gap-3 text-gray-600 hover:bg-rose-50 hover:text-rose-600 transition-colors text-xs font-medium font-sans cursor-pointer disabled:opacity-50"
-                                >
-                                  <LordIcon
-                                    src="file-text"
-                                    size={18}
-                                    trigger="hover"
-                                    target="button"
-                                    colors="primary:#de1641,secondary:#de1641"
-                                    className="transition-colors group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"
-                                  />
-                                  <span>English</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  disabled={downloadingId === item.id}
-                                  onClick={() => {
-                                    setOpenMenuId(null);
-                                    void handleDownloadRecap(item, "id");
-                                  }}
-                                  className="group self-stretch h-10 px-3.5 py-2 rounded-2xl inline-flex justify-start items-center gap-3 text-gray-600 hover:bg-rose-50 hover:text-rose-600 transition-colors text-xs font-medium font-sans cursor-pointer disabled:opacity-50"
-                                >
-                                  <LordIcon
-                                    src="file-text"
-                                    size={18}
-                                    trigger="hover"
-                                    target="button"
-                                    colors="primary:#de1641,secondary:#de1641"
-                                    className="transition-colors group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"
-                                  />
-                                  <span>Bahasa Indonesia</span>
-                                </button>
-                              </div>
-                            </>
-                          )}
-                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon="download"
+                          disabled={downloadingId === item.id}
+                          className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer disabled:opacity-50"
+                          onClick={() => void handleDownloadRecap(item, "en")}
+                        >
+                          {downloadingId === item.id ? "Generating..." : "Download Recap"}
+                        </Button>
                       </td>
                     </tr>
                   ))}

@@ -13,9 +13,10 @@ import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { KeycloakProvisioningError, keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
 import { findSessionsInTrainerScope, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
 import Joi from "joi";
-import { getRecapData } from "./recap-report/recap-report.service";
+import { getRecapData, getRecapOutlinePdf } from "./recap-report/recap-report.service";
 import { assertPicReportAccess } from "./recap-report/recap-report-access";
 import { generateRecapPdf } from "./recap-report/recap-report.pdf";
+import { getTrainingReportAvailabilityMap, REPORT_SECTION_LABELS, type ReportSectionKey } from "./recap-report/recap-report-readiness";
 import { summarizeTrainingTests } from "./training-test-monitor";
 import { sendPortalActivationEmail } from "../notifications/portal-activation-email.service";
 import { isPastJakartaDate } from "../request-forms/training-dates";
@@ -892,8 +893,21 @@ trainersRouter.get(
           classEvaluation: parts.includes("classEvaluation"),
         };
       }
+      const availabilityMap = await getTrainingReportAvailabilityMap([training]);
+      const availability = availabilityMap.get(training.id);
+      if (availability) {
+        const requestedKeys = (Object.keys(REPORT_SECTION_LABELS) as ReportSectionKey[]).filter(
+          (key) => !sections || sections[key] !== false,
+        );
+        const missingSections = requestedKeys.filter((key) => !availability[key]).map((key) => REPORT_SECTION_LABELS[key]);
+        if (missingSections.length > 0) {
+          throw new AppError(409, `Cannot download report: missing data for ${missingSections.join(", ")}. Uncheck missing sections or wait until data is inputted.`);
+        }
+      }
       const recapData = await getRecapData(req.params.id);
-      const pdfBuffer = await generateRecapPdf(recapData, lang, sections);
+      const includeCourseOutline = !sections || sections.courseOutline !== false;
+      const outlinePdf = includeCourseOutline ? await getRecapOutlinePdf(req.params.id) : undefined;
+      const pdfBuffer = await generateRecapPdf(recapData, lang, sections, outlinePdf);
 
       const safeFilename = `Training_Report_${lang.toUpperCase()}_${recapData.courseName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
       res.setHeader("Content-Type", "application/pdf");

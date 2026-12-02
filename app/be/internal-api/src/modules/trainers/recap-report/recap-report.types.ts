@@ -15,6 +15,7 @@ export type RecapParticipant = {
     work_efficiency: number;
   };
   trainerNote: string;
+  trainerSuggestions?: string;
   evaluationFeedback: {
     overall: number;
     instructor_understanding: number;
@@ -33,6 +34,7 @@ export type RecapParticipant = {
 export type RecapAttendanceRow = {
   participantId: string;
   participantName: string;
+  email: string;
   sessionDate: string;
   checkinTime: string | null;
   status: "PRESENT" | "LATE" | "ABSENT" | "EXCUSED" | "-";
@@ -50,6 +52,7 @@ export type RecapData = {
   trainerName: string;
   generalManagerName: string;
   trainerNote: string;
+  trainerSuggestions?: string;
   participants: RecapParticipant[];
   attendanceRows: RecapAttendanceRow[];
   preTestAvg: number | null;

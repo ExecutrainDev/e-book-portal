@@ -8,11 +8,11 @@ import { Input } from "@mis/ui/input";
 import { Modal } from "@mis/ui/modal";
 
 export const PRODUCT_TYPE_OPTIONS = [
-  { value: "A", label: "A - Business User" },
-  { value: "B", label: "B - Power User" },
-  { value: "C", label: "C - Technical" },
-  { value: "D", label: "D - Blended" },
-  { value: "E", label: "E - Softskill" },
+  { value: "A", label: "Business User" },
+  { value: "B", label: "Power User" },
+  { value: "C", label: "Technical" },
+  { value: "D", label: "Blended" },
+  { value: "E", label: "Softskill" },
 ] as const;
 
 export type CourseProductType = (typeof PRODUCT_TYPE_OPTIONS)[number]["value"];

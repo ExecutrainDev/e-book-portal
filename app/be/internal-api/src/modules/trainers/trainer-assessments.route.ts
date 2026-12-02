@@ -20,6 +20,7 @@ const scoresSchema = Joi.object(Object.fromEntries(criteria.map(key => [key, Joi
 const bodySchema = Joi.object({
   assessments: Joi.array().items(Joi.object({ participantId: Joi.string().guid().required(), scores: scoresSchema.required(), note: Joi.string().allow("").max(5000).optional() }).unknown(false)).max(500).unique("participantId").optional(),
   trainerReportNote: Joi.string().allow("").max(10_000).optional(),
+  trainerReportSuggestions: Joi.string().allow("").max(10_000).optional(),
 }).min(1).unknown(false);
 
 async function assignedTrainer(subject: string, email: string | undefined, trainingId: string) {
@@ -41,13 +42,14 @@ trainerAssessmentsRouter.get("/trainings/:id", authorizeActiveRole(ROLES.TRAINER
   const participantIds = new Set(participants.map(item => item.id));
   return res.json({
     trainerReportNote: training.trainer_report_note,
+    trainerReportSuggestions: training.trainer_report_suggestions,
     assessments: rows.filter(row => participantIds.has(row.participant_id)).map(row => ({ participantId: row.participant_id, scores: row.scores, note: row.note, assessedAt: row.assessed_at })),
     canAssess: training.status === "ONGOING" || training.status === "COMPLETED",
   });
 }));
 
 trainerAssessmentsRouter.put("/trainings/:id", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
-  const body = validateBody<{ assessments?: Array<{ participantId: string; scores: Record<(typeof criteria)[number], number>; note?: string }>; trainerReportNote?: string }>(bodySchema, req.body);
+  const body = validateBody<{ assessments?: Array<{ participantId: string; scores: Record<(typeof criteria)[number], number>; note?: string }>; trainerReportNote?: string; trainerReportSuggestions?: string }>(bodySchema, req.body);
   const profile = await assignedTrainer(auth.userId, auth.email, req.params.id);
   const saved = await sequelize.transaction(async transaction => {
     const training = await Training.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
@@ -71,13 +73,20 @@ trainerAssessmentsRouter.put("/trainings/:id", authorizeActiveRole(ROLES.TRAINER
       results.push(row);
     }
 
-    if (body.trainerReportNote !== undefined) {
-      const before = training.trainer_report_note;
-      const note = body.trainerReportNote.trim() || null;
-      await training.update({ trainer_report_note: note }, { transaction });
-      if (before !== note) await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "TRAINING_REPORT_NOTE", objectId: training.id, before: { note: before }, after: { note }, processName: "trainer-training-report-note" }, transaction);
+    if (body.trainerReportNote !== undefined || body.trainerReportSuggestions !== undefined) {
+      const before = { note: training.trainer_report_note, suggestions: training.trainer_report_suggestions };
+      const note = body.trainerReportNote === undefined ? training.trainer_report_note : (body.trainerReportNote.trim() || null);
+      const suggestions = body.trainerReportSuggestions === undefined ? training.trainer_report_suggestions : (body.trainerReportSuggestions.trim() || null);
+      await training.update({ trainer_report_note: note, trainer_report_suggestions: suggestions }, { transaction });
+      if (before.note !== note || before.suggestions !== suggestions) {
+        await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "TRAINING_REPORT_NOTE", objectId: training.id, before, after: { note, suggestions }, processName: "trainer-training-report-note" }, transaction);
+      }
     }
-    return { assessments: results.map(row => ({ participantId: row.participant_id, scores: row.scores, note: row.note, assessedAt: row.assessed_at })), trainerReportNote: body.trainerReportNote === undefined ? training.trainer_report_note : (body.trainerReportNote.trim() || null) };
+    return {
+      assessments: results.map(row => ({ participantId: row.participant_id, scores: row.scores, note: row.note, assessedAt: row.assessed_at })),
+      trainerReportNote: body.trainerReportNote === undefined ? training.trainer_report_note : (body.trainerReportNote.trim() || null),
+      trainerReportSuggestions: body.trainerReportSuggestions === undefined ? training.trainer_report_suggestions : (body.trainerReportSuggestions.trim() || null),
+    };
   });
   return res.json(saved);
 }));

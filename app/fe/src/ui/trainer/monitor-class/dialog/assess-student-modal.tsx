@@ -52,6 +52,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
   const [currentScores, setCurrentScores] = useState<Record<string, number>>({});
   const [currentNote, setCurrentNote] = useState("");
   const [trainerReportNote, setTrainerReportNote] = useState("");
+  const [trainerReportSuggestions, setTrainerReportSuggestions] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -63,7 +64,11 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
       setLoading(true);
       setError("");
       try {
-        const result = await api<{ assessments: Array<{ participantId: string; scores: Record<string, number>; note: string | null }>; trainerReportNote: string | null }>(`/api/v1/internal/trainer-assessments/trainings/${trainingId}`);
+        const result = await api<{
+          assessments: Array<{ participantId: string; scores: Record<string, number>; note: string | null }>;
+          trainerReportNote: string | null;
+          trainerReportSuggestions: string | null;
+        }>(`/api/v1/internal/trainer-assessments/trainings/${trainingId}`);
         if (cancelled) return;
         const saved = new Map(result.assessments.map(item => [item.participantId, item]));
         const gradients = ["from-cyan-300 to-sky-500", "from-indigo-400 to-indigo-700", "from-green-400 to-green-600", "from-purple-400 to-fuchsia-600", "from-amber-400 to-orange-500"];
@@ -81,6 +86,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
           };
         }));
         setTrainerReportNote(result.trainerReportNote ?? "");
+        setTrainerReportSuggestions(result.trainerReportSuggestions ?? "");
       } catch (loadError) {
         if (cancelled) return;
         console.error("Could not load trainer assessments", loadError);
@@ -141,13 +147,13 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
     try {
       await api(`/api/v1/internal/trainer-assessments/trainings/${trainingId}`, {
         method: "PUT",
-        body: JSON.stringify({ trainerReportNote }),
+        body: JSON.stringify({ trainerReportNote, trainerReportSuggestions }),
       });
-      showToast("Training report note saved.");
+      showToast("Training comments & suggestions saved.");
       handleCloseAll();
     } catch (saveError) {
-      console.error("Could not save trainer report note", saveError);
-      setError("Could not save the Training Report note. Try again.");
+      console.error("Could not save trainer comments & suggestions", saveError);
+      setError("Could not save the Training Comments & Suggestions. Try again.");
     } finally {
       setSaving(false);
     }
@@ -246,13 +252,24 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
           </div>
 
           <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-600">
-              Training Report Note
+              Training Comments
               <textarea
                 value={trainerReportNote}
                 onChange={event => setTrainerReportNote(event.target.value)}
                 maxLength={10000}
                 rows={4}
-                placeholder="Add a general note about this Training"
+                placeholder="Add training comments about this Training"
+                className="w-full resize-y rounded-2xl border border-rose-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-rose-400"
+              />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-600">
+              Training Suggestions
+              <textarea
+                value={trainerReportSuggestions}
+                onChange={event => setTrainerReportSuggestions(event.target.value)}
+                maxLength={10000}
+                rows={4}
+                placeholder="Add training suggestions for future trainings"
                 className="w-full resize-y rounded-2xl border border-rose-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-rose-400"
               />
           </label>
@@ -290,7 +307,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
               disabled={saving || loading}
               className="font-sans"
             >
-              {saving ? "Saving..." : "Save Training Report Note"}
+              {saving ? "Saving..." : "Save Training Comments & Suggestions"}
             </Button>
           </div>
         </div>

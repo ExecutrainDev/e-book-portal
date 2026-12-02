@@ -9,7 +9,9 @@ import {
   Evaluation,
   Participant,
   RequestForm,
+  RequestFormCourse,
   Room,
+  StudentMasterProfile,
   TrainerParticipantAssessment,
   TrainerProfile,
   Training,
@@ -129,8 +131,16 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
   const sessionIds = sessions.map((s) => s.id);
   const participantIds = participants.map((p) => p.id);
 
-  let locationName = "ExecuTrain Training Center";
-  let locationAddress = "Plaza Sentral 7th Floor, Jl. Jend. Sudirman Kav. 47, Jakarta 12930";
+  let locationName = "ExecuTrain of Jakarta";
+  let locationAddress = "Setiabudi Atrium Unit 203, Jl. HR. Rasuna Said Kav. 62, Jakarta Selatan - 12920";
+
+  if (training.request_form_id) {
+    const rfCourse = await RequestFormCourse.findOne({
+      where: { request_form_id: training.request_form_id, course_id: training.course_id },
+    });
+    if (rfCourse?.location_name) locationName = rfCourse.location_name;
+    if (rfCourse?.location_address) locationAddress = rfCourse.location_address;
+  }
 
   if (sessionIds.length > 0) {
     const booking = await BookingRoom.findOne({
@@ -143,6 +153,26 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
       }
     }
   }
+
+  const subjects = participants.map((p) => p.student_subject).filter((v): v is string => Boolean(v));
+  const studentIds = participants.map((p) => p.student_id).filter((v): v is string => Boolean(v));
+  const participantNames = [...new Set(participants.map((p) => p.full_name.trim()).filter(Boolean))];
+  const studentProfiles =
+    subjects.length || studentIds.length || participantNames.length
+      ? await StudentMasterProfile.findAll({
+          where: {
+            [Op.or]: [
+              ...(subjects.length ? [{ keycloak_subject: { [Op.in]: subjects } }] : []),
+              ...(studentIds.length ? [{ student_id: { [Op.in]: studentIds } }] : []),
+              ...(participantNames.length ? [{ name: { [Op.in]: participantNames } }] : []),
+            ],
+          },
+          attributes: ["keycloak_subject", "student_id", "name", "email"],
+        })
+      : [];
+  const emailBySubject = new Map(studentProfiles.filter((s) => s.keycloak_subject).map((s) => [s.keycloak_subject!, s.email]));
+  const emailByStudentId = new Map(studentProfiles.filter((s) => s.student_id).map((s) => [s.student_id!, s.email]));
+  const emailByName = new Map(studentProfiles.filter((s) => s.name).map((s) => [s.name.trim().toLowerCase(), s.email]));
 
   // Fetch Attendance
   const attendanceRows = participantIds.length
@@ -181,9 +211,15 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
   const attendanceByParticipantSession = new Map(attendanceRows.map(row => [`${row.participant_id}:${row.session_id}`, row]));
   const recapAttendanceRows = sessions.flatMap(session => participants.map(participant => {
     const attendance = attendanceByParticipantSession.get(`${participant.id}:${session.id}`);
+    const email =
+      (participant.student_subject ? emailBySubject.get(participant.student_subject) : undefined) ??
+      (participant.student_id ? emailByStudentId.get(participant.student_id) : undefined) ??
+      emailByName.get(participant.full_name.trim().toLowerCase()) ??
+      "-";
     return {
       participantId: participant.id,
       participantName: participant.full_name,
+      email,
       sessionDate: formatAttendanceDate(new Date(session.starts_at)),
       checkinTime: attendance?.checkin_time ? formatCheckinTime(new Date(attendance.checkin_time)) : null,
       status: attendance?.status ?? "-" as const,
@@ -333,6 +369,7 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
   const trainingType = training.training_type || "PRIVATE";
 
   const trainerNote = training.trainer_report_note?.trim() ?? "";
+  const trainerSuggestions = training.trainer_report_suggestions?.trim() ?? "";
 
   return {
     trainingId,
@@ -346,6 +383,7 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     trainerName,
     generalManagerName: "General Manager",
     trainerNote,
+    trainerSuggestions,
     participants: recapParticipants,
     attendanceRows: recapAttendanceRows,
     preTestAvg,

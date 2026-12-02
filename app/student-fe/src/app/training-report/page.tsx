@@ -44,6 +44,15 @@ export type DownloadLogItem = {
   isDemo?: boolean;
 };
 
+export type ReportSectionAvailability = {
+  executiveSummary: boolean;
+  prePostResults: boolean;
+  courseOutline: boolean;
+  attendanceList: boolean;
+  individualEvaluation: boolean;
+  classEvaluation: boolean;
+};
+
 export type TrainingOption = {
   label: string;
   value: string;
@@ -52,6 +61,7 @@ export type TrainingOption = {
   month: string;
   accountName?: string;
   isDemo?: boolean;
+  availableSections?: ReportSectionAvailability;
 };
 
 // Default trainings for PT Hexindo Adiperkasa PIC.
@@ -184,6 +194,7 @@ export default function TrainingReportPage() {
             courseName: string;
             accountName: string | null;
             sessions?: Array<{ startsAt: string }>;
+            availableSections?: ReportSectionAvailability;
           }>;
         }>("/api/v1/external/me/training-reports", keycloak.token, "pic");
 
@@ -218,6 +229,7 @@ export default function TrainingReportPage() {
               month: monthStr,
               accountName: item.accountName ?? undefined,
               isDemo: false,
+              availableSections: item.availableSections,
             };
           });
 
@@ -265,6 +277,27 @@ export default function TrainingReportPage() {
     return filteredTrainingOptions.find((t) => t.value === selectedTrainingId) ?? filteredTrainingOptions[0];
   }, [filteredTrainingOptions, selectedTrainingId]);
 
+  const missingCheckedSections = useMemo(() => {
+    if (!selectedTraining || selectedTraining.isDemo || !selectedTraining.availableSections) return [];
+    const labels: Array<[keyof ReportSectionAvailability, string]> = [
+      ["executiveSummary", "Executive Summary"],
+      ["prePostResults", "Pre & Post Test Results"],
+      ["courseOutline", "Course Outline & Agenda"],
+      ["attendanceList", "Participant Attendance List"],
+      ["individualEvaluation", "Participant Training Evaluation"],
+      ["classEvaluation", "Class Evaluation"],
+    ];
+    return labels
+      .filter(([key]) => reportBody[key] && !selectedTraining.availableSections![key])
+      .map(([, label]) => label);
+  }, [reportBody, selectedTraining]);
+
+  const selectedSectionCount = useMemo(
+    () => Object.values(reportBody).filter(Boolean).length,
+    [reportBody],
+  );
+  const canDownloadReport = Boolean(selectedTraining) && selectedSectionCount > 0 && missingCheckedSections.length === 0;
+
   const handleMonthChange = (val: string | null) => {
     const nextMonth = val ?? "ALL";
     setSelectedMonth(nextMonth);
@@ -306,6 +339,11 @@ export default function TrainingReportPage() {
     if (selectedCount === 0) {
       setDownloadSuccess("Please select at least one report section to include.");
       setTimeout(() => setDownloadSuccess(null), 3500);
+      return;
+    }
+    if (missingCheckedSections.length > 0) {
+      setDownloadSuccess(`Cannot download report: missing data for ${missingCheckedSections.join(", ")}. Uncheck missing sections or wait until data is inputted.`);
+      setTimeout(() => setDownloadSuccess(null), 4500);
       return;
     }
 
@@ -519,73 +557,54 @@ export default function TrainingReportPage() {
               </div>
 
               <div className="flex flex-col gap-3 w-full">
-                <Checkbox
-                  id="chk-exec-summary"
-                  label="Executive Summary"
-                  checked={reportBody.executiveSummary}
-                  onChange={(checked) =>
-                    setReportBody((prev) => ({
-                      ...prev,
-                      executiveSummary: checked,
-                    }))
-                  }
-                />
-                <Checkbox
-                  id="chk-pre-post"
-                  label="Pre & Post Test Results"
-                  checked={reportBody.prePostResults}
-                  onChange={(checked) =>
-                    setReportBody((prev) => ({
-                      ...prev,
-                      prePostResults: checked,
-                    }))
-                  }
-                />
-                <Checkbox
-                  id="chk-course-outline"
-                  label="Course Outline & Agenda"
-                  checked={reportBody.courseOutline}
-                  onChange={(checked) =>
-                    setReportBody((prev) => ({
-                      ...prev,
-                      courseOutline: checked,
-                    }))
-                  }
-                />
-                <Checkbox
-                  id="chk-attendance-list"
-                  label="Participant Attendance List"
-                  checked={reportBody.attendanceList}
-                  onChange={(checked) =>
-                    setReportBody((prev) => ({
-                      ...prev,
-                      attendanceList: checked,
-                    }))
-                  }
-                />
-                <Checkbox
-                  id="chk-individual-eval"
-                  label="Participant Training Evaluation"
-                  checked={reportBody.individualEvaluation}
-                  onChange={(checked) =>
-                    setReportBody((prev) => ({
-                      ...prev,
-                      individualEvaluation: checked,
-                    }))
-                  }
-                />
-                <Checkbox
-                  id="chk-class-eval"
-                  label="Class Evaluation"
-                  checked={reportBody.classEvaluation}
-                  onChange={(checked) =>
-                    setReportBody((prev) => ({
-                      ...prev,
-                      classEvaluation: checked,
-                    }))
-                  }
-                />
+                {(
+                  [
+                    { id: "chk-exec-summary", key: "executiveSummary", label: "Executive Summary" },
+                    { id: "chk-pre-post", key: "prePostResults", label: "Pre & Post Test Results" },
+                    { id: "chk-course-outline", key: "courseOutline", label: "Course Outline & Agenda" },
+                    { id: "chk-attendance-list", key: "attendanceList", label: "Participant Attendance List" },
+                    { id: "chk-individual-eval", key: "individualEvaluation", label: "Participant Training Evaluation" },
+                    { id: "chk-class-eval", key: "classEvaluation", label: "Class Evaluation" },
+                  ] as const
+                ).map((item) => {
+                  const hasData =
+                    !selectedTraining ||
+                    selectedTraining.isDemo ||
+                    !selectedTraining.availableSections ||
+                    selectedTraining.availableSections[item.key];
+                  return (
+                    <div key={item.id} className="flex items-center justify-between gap-2">
+                      <Checkbox
+                        id={item.id}
+                        label={item.label}
+                        checked={reportBody[item.key]}
+                        onChange={(checked) =>
+                          setReportBody((prev) => ({
+                            ...prev,
+                            [item.key]: checked,
+                          }))
+                        }
+                      />
+                      {!hasData && (
+                        <Badge variant="warning" showDot>
+                          No data yet
+                        </Badge>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
+
+              {missingCheckedSections.length > 0 && (
+                <div
+                  role="alert"
+                  className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
+                >
+                  Cannot download: data for{" "}
+                  <span className="font-medium">{missingCheckedSections.join(", ")}</span>{" "}
+                  has not been inputted yet. Uncheck missing sections to download available data.
+                </div>
+              )}
             </div>
 
             {/* Divider */}
@@ -597,6 +616,7 @@ export default function TrainingReportPage() {
                 variant="primary"
                 leftIcon="download"
                 fullWidth
+                disabled={!canDownloadReport}
                 onClick={triggerDownload}
               >
                 Download PDF
