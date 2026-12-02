@@ -5,7 +5,7 @@ import { Router } from "express";
 import { ACCESS_ACTIONS, ACCOUNT_SOURCES, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
-import { Account, Attendance, BookingRoom, ClassMaterial, Course, CoursePracticeFile, Evaluation, Participant, RequestForm, Room, SessionTrainerAssignment, StudentMasterProfile, Book, TrainerBooking, TrainerCertification, TrainerProfile, TrainerUnavailableDate, Training, TrainingAssessment, TrainingAssessmentSubmission, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
+import { Account, Attendance, BookingRoom, Certificate, ClassMaterial, Course, CoursePracticeFile, Evaluation, Participant, RequestForm, Room, SessionTrainerAssignment, StudentMasterProfile, Book, TrainerBooking, TrainerCertification, TrainerProfile, TrainerUnavailableDate, Training, TrainingAssessment, TrainingAssessmentSubmission, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
 import { AppError } from "../../errors/app-error";
@@ -20,6 +20,7 @@ import { getTrainingReportAvailabilityMap, REPORT_SECTION_LABELS, type ReportSec
 import { summarizeTrainingTests } from "./training-test-monitor";
 import { sendPortalActivationEmail } from "../notifications/portal-activation-email.service";
 import { isPastJakartaDate } from "../request-forms/training-dates";
+import { recordExpiredAttendance } from "../trainings/attendance.service";
 
 export const trainersRouter = Router();
 const pageNumber = (value: unknown, fallback: number, max: number) => {
@@ -530,6 +531,7 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
   if (!profile) throw new AppError(404, "Trainer profile not found.");
   const scopedTrainings = await findTrainingsInTrainerScope(profile.id);
   if (!scopedTrainings.some((training) => training.id === req.params.id)) throw new AppError(404, "Assigned Training not found.");
+  await recordExpiredAttendance();
 
   const training = await Training.findByPk(req.params.id, {
     include: [
@@ -673,6 +675,11 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
       })
     : [];
   const testResults = summarizeTrainingTests(participants.map((item) => item.id), assessments, submissions);
+  const publishedCertificates = participants.length ? await Certificate.findAll({
+    where: { participant_id: { [Op.in]: participants.map((participant) => participant.id) }, publish_date: { [Op.ne]: null } },
+    attributes: ["participant_id"],
+  }) : [];
+  const publishedCertificateParticipantIds = new Set(publishedCertificates.map((certificate) => certificate.participant_id));
 
   const attendanceMap = new Map<string, string>();
   for (const a of attendances) {
@@ -720,6 +727,8 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
         sessionNumber: s.session_number,
         date: s.starts_at,
         status,
+        canMarkPresent: status === "Absent" && new Date(s.ends_at).getTime() <= now.getTime() &&
+          training.status !== "CANCELLED" && !publishedCertificateParticipantIds.has(p.id),
       };
     });
 
@@ -788,6 +797,75 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     remoteLabUrl: training.remote_lab_url || "https://lab.executrain.co.id/session/powerbi-fund-01",
     trainerTestsEnabled: Boolean(training.trainer_tests_enabled),
   });
+}));
+
+trainersRouter.patch("/me/trainings/:trainingId/sessions/:sessionId/participants/:participantId/attendance", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
+  for (const id of [req.params.trainingId, req.params.sessionId, req.params.participantId]) {
+    if (Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).required().validate(id).error) {
+      throw new AppError(400, "Choose a valid Training, session, and Student.");
+    }
+  }
+  const profile = await currentTrainerProfile(auth.userId, auth.email);
+  const assignedSessions = await findSessionsInTrainerScope(profile.id);
+  if (!assignedSessions.some((session) => session.id === req.params.sessionId && session.training_id === req.params.trainingId)) {
+    throw new AppError(404, "Assigned Training session not found.");
+  }
+
+  const now = new Date();
+  // The absent worker materializes ABSENT records after sessions end. Run it before
+  // opening the correction transaction so it does not contend with our session lock.
+  await recordExpiredAttendance(now);
+  const result = await sequelize.transaction(async (transaction) => {
+    const session = await TrainingSession.findOne({
+      where: { id: req.params.sessionId, training_id: req.params.trainingId },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!session) throw new AppError(404, "Training session not found.");
+    if (new Date(session.ends_at).getTime() > now.getTime()) throw new AppError(409, "Attendance can be corrected after this session has ended.");
+
+    const training = await Training.findByPk(req.params.trainingId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!training || training.status === "CANCELLED" || training.status === "DRAFT") throw new AppError(409, "Attendance cannot be corrected for this Training.");
+
+    const participant = await Participant.findOne({
+      where: { id: req.params.participantId, training_id: training.id },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!participant) throw new AppError(404, "Student is not enrolled in this Training.");
+
+    const issuedCertificate = await Certificate.findOne({
+      where: { participant_id: participant.id, publish_date: { [Op.ne]: null } },
+      attributes: ["id"],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (issuedCertificate) throw new AppError(409, "Attendance cannot be changed after the Student's certificate has been issued.");
+
+    const attendance = await Attendance.findOne({
+      where: { participant_id: participant.id, session_id: session.id },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!attendance || attendance.status !== "ABSENT") {
+      throw new AppError(409, "Only an Absent attendance record can be changed to Present.");
+    }
+
+    const before = { status: attendance.status, checkin_time: attendance.checkin_time };
+    attendance.status = "PRESENT";
+    await attendance.save({ transaction });
+    await appendRequestAuditTrail(req, {
+      action: "UPDATE",
+      objectType: "ATTENDANCE",
+      objectId: attendance.id,
+      before,
+      after: { status: attendance.status, checkin_time: attendance.checkin_time, marked_by_trainer: profile.id },
+      processName: "trainer-attendance-mark-present",
+    }, transaction);
+    return { status: attendance.status, sessionId: session.id, participantId: participant.id };
+  });
+
+  return res.json(result);
 }));
 
 trainersRouter.put("/me/trainings/:id/remote-lab", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {

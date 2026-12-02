@@ -27,6 +27,7 @@ type ParticipantRow = {
     sessionNumber: number;
     date: string;
     status: "Present" | "Late" | "Absent" | "-";
+    canMarkPresent: boolean;
   }>;
   evaluation: "Taken" | "Not Taken";
   evaluationScore?: number | null;
@@ -95,6 +96,8 @@ export default function TrainerMonitorClassPage() {
 
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<TrainingDetailResponse | null>(null);
+  const [detailRefreshSequence, setDetailRefreshSequence] = useState(0);
+  const [attendanceActionKey, setAttendanceActionKey] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<"attendance" | "test">("attendance");
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -169,7 +172,7 @@ export default function TrainerMonitorClassPage() {
       isCancelled = true;
       window.clearInterval(refreshTimer);
     };
-  }, [selectedClassId, api, showToast]);
+  }, [selectedClassId, api, showToast, detailRefreshSequence]);
 
   const handleSelectClass = (classId: string) => {
     setSelectedClassId(classId);
@@ -178,6 +181,23 @@ export default function TrainerMonitorClassPage() {
 
   const handleSendReminder = (participantName: string) => {
     showToast(`Reminder notification sent to ${participantName}`);
+  };
+
+  const handleMarkPresent = async (participantId: string, sessionId: string) => {
+    if (!selectedClassId || attendanceActionKey) return;
+    const actionKey = `${participantId}:${sessionId}`;
+    setAttendanceActionKey(actionKey);
+    try {
+      await api(`/api/v1/internal/trainers/me/trainings/${selectedClassId}/sessions/${sessionId}/participants/${participantId}/attendance`, {
+        method: "PATCH",
+      });
+      showToast("Attendance updated to Present.");
+      setDetailRefreshSequence((sequence) => sequence + 1);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Could not update attendance.");
+    } finally {
+      setAttendanceActionKey(null);
+    }
   };
 
   // The existing picker also shows finished classes for evaluation review.
@@ -604,22 +624,36 @@ export default function TrainerMonitorClassPage() {
                       {sessions.map((s) => {
                         const att = row.sessionAttendance.find((a) => a.sessionId === s.id);
                         const status = att?.status ?? "-";
+                        const actionKey = `${row.id}:${s.id}`;
                         return (
                           <td key={s.id} className="px-3.5 py-3">
-                            <Badge
-                              variant={
-                                status === "Present"
-                                  ? "success"
-                                  : status === "Late"
-                                    ? "warning"
-                                  : status === "Absent"
-                                    ? "orange"
-                                    : "neutral"
-                              }
-                              showDot={false}
-                            >
-                              {status}
-                            </Badge>
+                            <div className="flex flex-col items-start gap-1.5">
+                              <Badge
+                                variant={
+                                  status === "Present"
+                                    ? "success"
+                                    : status === "Late"
+                                      ? "warning"
+                                      : status === "Absent"
+                                        ? "orange"
+                                        : "neutral"
+                                }
+                                showDot={false}
+                              >
+                                {status}
+                              </Badge>
+                              {status === "Absent" && att?.canMarkPresent && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={attendanceActionKey !== null}
+                                  className="!h-7 !px-1.5 !text-[11px] !text-rose-600 hover:!bg-rose-50"
+                                  onClick={() => void handleMarkPresent(row.id, s.id)}
+                                >
+                                  {attendanceActionKey === actionKey ? "Saving..." : "Mark Present"}
+                                </Button>
+                              )}
+                            </div>
                           </td>
                         );
                       })}
