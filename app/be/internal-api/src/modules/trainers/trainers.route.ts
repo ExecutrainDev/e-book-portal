@@ -851,7 +851,7 @@ trainersRouter.patch("/me/trainings/:trainingId/sessions/:sessionId/participants
       throw new AppError(409, "Only an Absent attendance record can be changed to Present.");
     }
 
-    const before = { status: attendance.status, checkin_time: attendance.checkin_time };
+    const before = { status: attendance.status };
     attendance.status = "PRESENT";
     await attendance.save({ transaction });
     await appendRequestAuditTrail(req, {
@@ -859,7 +859,7 @@ trainersRouter.patch("/me/trainings/:trainingId/sessions/:sessionId/participants
       objectType: "ATTENDANCE",
       objectId: attendance.id,
       before,
-      after: { status: attendance.status, checkin_time: attendance.checkin_time, marked_by_trainer: profile.id },
+      after: { status: attendance.status },
       processName: "trainer-attendance-mark-present",
     }, transaction);
     return { status: attendance.status, sessionId: session.id, participantId: participant.id };
