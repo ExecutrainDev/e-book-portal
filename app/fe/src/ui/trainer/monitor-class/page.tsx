@@ -7,7 +7,9 @@ import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { EmptyState } from "@mis/ui/empty-state";
+import { IconButton } from "@mis/ui/icon-button";
 import { LordIcon } from "@mis/ui/lord-icon";
+import { Modal } from "@mis/ui/modal";
 import { useToast } from "@mis/ui/toast";
 import { useApi } from "@/hooks/use-api";
 import { AttachDocumentationModal } from "./dialog/attach-documentation-modal";
@@ -98,6 +100,12 @@ export default function TrainerMonitorClassPage() {
   const [detail, setDetail] = useState<TrainingDetailResponse | null>(null);
   const [detailRefreshSequence, setDetailRefreshSequence] = useState(0);
   const [attendanceActionKey, setAttendanceActionKey] = useState<string | null>(null);
+  const [pendingAttendanceCorrection, setPendingAttendanceCorrection] = useState<{
+    participantId: string;
+    participantName: string;
+    sessionId: string;
+    sessionNumber: number;
+  } | null>(null);
 
   const [activeTab, setActiveTab] = useState<"attendance" | "test">("attendance");
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -192,6 +200,7 @@ export default function TrainerMonitorClassPage() {
         method: "PATCH",
       });
       showToast("Attendance updated to Present.");
+      setPendingAttendanceCorrection(null);
       setDetailRefreshSequence((sequence) => sequence + 1);
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Could not update attendance.");
@@ -648,7 +657,12 @@ export default function TrainerMonitorClassPage() {
                                   size="sm"
                                   disabled={attendanceActionKey !== null}
                                   className="!h-7 !px-1.5 !text-[11px] !text-rose-600 hover:!bg-rose-50"
-                                  onClick={() => void handleMarkPresent(row.id, s.id)}
+                                  onClick={() => setPendingAttendanceCorrection({
+                                    participantId: row.id,
+                                    participantName: row.name,
+                                    sessionId: s.id,
+                                    sessionNumber: s.sessionNumber,
+                                  })}
                                 >
                                   {attendanceActionKey === actionKey ? "Saving..." : "Mark Present"}
                                 </Button>
@@ -768,6 +782,55 @@ export default function TrainerMonitorClassPage() {
           trainingId={currentAssignedClass?.id}
           onClose={() => setManageTestOpen(false)}
         />
+
+        <Modal
+          open={Boolean(pendingAttendanceCorrection)}
+          onClose={() => {
+            if (!attendanceActionKey) setPendingAttendanceCorrection(null);
+          }}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <h2 className="text-2xl font-medium text-gray-600">Confirm Attendance</h2>
+            <IconButton
+              label="Close"
+              size="sm"
+              icon="cross"
+              disabled={Boolean(attendanceActionKey)}
+              onClick={() => setPendingAttendanceCorrection(null)}
+            />
+          </div>
+          <div className="my-4 h-px bg-zinc-950/20" />
+          <p className="text-sm text-zinc-950/60">
+            Mark {pendingAttendanceCorrection?.participantName ?? "this Student"} as Present for
+            Session {pendingAttendanceCorrection?.sessionNumber ?? ""}? This will update the
+            attendance record for this session.
+          </p>
+          <div className="mt-6 flex items-center gap-3">
+            <Button
+              variant="ghost"
+              disabled={Boolean(attendanceActionKey)}
+              onClick={() => setPendingAttendanceCorrection(null)}
+              className="min-w-0 flex-1"
+            >
+              No, Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!pendingAttendanceCorrection || Boolean(attendanceActionKey)}
+              onClick={() => {
+                if (pendingAttendanceCorrection) {
+                  void handleMarkPresent(
+                    pendingAttendanceCorrection.participantId,
+                    pendingAttendanceCorrection.sessionId,
+                  );
+                }
+              }}
+              className="min-w-0 flex-1"
+            >
+              {attendanceActionKey ? "Saving..." : "Yes, Mark Present"}
+            </Button>
+          </div>
+        </Modal>
       </div>
     </AppShell>
   );
