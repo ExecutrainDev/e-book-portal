@@ -89,6 +89,7 @@ type CourseInput = {
   amountStudent: number;
   amountObserver?: number | null;
   deliveryType: DeliveryType;
+  classFormat: "ONLINE" | "OFFLINE" | "INHOUSE" | "HYBRID";
   serviceType: ServiceType;
   language: string;
   roomRental: boolean | null;
@@ -151,6 +152,7 @@ function parseInput(body: unknown, existingSessionDates: ReadonlySet<string> = n
       proposedCourseName: Joi.string().trim().min(1).max(150).optional(),
       amountStudent: Joi.number().integer().min(1).max(100000).required(),
       deliveryType: Joi.string().valid(...DELIVERY_TYPES).required(),
+      classFormat: Joi.string().valid("ONLINE", "OFFLINE", "INHOUSE", "HYBRID").required(),
       serviceType: Joi.string().valid(...SERVICE_TYPES).required(),
       language: Joi.string().trim().min(1).max(50).required(),
       roomRental: Joi.boolean().allow(null).required(),
@@ -200,10 +202,10 @@ function parseInput(body: unknown, existingSessionDates: ReadonlySet<string> = n
       course.locationName.length > 150 ||
       typeof course.locationAddress !== "string" ||
       course.locationAddress.length > 500 ||
-      (course.deliveryType === "ONLINE_PUBLIC" || course.deliveryType === "ONLINE_PRIVATE"
-        ? course.locationType !== "ONLINE"
-        : course.locationType === "ONLINE") ||
-      (course.deliveryType === "INHOUSE" && course.locationType !== "CLIENT") ||
+      (course.classFormat === "ONLINE" ? course.locationType !== "ONLINE" : course.locationType === "ONLINE") ||
+      (course.classFormat === "INHOUSE" && course.locationType !== "CLIENT") ||
+      (formType === "REGISTRATION" && course.classFormat === "INHOUSE") ||
+      ((course.classFormat === "OFFLINE" || course.classFormat === "HYBRID") && course.locationType !== "INTERNAL") ||
       (course.locationType === "CLIENT" &&
         !course.locationName.trim() &&
         !course.locationAddress.trim()) ||
@@ -236,6 +238,7 @@ function parseInput(body: unknown, existingSessionDates: ReadonlySet<string> = n
       proposedCourseName: isUuid(course.courseId) ? null : String(course.proposedCourseName).trim(),
       amountStudent: Number(course.amountStudent),
       deliveryType: course.deliveryType as DeliveryType,
+      classFormat: course.classFormat as CourseInput["classFormat"],
       serviceType: course.serviceType as ServiceType,
       language: course.language.trim(),
       roomRental,
@@ -388,8 +391,7 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
   const item = detail.item as RequestFormRow & Record<string, any>;
   const courses = detail.courses as Array<Record<string, any>>;
   const firstCourse = courses[0];
-  const deliveryType = String(firstCourse?.delivery_type ?? "").toUpperCase();
-  const classFormat = deliveryType.startsWith("ONLINE") ? "ONLINE" : deliveryType === "INHOUSE" ? "HYBRID" : "OFFLINE";
+  const classFormat = String(firstCourse?.class_format ?? "OFFLINE").toUpperCase() as "ONLINE" | "OFFLINE" | "INHOUSE" | "HYBRID";
   const instructions = courses.flatMap((course) => String(course.special_instruction ?? "").split("\n")).map((line) => line.trim()).filter(Boolean);
   const valueAfter = (pattern: RegExp) => instructions.find((line) => pattern.test(line))?.match(pattern)?.[1]?.trim() ?? "";
   let salesRep = "Sales Team";
@@ -428,7 +430,9 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
     companyName: item.account_name || "",
     fieldPicName: item.field_pic_name || item.pic_name || "",
     fieldPicPhone: item.field_pic_number || item.pic_phone_number || "",
-    location: item.account_address || "",
+    location: classFormat === "INHOUSE"
+      ? firstCourse?.location_name || firstCourse?.location_address || item.account_address || ""
+      : classFormat === "ONLINE" ? "Online" : "",
     classFormat,
     serviceType: firstCourse?.service_type || "STANDARD",
     language: firstCourse?.language || item.language || "",
@@ -837,6 +841,7 @@ async function saveCourses(
       course_id: course.courseId,
       proposed_course_name: course.proposedCourseName,
       delivery_type: course.deliveryType,
+      class_format: course.classFormat,
       service_type: course.serviceType,
       amount_student: course.amountStudent,
       language: course.language,
@@ -1212,14 +1217,14 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
   const status = req.query.status ?? "ALL"; const search = req.query.search; const deliveryType = req.query.deliveryType ?? "ALL"; const accountId = req.query.accountId ?? "ALL"; const formType = req.query.formType ?? "REQUEST";
   if (formType !== "REQUEST" && formType !== "REGISTRATION") throw new AppError(400, "Invalid form type");
   if (status !== "ALL" && !["DRAFT", "WAITING", "REVISION", "APPROVED", "CANCELLED"].includes(String(status))) throw new AppError(400, "Invalid Request Form status");
-  if (deliveryType !== "ALL" && !DELIVERY_TYPES.includes(String(deliveryType) as DeliveryType)) throw new AppError(400, "Invalid Request Form class type");
+  if (deliveryType !== "ALL" && !["ONLINE", "OFFLINE", "INHOUSE", "HYBRID"].includes(String(deliveryType))) throw new AppError(400, "Invalid Request Form class format");
   if (accountId !== "ALL" && !isUuid(accountId)) throw new AppError(400, "Invalid Request Form account");
   if (search !== undefined && (typeof search !== "string" || search.length > 150)) throw new AppError(400, "Invalid search");
   const where: Record<string, unknown> = { created_by_subject: req.auth!.userId, form_type: formType };
   if (status !== "ALL") where.status = status;
   if (accountId !== "ALL") where.account_id = accountId;
   if (deliveryType !== "ALL") {
-    const matchingCourses = await RequestFormCourse.findAll({ where: { delivery_type: deliveryType }, attributes: ["request_form_id"], raw: true });
+    const matchingCourses = await RequestFormCourse.findAll({ where: { class_format: deliveryType }, attributes: ["request_form_id"], raw: true });
     where.id = { [Op.in]: [...new Set(matchingCourses.map((course) => course.request_form_id))] };
   }
   if (search) {
@@ -1283,7 +1288,7 @@ requestFormsRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.V
     }
     const invoiceStatuses = invoicesByForm.get(row.id) ?? [];
     const invoiceIssued = invoiceStatuses.length > 0 && invoiceStatuses.every((status) => status === "PUBLISHED" || status === "PAID");
-    return { id: row.id, request_form_number: row.request_form_number, form_type: row.get("form_type"), quotation_id: row.quotation_id, status: row.status, invoice_issued: invoiceIssued, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, attachment_count: attachments.length, requested_course: names.join(", "), delivery_type: courses.map((entry) => entry.delivery_type).sort()[0] ?? null, students: courses.reduce((sum, entry) => sum + Number(entry.amount_student), 0) || null, requested_dates: dates.join(",") || null };
+    return { id: row.id, request_form_number: row.request_form_number, form_type: row.get("form_type"), quotation_id: row.quotation_id, status: row.status, invoice_issued: invoiceIssued, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, course_count: courses.length, attachment_count: attachments.length, requested_course: names.join(", "), delivery_type: courses.map((entry) => entry.class_format ?? entry.delivery_type).sort()[0] ?? null, students: courses.reduce((sum, entry) => sum + Number(entry.amount_student), 0) || null, requested_dates: dates.join(",") || null };
   });
   return res.json({ items, page, pageSize, total: count });
 }));
@@ -1326,17 +1331,14 @@ requestFormsRouter.post(
           .filter((line) => input.courses.some((course) => course.courseId === line.course_id))
           .map((line) => {
             const provided = input.courses.find((course) => course.courseId === line.course_id);
-            const isOnline = deliveryType === "ONLINE_PUBLIC" || deliveryType === "ONLINE_PRIVATE";
-            const locationType = isOnline
-              ? "ONLINE"
-              : deliveryType === "INHOUSE"
-                ? "CLIENT"
-                : (provided?.locationType ?? "INTERNAL");
+            const classFormat = provided?.classFormat ?? (deliveryType.startsWith("ONLINE") ? "ONLINE" : deliveryType === "INHOUSE" ? "INHOUSE" : "OFFLINE");
+            const locationType = classFormat === "ONLINE" ? "ONLINE" : classFormat === "INHOUSE" ? "CLIENT" : "INTERNAL";
             return {
               courseId: line.course_id,
               proposedCourseName: null,
               amountStudent: Number(line.amount_student),
               deliveryType,
+              classFormat,
               serviceType: provided?.serviceType ?? "STANDARD",
               language: provided?.language ?? "Indonesia",
               roomRental: provided?.roomRental ?? null,
@@ -1780,17 +1782,11 @@ requestFormsRouter.post(
       const trainingDates = [...new Set(courses.flatMap((course) =>
         (course.sessions ?? []).map((session: any) => session.date instanceof Date ? session.date.toISOString().slice(0, 10) : String(session.date).slice(0, 10))
       ))].sort();
-      const deliveryTypes = [
-        (detail.item as any).quotation_class_type,
-        ...courses.map((course) => course.delivery_type),
-        (detail.item as any).training_type,
-      ].map((value) => String(value ?? "").toUpperCase());
-      const deliveryType = deliveryTypes.find((value) => value.includes("ONLINE"))
-        || deliveryTypes.find((value) => value.startsWith("INHOUSE"))
-        || deliveryTypes.find(Boolean)
-        || "";
+      const deliveryType = String(courses[0]?.class_format ?? "OFFLINE").toUpperCase();
       const studentCount = courses.reduce((sum, course) => sum + Math.max(0, Number(course.amount_student) || 0), 0);
-      const location = firstCourse?.location_name || firstCourse?.location_address || (detail.item as any).account_address || (firstCourse?.location_type === "ONLINE" ? "Online" : "");
+      const location = deliveryType === "INHOUSE"
+        ? firstCourse?.location_name || firstCourse?.location_address || (detail.item as any).account_address || ""
+        : deliveryType === "ONLINE" ? "Online" : "";
 
       if (formType === "REQUEST") {
         void requestFormMailAttachments(detail)
@@ -2668,6 +2664,7 @@ async function getTrainingParticipantsWithAttendance(trainingId: string) {
 
     return {
       id: participant.id,
+      delivery_mode: participant.delivery_mode,
       student_id: profile?.id ?? participant.student_id,
       student_subject: participant.student_subject,
       name: participant.full_name,
@@ -2690,7 +2687,7 @@ requestFormReviewRouter.get("/trainings/:id/participants", authorizeCapability("
   return res.json({ items });
 }));
 requestFormReviewRouter.get("/trainings/:id/student-options", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
-  const training = await Training.findByPk(req.params.id, { attributes: ["id", "account_id", "training_type"] });
+  const training = await Training.findByPk(req.params.id, { attributes: ["id", "account_id", "training_type", "class_format"] });
   if (!training) throw new AppError(404, "Training not found");
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
   if (search.length > 150) throw new AppError(400, "Student search is too long");
@@ -2713,15 +2710,17 @@ requestFormReviewRouter.get("/trainings/:id/student-options", authorizeCapabilit
 requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const ids = req.body?.studentIds;
   if (!Array.isArray(ids) || ids.some((id: unknown) => typeof id !== "string" || !isUuid(id)) || new Set(ids).size !== ids.length) throw new AppError(400, "Select a valid, unique list of Students");
+  const requestedModes = req.body?.studentModes && typeof req.body.studentModes === "object" && !Array.isArray(req.body.studentModes) ? req.body.studentModes as Record<string, unknown> : {};
   const transaction = await sequelize.transaction();
   try {
-    const training = await Training.findByPk(req.params.id, { attributes: ["id", "account_id", "training_type", "name", "request_form_id", "expected_students", "status"], transaction, lock: transaction.LOCK.UPDATE });
+    const training = await Training.findByPk(req.params.id, { attributes: ["id", "account_id", "training_type", "class_format", "name", "request_form_id", "expected_students", "status"], transaction, lock: transaction.LOCK.UPDATE });
     if (!training) throw new AppError(404, "Training not found");
     if (!["SCHEDULED", "ONGOING"].includes(training.status)) throw new AppError(409, "Participants can only be managed while the Training is scheduled or running");
     if (training.expected_students != null && ids.length > training.expected_students) throw new AppError(409, "Participant count cannot exceed the expected student count");
     const isPublic = ["PUBLIC", "ONLINE_PUBLIC"].includes(training.training_type);
     const profiles = ids.length ? await StudentMasterProfile.findAll({ where: { portal_enabled: true, id: { [Op.in]: ids } }, attributes: ["id", "account_id", "keycloak_subject", "name"], transaction }) : [];
     if (profiles.length !== ids.length) throw new AppError(400, "One or more Students are inactive or unavailable");
+    if (training.class_format === "HYBRID" && profiles.some(profile => !["ONLINE", "OFFLINE"].includes(String(requestedModes[profile.id] ?? "")))) throw new AppError(400, "Choose Online or Offline for every Student in this Hybrid Training");
     if (!isPublic && profiles.some((profile) => profile.account_id !== training.account_id)) {
       throw new AppError(409, "Students from another Account cannot be added to a Private Training");
     }
@@ -2759,7 +2758,7 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
         throw new AppError(409, `${conflictParticipant?.full_name ?? "A selected Student"} is already assigned to ${label?.code ?? "another Training"} (${label?.name ?? otherTraining.name}) on ${local.date}, ${local.time}-${end.time}.`);
       }
     }
-    const current = await Participant.findAll({ where: { training_id: req.params.id }, attributes: ["id", "student_subject", "student_id"], transaction, lock: transaction.LOCK.UPDATE });
+    const current = await Participant.findAll({ where: { training_id: req.params.id }, attributes: ["id", "student_subject", "student_id", "delivery_mode"], transaction, lock: transaction.LOCK.UPDATE });
     const removals = current.filter((participant) => participant.student_subject && !subjects.has(participant.student_subject));
     for (const participant of removals) {
       const [attendance, evaluations, certificates, invoiceDetails, testSubmissions] = await Promise.all([
@@ -2771,7 +2770,14 @@ requestFormReviewRouter.put("/trainings/:id/participants", authorizeCapability("
       await Participant.destroy({ where: { id: participant.id }, transaction });
     }
     const currentSubjects = new Set(current.map((participant) => participant.student_subject).filter(Boolean));
-    const additions = profiles.filter((profile) => !currentSubjects.has(profile.keycloak_subject)).map((profile) => ({ id: randomUUID(), training_id: req.params.id, student_id: null, student_subject: profile.keycloak_subject, full_name: profile.name, source_request_form_id: training.request_form_id ?? null, registered_at: new Date() }));
+    const profileBySubject = new Map(profiles.map(profile => [profile.keycloak_subject, profile]));
+    for (const participant of current) {
+      const profile = profileBySubject.get(participant.student_subject ?? "");
+      if (!profile) continue;
+      const mode = training.class_format === "HYBRID" ? String(requestedModes[profile.id]) as "ONLINE" | "OFFLINE" : null;
+      if (participant.delivery_mode !== mode) await participant.update({ delivery_mode: mode }, { transaction });
+    }
+    const additions = profiles.filter((profile) => !currentSubjects.has(profile.keycloak_subject)).map((profile) => ({ id: randomUUID(), training_id: req.params.id, student_id: null, student_subject: profile.keycloak_subject, full_name: profile.name, delivery_mode: training.class_format === "HYBRID" ? String(requestedModes[profile.id]) : null, source_request_form_id: training.request_form_id ?? null, registered_at: new Date() }));
     if (additions.length) await Participant.bulkCreate(additions, { transaction });
     await transaction.commit();
   } catch (error) { await transaction.rollback(); throw error; }
@@ -2998,7 +3004,7 @@ requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", AC
     const isMerged = training.status === "CANCELLED" && Boolean(training.trainer_report_note?.includes("Merged into training"));
     const mergedMatch = isMerged ? training.trainer_report_note?.match(/Merged into training\s+([^\s:]+)/) : null;
     const mergedIntoClassCode = mergedMatch ? mergedMatch[1] : null;
-    return { id: training.id, class_code: training.class_code, name: training.name, training_type: training.training_type, status: training.status, is_merged: isMerged, merged_into_class_code: mergedIntoClassCode, trainer_report_note: training.trainer_report_note, expected_students: training.expected_students, base_fee: training.base_fee, request_form_number: requestForm.request_form_number, account_name: account.name, course_name: course.name, pic_name: pic?.name ?? null, training_dates: trainingDates(ownSessions.map((session) => session.starts_at)), session_count: ownSessions.length, trainer_name: (assignment?.get("trainerProfile") as TrainerProfile | undefined)?.name ?? null, room_name: room?.name ?? null, low_attendance_count: lowAttendanceCount };
+    return { id: training.id, class_code: training.class_code, name: training.name, training_type: training.training_type, class_format: training.class_format, status: training.status, is_merged: isMerged, merged_into_class_code: mergedIntoClassCode, trainer_report_note: training.trainer_report_note, expected_students: training.expected_students, base_fee: training.base_fee, request_form_number: requestForm.request_form_number, account_name: account.name, course_name: course.name, pic_name: pic?.name ?? null, training_dates: trainingDates(ownSessions.map((session) => session.starts_at)), session_count: ownSessions.length, trainer_name: (assignment?.get("trainerProfile") as TrainerProfile | undefined)?.name ?? null, room_name: room?.name ?? null, low_attendance_count: lowAttendanceCount };
   });
   return res.json({ items, page, pageSize, total: count });
 }));
@@ -3040,7 +3046,7 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
     const allocatedStudents = Number(firstCourse?.allocated_student ?? 0);
     const requestedStudents = Number(firstCourse?.amount_student ?? 0);
     const slaDueAt = row.sla_due_at ? new Date(row.sla_due_at).toISOString() : null;
-    return { id: row.id, request_form_number: row.request_form_number, form_type: row.form_type, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, sla_due_at: slaDueAt, is_overdue: row.status === "WAITING" && Boolean(slaDueAt) && new Date(slaDueAt!).getTime() <= Date.now(), account_id: account.id, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, training_count: trainings.filter((training) => training.request_form_id === row.id).length, course_count: courses.length, requested_course: course?.name ?? firstCourse?.proposed_course_name ?? null, delivery_type: firstCourse?.delivery_type ?? null, students: requestedStudents || null, allocated_students: allocatedStudents, remaining_students: Math.max(0, requestedStudents - allocatedStudents), requested_dates: dates.join(",") || null };
+    return { id: row.id, request_form_number: row.request_form_number, form_type: row.form_type, status: row.status, po_reference: row.po_reference, review_note: row.review_note, created_at: row.created_at, updated_at: row.updated_at, sla_due_at: slaDueAt, is_overdue: row.status === "WAITING" && Boolean(slaDueAt) && new Date(slaDueAt!).getTime() <= Date.now(), account_id: account.id, account_name: account.name, pic_name: picName, quotation_code: quotation?.quotation_code ?? null, training_id: trainings.find((training) => training.request_form_id === row.id)?.id ?? null, training_count: trainings.filter((training) => training.request_form_id === row.id).length, course_count: courses.length, requested_course: course?.name ?? firstCourse?.proposed_course_name ?? null, delivery_type: firstCourse?.class_format ?? firstCourse?.delivery_type ?? null, students: requestedStudents || null, allocated_students: allocatedStudents, remaining_students: Math.max(0, requestedStudents - allocatedStudents), requested_dates: dates.join(",") || null };
   });
   return res.json({ items, accounts, page, pageSize, total: count });
 }));
@@ -3135,7 +3141,8 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
   }> = [];
 
   if (form.item.form_type === "REGISTRATION" && course.course_id) {
-    const isOnlineCourse = course.delivery_type === "ONLINE_PUBLIC" || course.location_type === "ONLINE" || form.item.training_type === "ONLINE";
+    const classFormat = String(course.class_format ?? (course.delivery_type === "ONLINE_PUBLIC" || course.location_type === "ONLINE" || form.item.training_type === "ONLINE" ? "ONLINE" : "OFFLINE"));
+    const isOnlineCourse = classFormat === "ONLINE";
     const isOfflinePublic = course.delivery_type === "PUBLIC" || form.item.training_type === "PUBLIC";
     const targetTrainingType = isOnlineCourse ? "ONLINE_PUBLIC" : isOfflinePublic ? "PUBLIC" : null;
 
@@ -3143,6 +3150,7 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
       where: {
         course_id: course.course_id,
         training_type: targetTrainingType,
+        class_format: classFormat,
         status: { [Op.in]: ["SCHEDULED", "ONGOING"] },
       },
       include: [
@@ -3172,7 +3180,7 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
       const candDates = trainingDates(sessions.map((s) => s.starts_at));
       const currentStudents = Number(cand.expected_students ?? 0);
       const roomCapacity = candBooking?.capacity ? Number(candBooking.capacity) : null;
-      const isOnline = cand.training_type.includes("ONLINE");
+      const isOnline = cand.class_format === "ONLINE";
 
       let canFit = true;
       let remainingCap: number | null = null;
@@ -3240,7 +3248,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       if (!lockedCourse) throw new AppError(409, "The Registration Form no longer has a Course");
 
       const targetTraining = await Training.findByPk(targetTrainingId, {
-        attributes: ["id", "class_code", "name", "course_id", "training_type", "expected_students", "status"],
+        attributes: ["id", "class_code", "name", "course_id", "training_type", "class_format", "expected_students", "status"],
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
@@ -3252,10 +3260,14 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
         throw new AppError(409, "Target Training course does not match Registration Form course");
       }
 
-      const isOnlineCourse = (lockedCourse.delivery_type as string) === "ONLINE_PUBLIC" || lockedCourse.location_type === "ONLINE" || lockedForm.training_type === "ONLINE";
+      const classFormat = String(lockedCourse.class_format ?? ((lockedCourse.delivery_type as string) === "ONLINE_PUBLIC" || lockedCourse.location_type === "ONLINE" || lockedForm.training_type === "ONLINE" ? "ONLINE" : "OFFLINE"));
+      const isOnlineCourse = classFormat === "ONLINE";
       const expectedTrainingType = isOnlineCourse ? "ONLINE_PUBLIC" : "PUBLIC";
       if (targetTraining.training_type !== expectedTrainingType) {
         throw new AppError(409, `Cannot join: Target training type (${targetTraining.training_type}) does not match Registration Form delivery type (${expectedTrainingType}). Offline and Online public classes cannot be merged.`);
+      }
+      if (targetTraining.class_format !== classFormat) {
+        throw new AppError(409, `Cannot join: Target training class format (${targetTraining.class_format}) does not match Registration Form class format (${classFormat}).`);
       }
 
       const requestedStudents = Number(lockedCourse.amount_student);
@@ -3266,7 +3278,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       const currentStudents = Number(targetTraining.expected_students ?? 0);
       const newTotalStudents = currentStudents + remainingBefore;
 
-      if (!targetTraining.training_type.includes("ONLINE")) {
+      if (targetTraining.class_format !== "ONLINE") {
         const sessions = await TrainingSession.findAll({
           where: { training_id: targetTraining.id },
           attributes: ["id"],
@@ -3498,12 +3510,12 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       const classCode = `E${String(sequenceRows[0].last_number).padStart(3, "0")}`;
       trainingIds.push(trainingId);
       createdTrainings.push({ id: trainingId, classCode, expectedStudents: allocation.expectedStudents, trainerId: allocation.trainerId, roomId: allocation.roomId });
-      await Training.create({ id: trainingId, account_id: lockedForm.account_id, name: String(lockedForm.training_title ?? "").slice(0, 255), course_id: lockedCourse.course_id, book_id: effectiveBookId, request_form_id: lockedForm.id, class_code: classCode, class_code_year: classCodeYear, pic_profile_id: lockedForm.pic_profile_id, expected_students: allocation.expectedStudents, training_type: lockedCourse.delivery_type, status: "SCHEDULED", base_fee: baseFee }, { transaction });
+      await Training.create({ id: trainingId, account_id: lockedForm.account_id, name: String(lockedForm.training_title ?? "").slice(0, 255), course_id: lockedCourse.course_id, book_id: effectiveBookId, request_form_id: lockedForm.id, class_code: classCode, class_code_year: classCodeYear, pic_profile_id: lockedForm.pic_profile_id, expected_students: allocation.expectedStudents, training_type: lockedCourse.delivery_type, class_format: lockedCourse.class_format, status: "SCHEDULED", base_fee: baseFee }, { transaction });
       const sessionRows: Array<Record<string, unknown>> = [];
       const roomRows: Array<Record<string, unknown>> = [];
       for (let index = 0; index < dates.length; index += 1) {
         const sessionId = randomUUID();
-        sessionRows.push({ id: sessionId, training_id: trainingId, session_number: index + 1, starts_at: new Date(`${dates[index]}T${startTime}:00+07:00`), ends_at: new Date(`${dates[index]}T${endTime}:00+07:00`), class_location: lockedCourse.delivery_type.startsWith("ONLINE") ? "ONLINE" : "OFFLINE" });
+        sessionRows.push({ id: sessionId, training_id: trainingId, session_number: index + 1, starts_at: new Date(`${dates[index]}T${startTime}:00+07:00`), ends_at: new Date(`${dates[index]}T${endTime}:00+07:00`), class_location: lockedCourse.class_format === "ONLINE" ? "ONLINE" : lockedCourse.class_format === "HYBRID" ? "HYBRID" : "OFFLINE" });
         if (allocation.roomId) roomRows.push({ id: randomUUID(), session_id: sessionId, room_id: allocation.roomId, booking_name: String(lockedForm.training_title ?? "").slice(0, 150), detail_booking: `Request Form ${lockedForm.request_form_number}`, start_time: `${startTime}:00`, end_time: `${endTime}:00` });
       }
       await TrainingSession.bulkCreate(sessionRows, { transaction });
@@ -3539,7 +3551,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
           shared_at: null,
         })), { transaction });
       }
-      await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINING", objectId: trainingId, after: { request_form_id: lockedForm.id, request_form_number: lockedForm.request_form_number, class_code: classCode, class_code_year: classCodeYear, account_id: lockedForm.account_id, pic_profile_id: lockedForm.pic_profile_id, course_id: lockedCourse.course_id, book_id: effectiveBookId, practice_file_ids: coursePracticeFiles.map((file) => file.id), expected_students: allocation.expectedStudents, status: "SCHEDULED", training_type: lockedCourse.delivery_type, trainer_id: allocation.trainerId, room_id: allocation.roomId, base_fee: baseFee, session_dates: dates }, processName: "request-form-approve-create-training" }, transaction);
+      await appendRequestAuditTrail(req, { action: "CREATE", objectType: "TRAINING", objectId: trainingId, after: { request_form_id: lockedForm.id, request_form_number: lockedForm.request_form_number, class_code: classCode, class_code_year: classCodeYear, account_id: lockedForm.account_id, pic_profile_id: lockedForm.pic_profile_id, course_id: lockedCourse.course_id, class_format: lockedCourse.class_format, book_id: effectiveBookId, practice_file_ids: coursePracticeFiles.map((file) => file.id), expected_students: allocation.expectedStudents, status: "SCHEDULED", training_type: lockedCourse.delivery_type, trainer_id: allocation.trainerId, room_id: allocation.roomId, base_fee: baseFee, session_dates: dates }, processName: "request-form-approve-create-training" }, transaction);
     }
 
     const allocatedAfter = allocatedBefore + createdTrainings.reduce((sum, allocation) => sum + allocation.expectedStudents, 0);

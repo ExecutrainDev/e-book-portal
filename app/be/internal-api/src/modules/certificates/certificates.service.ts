@@ -59,18 +59,18 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
     course?.category_id ? CourseCategory.findByPk(course.category_id, { transaction }) : Promise.resolve(null),
     RequestFormCourse.findOne({ where: { request_form_id: group.form.id, course_id: training.course_id }, transaction }),
   ]);
-  const isOnline = Boolean(rfCourse?.delivery_type?.startsWith("ONLINE") || rfCourse?.location_type === "ONLINE");
+  const isOnline = training.class_format === "ONLINE" || rfCourse?.class_format === "ONLINE";
   const classPrefix: "50" | "30" = isOnline ? "30" : "50";
   const productType = category?.product_type ?? "A";
   return {
-    training: { id: training.id, classCode: training.class_code, year: training.class_code_year, name: training.name, courseId: training.course_id, courseName: course?.name ?? training.name, status: training.status, classPrefix, productType },
+    training: { id: training.id, classCode: training.class_code, year: training.class_code_year, name: training.name, courseId: training.course_id, courseName: course?.name ?? training.name, status: training.status, classFormat: training.class_format, classPrefix, productType },
     requestFormNumber: group.form.request_form_number, ready: group.ready,
     batches: group.trainings.map(t => ({ id: t.id, classCode: t.class_code, year: t.class_code_year, status: t.status })),
     sessionDates: [...new Set(sessions.map(s => jakartaDate(new Date(s.starts_at))))].sort(),
     participants: participants.map(p => {
       const profile = profiles.find(s => s.keycloak_subject === p.student_subject);
       const cert = certificates.find(c => c.participant_id === p.id);
-      return { id: p.id, name: p.full_name, accountId: profile?.account_id ?? null, accountName: accounts.find(a => a.id === profile?.account_id)?.name ?? null,
+      return { id: p.id, name: p.full_name, accountId: profile?.account_id ?? null, accountName: accounts.find(a => a.id === profile?.account_id)?.name ?? null, deliveryMode: p.delivery_mode,
         certificateId: cert?.id ?? null, serialNumber: cert?.serial_number ?? null,
         ...participantEligibility(group.ready, sessions.map(s => s.id), attendance.filter(a => a.participant_id === p.id), assessments, submissions.filter(s => s.participant_id === p.id).map(s => s.assessment_id), testsRequired) };
     }),
@@ -87,15 +87,19 @@ export async function issueCertificates(trainingId: string, templateId: string, 
   // Recheck on POST under the RF lock, never trust eligibility sent by a browser.
   const detail = await certificateTrainingDetail(trainingId, transaction, now);
   if (!detail.ready) throw new AppError(409, "All Training batches from this Request Form must be completed before generating certificates");
+  if (detail.training.classFormat === "HYBRID" && detail.participants.some(p => !p.deliveryMode)) throw new AppError(409, "Set every Hybrid participant to Online or Offline in Manage Participant before generating certificates");
   const template = await CertificateTemplate.findByPk(templateId, { transaction, lock: transaction.LOCK.UPDATE });
   if (!template || !template.signature) throw new AppError(409, "Configure a certificate template and signee first");
-  const serialContext = { classPrefix: detail.training.classPrefix, productType: detail.training.productType };
-  formatCertificateSerial(DEFAULT_CERTIFICATE_SERIAL_FORMAT, now, "1", serialContext);
+  formatCertificateSerial(DEFAULT_CERTIFICATE_SERIAL_FORMAT, now, "1", { classPrefix: detail.training.classPrefix, productType: detail.training.productType });
   const alias = await CertificateCourseAlias.findOne({ where: { course_id: detail.training.courseId }, transaction });
   const eligible = detail.participants.filter(p => p.eligible && !p.certificateId);
   if (!eligible.length && !detail.participants.some(p => p.certificateId)) throw new AppError(409, "No participant meets the attendance and pre-test/post-test requirements");
   const created: Certificate[] = [];
   for (const participant of eligible) {
+    const participantPrefix: "50" | "30" = detail.training.classFormat === "HYBRID"
+      ? (participant.deliveryMode === "ONLINE" ? "30" : "50")
+      : detail.training.classPrefix;
+    const serialContext = { classPrefix: participantPrefix, productType: detail.training.productType };
     let serial: string;
     // Global, transaction-safe sequence. Skip historical serials when importing
     // an existing database or changing a template's format.

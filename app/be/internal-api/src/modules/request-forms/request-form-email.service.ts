@@ -87,7 +87,8 @@ function buildSubmissionSubject(payload: RequestFormEmailPayload): string {
   const deliveryType = String(payload.deliveryType ?? "").toUpperCase();
   const accountAndDate = `for ${payload.accountName || "-"} ${formatTrainingDates(payload.trainingDates)}`;
   if (deliveryType.includes("ONLINE")) return `Online Training ${accountAndDate}`.replace(/\s+/g, " ").trim().slice(0, 150);
-  if (deliveryType.startsWith("INHOUSE")) {
+  if (deliveryType === "HYBRID") return `Hybrid Training ${accountAndDate} ${payload.location?.trim() || ""}`.replace(/\s+/g, " ").trim().slice(0, 150);
+  if (deliveryType === "INHOUSE") {
     const location = payload.location?.trim() || "Location TBD";
     return `(Inhouse)Training ${accountAndDate} ${location}`.replace(/\s+/g, " ").trim().slice(0, 150);
   }

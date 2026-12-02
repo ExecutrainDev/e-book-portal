@@ -64,6 +64,7 @@ type DetailCourse = {
   studentNames?: string[];
   studentEmails?: string[];
   deliveryType: string;
+  classFormat: "ONLINE" | "OFFLINE" | "INHOUSE" | "HYBRID";
   serviceType: string;
   language: string;
   trainingHours?: string;
@@ -137,6 +138,9 @@ const statusVariant = (status: Row["status"]) =>
 const deliveryTypeLabel = (type: string) =>
   (
     ({
+      ONLINE: "Online",
+      OFFLINE: "Offline",
+      HYBRID: "Hybrid",
       PUBLIC: "Public",
       PRIVATE: "Private",
       INHOUSE: "In-house",
@@ -343,6 +347,7 @@ const emptyCourse = (): DetailCourse => ({
   studentNames: [""],
   studentEmails: [""],
   deliveryType: "PRIVATE",
+  classFormat: "OFFLINE",
   serviceType: "STANDARD",
   language: "Indonesia",
   trainingHours: "08:30 - 17:00 WIB",
@@ -440,13 +445,15 @@ export default function RequestFormPage({
   const deliveryOptions: Array<[string, string]> =
     mode === "REGISTRATION"
       ? [
-          ["PUBLIC", "Public"],
-          ["ONLINE_PUBLIC", "Online Public"],
+          ["OFFLINE", "Offline"],
+          ["ONLINE", "Online"],
+          ["HYBRID", "Hybrid"],
         ]
       : [
-          ["PRIVATE", "Private"],
+          ["ONLINE", "Online"],
+          ["OFFLINE", "Offline"],
           ["INHOUSE", "In-house"],
-          ["ONLINE_PRIVATE", "Online Private"],
+          ["HYBRID", "Hybrid"],
         ];
 
   const trainingTitle = [
@@ -663,6 +670,7 @@ export default function RequestFormPage({
                 ? Number((c as Record<string, unknown>).amount_observer)
                 : loadedAmountObserver,
             deliveryType: String(c.delivery_type),
+            classFormat: String(c.class_format ?? (String(c.delivery_type).startsWith("ONLINE") ? "ONLINE" : c.delivery_type === "INHOUSE" && c.location_type === "CLIENT" ? "INHOUSE" : "OFFLINE")) as DetailCourse["classFormat"],
             serviceType: String(c.service_type || "STANDARD"),
             language: String(c.language || "Indonesia"),
             trainingHours: loadedTrainingHours || "08:30 - 17:00 WIB",
@@ -694,11 +702,11 @@ export default function RequestFormPage({
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...change } : line)));
   }
 
-  function updateCourseDeliveryType(index: number, value: string) {
-    const isOnline = value.startsWith("ONLINE");
+  function updateCourseDeliveryType(index: number, value: DetailCourse["classFormat"]) {
+    const isOnline = value === "ONLINE";
     const isClient = value === "INHOUSE";
     updateLine(index, {
-      deliveryType: value,
+      classFormat: value,
       locationType: isOnline ? "ONLINE" : isClient ? "CLIENT" : "INTERNAL",
       locationName: isOnline || !isClient ? "" : lines[index].locationName,
       locationAddress: isOnline || !isClient ? "" : lines[index].locationAddress,
@@ -714,11 +722,8 @@ export default function RequestFormPage({
         courseId,
         amountStudent: Number(quotationLine.amount_student) || 1,
         deliveryType: quotePreview.quote.class_type,
-        locationType: quotePreview.quote.class_type.startsWith("ONLINE")
-          ? "ONLINE"
-          : quotePreview.quote.class_type === "INHOUSE"
-            ? "CLIENT"
-            : "INTERNAL",
+        classFormat: quotePreview.quote.class_type.startsWith("ONLINE") ? "ONLINE" : quotePreview.quote.class_type === "INHOUSE" ? "INHOUSE" : "OFFLINE",
+        locationType: quotePreview.quote.class_type.startsWith("ONLINE") ? "ONLINE" : quotePreview.quote.class_type === "INHOUSE" ? "CLIENT" : "INTERNAL",
         locationName: "",
         locationAddress: "",
       },
@@ -819,8 +824,8 @@ export default function RequestFormPage({
           sourceTab === "MANUAL" && !sameAsPicField ? customPicNumber.trim() : undefined,
         trainingTitle,
         courses: lines.map((line) => {
-          const isOnline = line.deliveryType.startsWith("ONLINE");
-          const isClient = line.deliveryType === "INHOUSE" || line.locationType === "CLIENT";
+          const isOnline = line.classFormat === "ONLINE";
+          const isClient = line.classFormat === "INHOUSE";
           const locationType = isOnline ? "ONLINE" : isClient ? "CLIENT" : "INTERNAL";
           const {
             studentNames: _studentNames,
@@ -829,6 +834,7 @@ export default function RequestFormPage({
           } = line;
           return {
             ...restLine,
+            classFormat: line.classFormat,
             courseId: line.courseId === "OTHER" ? null : line.courseId,
             proposedCourseName:
               line.courseId === "OTHER" ? line.proposedCourseName.trim() : undefined,
@@ -1126,7 +1132,7 @@ export default function RequestFormPage({
             />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Dropdown
-                label="Class Type"
+                label="Class Format"
                 value={deliveryType}
                 onChange={(val) => {
                   setPage(1);
@@ -1770,11 +1776,12 @@ export default function RequestFormPage({
                               </span>
                               <div className="flex flex-wrap gap-4">
                                 <Checkbox
-                                  checked={line.deliveryType === "PUBLIC"}
+                                  checked={line.deliveryType === "PUBLIC" && line.classFormat !== "HYBRID"}
                                   onChange={(checked) => {
                                     if (checked) {
                                       updateLine(index, {
                                         deliveryType: "PUBLIC",
+                                        classFormat: "OFFLINE",
                                         locationType: "INTERNAL",
                                       });
                                     }
@@ -1787,11 +1794,19 @@ export default function RequestFormPage({
                                     if (checked) {
                                       updateLine(index, {
                                         deliveryType: "ONLINE_PUBLIC",
+                                        classFormat: "ONLINE",
                                         locationType: "ONLINE",
                                       });
                                     }
                                   }}
                                   label="Online Public"
+                                />
+                                <Checkbox
+                                  checked={line.classFormat === "HYBRID"}
+                                  onChange={(checked) => {
+                                    if (checked) updateLine(index, { deliveryType: "PUBLIC", classFormat: "HYBRID", locationType: "INTERNAL" });
+                                  }}
+                                  label="Hybrid"
                                 />
                               </div>
                             </div>
@@ -1895,7 +1910,7 @@ export default function RequestFormPage({
                     key={index}
                     className="space-y-4 rounded-2xl border border-rose-100 bg-white p-4 shadow-2xs"
                   >
-                    {mode === "REQUEST" && line.deliveryType === "INHOUSE" && (
+                    {mode === "REQUEST" && line.classFormat === "INHOUSE" && (
                       <Input
                         label="Location Training"
                         required
@@ -1986,14 +2001,15 @@ export default function RequestFormPage({
                             <span className="text-[#de1641] font-semibold ml-0.5">*</span>
                           </span>
                           <div className="flex flex-wrap gap-4">
-                            {[
-                              ["ONLINE_PRIVATE", "Online"],
-                              ["PRIVATE", "Offline"],
-                              ["INHOUSE", "Hybrid"],
-                            ].map(([value, label]) => (
+                            {([
+                              ["ONLINE", "Online"],
+                              ["OFFLINE", "Offline"],
+                              ["INHOUSE", "In-house"],
+                              ["HYBRID", "Hybrid"],
+                            ] as Array<[DetailCourse["classFormat"], string]>).map(([value, label]) => (
                               <Checkbox
                                 key={value}
-                                checked={line.deliveryType === value}
+                                checked={line.classFormat === value}
                                 onChange={(checked) => {
                                   if (checked) {
                                     updateCourseDeliveryType(index, value);
@@ -2398,20 +2414,23 @@ export default function RequestFormPage({
 
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon
-                          src="figures"
-                          size={17}
-                          colors="primary:#de1641,secondary:#de1641"
-                          className="shrink-0"
-                        />
+                        <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
                         <span>Course Type</span>
                       </div>
                       <span className="flex-1 text-right font-medium text-gray-700 truncate">
                         {selected.item.quotation_class_type
                           ? deliveryTypeLabel(selected.item.quotation_class_type)
-                          : selected.courses
-                              .map((c) => deliveryTypeLabel(String(c.delivery_type)))
-                              .join(", ") || "-"}
+                          : selected.courses.map((c) => deliveryTypeLabel(String(c.delivery_type))).join(", ") || "-"}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
+                        <LordIcon src="monitor" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <span>Class Format</span>
+                      </div>
+                      <span className="flex-1 text-right font-medium text-gray-700 truncate">
+                        {selected.courses.map((c) => deliveryTypeLabel(String(c.class_format ?? "OFFLINE"))).join(", ") || "-"}
                       </span>
                     </div>
 

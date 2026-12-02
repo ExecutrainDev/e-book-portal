@@ -15,6 +15,7 @@ export class Training extends Model {
   declare pic_profile_id: string | null;
   declare expected_students: number | null;
   declare training_type: "PUBLIC" | "PRIVATE" | "INHOUSE" | "ONLINE_PUBLIC" | "ONLINE_PRIVATE";
+  declare class_format: "ONLINE" | "OFFLINE" | "INHOUSE" | "HYBRID";
   declare base_fee: number | null;
   declare trainer_report_note: string | null;
   declare remote_lab_url: string | null;
@@ -37,6 +38,7 @@ Training.init(
     pic_profile_id: { type: DataTypes.UUID, allowNull: true },
     expected_students: { type: DataTypes.INTEGER, allowNull: true, validate: { min: 1 } },
     training_type: { type: DataTypes.STRING(20), allowNull: false, validate: { isIn: [["PUBLIC", "PRIVATE", "INHOUSE", "ONLINE_PUBLIC", "ONLINE_PRIVATE"]] } },
+    class_format: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "OFFLINE", validate: { isIn: [["ONLINE", "OFFLINE", "INHOUSE", "HYBRID"]] } },
     base_fee: { type: DataTypes.DECIMAL(19, 4), allowNull: true },
     trainer_report_note: { type: DataTypes.TEXT, allowNull: true },
     remote_lab_url: { type: DataTypes.STRING(500), allowNull: true },
