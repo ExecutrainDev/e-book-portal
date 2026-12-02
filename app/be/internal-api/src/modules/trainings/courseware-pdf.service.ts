@@ -16,7 +16,11 @@ const MAX_RENDER_PIXELS = 2200;
 const MAX_PAGE_IMAGE_BYTES = 12 * 1024 * 1024;
 const CACHE_TTL_MS = 2 * 60 * 1000;
 const CACHE_MAX_BYTES = 150 * 1024 * 1024;
+const PAGE_CACHE_TTL_MS = 10 * 60 * 1000;
+const PAGE_CACHE_MAX_BYTES = 150 * 1024 * 1024;
 const pdfCache = new Map<string, { buffer: Buffer; pageCount: number; expiresAt: number }>();
+const pageImageCache = new Map<string, { image: Buffer; expiresAt: number }>();
+const pageImageInFlight = new Map<string, Promise<Buffer>>();
 
 async function readLimitedBody(response: Response, maxBytes: number) {
   if (!response.body) throw new AppError(502, "Private Courseware PDF response was empty");
@@ -191,20 +195,54 @@ async function loadPdfBuffer(document: AuthorizedCoursewarePdf) {
 export async function coursewarePdfPage(document: AuthorizedCoursewarePdf, pageNumber: number) {
   const pdf = await loadPdfBuffer(document);
   if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > pdf.pageCount) throw new AppError(404, "PDF page not found");
-  const workspace = await mkdtemp(join(tmpdir(), "mis-courseware-page-"));
+  const cacheKey = `${document.cacheKey}:page:${pageNumber}`;
+  const now = Date.now();
+  for (const [key, cached] of pageImageCache) {
+    if (cached.expiresAt <= now) pageImageCache.delete(key);
+  }
+  const cached = pageImageCache.get(cacheKey);
+  if (cached) {
+    pageImageCache.delete(cacheKey);
+    pageImageCache.set(cacheKey, cached);
+    return { pageCount: pdf.pageCount, image: cached.image };
+  }
+
+  let rendering = pageImageInFlight.get(cacheKey);
+  if (!rendering) {
+    rendering = (async () => {
+      const workspace = await mkdtemp(join(tmpdir(), "mis-courseware-page-"));
+      try {
+        const sourcePath = join(workspace, "source.pdf");
+        const outputPrefix = join(workspace, "page");
+        await writeFile(sourcePath, pdf.buffer, { mode: 0o600 });
+        await execFile("pdftoppm", ["-f", String(pageNumber), "-l", String(pageNumber), "-scale-to", String(MAX_RENDER_PIXELS), "-png", "-singlefile", sourcePath, outputPrefix], { timeout: 15_000, maxBuffer: 256 * 1024 });
+        const image = await readFile(`${outputPrefix}.png`);
+        if (!image.length || image.byteLength > MAX_PAGE_IMAGE_BYTES) throw new AppError(413, "Rendered Courseware page exceeds the image size limit");
+
+        while (pageImageCache.size > 0 && [...pageImageCache.values()].reduce((sum, item) => sum + item.image.byteLength, 0) + image.byteLength > PAGE_CACHE_MAX_BYTES) {
+          const oldestKey = pageImageCache.keys().next().value as string | undefined;
+          if (!oldestKey) break;
+          pageImageCache.delete(oldestKey);
+        }
+        if (image.byteLength <= PAGE_CACHE_MAX_BYTES) {
+          pageImageCache.set(cacheKey, { image, expiresAt: Date.now() + PAGE_CACHE_TTL_MS });
+        }
+        return image;
+      } catch (error) {
+        if (error instanceof AppError) throw error;
+        throw new AppError(422, "Could not render this PDF page");
+      } finally {
+        await rm(workspace, { recursive: true, force: true });
+      }
+    })();
+    pageImageInFlight.set(cacheKey, rendering);
+  }
+
   try {
-    const sourcePath = join(workspace, "source.pdf");
-    const outputPrefix = join(workspace, "page");
-    await writeFile(sourcePath, pdf.buffer, { mode: 0o600 });
-    await execFile("pdftoppm", ["-f", String(pageNumber), "-l", String(pageNumber), "-scale-to", String(MAX_RENDER_PIXELS), "-png", "-singlefile", sourcePath, outputPrefix], { timeout: 15_000, maxBuffer: 256 * 1024 });
-    const image = await readFile(`${outputPrefix}.png`);
-    if (!image.length || image.byteLength > MAX_PAGE_IMAGE_BYTES) throw new AppError(413, "Rendered Courseware page exceeds the image size limit");
+    const image = await rendering;
     return { pageCount: pdf.pageCount, image };
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new AppError(422, "Could not render this PDF page");
   } finally {
-    await rm(workspace, { recursive: true, force: true });
+    if (pageImageInFlight.get(cacheKey) === rendering) pageImageInFlight.delete(cacheKey);
   }
 }
 

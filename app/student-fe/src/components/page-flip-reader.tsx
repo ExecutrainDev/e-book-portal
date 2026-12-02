@@ -291,23 +291,16 @@ export function PageFlipReader({
       try {
         const token = await getAccessToken();
 
-        // 1. Fast initial burst: preload first 6 pages so book opens instantly (~1 second)
-        const initialPagesCount = Math.min(6, pageCount);
-        const initialBatchPromises: Promise<string | null>[] = [];
-        for (let p = 1; p <= initialPagesCount; p++) {
-          initialBatchPromises.push(fetchSinglePage(p, token));
-        }
-
-        await Promise.all(initialBatchPromises);
+        // Render the reader as soon as the cover is ready; remaining pages stream afterward.
+        await fetchSinglePage(1, token);
         if (!active) return;
 
-        // Initialize flipbook immediately with available initial pages + placeholders
         await initFlipbook(urls);
         setLoading(false);
 
-        // 2. Stream subsequent pages in background batches
+        // Stream subsequent pages in small background batches while the reader is usable.
         const remainingBatchSize = 4;
-        for (let i = initialPagesCount + 1; i <= pageCount; i += remainingBatchSize) {
+        for (let i = 2; i <= pageCount; i += remainingBatchSize) {
           if (!active) break;
           const batch: Promise<string | null>[] = [];
           for (let b = i; b < i + remainingBatchSize && b <= pageCount; b++) {
