@@ -149,7 +149,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
         {detail && <>
           <InfoBox title="Generate Batch Certificate">
             <p>{eligible} of {detail.participants.length} participants are eligible for a new certificate.</p>
-            <p>Required: all RF batches completed and at least 50% session attendance.</p>
+            <p>Required: all RF batches completed and at least 75% session attendance.</p>
           </InfoBox>
           {hybridModesMissing && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Set Online/Offline for every Hybrid participant in Manage Participant before generating certificates.</p>}
           {!detail.ready && <div role="status" className="flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">

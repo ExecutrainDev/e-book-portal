@@ -36,7 +36,7 @@ export function participantEligibility(
   const submittedCount = assessments.filter((a) => submitted.has(a.id)).length;
   const testsConfigured = !testsRequired || (assessments.some((a) => a.kind === "PRE_TEST" && (a.questions?.length ?? 0) > 0) && assessments.some((a) => a.kind === "POST_TEST" && (a.questions?.length ?? 0) > 0));
   const reasons: string[] = [];
-  if (!sessionIds.length || attendanceCount * 2 < sessionIds.length) reasons.push("At least 50% session attendance is required.");
+  if (!sessionIds.length || attendanceCount * 4 < sessionIds.length * 3) reasons.push("At least 75% session attendance is required.");
   return { eligible: reasons.length === 0, reasons, attendanceCount, sessionCount: sessionIds.length, submittedCount, assessmentCount: assessments.length, testsConfigured, rfReady };
 }
 

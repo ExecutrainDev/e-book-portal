@@ -187,10 +187,6 @@ export default function TrainerMonitorClassPage() {
     router.replace(`/trainer/monitor-class?trainingId=${classId}`, { scroll: false });
   };
 
-  const handleSendReminder = (participantName: string) => {
-    showToast(`Reminder notification sent to ${participantName}`);
-  };
-
   const handleMarkPresent = async (participantId: string, sessionId: string) => {
     if (!selectedClassId || attendanceActionKey) return;
     const actionKey = `${participantId}:${sessionId}`;
@@ -578,7 +574,7 @@ export default function TrainerMonitorClassPage() {
               <EmptyState description="No Participants Found in this Class" />
             ) : activeTab === "attendance" ? (
               /* Participant Attendance Table */
-              <table className="w-full min-w-[950px] text-left text-sm font-sans">
+              <table className="w-full min-w-[850px] text-left text-sm font-sans">
                 <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
                   <tr>
                     <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
@@ -612,9 +608,6 @@ export default function TrainerMonitorClassPage() {
                     })}
                     <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
                       EVALUATION
-                    </th>
-                    <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
-                      ACTION
                     </th>
                   </tr>
                 </thead>
@@ -678,20 +671,6 @@ export default function TrainerMonitorClassPage() {
                         >
                           {row.evaluation}
                         </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-3.5 py-3">
-                        {row.evaluation === "Not Taken" ? (
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            rightIcon="send"
-                            onClick={() => handleSendReminder(row.name)}
-                          >
-                            Send Reminder
-                          </Button>
-                        ) : (
-                          <span className="font-medium text-zinc-950/60">-</span>
-                        )}
                       </td>
                     </tr>
                   ))}

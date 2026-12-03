@@ -11,7 +11,7 @@ import { AppError } from "../../errors/app-error";
 import { participantEligibility } from "../trainings/training-completion.policy";
 import { refreshRequestFormCompletion } from "../trainings/training-completion.service";
 
-export const CERTIFICATE_CRITERIA = "All RF Training batches completed; at least 50% session attendance";
+export const CERTIFICATE_CRITERIA = "All RF Training batches completed; at least 75% session attendance";
 export const DEFAULT_CERTIFICATE_SERIAL_FORMAT = "{CLASS}-{MMYY}-{PRODUCT}-{seq6}";
 export const jakartaDate = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 export function formatCertificateSerial(
