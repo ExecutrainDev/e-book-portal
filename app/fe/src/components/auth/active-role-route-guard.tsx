@@ -16,13 +16,19 @@ export function ActiveRoleRouteGuard({ children }: { children: ReactNode }) {
 
   const isKnownRoute = isRegisteredFrontendRoute(pathname);
   const roleCanAccessRoute = canActiveRoleAccessRoute(pathname, activeRole, undefined, hasAccessLogAdminRole);
+  const isBookReaderRoute =
+    pathname === "/admin/book-reader" ||
+    pathname.startsWith("/admin/book-reader/") ||
+    pathname === "/trainer/book-reader" ||
+    pathname.startsWith("/trainer/book-reader/");
+  const waitingForReaderRole = isBookReaderRoute && activeRole === null;
 
   useEffect(() => {
-    if (isKnownRoute && !roleCanAccessRoute) {
+    if (isKnownRoute && !roleCanAccessRoute && !waitingForReaderRole) {
       router.replace(activeRole ? "/dashboard" : "/no-access");
     }
-  }, [activeRole, isKnownRoute, roleCanAccessRoute, router]);
+  }, [activeRole, isKnownRoute, roleCanAccessRoute, router, waitingForReaderRole]);
 
-  if (isKnownRoute && !roleCanAccessRoute) return null;
+  if (isKnownRoute && !roleCanAccessRoute && !waitingForReaderRole) return null;
   return children;
 }

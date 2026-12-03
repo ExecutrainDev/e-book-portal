@@ -30,6 +30,9 @@ function TrainerBookReaderContent() {
   if (!trainingId) {
     return <div className="flex h-screen items-center justify-center bg-neutral-950 text-white">Training ID is missing.</div>;
   }
+  if (!activeRole) {
+    return <div className="flex h-screen items-center justify-center bg-neutral-950 text-white">Opening Book…</div>;
+  }
 
   return (
     <PageFlipReader
