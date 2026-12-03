@@ -21,6 +21,15 @@ import { validateBody } from "../../utils/joi-validation";
 
 export const evaluationsRouter = Router();
 
+const EVALUATION_OPEN_HOURS_BEFORE_FINAL_SESSION_END = 3;
+
+function isEvaluationOpen(sessions: TrainingSession[], now = new Date()) {
+  const finalSessionEnd = Math.max(...sessions.map((session) => new Date(session.ends_at).getTime()));
+  if (!Number.isFinite(finalSessionEnd)) return false;
+  const opensAt = finalSessionEnd - EVALUATION_OPEN_HOURS_BEFORE_FINAL_SESSION_END * 60 * 60 * 1000;
+  return now.getTime() >= opensAt;
+}
+
 const evaluationBodySchema = Joi.object({
   trainingId: Joi.string().uuid().required(),
   ratings: Joi.object({
@@ -125,16 +134,26 @@ evaluationsRouter.get(
     const participantIds = participants.map((p) => p.id);
     const trainingIds = [...new Set(participants.map((p) => p.training_id))];
 
-    const [trainings, existingEvaluations] = await Promise.all([
+    const [allTrainings, existingEvaluations, trainingSessions] = await Promise.all([
       Training.findAll({
-        where: { id: { [Op.in]: trainingIds }, status: "COMPLETED" },
+        where: { id: { [Op.in]: trainingIds }, status: { [Op.notIn]: ["CANCELLED", "DRAFT"] } },
         order: [["created_at", "DESC"]],
       }),
       Evaluation.findAll({
         where: { participant_id: { [Op.in]: participantIds } },
         order: [["submitted_at", "DESC"]],
       }),
+      TrainingSession.findAll({
+        where: { training_id: { [Op.in]: trainingIds } },
+        order: [["ends_at", "ASC"]],
+      }),
     ]);
+
+    const sessionsByTraining = new Map<string, TrainingSession[]>();
+    for (const session of trainingSessions) {
+      sessionsByTraining.set(session.training_id, [...(sessionsByTraining.get(session.training_id) ?? []), session]);
+    }
+    const trainings = allTrainings.filter((training) => isEvaluationOpen(sessionsByTraining.get(training.id) ?? []));
 
     const evaluatedTrainingIds = new Set(existingEvaluations.map((e) => e.training_id));
     const courseIds = [...new Set(trainings.map((t) => t.course_id))];
@@ -256,9 +275,16 @@ evaluationsRouter.post(
     if (!participant) {
       throw new AppError(404, "Student is not enrolled in the specified Training");
     }
-    const training = await Training.findByPk(body.trainingId, { attributes: ["status"] });
-    if (!training || training.status !== "COMPLETED") {
-      throw new AppError(409, "Evaluation is available only after the Training is completed");
+    const training = await Training.findByPk(body.trainingId, { attributes: ["id", "status"] });
+    if (!training || ["CANCELLED", "DRAFT"].includes(training.status)) {
+      throw new AppError(409, "Evaluation is not available for this Training");
+    }
+    const sessions = await TrainingSession.findAll({
+      where: { training_id: training.id },
+      attributes: ["ends_at"],
+    });
+    if (!isEvaluationOpen(sessions)) {
+      throw new AppError(409, "Evaluation opens 3 hours before the final Training session ends");
     }
 
     // Question 3: instructor_understanding, Question 4: instructor_presentation
