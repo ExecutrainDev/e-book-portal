@@ -7,7 +7,7 @@ import { PageFlipReader } from "@/ui/trainer/courseware/page-flip-reader";
 
 function AdminBookReaderContent() {
   const searchParams = useSearchParams();
-  const { keycloak } = useAuth();
+  const { keycloak, activeRole } = useAuth();
   const bookId = searchParams.get("bookId") ?? "";
   const title = searchParams.get("title") ?? "Book";
 
@@ -26,6 +26,9 @@ function AdminBookReaderContent() {
 
   if (!bookId) {
     return <div className="flex h-screen items-center justify-center bg-neutral-950 text-white">Book ID is missing.</div>;
+  }
+  if (!activeRole) {
+    return <div className="flex h-screen items-center justify-center bg-neutral-950 text-white">Opening Book…</div>;
   }
 
   return (
