@@ -533,7 +533,7 @@ export function SessionPlanModal({
                         </div>
                       </div>
 
-                      {/* Book (Assigned on Approval - Trainer Can Only Download) */}
+                      {/* Book assigned to this Training */}
                       <div className="flex items-center justify-between gap-6">
                         <div className="flex w-40 items-center gap-2 text-sm font-medium text-zinc-950/60 font-sans">
                           <LordIcon src="bookmark" size={18} colors="primary:#475569,secondary:#64748b" />
@@ -548,11 +548,11 @@ export function SessionPlanModal({
                           </span>
                           {detail?.book?.url && (
                             <IconButton
-                              label="Download Book"
-                              icon="download"
+                              label="View Book"
+                              icon="eye"
                               size="sm"
                               variant="default"
-                              onClick={() => handleDownload(detail.book!.url, detail.book!.name)}
+                              onClick={() => window.open(detail.book!.url, "_blank", "noopener,noreferrer")}
                             />
                           )}
                         </div>
