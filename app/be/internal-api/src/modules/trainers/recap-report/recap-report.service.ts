@@ -1,5 +1,4 @@
 import { Op } from "sequelize";
-import { v2 as cloudinary } from "cloudinary";
 import {
   Account,
   Attendance,
@@ -20,7 +19,7 @@ import {
   TrainingSession,
   TrainingTrainerAssignment,
 } from "../../../database/models";
-import { env } from "../../../config/env";
+import { downloadBlob, isAzureBlobKey } from "../../../services/azure-blob-storage";
 import { AppError } from "../../../errors/app-error";
 import type { RecapData, RecapParticipant } from "./recap-report.types";
 
@@ -31,26 +30,17 @@ export async function getRecapOutlinePdf(trainingId: string): Promise<Buffer> {
   if (!training) throw new AppError(404, "Training not found");
   const outline = await CourseOutline.findOne({
     where: { course_id: training.course_id, ...(training.book_id ? { book_id: training.book_id } : {}) },
-    attributes: ["id", "cloudinary_public_id"],
+    attributes: ["id", "azure_blob_key"],
     order: [["created_at", "DESC"], ["id", "DESC"]],
   });
-  if (!outline?.cloudinary_public_id) throw new AppError(409, "Upload a Course Outline to the Book assigned to this Training before generating its report");
-  if (!env.cloudinaryConfigured) throw new AppError(503, "Course Outline storage is not configured");
-
-  cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
-  const url = cloudinary.utils.private_download_url(outline.cloudinary_public_id, "pdf", {
-    resource_type: "raw",
-    type: "authenticated",
-    expires_at: Math.floor(Date.now() / 1000) + 300,
-  });
-  let response: Response;
+  if (!outline?.azure_blob_key) throw new AppError(409, "Upload a Course Outline to the Book assigned to this Training before generating its report");
+  if (!isAzureBlobKey(outline.azure_blob_key)) throw new AppError(409, "The Course Outline must be uploaded to Azure Blob Storage");
+  let buffer: Buffer;
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    buffer = await downloadBlob(outline.azure_blob_key);
   } catch {
     throw new AppError(502, "Unable to retrieve the Course Outline for this Training Report");
   }
-  if (!response.ok) throw new AppError(502, "Unable to retrieve the Course Outline for this Training Report");
-  const buffer = Buffer.from(await response.arrayBuffer());
   if (!buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) throw new AppError(502, "The Course Outline file is not a readable PDF");
   return buffer;
 }

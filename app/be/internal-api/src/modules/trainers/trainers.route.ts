@@ -21,6 +21,7 @@ import { summarizeTrainingTests } from "./training-test-monitor";
 import { sendPortalActivationEmail } from "../notifications/portal-activation-email.service";
 import { isPastJakartaDate } from "../request-forms/training-dates";
 import { recordExpiredAttendance } from "../trainings/attendance.service";
+import { createBlobReadUrl, isAzureBlobKey } from "../../services/azure-blob-storage";
 
 export const trainersRouter = Router();
 const pageNumber = (value: unknown, fallback: number, max: number) => {
@@ -578,7 +579,7 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     book = {
       id: bookRow.id,
       name: displayName,
-      url: bookRow.file_url,
+      url: isAzureBlobKey(bookRow.azure_blob_key) ? createBlobReadUrl(bookRow.azure_blob_key) : bookRow.file_url,
     };
   }
 
@@ -602,14 +603,14 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     practiceFile = {
       id: practiceFileRow.id,
       name: practiceFileRow.file_name,
-      url: practiceFileRow.file_url,
+      url: isAzureBlobKey(practiceFileRow.azure_blob_key) ? createBlobReadUrl(practiceFileRow.azure_blob_key) : practiceFileRow.file_url,
     };
   } else if (classMaterials.length > 0) {
     const matUrl = classMaterials[0].material_url;
     practiceFile = {
       id: classMaterials[0].id,
       name: matUrl.split("/").pop() || "practice-file.pdf",
-      url: matUrl,
+      url: isAzureBlobKey(classMaterials[0].azure_blob_key) ? createBlobReadUrl(classMaterials[0].azure_blob_key) : matUrl,
     };
   }
 

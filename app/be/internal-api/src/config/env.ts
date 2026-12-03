@@ -1,12 +1,5 @@
 import "dotenv/config";
 function required(name: string): string { const value = process.env[name]; if (!value) throw new Error(`Missing required environment variable: ${name}`); return value; }
-const cloudinaryCloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-const cloudinaryApiKey = process.env.CLOUDINARY_API_KEY?.trim();
-const cloudinaryApiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
-const cloudinaryCredentialParts = [cloudinaryCloudName, cloudinaryApiKey, cloudinaryApiSecret];
-if (cloudinaryCredentialParts.some(Boolean) && !cloudinaryCredentialParts.every(Boolean)) {
-  throw new Error("Cloudinary credentials must be configured together (cloud name, API key, and API secret)");
-}
 export const env = {
   port: Number(process.env.PORT ?? 4002), nodeEnv: process.env.NODE_ENV ?? "development",
   dbHost: required("DB_HOST"), dbPort: Number(process.env.DB_PORT ?? 5432), dbName: required("DB_NAME"), dbUser: required("DB_USER"), dbPassword: required("DB_PASSWORD"),
@@ -28,10 +21,10 @@ export const env = {
   keycloakAuditClientId: process.env.KEYCLOAK_AUDIT_CLIENT_ID ?? "mis-audit-reader",
   keycloakAuditClientSecret: process.env.KEYCLOAK_AUDIT_CLIENT_SECRET,
   keycloakAuditPollIntervalMs: Number(process.env.KEYCLOAK_AUDIT_POLL_INTERVAL_MS ?? 60_000),
-  cloudinaryCloudName,
-  cloudinaryApiKey,
-  cloudinaryApiSecret,
-  cloudinaryConfigured: cloudinaryCredentialParts.every(Boolean),
+  azureStorageConnectionString: process.env.AZURE_STORAGE_CONNECTION_STRING?.trim(),
+  azureStorageImageContainer: process.env.AZURE_STORAGE_IMAGE_CONTAINER?.trim() || "image",
+  azureStorageVideoContainer: process.env.AZURE_STORAGE_VIDEO_CONTAINER?.trim() || "video",
+  azureStorageDocumentsContainer: process.env.AZURE_STORAGE_DOCUMENTS_CONTAINER?.trim() || "documents",
   mailHost: process.env.MAIL_HOST,
   mailPort: Number(process.env.MAIL_PORT ?? 587),
   mailUsername: process.env.MAIL_USERNAME,

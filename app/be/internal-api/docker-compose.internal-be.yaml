@@ -15,7 +15,7 @@ services:
       timeout: 5s
       retries: 20
     restart: unless-stopped
- 
+
   migrate-internal:
     image: ${INTERNAL_API_IMAGE:-mis-internal-api:prod}
     build: &internal-api-build
@@ -54,9 +54,10 @@ services:
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-ExecuTrain}
       INTERNAL_FRONTEND_URL: ${PUBLIC_SCHEME:-https}://${APP_DOMAIN:?Set APP_DOMAIN}
-      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
-      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
-      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+      AZURE_STORAGE_IMAGE_CONTAINER: ${AZURE_STORAGE_IMAGE_CONTAINER:-image}
+      AZURE_STORAGE_VIDEO_CONTAINER: ${AZURE_STORAGE_VIDEO_CONTAINER:-video}
+      AZURE_STORAGE_DOCUMENTS_CONTAINER: ${AZURE_STORAGE_DOCUMENTS_CONTAINER:-documents}
       QUOTATION_MAIL_MODE: ${QUOTATION_MAIL_MODE:-smtp}
       MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
@@ -70,7 +71,7 @@ services:
     networks:
       - internal-data
     restart: "no"
- 
+
   internal-api:
     image: ${INTERNAL_API_IMAGE:-mis-internal-api:prod}
     build: *internal-api-build
@@ -87,13 +88,13 @@ services:
       - gateway-internal
       - gateway-keycloak
     restart: unless-stopped
- 
+
 volumes:
   # external = Compose TIDAK akan membuat volume kosong baru secara diam-diam.
   internal-db-data:
     external: true
     name: ${INTERNAL_DB_VOLUME:-mis-internal-db-data}
- 
+
 # Semua network dibagi lintas stack, dibuat manual sekali (lihat header)
 networks:
   internal-data:

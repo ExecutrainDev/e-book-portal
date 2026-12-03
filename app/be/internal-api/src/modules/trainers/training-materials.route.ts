@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import Joi from "joi";
-import { v2 as cloudinary } from "cloudinary";
 import { Op, type Transaction } from "sequelize";
 import { ROLES } from "@mis/shared-types";
-import { env } from "../../config/env";
+import { createBlobReadUrl, deleteBlob, isAzureBlobKey, uploadBlob } from "../../services/azure-blob-storage";
 import { sequelize } from "../../database/sequelize";
 import { ClassMaterial, CoursePracticeFile, Participant, StudentMasterProfile, Training, TrainingSession } from "../../database/models";
 import { TrainerProfile } from "../../database/models/trainer-profile.model";
@@ -37,50 +36,18 @@ function previousDate(date: string) {
   return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
 }
 
-function configureCloudinary() {
-  if (!env.cloudinaryConfigured) throw new AppError(503, "Practice File storage is not configured");
-  cloudinary.config({
-    cloud_name: env.cloudinaryCloudName,
-    api_key: env.cloudinaryApiKey,
-    api_secret: env.cloudinaryApiSecret,
-    secure: true,
-  });
-}
-
-type StoredUpload = { url: string; publicId: string; format: string | null };
+type StoredUpload = { url: string; blobKey: string; format: string | null };
 
 async function uploadPracticeFile(buffer: Buffer, fileName: string, publicId: string): Promise<StoredUpload> {
-  configureCloudinary();
-  return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream({
-      resource_type: "raw",
-      type: "authenticated",
-      access_mode: "authenticated",
-      folder: "training-practice-files",
-      public_id: publicId,
-      filename_override: fileName,
-      use_filename: false,
-      unique_filename: false,
-      overwrite: false,
-    }, (error, result) => {
-      if (error || !result?.secure_url || !result.public_id) {
-        reject(error ?? new Error("Cloudinary returned no Training Practice File URL"));
-        return;
-      }
-      resolve({ url: result.secure_url, publicId: result.public_id, format: result.format ?? null });
-    });
-    stream.end(buffer);
-  });
+  const extension = fileName.slice(fileName.lastIndexOf(".") + 1).toLowerCase();
+  const contentTypes: Record<string, string> = { pdf: "application/pdf", ppt: "application/vnd.ms-powerpoint", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
+  const result = await uploadBlob({ container: "documents", blobName: `training-practice-files/${publicId}.${extension}`, buffer, contentType: contentTypes[extension], downloadName: fileName });
+  return { url: result.url, blobKey: result.blobKey, format: extension };
 }
 
-function signedDownloadUrl(publicId: string | null, format: string | null, resourceType: string | null) {
-  if (!publicId || !env.cloudinaryConfigured) return null;
-  configureCloudinary();
-  return cloudinary.utils.private_download_url(publicId, format ?? "", {
-    resource_type: (resourceType ?? "raw") as "image" | "video" | "raw",
-    type: "authenticated",
-    expires_at: Math.floor(Date.now() / 1000) + 300,
-  });
+function signedDownloadUrl(blobKey: string | null) {
+  if (!isAzureBlobKey(blobKey)) return null;
+  return createBlobReadUrl(blobKey);
 }
 
 function validateFile(fileNameInput: string, contentBase64: string) {
@@ -134,9 +101,9 @@ export async function materialRows(trainingId: string) {
   const courseFileByUrl = new Map(courseFiles.map((file) => [file.file_url, file]));
   return rows.map((row) => {
     const courseFile = courseFileByUrl.get(row.material_url);
-    const publicId = row.cloudinary_public_id ?? courseFile?.cloudinary_public_id ?? null;
-    const resourceType = row.cloudinary_resource_type ?? courseFile?.cloudinary_resource_type ?? null;
-    const format = row.cloudinary_format ?? courseFile?.cloudinary_format ?? null;
+    const publicId = row.azure_blob_key ?? courseFile?.azure_blob_key ?? null;
+    const resourceType = row.azure_container ?? courseFile?.azure_container ?? null;
+    const format = row.azure_format ?? courseFile?.azure_format ?? null;
     let fallbackName = row.material_url;
     try { fallbackName = decodeURIComponent(new URL(row.material_url).pathname.split("/").pop() || "Practice File"); }
     catch { /* Keep the stored URL as the final display fallback. */ }
@@ -148,8 +115,8 @@ export async function materialRows(trainingId: string) {
       id: row.id,
       name,
       isPdf,
-      readerAvailable: isPdf && Boolean(publicId) && (resourceType === "image" || resourceType === "raw"),
-      downloadUrl: signedDownloadUrl(publicId, format, resourceType) ?? row.material_url,
+      readerAvailable: isPdf && isAzureBlobKey(publicId),
+      downloadUrl: signedDownloadUrl(publicId) ?? (row.uploaded_by_subject ? null : row.material_url),
       sharedAt: row.shared_at,
       uploadedByTrainer: Boolean(row.uploaded_by_subject),
       createdAt: row.created_at,
@@ -181,9 +148,9 @@ trainingMaterialsRouter.post("/trainings/:trainingId/upload", authorizeActiveRol
         training_id: training.id,
         material_url: uploaded.url,
         file_name: fileName,
-        cloudinary_public_id: uploaded.publicId,
-        cloudinary_resource_type: "raw",
-        cloudinary_format: uploaded.format,
+        azure_blob_key: uploaded.blobKey,
+        azure_container: "documents",
+        azure_format: uploaded.format,
         uploaded_by_subject: auth.userId,
         shared_at: null,
       }, { transaction });
@@ -196,8 +163,7 @@ trainingMaterialsRouter.post("/trainings/:trainingId/upload", authorizeActiveRol
       }, transaction);
     });
   } catch (error) {
-    configureCloudinary();
-    await cloudinary.uploader.destroy(uploaded.publicId, { resource_type: "raw", type: "authenticated" }).catch(() => undefined);
+    await deleteBlob(uploaded.blobKey).catch(() => undefined);
     throw error;
   }
   return res.status(201).json({ item: (await materialRows(training.id)).find((row) => row.id === materialId) });
@@ -217,10 +183,7 @@ trainingMaterialsRouter.delete("/trainings/:trainingId/:materialId", authorizeAc
       processName: "trainer-practice-file-delete",
     }, transaction);
   });
-  if (row.cloudinary_public_id) {
-    configureCloudinary();
-    await cloudinary.uploader.destroy(row.cloudinary_public_id, { resource_type: row.cloudinary_resource_type ?? "raw", type: "authenticated" }).catch(() => undefined);
-  }
+  if (row.azure_blob_key?.includes("/")) await deleteBlob(row.azure_blob_key).catch(() => undefined);
   return res.status(204).end();
 }));
 

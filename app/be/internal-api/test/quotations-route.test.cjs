@@ -24,7 +24,7 @@ async function scenario(run,{duplicate=false}={}) {
   let quote={id:'quote-1',quotation_code:'OLD-CODE',account_id:'account-1',pic_profile_id:'pic-1',created_by_subject:'sales-1',class_type:'PRIVATE',status:'WAITING',deleted_at:null};
   AuditTrail.create=async record=>{audits.push(record);return record;};
   sequelize.transaction=async callback=>callback({});
-  // No actual Keycloak, SMTP or Cloudinary operation is allowed in these tests.
+  // No actual Keycloak, SMTP or Azure Blob Storage operation is allowed in these tests.
   keycloakAccountProvisioner.getIdentity=async()=>{throw new AppError(503,'Delivery intentionally disabled in test');};
   sequelize.query=async (sql,options)=>{
     calls.push({sql,replacements:options?.replacements});

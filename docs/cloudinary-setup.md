@@ -1,4 +1,8 @@
-# Cloudinary credentials for quotation PDFs
+# Cloudinary credentials for quotation PDFs (legacy)
+
+Cloudinary is no longer used by the internal API. New uploads use Azure Blob Storage. See [Azure Blob Storage setup](azure-blob-storage.md) for the current configuration. Existing Cloudinary objects are not migrated; upload them again to Azure if they are still needed.
+
+The notes below are retained only for historical reference and must not be used to configure new deployments.
 
 The Internal API is the only service that should receive Cloudinary credentials.
 Do not put `CLOUDINARY_API_SECRET` in the frontend, gateway, source code, or a

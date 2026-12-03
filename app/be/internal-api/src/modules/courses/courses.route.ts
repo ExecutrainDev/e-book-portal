@@ -1,11 +1,10 @@
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
-import { v2 as cloudinary } from "cloudinary";
+import { createBlobReadUrl, deleteBlob, isAzureBlobKey, uploadBlob } from "../../services/azure-blob-storage";
 import { PDFDocument } from "pdf-lib";
 import { Op, type Transaction } from "sequelize";
 import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
-import { env } from "../../config/env";
 import { sequelize } from "../../database/sequelize";
 import { Course, CourseCategory, CourseOutline, CoursePracticeFile, QuotationOrder, Book, Training } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
@@ -61,82 +60,48 @@ function parseInput(body: unknown, editing = false): CourseInput {
   return { courseCode: raw.courseCode.trim(), name: raw.name.trim(), categoryId: raw.categoryId, durationDays: Number(raw.durationDays), level: raw.level as typeof LEVELS[number], ...(status ? { status } : {}), book };
 }
 
-function configureCloudinary() {
-  if (!env.cloudinaryConfigured) throw new AppError(503, "Course book storage is not configured");
-  cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
-}
-
 async function uploadBook(buffer: Buffer, publicId: string, fileName: string) {
-  configureCloudinary();
-  const isEpub = fileName.toLowerCase().endsWith(".epub");
-  const useRaw = isEpub || buffer.byteLength > 10 * 1024 * 1024;
-  return new Promise<{ url: string; publicId: string }>((resolve, reject) => {
-    const ext = isEpub ? "epub" : "pdf";
-    const options = useRaw
-      ? { resource_type: "raw" as const, type: "authenticated" as const, access_mode: "authenticated" as const, folder: "course-books", public_id: `${publicId}.${ext}`, overwrite: false }
-      : { resource_type: "image" as const, type: "authenticated" as const, access_mode: "authenticated" as const, folder: "course-books", public_id: publicId, overwrite: false, format: "pdf" };
-    const stream = cloudinary.uploader.upload_stream(options, (error, result) => {
-      if (error || !result?.secure_url) return reject(error ?? new Error("Cloudinary returned no book URL"));
-      resolve({ url: result.secure_url, publicId: result.public_id });
-    });
-    stream.end(buffer);
-  });
+  const ext = fileName.toLowerCase().endsWith(".epub") ? "epub" : "pdf";
+  const uploaded = await uploadBlob({ container: "documents", blobName: `course-books/${publicId}.${ext}`, buffer, contentType: ext === "epub" ? "application/epub+zip" : "application/pdf", downloadName: fileName });
+  return { url: uploaded.url, blobKey: uploaded.blobKey };
 }
 
 function bookDownloadUrl(publicId: unknown, fileUrl?: unknown) {
-  if (typeof publicId !== "string" || !publicId || !env.cloudinaryConfigured) return null;
-  configureCloudinary();
-  const lowerId = publicId.toLowerCase();
-  const lowerUrl = typeof fileUrl === "string" ? fileUrl.toLowerCase() : "";
-  const isEpub = lowerId.endsWith(".epub") || lowerUrl.endsWith(".epub");
-  const isRaw = isEpub || lowerId.endsWith(".pdf") || lowerUrl.includes("/raw/");
-  if (isRaw) {
-    const ext = isEpub ? "epub" : "pdf";
-    const format = lowerId.endsWith(`.${ext}`) ? "" : ext;
-    return cloudinary.utils.private_download_url(publicId, format, { resource_type: "raw", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 300 });
-  }
-  return cloudinary.utils.private_download_url(publicId, "pdf", { resource_type: "image", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 300 });
+  if (!isAzureBlobKey(publicId)) return null;
+  return createBlobReadUrl(publicId);
 }
 
 async function persistBook(courseId: string, input: BookInput, transaction: Transaction) {
   if (input.kind === "URL") {
-    return Book.create({ id: randomUUID(), course_id: courseId, file_url: input.url, cloudinary_public_id: null }, { transaction });
+    return Book.create({ id: randomUUID(), course_id: courseId, file_url: input.url, azure_blob_key: null }, { transaction });
   }
   const uploaded = await uploadBook(Buffer.from(input.contentBase64, "base64"), `course-${courseId}-${randomUUID()}`, input.fileName);
-  return Book.create({ id: randomUUID(), course_id: courseId, file_url: uploaded.url, cloudinary_public_id: uploaded.publicId }, { transaction });
+  return Book.create({ id: randomUUID(), course_id: courseId, file_url: uploaded.url, azure_blob_key: uploaded.blobKey }, { transaction });
 }
 
 async function uploadBookOutline(buffer: Buffer, publicId: string, fileName: string) {
-  if (!env.cloudinaryConfigured) throw new AppError(503, "Course Outline storage is not configured");
-  configureCloudinary();
   try {
     const pdf = await PDFDocument.load(buffer);
     if (pdf.getPageCount() < 1) throw new Error("The PDF has no pages");
   } catch {
     throw new AppError(400, "Course Outline must be a readable, unencrypted PDF file");
   }
-  return new Promise<{ url: string; publicId: string }>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream({ resource_type: "raw", type: "authenticated", access_mode: "authenticated", folder: "course-outlines", public_id: `${publicId}.pdf`, filename_override: fileName, use_filename: false, unique_filename: false, overwrite: false }, (error, result) => {
-      if (error || !result?.secure_url || !result.public_id) return reject(error ?? new Error("Cloudinary returned no Course Outline URL"));
-      resolve({ url: result.secure_url, publicId: result.public_id });
-    });
-    stream.end(buffer);
-  });
+  const uploaded = await uploadBlob({ container: "documents", blobName: `course-outlines/${publicId}.pdf`, buffer, contentType: "application/pdf", downloadName: fileName });
+  return { url: uploaded.url, blobKey: uploaded.blobKey };
 }
 
 function outlineDownloadUrl(publicId: unknown) {
-  if (typeof publicId !== "string" || !publicId || !env.cloudinaryConfigured) return null;
-  configureCloudinary();
-  return cloudinary.utils.private_download_url(publicId, "pdf", { resource_type: "raw", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 300 });
+  if (!isAzureBlobKey(publicId)) return null;
+  return createBlobReadUrl(publicId);
 }
 
 function bookDto(row: Record<string, unknown>) {
-  return { id: row.id, url: row.file_url ?? row.url, download_url: bookDownloadUrl(row.cloudinary_public_id, row.file_url ?? row.url), created_at: row.created_at, version: versionLabel(row.created_at) };
+  return { id: row.id, url: row.file_url ?? row.url, download_url: bookDownloadUrl(row.azure_blob_key, row.file_url ?? row.url), created_at: row.created_at, version: versionLabel(row.created_at) };
 }
 
 function courseOutlineDto(row: CourseOutline | Record<string, unknown>) {
   const value = row instanceof CourseOutline ? row.get({ plain: true }) as Record<string, unknown> : row as Record<string, unknown>;
-  return { id: value.id, course_id: value.course_id, book_id: value.book_id ?? null, file_name: value.file_name, file_url: value.file_url, download_url: outlineDownloadUrl(value.cloudinary_public_id), created_at: value.created_at, version: versionLabel(value.created_at) };
+  return { id: value.id, course_id: value.course_id, book_id: value.book_id ?? null, file_name: value.file_name, file_url: value.file_url, download_url: outlineDownloadUrl(value.azure_blob_key), created_at: value.created_at, version: versionLabel(value.created_at) };
 }
 
 async function courseOutlines(courseId: string, bookId?: string) {
@@ -165,26 +130,16 @@ function parsePracticeFileInput(body: unknown): PracticeFileInput {
 }
 
 async function uploadPracticeFile(buffer: Buffer, fileName: string, publicId: string) {
-  if (!env.cloudinaryConfigured) throw new AppError(503, "Practice File storage is not configured");
-  cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
-  return new Promise<{ url: string; publicId: string; resourceType: string; format: string | null }>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream({ resource_type: "auto", type: "authenticated", access_mode: "authenticated", folder: "course-practice-files", public_id: publicId, filename_override: fileName, use_filename: false, unique_filename: false, overwrite: false }, (error, result) => {
-      if (error || !result?.secure_url || !result.public_id) return reject(error ?? new Error("Cloudinary returned no Practice File URL"));
-      resolve({ url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type, format: result.format ?? null });
-    });
-    stream.end(buffer);
-  });
+  const ext = fileName.split(".").pop()?.toLowerCase() ?? "bin";
+  const mimeTypes: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", mp4: "video/mp4", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ppt: "application/vnd.ms-powerpoint", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" };
+  const mimeType = mimeTypes[ext] ?? "application/octet-stream";
+  const uploaded = await uploadBlob({ container: mimeType.startsWith("image/") ? "image" : mimeType.startsWith("video/") ? "video" : "documents", blobName: `course-practice-files/${publicId}.${ext}`, buffer, contentType: mimeType, downloadName: fileName });
+  return { url: uploaded.url, blobKey: uploaded.blobKey, container: uploaded.container, format: ext };
 }
 
 function practiceDownloadUrl(row: Record<string, unknown>) {
-  if (typeof row.cloudinary_public_id !== "string" || !row.cloudinary_public_id || !env.cloudinaryConfigured) return row.file_url;
-  cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
-  return cloudinary.utils.private_download_url(row.cloudinary_public_id, typeof row.cloudinary_format === "string" ? row.cloudinary_format : "",
-  {
-    resource_type: typeof row.cloudinary_resource_type === "string" ? row.cloudinary_resource_type : "raw",
-    type: "authenticated",
-    expires_at: Math.floor(Date.now() / 1000) + 300,
-  });
+  if (!isAzureBlobKey(row.azure_blob_key)) return row.source_type === "URL" ? row.file_url : null;
+  return createBlobReadUrl(row.azure_blob_key);
 }
 
 function practiceFileDto(row: Record<string, unknown>) {
@@ -203,10 +158,10 @@ async function persistPracticeFile(courseId: string, bookId: string, input: Prac
     let fileName = lastPathPart ?? parsed.hostname;
     try { fileName = decodeURIComponent(fileName); } catch { /* Keep the encoded filename if its URL escape is malformed. */ }
     fileName = fileName.slice(0, 255);
-    return CoursePracticeFile.create({ id: randomUUID(), course_id: courseId, book_id: bookId, file_name: fileName, file_url: input.url, source_type: "URL", cloudinary_public_id: null, cloudinary_resource_type: null, cloudinary_format: null }, { transaction });
+    return CoursePracticeFile.create({ id: randomUUID(), course_id: courseId, book_id: bookId, file_name: fileName, file_url: input.url, source_type: "URL", azure_blob_key: null, azure_container: null, azure_format: null }, { transaction });
   }
   const uploaded = await uploadPracticeFile(Buffer.from(input.contentBase64, "base64"), input.fileName, `practice-${randomUUID()}`);
-  return CoursePracticeFile.create({ id: randomUUID(), course_id: courseId, book_id: bookId, file_name: input.fileName, file_url: uploaded.url, source_type: "UPLOAD", cloudinary_public_id: uploaded.publicId, cloudinary_resource_type: uploaded.resourceType, cloudinary_format: uploaded.format }, { transaction });
+  return CoursePracticeFile.create({ id: randomUUID(), course_id: courseId, book_id: bookId, file_name: input.fileName, file_url: uploaded.url, source_type: "UPLOAD", azure_blob_key: uploaded.blobKey, azure_container: uploaded.container, azure_format: uploaded.format }, { transaction });
 }
 
 async function resolveCourseBook(courseId: string, requestedBookId?: string, transaction?: Transaction) {
@@ -226,7 +181,7 @@ function versionLabel(createdAt: unknown) {
 async function bookRows(courseIds: string[]) {
   if (!courseIds.length) return [];
   return Book.findAll({
-    attributes: ["id", "course_id", "file_url", "cloudinary_public_id", "created_at"],
+    attributes: ["id", "course_id", "file_url", "azure_blob_key", "created_at"],
     where: { course_id: { [Op.in]: courseIds } },
     order: [["created_at", "DESC"], ["id", "DESC"]],
     raw: true,
@@ -315,16 +270,16 @@ coursesRouter.post("/:id/outlines", authorizeActiveRole(ROLES.ADMIN), authorizeC
     throw new AppError(400, "Course Outline must be a readable, unencrypted PDF file");
   }
   const transaction = await sequelize.transaction();
-  let uploaded: { url: string; publicId: string } | null = null;
+  let uploaded: { url: string; blobKey: string } | null = null;
   try {
     uploaded = await uploadBookOutline(buffer, `outline-${course.id}-${randomUUID()}`, fileName);
-    const outline = await CourseOutline.create({ id: randomUUID(), course_id: course.id, book_id: bookId, file_name: fileName, file_url: uploaded.url, cloudinary_public_id: uploaded.publicId }, { transaction });
+    const outline = await CourseOutline.create({ id: randomUUID(), course_id: course.id, book_id: bookId, file_name: fileName, file_url: uploaded.url, azure_blob_key: uploaded.blobKey }, { transaction });
     await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE_OUTLINE", objectId: outline.id, after: { course_id: course.id, book_id: bookId, file_name: fileName }, processName: "course-outline-create" }, transaction);
     await transaction.commit();
     return res.status(201).json({ item: courseOutlineDto(outline) });
   } catch (error) {
     await transaction.rollback();
-    if (uploaded && env.cloudinaryConfigured) await cloudinary.uploader.destroy(uploaded.publicId, { resource_type: "raw", type: "authenticated" }).catch(() => undefined);
+    if (uploaded && isAzureBlobKey(uploaded.blobKey)) await deleteBlob(uploaded.blobKey).catch(() => undefined);
     throw error;
   }
 }));
@@ -364,10 +319,7 @@ coursesRouter.delete("/:id/practice-files/:fileId", authorizeActiveRole(ROLES.AD
     await asset.destroy({ transaction });
     await transaction.commit();
   } catch (error) { await transaction.rollback(); throw error; }
-  if (asset?.cloudinary_public_id && env.cloudinaryConfigured) {
-    cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
-    await cloudinary.uploader.destroy(asset.cloudinary_public_id, { resource_type: (asset.cloudinary_resource_type ?? "raw") as "image" | "video" | "raw", type: "authenticated" }).catch(() => undefined);
-  }
+  if (asset?.azure_blob_key?.includes("/")) await deleteBlob(asset.azure_blob_key).catch(() => undefined);
   return res.status(204).end();
 }));
 
@@ -438,9 +390,9 @@ coursesRouter.delete("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapabili
       Training.count({ where: { course_id: course.id }, transaction }),
     ]);
     if (quotationCount + trainingCount > 0) { await transaction.rollback(); return res.status(409).json({ message: "This Course is used by a Quotation or Training and cannot be deleted. You can deactivate it instead." }); }
-    const assets = await Book.findAll({ attributes: ["cloudinary_public_id"], where: { course_id: course.id }, transaction });
-    const outlineAssets = await CourseOutline.findAll({ attributes: ["cloudinary_public_id"], where: { course_id: course.id }, transaction });
-    const practiceAssets = await CoursePracticeFile.findAll({ attributes: ["cloudinary_public_id", "cloudinary_resource_type"], where: { course_id: course.id, cloudinary_public_id: { [Op.ne]: null } }, transaction });
+    const assets = await Book.findAll({ attributes: ["azure_blob_key"], where: { course_id: course.id }, transaction });
+    const outlineAssets = await CourseOutline.findAll({ attributes: ["azure_blob_key"], where: { course_id: course.id }, transaction });
+    const practiceAssets = await CoursePracticeFile.findAll({ attributes: ["azure_blob_key", "azure_container"], where: { course_id: course.id, azure_blob_key: { [Op.ne]: null } }, transaction });
     const before = { course_code: course.course_code, name: course.name, category_id: course.category_id };
     await appendRequestAuditTrail(req, { action: "DELETE", objectType: "COURSE", objectId: course.id, before, processName: "course-delete" }, transaction);
     await Book.destroy({ where: { course_id: course.id }, transaction });
@@ -448,18 +400,7 @@ coursesRouter.delete("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapabili
     await CoursePracticeFile.destroy({ where: { course_id: course.id }, transaction });
     await course.destroy({ transaction });
     await transaction.commit();
-    if (env.cloudinaryConfigured && assets.length) {
-      configureCloudinary();
-      await Promise.all(assets.filter(asset => asset.cloudinary_public_id).map(asset => cloudinary.uploader.destroy(asset.cloudinary_public_id!, { resource_type: "image", type: "authenticated" }).catch(() => undefined)));
-    }
-    if (env.cloudinaryConfigured && outlineAssets.length) {
-      configureCloudinary();
-      await Promise.all(outlineAssets.filter(asset => asset.cloudinary_public_id).map(asset => cloudinary.uploader.destroy(asset.cloudinary_public_id!, { resource_type: "raw", type: "authenticated" }).catch(() => undefined)));
-    }
-    if (env.cloudinaryConfigured && practiceAssets.length) {
-      cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
-      await Promise.all(practiceAssets.map(asset => cloudinary.uploader.destroy(asset.cloudinary_public_id!, { resource_type: (asset.cloudinary_resource_type ?? "raw") as "image" | "video" | "raw", type: "authenticated" }).catch(() => undefined)));
-    }
+    await Promise.all([...assets, ...outlineAssets, ...practiceAssets].filter(asset => asset.azure_blob_key?.includes("/")).map(asset => deleteBlob(asset.azure_blob_key!).catch(() => undefined)));
     return res.status(204).end();
   } catch (error) { await transaction.rollback(); if ((error as { name?: string }).name === "SequelizeForeignKeyConstraintError") return res.status(409).json({ message: "This Course is in use and cannot be deleted. You can deactivate it instead." }); throw error; }
 }));

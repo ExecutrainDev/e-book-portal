@@ -8,7 +8,7 @@
 - Schedule is rendered as `TBA`. Course duration is derived from the course duration in minutes, rounded up to eight-hour training days.
 - VAT is 11% for Public/Online and 12% for Private/Inhouse.
 
-Bank details are shared by all types through `BANK_TRANSFER_DETAILS` in `src/modules/quotations/quotation-document.ts`. Configure `MAIL_*` and all three `CLOUDINARY_*` variables in the internal API environment as well.
+Bank details are shared by all types through `BANK_TRANSFER_DETAILS` in `src/modules/quotations/quotation-document.ts`. Configure `MAIL_*` and `AZURE_STORAGE_CONNECTION_STRING` in the internal API environment as well.
 
 The internal API development and production images include Chromium for PDF generation. After changing the Dockerfile, rebuild the local service with `docker compose up -d --no-deps --build internal-api`. SMTP for quotation delivery is configured in the internal API environment separately from Keycloak's realm email settings. Retry an existing `SEND_FAILED` quotation with **Resend Quotation** instead of creating a duplicate.
 
@@ -51,4 +51,4 @@ This feature is opt-in. The default `QUOTATION_MAIL_MODE=smtp` keeps the existin
 
 Refresh tokens are encrypted with AES-256-GCM in the internal database, bound to the Keycloak user ID. Preserve and back up the encryption key securely across deployments; changing or losing it makes existing connections unreadable, requiring users to reconnect. Use separate Entra registrations, secrets, and encryption keys for local and production. The application stores no Microsoft password. If consent or refresh credentials are revoked, disconnect and connect the mailbox again.
 
-Quotation creation, editing for resend, and resend require a connected mailbox in Microsoft mode. Graph accepting a message does not guarantee final delivery; inspect the sales mailbox Sent Items and delivery reports. The direct attachment API supports PDFs smaller than 3 MiB. Keep `CLOUDINARY_*` configured for document storage; Keycloak SMTP and monitoring SMTP remain separate.
+Quotation creation, editing for resend, and resend require a connected mailbox in Microsoft mode. Graph accepting a message does not guarantee final delivery; inspect the sales mailbox Sent Items and delivery reports. The direct attachment API supports PDFs smaller than 3 MiB. Quotation PDFs are stored in Azure Blob Storage; Keycloak SMTP and monitoring SMTP remain separate.

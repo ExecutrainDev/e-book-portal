@@ -13,6 +13,7 @@ import {
   TrainingTrainerAssignment,
 } from "../../database/models";
 import { AppError } from "../../errors/app-error";
+import { isAzureBlobKey } from "../../services/azure-blob-storage";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { materialRows } from "../trainers/training-materials.route";
@@ -78,7 +79,7 @@ coursewareRouter.get(
     const books = courseIds.length
       ? await Book.findAll({
           where: { course_id: { [Op.in]: courseIds } },
-          attributes: ["id", "course_id", "cloudinary_public_id", "created_at"],
+          attributes: ["id", "course_id", "azure_blob_key", "created_at"],
           order: [["created_at", "DESC"], ["id", "DESC"]],
         })
       : [];
@@ -164,7 +165,7 @@ coursewareRouter.get(
           id: training.id,
           courseName: courseInfo.name,
           category: courseInfo.category,
-          book: book ? { fileName: `${courseInfo.name} (Course Book)`, readerAvailable: Boolean(book.cloudinary_public_id) } : null,
+          book: book ? { fileName: `${courseInfo.name} (Course Book)`, readerAvailable: isAzureBlobKey(book.azure_blob_key) } : null,
           status,
           isShared,
           sharedBy: `${trainerName} (Trainer)`,

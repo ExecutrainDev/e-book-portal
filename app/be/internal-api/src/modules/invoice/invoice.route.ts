@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { v2 as cloudinary } from "cloudinary";
 import { Op } from "sequelize";
 import Joi from "joi";
 import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
+import { createBlobReadUrl, deleteBlob, isAzureBlobKey, uploadBlob } from "../../services/azure-blob-storage";
 import { sequelize } from "../../database/sequelize";
 import { Account, Course, Invoice, InvoiceAttachment, InvoiceDetail, Participant, RequestForm, RequestFormCourse, StudentMasterProfile, Training, TrainingSession } from "../../database/models";
 import { AppError } from "../../errors/app-error";
@@ -35,14 +35,7 @@ const scaled = (value: string | number) => {
 };
 const money = (value: bigint) => `${value / 10000n}.${String(value % 10000n).padStart(4, "0")}`;
 const sumAmounts = (values: Array<string | number>) => money(values.reduce((sum, value) => sum + scaled(value), 0n));
-function configureCloudinary() {
-  if (!env.cloudinaryConfigured) throw new AppError(503, "Invoice attachment storage is not configured");
-  cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
-}
-function attachmentUrl(publicId: string, extension: string) {
-  configureCloudinary();
-  return cloudinary.utils.private_download_url(publicId, extension, { resource_type: "raw", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 300 });
-}
+function attachmentUrl(blobKey: string) { return isAzureBlobKey(blobKey) ? createBlobReadUrl(blobKey) : null; }
 function reminderDays(value: unknown): number[] {
   if (!Array.isArray(value) || value.some((day) => !allowedReminderDays.includes(day)) || new Set(value).size !== value.length) throw new AppError(400, "Reminder days must be selected from 3, 7, 14, or 30 days");
   return [...value].sort((a, b) => a - b);
@@ -60,13 +53,13 @@ async function invoiceRows(actorRole: string, subject: string) {
     { model: Account, as: "account", attributes: ["id", "name"], required: false },
     { model: RequestForm, as: "requestForm", attributes: ["id", "request_form_number", "training_title"], required: false },
     { model: InvoiceDetail, as: "details", attributes: ["id", "training_id", "description", "quantity", "unit_price", "amount"], required: false },
-    { model: InvoiceAttachment, as: "attachments", attributes: ["id", "file_name", "file_size", "file_format", "cloudinary_public_id"], required: false },
+    { model: InvoiceAttachment, as: "attachments", attributes: ["id", "file_name", "file_size", "file_format", "azure_blob_key"], required: false },
   ], order: [["created_at", "DESC"]] });
 }
 function invoiceJson(invoice: Invoice) {
   const item = invoice.toJSON() as Record<string, any>;
   const details = (item.details ?? []).map((detail: Record<string, any>) => ({ id: detail.id, trainingId: detail.training_id, description: detail.description, quantity: detail.quantity, unitPrice: detail.unit_price, amount: detail.amount }));
-  const attachments = (item.attachments ?? []).map((file: Record<string, any>) => ({ id: file.id, fileName: file.file_name, fileSize: file.file_size, fileFormat: file.file_format, downloadUrl: attachmentUrl(file.cloudinary_public_id, file.file_format) }));
+  const attachments = (item.attachments ?? []).map((file: Record<string, any>) => ({ id: file.id, fileName: file.file_name, fileSize: file.file_size, fileFormat: file.file_format, downloadUrl: attachmentUrl(file.azure_blob_key) }));
   return { id: item.id, invoiceNumber: item.invoice_number ?? `DRAFT-${String(item.id).slice(0, 8).toUpperCase()}`, invoiceType: item.invoice_type ?? "PRIVATE", requestFormId: item.request_form_id, requestFormNumber: item.requestForm?.request_form_number ?? null, description: item.description, accountId: item.account_id, accountName: item.account?.name ?? item.bill_to_name, billToName: item.bill_to_name, billToAddress: item.bill_to_address, subtotal: item.subtotal, grandTotal: item.grand_total, status: item.status, dueDate: item.due_date, reminderDays: item.reminder_days ?? [], publishedAt: item.publish_date, createdAt: item.created_at, details, attachments };
 }
 
@@ -265,15 +258,11 @@ invoicesRouter.post("/:id/attachments", authorizedBusinessHandler(financePermiss
   if (!buffer.length || buffer.length > 10 * 1024 * 1024 || !validSignature) throw new AppError(400, "The selected document is invalid or exceeds 10 MB");
   const invoice = await Invoice.findOne({ where: { id: req.params.id, status: "DRAFT" } });
   if (!invoice) throw new AppError(409, "Attachments can only be added to Draft invoices");
-  configureCloudinary();
   const publicId = `invoices/${invoice.id}/${randomUUID()}.${extension}`;
-  const uploaded = await new Promise<{ publicId: string; assetId: string }>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream({ resource_type: "raw", type: "authenticated", access_mode: "authenticated", public_id: publicId, overwrite: false }, (error, response) => error || !response ? reject(error ?? new Error("Invoice attachment upload failed")) : resolve({ publicId: response.public_id, assetId: response.asset_id }));
-    stream.end(buffer);
-  }).catch((error) => { throw new AppError(502, error instanceof Error ? `Invoice attachment upload failed: ${error.message}` : "Invoice attachment upload failed"); });
-  const attachment = await InvoiceAttachment.create({ id: randomUUID(), invoice_id: invoice.id, file_name: body.fileName, file_size: buffer.length, file_format: extension, cloudinary_public_id: uploaded.publicId, cloudinary_asset_id: uploaded.assetId });
+  const uploaded = await uploadBlob({ container: "documents", blobName: publicId, buffer, contentType: allowedExtensions[extension], downloadName: body.fileName }).catch((error) => { throw new AppError(502, error instanceof Error ? `Invoice attachment upload failed: ${error.message}` : "Invoice attachment upload failed"); });
+  const attachment = await InvoiceAttachment.create({ id: randomUUID(), invoice_id: invoice.id, file_name: body.fileName, file_size: buffer.length, file_format: extension, azure_blob_key: uploaded.blobKey, azure_etag: uploaded.etag ?? "" });
   await appendRequestAuditTrail(req, { action: "CREATE", objectType: "INVOICE_ATTACHMENT", objectId: attachment.id, after: { invoice_id: invoice.id, file_name: attachment.file_name, file_size: attachment.file_size }, processName: "finance-attach-invoice-document" });
-  return res.status(201).json({ item: { id: attachment.id, fileName: attachment.file_name, fileSize: attachment.file_size, fileFormat: extension, downloadUrl: attachmentUrl(attachment.cloudinary_public_id, extension) } });
+  return res.status(201).json({ item: { id: attachment.id, fileName: attachment.file_name, fileSize: attachment.file_size, fileFormat: extension, downloadUrl: attachmentUrl(attachment.azure_blob_key) } });
 }));
 
 invoicesRouter.delete("/:id/attachments/:attachmentId", authorizedBusinessHandler(financePermission(ACCESS_ACTIONS.EDIT), async (auth, req, res) => {
@@ -282,7 +271,7 @@ invoicesRouter.delete("/:id/attachments/:attachmentId", authorizedBusinessHandle
   const invoice = await Invoice.findOne({ where: { id: attachment.invoice_id, status: "DRAFT" } });
   if (!invoice) throw new AppError(409, "Attachments can only be removed from Draft invoices");
   await attachment.destroy();
-  if (env.cloudinaryConfigured) { configureCloudinary(); await cloudinary.uploader.destroy(attachment.cloudinary_public_id, { resource_type: "raw", type: "authenticated" }).catch(() => undefined); }
+  if (attachment.azure_blob_key.includes("/")) await deleteBlob(attachment.azure_blob_key).catch(() => undefined);
   await appendRequestAuditTrail(req, { action: "DELETE", objectType: "INVOICE_ATTACHMENT", objectId: attachment.id, before: { invoice_id: invoice.id, file_name: attachment.file_name, file_size: attachment.file_size }, processName: "finance-remove-invoice-document" });
   return res.json({ deleted: true });
 }));

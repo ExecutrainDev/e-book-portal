@@ -3,9 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { v2 as cloudinary } from "cloudinary";
 import { Op } from "sequelize";
-import { env } from "../../config/env";
+import { downloadBlob, isAzureBlobKey } from "../../services/azure-blob-storage";
 import { ClassMaterial, CoursePracticeFile, Participant, StudentMasterProfile, Book, Training } from "../../database/models";
 import { AppError } from "../../errors/app-error";
 
@@ -22,40 +21,12 @@ const pdfCache = new Map<string, { buffer: Buffer; pageCount: number; expiresAt:
 const pageImageCache = new Map<string, { image: Buffer; expiresAt: number }>();
 const pageImageInFlight = new Map<string, Promise<Buffer>>();
 
-async function readLimitedBody(response: Response, maxBytes: number) {
-  if (!response.body) throw new AppError(502, "Private Courseware PDF response was empty");
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBytes) {
-        await reader.cancel();
-        throw new AppError(413, "Courseware PDF exceeds the 10 MB limit");
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)), size);
-}
-
 export type AuthorizedCoursewarePdf = {
   cacheKey: string;
   fileName: string;
-  cloudinaryPublicId: string;
-  resourceType: "image" | "raw";
+  blobKey: string;
   format: string;
 };
-
-function configureCloudinary() {
-  if (!env.cloudinaryConfigured) throw new AppError(503, "Courseware storage is not configured");
-  cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
-}
 
 export async function authorizeCoursewarePdf(trainingId: string, materialId: string, subject: string): Promise<AuthorizedCoursewarePdf> {
   const profile = await StudentMasterProfile.findOne({ where: { keycloak_subject: subject, portal_enabled: true }, attributes: ["id"] });
@@ -70,18 +41,16 @@ export async function authorizeCoursewarePdf(trainingId: string, materialId: str
 
   const courseFile = await CoursePracticeFile.findOne({ where: { file_url: material.material_url } });
   const fileName = material.file_name ?? courseFile?.file_name ?? "";
-  const format = (material.cloudinary_format ?? courseFile?.cloudinary_format ?? "").toLowerCase();
+  const format = (material.azure_format ?? courseFile?.azure_format ?? "").toLowerCase();
   let urlPath = "";
   try { urlPath = new URL(material.material_url).pathname.toLowerCase(); } catch { /* URL may be a legacy storage key. */ }
   const isPdf = fileName.toLowerCase().endsWith(".pdf") || format === "pdf" || urlPath.endsWith(".pdf");
   if (!isPdf) throw new AppError(415, "This material is not a PDF");
 
-  const publicId = material.cloudinary_public_id ?? courseFile?.cloudinary_public_id ?? null;
-  const resourceType = material.cloudinary_resource_type ?? courseFile?.cloudinary_resource_type ?? "image";
-  if (!publicId) throw new AppError(409, "This PDF is not stored in private Courseware storage. Ask an Admin to upload it to the Course.");
-  if (resourceType !== "image" && resourceType !== "raw") throw new AppError(415, "This PDF storage type is not supported by the secure reader");
+  const publicId = material.azure_blob_key ?? courseFile?.azure_blob_key ?? null;
+  if (!publicId || !isAzureBlobKey(publicId)) throw new AppError(409, "This PDF is not stored in Azure Courseware storage. Ask an Admin to upload it to the Course.");
 
-  return { cacheKey: `material:${trainingId}:${materialId}`, fileName, cloudinaryPublicId: publicId, resourceType, format: format || "pdf" };
+  return { cacheKey: `material:${trainingId}:${materialId}`, fileName, blobKey: publicId, format: format || "pdf" };
 }
 
 export async function authorizeCoursewareBookPdf(trainingId: string, subject: string): Promise<AuthorizedCoursewarePdf> {
@@ -99,21 +68,18 @@ export async function authorizeCoursewareBookPdf(trainingId: string, subject: st
     : null;
   if (!book) book = await Book.findOne({ where: { course_id: training.course_id }, order: [["created_at", "DESC"], ["id", "DESC"]] });
   if (!book) throw new AppError(404, "No book is assigned to this Training");
-  if (!book.cloudinary_public_id) throw new AppError(409, "This book is not stored in private Course storage");
+  if (!book.azure_blob_key || !isAzureBlobKey(book.azure_blob_key)) throw new AppError(409, "This book is not stored in Azure Course storage");
 
-  const lowerId = book.cloudinary_public_id.toLowerCase();
+  const lowerId = book.azure_blob_key.toLowerCase();
   const lowerUrl = (book.file_url ?? "").toLowerCase();
   const isEpub = lowerId.endsWith(".epub") || lowerUrl.endsWith(".epub");
-  const isRaw = isEpub || lowerId.endsWith(".pdf") || lowerUrl.includes("/raw/");
   const ext = isEpub ? "epub" : "pdf";
-  const format = isRaw && lowerId.endsWith(`.${ext}`) ? "" : ext;
 
   return {
     cacheKey: `book:${trainingId}:${book.id}`,
     fileName: isEpub ? "Book.epub" : "Book.pdf",
-    cloudinaryPublicId: book.cloudinary_public_id,
-    resourceType: isRaw ? "raw" : "image",
-    format,
+    blobKey: book.azure_blob_key,
+    format: ext,
   };
 }
 
@@ -128,20 +94,11 @@ async function loadPdfBuffer(document: AuthorizedCoursewarePdf) {
     return cached;
   }
 
-  configureCloudinary();
-  const url = cloudinary.utils.private_download_url(document.cloudinaryPublicId, document.format, {
-    resource_type: document.resourceType,
-    type: "authenticated",
-    expires_at: Math.floor(now / 1000) + 60,
-  });
-  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-  if (!response.ok) throw new AppError(502, "Could not retrieve the private Courseware book");
-  const declaredLength = Number(response.headers.get("content-length") ?? 0);
-  if (declaredLength > MAX_PDF_BYTES) throw new AppError(413, "Courseware book exceeds the maximum allowed size");
-  const rawBuffer = await readLimitedBody(response, MAX_PDF_BYTES);
+  const rawBuffer = await downloadBlob(document.blobKey);
+  if (rawBuffer.byteLength > MAX_PDF_BYTES) throw new AppError(413, "Courseware book exceeds the maximum allowed size");
   const isPdfHeader = rawBuffer.subarray(0, 5).equals(Buffer.from("%PDF-"));
   const isZipHeader = rawBuffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
-  const isEpub = document.fileName.toLowerCase().endsWith(".epub") || document.cloudinaryPublicId.toLowerCase().endsWith(".epub") || (!isPdfHeader && isZipHeader);
+  const isEpub = document.fileName.toLowerCase().endsWith(".epub") || document.blobKey.toLowerCase().endsWith(".epub") || (!isPdfHeader && isZipHeader);
 
   if (!rawBuffer.length || rawBuffer.byteLength > MAX_PDF_BYTES || (!isPdfHeader && !isEpub)) {
     throw new AppError(415, "Stored Courseware document is not a valid PDF or EPUB");

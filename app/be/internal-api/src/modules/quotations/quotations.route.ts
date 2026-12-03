@@ -1,11 +1,11 @@
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
-import { v2 as cloudinary } from "cloudinary";
 import nodemailer from "nodemailer";
 import { Op, type Transaction, type WhereOptions } from "sequelize";
 import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES, type ActiveRoleAuthContext } from "@mis/shared-types";
 import { env } from "../../config/env";
+import { createBlobReadUrl, isAzureBlobKey, uploadBlob } from "../../services/azure-blob-storage";
 import { sequelize } from "../../database/sequelize";
 import { Account, Course, Quotation, QuotationDocument, QuotationOrder } from "../../database/models";
 import { authorizeCapability } from "../../middlewares/authorize-capability.middleware";
@@ -65,19 +65,9 @@ async function assertAvailableCode(code: string, quotationId: string, transactio
   const existing = await Quotation.findOne({ where: { quotation_code: code }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE });
   if (existing && existing.id !== quotationId) throw new AppError(409, "This quotation code is already in use");
 }
-function configureCloudinary() {
-  if (!env.cloudinaryConfigured) throw new AppError(503, "Quotation PDF storage is not configured");
-  cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
-}
 async function uploadPdf(pdf: Buffer, publicId: string) {
-  configureCloudinary();
-  return new Promise<{ publicId: string; assetId: string }>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream({ resource_type: "image", type: "authenticated", format: "pdf", public_id: publicId, overwrite: false, access_mode: "authenticated" }, (error, result) => {
-      if (error || !result) return reject(error ?? new Error("Cloudinary returned no upload result"));
-      resolve({ publicId: result.public_id, assetId: result.asset_id });
-    });
-    stream.end(pdf);
-  });
+  const uploaded = await uploadBlob({ container: "documents", blobName: `${publicId}.pdf`, buffer: pdf, contentType: "application/pdf", downloadName: `${publicId.split("/").at(-1)}.pdf` });
+  return { blobKey: uploaded.blobKey, etag: uploaded.etag ?? "" };
 }
 async function sendPdf(to: string, code: string, pdf: Buffer, salesSubject: string) {
   if (mailboxMode() === "microsoft") return sendMicrosoftQuotation(salesSubject, to, code, pdf);
@@ -115,7 +105,7 @@ async function deliver(quoteId: string, actor: ActiveRoleAuthContext) {
   // Document versions also distinguish resends while status stays WAITING.
   const beforeDelivery = { status: quote.status, version: version - 1 };
   await sequelize.transaction(async (transaction) => {
-    await QuotationDocument.create({ id: randomUUID(), quotation_id: quoteId, version, cloudinary_public_id: asset.publicId, cloudinary_asset_id: asset.assetId, recipient_email: picEmail, sent_at: now }, { transaction });
+    await QuotationDocument.create({ id: randomUUID(), quotation_id: quoteId, version, azure_blob_key: asset.blobKey, azure_etag: asset.etag, recipient_email: picEmail, sent_at: now }, { transaction });
     await quote.update({ status: "WAITING", sent_at: now }, { transaction });
     await appendAuditTrail({ action: "UPDATE", objectType: "QUOTATION_DELIVERY", objectId: quoteId, before: beforeDelivery, after: { status: "WAITING", version }, processName: `quotation-email-sent-v${version}` }, { userId: salesSubject, activeRole: ROLES.SALES }, { transaction });
   });
@@ -196,10 +186,9 @@ quotationsRouter.get("/:id", authorizeCapability("QUOTATION", ACCESS_ACTIONS.VIE
 }));
 quotationsRouter.get("/:id/documents/:version", authorizeCapability("QUOTATION", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.VIEW, roles: ["sales"] }, async (auth, req, res) => {
   const quote = await Quotation.findOne({ where: { id: req.params.id, created_by_subject: req.auth!.userId, deleted_at: null }, include: [{ model: Account, as: "account", required: true }] });
-  const document = quote ? await QuotationDocument.findOne({ where: { quotation_id: quote.id, version: Number(req.params.version) }, attributes: ["cloudinary_public_id"] }) : null;
-  if (!document) throw new AppError(404, "Quotation document not found");
-  configureCloudinary();
-  const url = cloudinary.utils.private_download_url(document.cloudinary_public_id, "pdf", { resource_type: "image", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 300 });
+  const document = quote ? await QuotationDocument.findOne({ where: { quotation_id: quote.id, version: Number(req.params.version) }, attributes: ["azure_blob_key"] }) : null;
+  if (!document || !isAzureBlobKey(document.azure_blob_key)) throw new AppError(404, "Quotation document not found in Azure Blob Storage");
+  const url = createBlobReadUrl(document.azure_blob_key);
   return res.json({ url, expiresInSeconds: 300 });
 }));
 quotationsRouter.post("/", authorizeCapability("QUOTATION", ACCESS_ACTIONS.CREATE), authorizedBusinessHandler({ resourceGroup: "QUOTATION", action: ACCESS_ACTIONS.CREATE, roles: ["sales"] }, async (auth, req, res) => {

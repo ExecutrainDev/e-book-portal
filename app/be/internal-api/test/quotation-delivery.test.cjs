@@ -4,7 +4,7 @@ const express = require("express");
 
 process.env.NODE_ENV = "test";
 for (const key of ["DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD", "GATEWAY_SHARED_SECRET", "SERVICE_SHARED_SECRET",
-  "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET", "MAIL_HOST", "MAIL_USERNAME", "MAIL_PASSWORD", "MAIL_FROM_ADDRESS"]) {
+  "MAIL_HOST", "MAIL_USERNAME", "MAIL_PASSWORD", "MAIL_FROM_ADDRESS"]) {
   process.env[key] = "delivery-test";
 }
 
@@ -13,7 +13,7 @@ const models = require("../dist/database/models");
 const { keycloakAccountProvisioner } = require("../dist/modules/accounts/keycloak-account-provisioner");
 const { studentPicClient } = require("../dist/integrations/student-api/student-api.client");
 const document = require("../dist/modules/quotations/quotation-document");
-const cloudinary = require("cloudinary").v2;
+const azureBlobStorage = require("../dist/services/azure-blob-storage");
 const nodemailer = require("nodemailer");
 const { quotationsRouter } = require("../dist/modules/quotations/quotations.route");
 
@@ -43,8 +43,7 @@ for (const [initialStatus, mode] of [["SEND_FAILED", "resend"], ["WAITING", "res
     // All external services are mocked: no real email, upload, PDF, or identity lookup.
     t.mock.method(keycloakAccountProvisioner, "getIdentity", async () => ({ firstName: "Sales", lastName: "Test" }));
     t.mock.method(document, "generateQuotationPdf", async () => Buffer.from("test pdf"));
-    t.mock.method(cloudinary, "config", () => ({}));
-    t.mock.method(cloudinary.uploader, "upload_stream", (_options, callback) => ({ end: () => callback(null, { public_id: "test", asset_id: "test" }) }));
+    t.mock.method(azureBlobStorage, "uploadBlob", async () => ({ blobKey: "documents/quotations/test.pdf", etag: "test-etag", url: "https://storage.example.test/test" }));
     t.mock.method(nodemailer, "createTransport", () => ({ sendMail: async () => { if (mode === "edit-failure") throw new Error("SMTP unavailable"); emails += 1; } }));
 
     const app = express();

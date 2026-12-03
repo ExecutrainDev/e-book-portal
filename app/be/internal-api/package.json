@@ -17,9 +17,9 @@
     "seed": "sequelize-cli db:seed:all --config config/database.cjs"
   },
   "dependencies": {
+    "@azure/storage-blob": "^12.34.0",
     "@mis/logger": "*",
     "@mis/shared-types": "*",
-    "cloudinary": "^2.7.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",

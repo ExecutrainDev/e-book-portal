@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import { Router } from "express";
 import Joi from "joi";
 import { Op } from "sequelize";
-import { v2 as cloudinary } from "cloudinary";
 import { ROLES } from "@mis/shared-types";
 import { sequelize } from "../../database/sequelize";
 import { AppError } from "../../errors/app-error";
@@ -14,7 +13,7 @@ import { Course, Participant, StudentMasterProfile, Training, TrainingAssessment
 import { TrainerProfile } from "../../database/models/trainer-profile.model";
 import { findTrainingsInTrainerScope } from "./trainer-scope";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
-import { env } from "../../config/env";
+import { createBlobReadUrl, isAzureBlobKey, storageContainer, uploadBlob } from "../../services/azure-blob-storage";
 import { assessmentSettings, requiresPrePostTest } from "./assessment-requirement";
 import { isTestOpen, publicQuestion, scoreAnswers, shuffledQuestions, withinTrainingHours } from "./assessment-policy";
 
@@ -26,18 +25,16 @@ const questionsSchema = Joi.array().items(Joi.object({
   id: Joi.string().guid().required(), prompt: Joi.string().trim().min(1).max(1000).required(),
   choices: Joi.array().items(Joi.string().trim().min(1).max(500)).min(2).max(8).required(),
   correctChoiceIndex: Joi.number().integer().min(0).max(7).required(),
-  imagePublicId: Joi.string().pattern(/^training-tests\/[a-zA-Z0-9_-]+$/).allow(null).optional(),
+  imagePublicId: Joi.string().max(255).pattern(/^[a-z0-9-]+\/training-tests\/[a-zA-Z0-9_./-]+$/).allow(null).optional(),
   imageFormat: imageFormatSchema.optional(),
 }).unknown(false)).min(1).max(50).required();
 
-function configureImages() {
-  if (!env.cloudinaryConfigured) throw new AppError(503, "Question image storage is not configured");
-  cloudinary.config({ cloud_name: env.cloudinaryCloudName, api_key: env.cloudinaryApiKey, api_secret: env.cloudinaryApiSecret, secure: true });
-}
 function imageUrl(question: { imagePublicId?: string | null; imageFormat?: string | null }) {
-  if (!question.imagePublicId || !question.imageFormat) return null;
-  configureImages();
-  return cloudinary.utils.private_download_url(question.imagePublicId, question.imageFormat, { resource_type: "image", type: "authenticated", expires_at: Math.floor(Date.now() / 1000) + 3600 });
+  if (!isAzureBlobKey(question.imagePublicId) || !question.imageFormat) return null;
+  return createBlobReadUrl(question.imagePublicId, 3600);
+}
+function isTrainingQuestionImage(blobKey: string, trainingId: string) {
+  return isAzureBlobKey(blobKey) && blobKey.startsWith(`${storageContainer("image")}/training-tests/${trainingId}/`);
 }
 function trainerView(item: TrainingAssessment) {
   return { id: item.id, kind: item.kind, title: item.title, status: item.status, opensAt: item.opens_at, closesAt: item.closes_at,
@@ -67,7 +64,7 @@ trainingAssessmentsRouter.put("/trainings/:id/publish", authorizeActiveRole(ROLE
   const scoped = await assignedTraining(auth.userId, req.params.id);
   const settings = await assessmentSettings(scoped);
   if (!settings.required) throw new AppError(409, "This Request Form does not require pre-test and post-test");
-  if (body.questions.some(q => q.correctChoiceIndex === undefined || q.correctChoiceIndex >= q.choices.length || new Set(q.choices.map(choice => choice.trim().toLowerCase())).size !== q.choices.length || Boolean(q.imagePublicId) !== Boolean(q.imageFormat) || (q.imagePublicId && !q.imagePublicId.startsWith(`training-tests/${scoped.id}-`)))) throw new AppError(400, "Every question needs distinct choices, a valid answer key and image reference");
+  if (body.questions.some(q => q.correctChoiceIndex === undefined || q.correctChoiceIndex >= q.choices.length || new Set(q.choices.map(choice => choice.trim().toLowerCase())).size !== q.choices.length || Boolean(q.imagePublicId) !== Boolean(q.imageFormat) || (q.imagePublicId && !isTrainingQuestionImage(q.imagePublicId, scoped.id)))) throw new AppError(400, "Every question needs distinct choices, a valid answer key and image reference");
   const preOpen = new Date(body.pre.opensAt), preClose = new Date(body.pre.closesAt), postOpen = new Date(body.post.opensAt), postClose = new Date(body.post.closesAt);
   const now = new Date();
   if (preOpen >= preClose || postOpen >= postClose || postOpen < preOpen || preClose <= now || postClose <= now) throw new AppError(400, "Set valid schedules with the post-test opening at or after the pre-test opens and future closing times");
@@ -111,16 +108,9 @@ trainingAssessmentsRouter.post("/trainings/:id/question-image", authorizeActiveR
   }).unknown(false), req.body);
   const buffer = Buffer.from(body.contentBase64, "base64");
   if (!buffer.length || buffer.length > 3 * 1024 * 1024) throw new AppError(400, "Question image must be 3 MB or smaller");
-  configureImages();
-  const publicId = `training-tests/${training.id}-${randomUUID()}`;
-  const uploaded = await new Promise<{ public_id: string; format: string }>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream({ resource_type: "image", type: "authenticated", access_mode: "authenticated", public_id: publicId, overwrite: false }, (error, result) => {
-      if (error || !result) reject(error ?? new Error("Image upload failed"));
-      else resolve({ public_id: result.public_id, format: result.format });
-    });
-    stream.end(buffer);
-  });
-  return res.status(201).json({ imagePublicId: uploaded.public_id, imageFormat: uploaded.format, imageUrl: imageUrl({ imagePublicId: uploaded.public_id, imageFormat: uploaded.format }) });
+  const ext = body.mimeType === "image/jpeg" ? "jpg" : body.mimeType.slice("image/".length);
+  const uploaded = await uploadBlob({ container: "image", blobName: `training-tests/${training.id}/${randomUUID()}.${ext}`, buffer, contentType: body.mimeType });
+  return res.status(201).json({ imagePublicId: uploaded.blobKey, imageFormat: ext, imageUrl: imageUrl({ imagePublicId: uploaded.blobKey, imageFormat: ext }) });
 }));
 
 trainingAssessmentsRouter.get("/me", authorizeActiveRole(ROLES.STUDENT), authorizedBusinessHandler({ roles: ["student"] }, async (auth, _req, res) => {

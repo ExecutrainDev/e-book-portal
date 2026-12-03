@@ -1,10 +1,10 @@
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { randomUUID } from "node:crypto";
-import { v2 as cloudinary } from "cloudinary";
 import { Op, QueryTypes, col, fn, where, type Transaction } from "sequelize";
 import { Router } from "express";
 import { ACCESS_ACTIONS, ROLES, type ActiveRoleAuthContext } from "@mis/shared-types";
 import { env } from "../../config/env";
+import { createBlobReadUrl, deleteBlob, isAzureBlobKey, uploadBlob } from "../../services/azure-blob-storage";
 import { sequelize } from "../../database/sequelize";
 import {
   Account,
@@ -450,6 +450,7 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
   });
   const attachments: MailAttachment[] = [{ filename: `${item.request_form_number}.pdf`, content: pdf, contentType: "application/pdf" }];
   for (const attachment of detail.attachments) {
+    if (!attachment.download_url) throw new Error(`Request Form attachment ${attachment.file_name} is not available in Azure Blob Storage`);
     const response = await fetch(attachment.download_url, { signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error(`Could not retrieve Request Form attachment ${attachment.file_name} (HTTP ${response.status})`);
     const advertisedSize = Number(response.headers.get("content-length") ?? 0);
@@ -566,7 +567,7 @@ async function readForm(id: string, actor: ActiveRoleAuthContext, subject?: stri
     file_size: attachment.file_size,
     file_format: attachment.file_format,
     created_at: attachment.created_at,
-    download_url: requestFormDownloadUrl(attachment.cloudinary_public_id, attachment.file_format),
+    download_url: requestFormDownloadUrl(attachment.azure_blob_key),
   }));
   return { item, courses, attachments };
 }
@@ -866,34 +867,13 @@ async function saveCourses(
   if (sessionRows.length) await RequestFormSession.bulkCreate(sessionRows, { transaction });
 }
 
-function configureCloudinary() {
-  if (!env.cloudinaryConfigured)
-    throw new AppError(503, "Request Form attachment storage is not configured");
-  cloudinary.config({
-    cloud_name: env.cloudinaryCloudName,
-    api_key: env.cloudinaryApiKey,
-    api_secret: env.cloudinaryApiSecret,
-    secure: true,
-  });
-}
-
-function requestFormDownloadUrl(publicId: string, format: string) {
-  configureCloudinary();
-  return cloudinary.utils.private_download_url(publicId, format, {
-    resource_type: "raw",
-    type: "authenticated",
-    expires_at: Math.floor(Date.now() / 1000) + 300,
-  });
+function requestFormDownloadUrl(blobKey: string) {
+  return isAzureBlobKey(blobKey) ? createBlobReadUrl(blobKey) : null;
 }
 
 function syllabusDownloadUrl(publicId: unknown) {
-  if (typeof publicId !== "string" || !publicId || !env.cloudinaryConfigured) return null;
-  configureCloudinary();
-  return cloudinary.utils.private_download_url(publicId, "pdf", {
-    resource_type: "image",
-    type: "authenticated",
-    expires_at: Math.floor(Date.now() / 1000) + 300,
-  });
+  if (!isAzureBlobKey(publicId)) return null;
+  return createBlobReadUrl(publicId);
 }
 
 async function uploadAttachment(formId: string, formType: RequestForm["form_type"], input: AttachmentInput) {
@@ -914,25 +894,9 @@ async function uploadAttachment(formId: string, formType: RequestForm["form_type
   )
     throw new AppError(400, registrationForm ? "Only valid Word or PDF files no larger than 10 MB are allowed" : "Files must be no larger than 10 MB");
   const storedExtension = /^[a-z0-9]{1,10}$/.test(extension) ? extension : "bin";
-  configureCloudinary();
   const publicId = `request-forms/${formId}/${randomUUID()}.${storedExtension}`;
-  const asset = await new Promise<{ publicId: string; assetId: string }>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      {
-        resource_type: "raw",
-        type: "authenticated",
-        access_mode: "authenticated",
-        public_id: publicId,
-        overwrite: false,
-      },
-      (error, result) => {
-        if (error || !result)
-          return reject(error ?? new Error("Cloudinary returned no upload result"));
-        resolve({ publicId: result.public_id, assetId: result.asset_id });
-      }
-    );
-    stream.end(buffer);
-  }).catch((error) => {
+  const contentTypes: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", mp4: "video/mp4", mov: "video/quicktime" };
+  const asset = await uploadBlob({ container: contentTypes[extension]?.startsWith("image/") ? "image" : contentTypes[extension]?.startsWith("video/") ? "video" : "documents", blobName: publicId, buffer, contentType: contentTypes[extension] ?? "application/octet-stream", downloadName: input.fileName }).catch((error) => {
     throw new AppError(
       502,
       error instanceof Error
@@ -947,15 +911,15 @@ async function uploadAttachment(formId: string, formType: RequestForm["form_type
     file_name: input.fileName,
     file_size: buffer.byteLength,
     file_format: storedExtension,
-    cloudinary_public_id: asset.publicId,
-    cloudinary_asset_id: asset.assetId,
+    azure_blob_key: asset.blobKey,
+    azure_etag: asset.etag ?? "",
   });
   return {
     id,
     file_name: input.fileName,
     file_size: buffer.byteLength,
     file_format: extension,
-    download_url: requestFormDownloadUrl(asset.publicId, extension),
+    download_url: requestFormDownloadUrl(asset.blobKey),
   };
 }
 
@@ -1606,10 +1570,7 @@ requestFormsRouter.delete(
       });
       if (!attachment) throw new AppError(404, "Attachment not found");
       await attachment.destroy();
-      configureCloudinary();
-      await cloudinary.uploader
-        .destroy(attachment.cloudinary_public_id, { resource_type: "raw", type: "authenticated" })
-        .catch(() => undefined);
+      if (attachment.azure_blob_key.includes("/")) await deleteBlob(attachment.azure_blob_key).catch(() => undefined);
       return res.status(204).end();
     }
   )
@@ -1628,12 +1589,12 @@ requestFormsRouter.get(
         }),
         RequestFormAttachment.findOne({
           where: { id: req.params.attachmentId, request_form_id: req.params.id },
-          attributes: ["cloudinary_public_id", "file_format"],
+          attributes: ["azure_blob_key", "file_format"],
         }),
       ]);
       if (!form || !attachment) throw new AppError(404, "Attachment not found");
       return res.json({
-        url: requestFormDownloadUrl(attachment.cloudinary_public_id, attachment.file_format),
+        url: requestFormDownloadUrl(attachment.azure_blob_key),
         expiresInSeconds: 300,
       });
     }
@@ -1898,7 +1859,7 @@ requestFormsRouter.delete(
         throw new AppError(409, "Only a Draft Request Form can be deleted");
       const attachments = await RequestFormAttachment.findAll({
         where: { request_form_id: form.id },
-        attributes: ["cloudinary_public_id"],
+        attributes: ["azure_blob_key"],
       });
       await sequelize.transaction(async (transaction) => {
         await appendRequestAuditTrail(
@@ -1930,14 +1891,9 @@ requestFormsRouter.delete(
         await RequestFormCourse.destroy({ where: { request_form_id: form.id }, transaction });
         await form.destroy({ transaction });
       });
-      if (attachments.length && env.cloudinaryConfigured) {
-        configureCloudinary();
+      if (attachments.length) {
         await Promise.all(
-          attachments.map((asset) =>
-            cloudinary.uploader
-              .destroy(asset.cloudinary_public_id, { resource_type: "raw", type: "authenticated" })
-              .catch(() => undefined)
-          )
+          attachments.filter((asset) => asset.azure_blob_key.includes("/")).map((asset) => deleteBlob(asset.azure_blob_key).catch(() => undefined))
         );
       }
       return res.status(204).end();
@@ -2246,11 +2202,11 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
   const form = formDetails[0] ?? (await readForm(training.request_form_id, req.auth!));
   const account = training.get("account") as Account; const industry = account.get("industry") as Industry | null;
   const course = training.get("course") as Course;
-  const bookRows = await Book.findAll({ where: { course_id: course.id }, attributes: ["id", "file_url", "cloudinary_public_id", "created_at"], order: [["created_at", "DESC"], ["id", "DESC"]], raw: true });
+  const bookRows = await Book.findAll({ where: { course_id: course.id }, attributes: ["id", "file_url", "azure_blob_key", "created_at"], order: [["created_at", "DESC"], ["id", "DESC"]], raw: true });
   const bookOptions = bookRows.map((book) => {
     const createdAt = book.created_at instanceof Date ? book.created_at : new Date(String(book.created_at));
     const label = Number.isNaN(createdAt.getTime()) ? "Book" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
-    const downloadUrl = syllabusDownloadUrl(book.cloudinary_public_id) || book.file_url;
+    const downloadUrl = syllabusDownloadUrl(book.azure_blob_key) || book.file_url;
     return { id: book.id, label, file_url: downloadUrl };
   });
   const trainerAssignment = (training.get("trainerAssignments") as TrainingTrainerAssignment[])[0];
@@ -3111,14 +3067,14 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
   }));
   const bookRows = course.course_id ? await Book.findAll({
     where: { course_id: course.course_id },
-    attributes: ["id", "file_url", "cloudinary_public_id", "created_at"],
+    attributes: ["id", "file_url", "azure_blob_key", "created_at"],
     order: [["created_at", "DESC"], ["id", "DESC"]],
     raw: true,
   }) : [];
   const books = bookRows.map((book) => {
     const createdAt = book.created_at instanceof Date ? book.created_at : new Date(String(book.created_at));
     const version = Number.isNaN(createdAt.getTime()) ? "Book" : `V ${createdAt.getUTCDate()}.${createdAt.getUTCMonth() + 1}.${createdAt.getUTCFullYear()}`;
-    const downloadUrl = syllabusDownloadUrl(book.cloudinary_public_id) || book.file_url;
+    const downloadUrl = syllabusDownloadUrl(book.azure_blob_key) || book.file_url;
     return { id: book.id, version, file_url: downloadUrl };
   });
   const existingTrainings = await Training.findAll({ where: { request_form_id: form.item.id }, attributes: ["id", "class_code", "expected_students"], order: [["created_at", "ASC"]], raw: true });
@@ -3544,9 +3500,9 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
           training_id: trainingId,
           material_url: file.file_url,
           file_name: file.file_name,
-          cloudinary_public_id: null,
-          cloudinary_resource_type: null,
-          cloudinary_format: null,
+          azure_blob_key: null,
+          azure_container: null,
+          azure_format: null,
           uploaded_by_subject: null,
           shared_at: null,
         })), { transaction });
