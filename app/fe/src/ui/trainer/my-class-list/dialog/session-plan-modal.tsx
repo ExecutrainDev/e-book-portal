@@ -552,7 +552,10 @@ export function SessionPlanModal({
                               icon="eye"
                               size="sm"
                               variant="default"
-                              onClick={() => window.open(detail.book!.url, "_blank", "noopener,noreferrer")}
+                              onClick={() => {
+                                const readerUrl = `/trainer/book-reader?trainingId=${encodeURIComponent(detail.training.id)}&title=${encodeURIComponent(detail.book!.name)}`;
+                                window.open(readerUrl, "_blank", "noopener,noreferrer");
+                              }}
                             />
                           )}
                         </div>

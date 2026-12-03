@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { Op } from "sequelize";
 import { downloadBlob, isAzureBlobKey } from "../../services/azure-blob-storage";
-import { ClassMaterial, CoursePracticeFile, Participant, StudentMasterProfile, Book, Training } from "../../database/models";
+import { ClassMaterial, CoursePracticeFile, Participant, StudentMasterProfile, Book, Training, TrainerProfile } from "../../database/models";
 import { AppError } from "../../errors/app-error";
+import { findTrainingsInTrainerScope } from "./trainer-scope";
 
 const execFile = promisify(execFileCallback);
 const MAX_PDF_BYTES = 500 * 1024 * 1024;
@@ -80,6 +81,33 @@ export async function authorizeCoursewareBookPdf(trainingId: string, subject: st
     fileName: isEpub ? "Book.epub" : "Book.pdf",
     blobKey: book.azure_blob_key,
     format: ext,
+  };
+}
+
+export async function authorizeTrainerCoursewareBookPdf(trainingId: string, subject: string, email?: string | null): Promise<AuthorizedCoursewarePdf> {
+  let profile = await TrainerProfile.findOne({ where: { keycloak_subject: subject }, attributes: ["id"] });
+  if (!profile && email) profile = await TrainerProfile.findOne({ where: { email }, attributes: ["id"] });
+  if (!profile) throw new AppError(404, "Trainer profile not found");
+
+  const assigned = await findTrainingsInTrainerScope(profile.id);
+  if (!assigned.some((item) => item.id === trainingId)) throw new AppError(404, "Assigned Training not found");
+
+  const training = await Training.findByPk(trainingId, { attributes: ["id", "course_id", "book_id"] });
+  if (!training) throw new AppError(404, "Assigned Training not found");
+  const book = training.book_id
+    ? await Book.findOne({ where: { id: training.book_id, course_id: training.course_id } })
+    : null;
+  if (!book) throw new AppError(404, "No Book is assigned to this Training");
+  if (!book.azure_blob_key || !isAzureBlobKey(book.azure_blob_key)) {
+    throw new AppError(409, "This Book is not stored in Azure Course storage");
+  }
+
+  const isEpub = book.azure_blob_key.toLowerCase().endsWith(".epub") || (book.file_url ?? "").toLowerCase().endsWith(".epub");
+  return {
+    cacheKey: `book:${trainingId}:${book.id}`,
+    fileName: isEpub ? "Book.epub" : "Book.pdf",
+    blobKey: book.azure_blob_key,
+    format: isEpub ? "epub" : "pdf",
   };
 }
 

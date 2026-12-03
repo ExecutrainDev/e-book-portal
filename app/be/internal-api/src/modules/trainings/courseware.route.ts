@@ -17,7 +17,7 @@ import { isAzureBlobKey } from "../../services/azure-blob-storage";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { materialRows } from "../trainers/training-materials.route";
-import { authorizeCoursewarePdf, authorizeCoursewareBookPdf, coursewarePdfInfo, coursewarePdfPage } from "./courseware-pdf.service";
+import { authorizeCoursewarePdf, authorizeCoursewareBookPdf, authorizeTrainerCoursewareBookPdf, coursewarePdfInfo, coursewarePdfPage } from "./courseware-pdf.service";
 
 export const coursewareRouter = Router();
 
@@ -203,6 +203,27 @@ coursewareRouter.get(
     const document = await authorizeCoursewarePdf(req.params.trainingId, req.params.materialId, auth.userId);
     return res.json({ item: await coursewarePdfInfo(document) });
   })
+);
+
+coursewareRouter.get(
+  "/trainer/me/:trainingId/book/document",
+  authorizeActiveRole(ROLES.TRAINER),
+  authorizedBusinessHandler({ roles: [ROLES.TRAINER] }, async (auth, req, res) => {
+    res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff" });
+    const document = await authorizeTrainerCoursewareBookPdf(req.params.trainingId, auth.userId, auth.email);
+    return res.json({ item: await coursewarePdfInfo(document) });
+  }),
+);
+
+coursewareRouter.get(
+  "/trainer/me/:trainingId/book/document/pages/:pageNumber",
+  authorizeActiveRole(ROLES.TRAINER),
+  authorizedBusinessHandler({ roles: [ROLES.TRAINER] }, async (auth, req, res) => {
+    res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" });
+    const document = await authorizeTrainerCoursewareBookPdf(req.params.trainingId, auth.userId, auth.email);
+    const result = await coursewarePdfPage(document, Number(req.params.pageNumber));
+    return res.type("png").send(result.image);
+  }),
 );
 
 coursewareRouter.get(

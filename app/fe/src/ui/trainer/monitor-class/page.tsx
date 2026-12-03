@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@mis/ui/badge";
@@ -111,6 +111,10 @@ export default function TrainerMonitorClassPage() {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [attachDocOpen, setAttachDocOpen] = useState(false);
   const [assessStudentOpen, setAssessStudentOpen] = useState(false);
+  const assessStudentOpenRef = useRef(assessStudentOpen);
+  useEffect(() => {
+    assessStudentOpenRef.current = assessStudentOpen;
+  }, [assessStudentOpen]);
   const [sessionPlanOpen, setSessionPlanOpen] = useState(false);
   const [manageTestOpen, setManageTestOpen] = useState(false);
 
@@ -174,7 +178,9 @@ export default function TrainerMonitorClassPage() {
       }
     };
     void loadDetail();
-    const refreshTimer = window.setInterval(() => void loadDetail(), 15_000);
+    const refreshTimer = window.setInterval(() => {
+      if (!assessStudentOpenRef.current) void loadDetail();
+    }, 15_000);
 
     return () => {
       isCancelled = true;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@mis/ui/button";
 import { IconButton } from "@mis/ui/icon-button";
 import { InfoBox } from "@mis/ui/info-box";
@@ -46,6 +46,10 @@ type AssessStudentModalProps = {
 export function AssessStudentModal({ open, onClose, students, trainingId }: AssessStudentModalProps) {
   const { showToast } = useToast();
   const api = useApi();
+  const studentsRef = useRef(students ?? []);
+  useEffect(() => {
+    studentsRef.current = students ?? [];
+  }, [students]);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "assess">("list");
@@ -72,7 +76,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
         if (cancelled) return;
         const saved = new Map(result.assessments.map(item => [item.participantId, item]));
         const gradients = ["from-cyan-300 to-sky-500", "from-indigo-400 to-indigo-700", "from-green-400 to-green-600", "from-purple-400 to-fuchsia-600", "from-amber-400 to-orange-500"];
-        setParticipants((students ?? []).map((student, index) => {
+        setParticipants(studentsRef.current.map((student, index) => {
           const scores = saved.get(student.id)?.scores ?? {};
           return {
             id: student.id,
@@ -97,7 +101,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
     };
     void load();
     return () => { cancelled = true; };
-  }, [api, open, trainingId, students]);
+  }, [api, open, trainingId]);
 
   const selectedStudent = participants.find((p) => p.id === selectedStudentId);
 
