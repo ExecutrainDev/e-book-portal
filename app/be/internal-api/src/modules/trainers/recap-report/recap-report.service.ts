@@ -173,7 +173,7 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
 
   // Fetch Pre/Post Test Assessments & Submissions
   const assessments = await TrainingAssessment.findAll({
-    where: { training_id: trainingId },
+    where: { training_id: trainingId, status: "PUBLISHED", kind: { [Op.in]: ["PRE_TEST", "POST_TEST"] } },
   });
   const assessmentIds = assessments.map((a) => a.id);
   const submissions = assessmentIds.length

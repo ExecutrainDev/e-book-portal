@@ -6,8 +6,6 @@ import {
   Participant,
   TrainerParticipantAssessment,
   Training,
-  TrainingAssessment,
-  TrainingAssessmentSubmission,
 } from "../../../database/models";
 
 export const TRAINER_ASSESSMENT_CRITERIA = [
@@ -62,36 +60,27 @@ export async function getTrainingReportAvailabilityMap(
   const trainingIds = trainings.map((t) => t.id);
   const courseIds = [...new Set(trainings.map((t) => t.course_id))];
 
-  const [participants, trainerAssessments, outlinedCourses, trainingAssessments, evaluations] = await Promise.all([
+  const [participants, trainerAssessments, outlinedCourses, evaluations] = await Promise.all([
     Participant.findAll({ where: { training_id: { [Op.in]: trainingIds } }, attributes: ["id", "training_id"] }),
     TrainerParticipantAssessment.findAll({ where: { training_id: { [Op.in]: trainingIds } }, attributes: ["training_id", "participant_id", "scores"] }),
     courseIds.length
       ? CourseOutline.findAll({ where: { course_id: { [Op.in]: courseIds } }, attributes: ["course_id", "book_id"] })
       : Promise.resolve([]),
-    TrainingAssessment.findAll({ where: { training_id: { [Op.in]: trainingIds } }, attributes: ["id", "training_id", "kind"] }),
     Evaluation.findAll({ where: { training_id: { [Op.in]: trainingIds } }, attributes: ["id", "training_id"] }),
   ]);
 
   const participantIds = participants.map((p) => p.id);
-  const assessmentIds = trainingAssessments.map((a) => a.id);
 
-  const [attendanceRows, submissionRows] = await Promise.all([
-    participantIds.length
-      ? Attendance.findAll({ where: { participant_id: { [Op.in]: participantIds } }, attributes: ["participant_id"] })
-      : Promise.resolve([]),
-    assessmentIds.length
-      ? TrainingAssessmentSubmission.findAll({ where: { assessment_id: { [Op.in]: assessmentIds } }, attributes: ["assessment_id"] })
-      : Promise.resolve([]),
-  ]);
+  const attendanceRows = participantIds.length
+    ? await Attendance.findAll({ where: { participant_id: { [Op.in]: participantIds } }, attributes: ["participant_id"] })
+    : [];
 
   const participantsWithAttendance = new Set(attendanceRows.map((a) => a.participant_id));
-  const submittedAssessmentIds = new Set(submissionRows.map((s) => s.assessment_id));
   const outlinedBookKeys = new Set(outlinedCourses.map((outline) => `${outline.course_id}:${outline.book_id ?? ""}`));
 
   for (const training of trainings) {
     const tParticipants = participants.filter((p) => p.training_id === training.id);
     const tParticipantIds = tParticipants.map((p) => p.id);
-    const tAssessments = trainingAssessments.filter((a) => a.training_id === training.id);
     const tTrainerAssessments = trainerAssessments.filter((a) => a.training_id === training.id);
     const hasOutline = training.book_id
       ? outlinedBookKeys.has(`${training.course_id}:${training.book_id}`)
@@ -99,7 +88,9 @@ export async function getTrainingReportAvailabilityMap(
 
     result.set(training.id, {
       executiveSummary: tParticipantIds.length > 0,
-      prePostResults: tAssessments.some((a) => submittedAssessmentIds.has(a.id)),
+      // The report can render unanswered test scores as "-". Whether the
+      // section exists is handled separately from submission readiness.
+      prePostResults: true,
       courseOutline: hasOutline,
       attendanceList: tParticipantIds.some((id) => participantsWithAttendance.has(id)),
       individualEvaluation: hasCompleteTrainerAssessments(tParticipantIds, tTrainerAssessments),

@@ -972,6 +972,11 @@ trainersRouter.get(
           classEvaluation: parts.includes("classEvaluation"),
         };
       }
+      const publishedTest = await TrainingAssessment.findOne({
+        where: { training_id: training.id, status: "PUBLISHED", kind: { [Op.in]: ["PRE_TEST", "POST_TEST"] } },
+        attributes: ["id"],
+      });
+      if (!publishedTest) sections = { ...(sections ?? {}), prePostResults: false };
       const availabilityMap = await getTrainingReportAvailabilityMap([training]);
       const availability = availabilityMap.get(training.id);
       if (availability) {
