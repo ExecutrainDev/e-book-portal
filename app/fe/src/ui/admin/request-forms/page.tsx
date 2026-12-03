@@ -2083,16 +2083,16 @@ export default function RequestFormReviewPage() {
                             </span>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            {(trainingDetail.training.book_url || trainingDetail.training.syllabus_url) && (
+                            {(trainingDetail.training.book_id || trainingDetail.training.syllabus_id) && (
                               <a
-                                href={(trainingDetail.training.book_url || trainingDetail.training.syllabus_url)!}
+                                href={`/admin/book-reader?bookId=${encodeURIComponent(trainingDetail.training.book_id ?? trainingDetail.training.syllabus_id!)}&title=${encodeURIComponent(trainingDetail.training.book_label ?? trainingDetail.training.syllabus_label ?? "Book")}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                title="Download Book"
-                                aria-label="Download Book"
+                                title="View Book"
+                                aria-label="View Book"
                                 className="group inline-flex items-center justify-center p-1 rounded-md text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
                               >
-                                <LordIcon src="download" size={16} trigger="hover" target="a" colors="primary:#de1641,secondary:#de1641" />
+                                <LordIcon src="eye" size={16} trigger="hover" target="a" colors="primary:#de1641,secondary:#de1641" />
                               </a>
                             )}
                             {!isMergedTraining && ["SCHEDULED", "ONGOING"].includes(trainingDetail.training.status) && (

@@ -8,7 +8,7 @@ type Props = {
   documentPath: string;
   documentTitle: string;
   getAccessToken: () => Promise<string>;
-  activeRole?: "student" | "trainer";
+  activeRole?: "student" | "trainer" | "admin";
   watermarkText?: string;
   onClose?: () => void;
   isStandaloneTab?: boolean;

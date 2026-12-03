@@ -111,6 +111,41 @@ export async function authorizeTrainerCoursewareBookPdf(trainingId: string, subj
   };
 }
 
+export async function authorizeAdminCoursewareBookPdf(bookId: string): Promise<AuthorizedCoursewarePdf> {
+  const book = await Book.findByPk(bookId, { attributes: ["id", "azure_blob_key", "file_url"] });
+  if (!book) throw new AppError(404, "Course Book not found");
+  if (!book.azure_blob_key || !isAzureBlobKey(book.azure_blob_key)) {
+    throw new AppError(409, "This Book is not stored in Azure Course storage");
+  }
+
+  const isEpub = book.azure_blob_key.toLowerCase().endsWith(".epub") || (book.file_url ?? "").toLowerCase().endsWith(".epub");
+  return {
+    cacheKey: `admin-book:${book.id}`,
+    fileName: isEpub ? "Book.epub" : "Book.pdf",
+    blobKey: book.azure_blob_key,
+    format: isEpub ? "epub" : "pdf",
+  };
+}
+
+export async function authorizeAdminTrainingCoursewareBookPdf(trainingId: string): Promise<AuthorizedCoursewarePdf> {
+  const training = await Training.findByPk(trainingId, { attributes: ["id", "course_id", "book_id"] });
+  if (!training) throw new AppError(404, "Training not found");
+  if (!training.book_id) throw new AppError(404, "No Book is assigned to this Training");
+  const book = await Book.findOne({ where: { id: training.book_id, course_id: training.course_id } });
+  if (!book) throw new AppError(404, "No Book is assigned to this Training");
+  if (!book.azure_blob_key || !isAzureBlobKey(book.azure_blob_key)) {
+    throw new AppError(409, "This Book is not stored in Azure Course storage");
+  }
+
+  const isEpub = book.azure_blob_key.toLowerCase().endsWith(".epub") || (book.file_url ?? "").toLowerCase().endsWith(".epub");
+  return {
+    cacheKey: `admin-training-book:${training.id}:${book.id}`,
+    fileName: isEpub ? "Book.epub" : "Book.pdf",
+    blobKey: book.azure_blob_key,
+    format: isEpub ? "epub" : "pdf",
+  };
+}
+
 async function loadPdfBuffer(document: AuthorizedCoursewarePdf) {
   const key = document.cacheKey;
   const now = Date.now();

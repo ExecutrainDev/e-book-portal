@@ -17,9 +17,51 @@ import { isAzureBlobKey } from "../../services/azure-blob-storage";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { materialRows } from "../trainers/training-materials.route";
-import { authorizeCoursewarePdf, authorizeCoursewareBookPdf, authorizeTrainerCoursewareBookPdf, coursewarePdfInfo, coursewarePdfPage } from "./courseware-pdf.service";
+import { authorizeCoursewarePdf, authorizeCoursewareBookPdf, authorizeTrainerCoursewareBookPdf, authorizeAdminCoursewareBookPdf, authorizeAdminTrainingCoursewareBookPdf, coursewarePdfInfo, coursewarePdfPage } from "./courseware-pdf.service";
 
 export const coursewareRouter = Router();
+
+coursewareRouter.get(
+  "/admin/books/:bookId/document",
+  authorizeActiveRole(ROLES.ADMIN),
+  authorizedBusinessHandler({ roles: [ROLES.ADMIN] }, async (_auth, req, res) => {
+    res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff" });
+    const document = await authorizeAdminCoursewareBookPdf(req.params.bookId);
+    return res.json({ item: await coursewarePdfInfo(document) });
+  }),
+);
+
+coursewareRouter.get(
+  "/admin/books/:bookId/document/pages/:pageNumber",
+  authorizeActiveRole(ROLES.ADMIN),
+  authorizedBusinessHandler({ roles: [ROLES.ADMIN] }, async (_auth, req, res) => {
+    res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" });
+    const document = await authorizeAdminCoursewareBookPdf(req.params.bookId);
+    const result = await coursewarePdfPage(document, Number(req.params.pageNumber));
+    return res.type("png").send(result.image);
+  }),
+);
+
+coursewareRouter.get(
+  "/admin/trainings/:trainingId/book/document",
+  authorizeActiveRole(ROLES.ADMIN),
+  authorizedBusinessHandler({ roles: [ROLES.ADMIN] }, async (_auth, req, res) => {
+    res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff" });
+    const document = await authorizeAdminTrainingCoursewareBookPdf(req.params.trainingId);
+    return res.json({ item: await coursewarePdfInfo(document) });
+  }),
+);
+
+coursewareRouter.get(
+  "/admin/trainings/:trainingId/book/document/pages/:pageNumber",
+  authorizeActiveRole(ROLES.ADMIN),
+  authorizedBusinessHandler({ roles: [ROLES.ADMIN] }, async (_auth, req, res) => {
+    res.set({ "Cache-Control": "private, no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" });
+    const document = await authorizeAdminTrainingCoursewareBookPdf(req.params.trainingId);
+    const result = await coursewarePdfPage(document, Number(req.params.pageNumber));
+    return res.type("png").send(result.image);
+  }),
+);
 
 /**
  * GET /api/v1/internal/courseware/me
