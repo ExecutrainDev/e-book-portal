@@ -1824,16 +1824,6 @@ requestFormsRouter.post(
           },
           transaction
         );
-        await InAppNotification.update(
-          { action_taken_at: new Date() },
-          {
-            where: {
-              event_key: { [Op.like]: `%:${form.id}:%` },
-              action_taken_at: null,
-            },
-            transaction,
-          }
-        );
         await transaction.commit();
         void notifyRequestFormUpdate(form.id, "WITHDRAWN", req.auth!);
         return res.json({ item: { id: form.id, status: "DRAFT" } });
@@ -2886,10 +2876,6 @@ requestFormReviewRouter.patch("/trainings/:id/cancel", authorizeCapability("REQU
         after: { status: "CANCELLED", allocated_students: 0 },
         processName: "training-cancel-return-connected-request-forms",
       }, transaction);
-      await InAppNotification.update(
-        { action_taken_at: now },
-        { where: { event_key: { [Op.like]: `%:${form.id}:%` }, action_taken_at: null }, transaction },
-      );
     }
 
     return { trainingIds: [...trainingIds], requestFormIds: [...formIds] };

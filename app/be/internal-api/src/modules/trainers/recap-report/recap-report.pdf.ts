@@ -4,14 +4,15 @@ import PDFDocument from "pdfkit";
 import { PDFDocument as PdfLibDocument } from "pdf-lib";
 import type { RecapData, RecapParticipant } from "./recap-report.types";
 
-const COLOR_PRIMARY = "#9E1B32"; // ExecuTrain Crimson Red
-const COLOR_SECONDARY = "#1E293B"; // Dark Slate
-const COLOR_TEXT = "#334155"; // Slate Body Text
-const COLOR_MUTED = "#64748B"; // Muted Gray
-const COLOR_BORDER = "#CBD5E1"; // Table Border Gray
-const COLOR_BG_LIGHT = "#F8FAFC"; // Subtle Table Row
-const COLOR_BAR_PRE = "#3B82F6"; // Blue for Pre-test
-const COLOR_BAR_POST = "#DC2626"; // Red for Post-test
+const COLOR_BRAND = "#9E1B32"; // Preserve the original color when a logo image cannot be loaded
+const COLOR_PRIMARY = "#111111";
+const COLOR_SECONDARY = "#262626";
+const COLOR_TEXT = "#333333";
+const COLOR_MUTED = "#666666";
+const COLOR_BORDER = "#BDBDBD";
+const COLOR_BG_LIGHT = "#F2F2F2";
+const COLOR_BAR_PRE = "#222222";
+const COLOR_BAR_POST = "#888888";
 
 function findLogoPath(): string | null {
   const candidates = [
@@ -120,18 +121,18 @@ function drawDividerPage(
   doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_PRIMARY).text(title, 50, y, { width: 495, align: "center" });
   y += doc.heightOfString(title, { width: 495 }) + 12;
 
-  doc.font("Helvetica-Bold").fontSize(16).fillColor("#111827").text(courseName, 50, y, { width: 495, align: "center" });
+  doc.font("Helvetica-Bold").fontSize(16).fillColor("#111111").text(courseName, 50, y, { width: 495, align: "center" });
   y += doc.heightOfString(courseName, { width: 495 }) + 10;
 
   if (accountName) {
-    doc.font("Helvetica").fontSize(14).fillColor("#111827").text("for", 50, y, { width: 495, align: "center" });
+    doc.font("Helvetica").fontSize(14).fillColor("#111111").text("for", 50, y, { width: 495, align: "center" });
     y += 22;
-    doc.font("Helvetica-Bold").fontSize(16).fillColor("#111827").text(accountName, 50, y, { width: 495, align: "center" });
+    doc.font("Helvetica-Bold").fontSize(16).fillColor("#111111").text(accountName, 50, y, { width: 495, align: "center" });
     y += doc.heightOfString(accountName, { width: 495 }) + 16;
   }
 
   if (dateStr) {
-    doc.font("Helvetica").fontSize(13).fillColor("#111827").text(dateStr, 50, y, { width: 495, align: "center" });
+    doc.font("Helvetica").fontSize(13).fillColor("#111111").text(dateStr, 50, y, { width: 495, align: "center" });
   }
 }
 
@@ -154,19 +155,19 @@ function drawPieChart(
   doc.text(title, cx - 104, cy - radius - 35, { width: 208, align: "center" });
 
   const colors: Record<number, string> = {
-    5: "#104862", // Deep Navy Blue
-    4: "#46B1E1", // Sky Blue
-    3: "#C1E5F5", // Light Pastel Blue
-    2: "#F59E0B", // Amber
-    1: "#EF4444", // Coral Red
+    5: "#111111",
+    4: "#4D4D4D",
+    3: "#888888",
+    2: "#C2C2C2",
+    1: "#E8E8E8",
   };
 
   const textColors: Record<number, string> = {
     5: "#FFFFFF",
     4: "#FFFFFF",
-    3: "#104862",
-    2: "#FFFFFF",
-    1: "#FFFFFF",
+    3: "#FFFFFF",
+    2: "#111111",
+    1: "#111111",
   };
 
   const activeSlices: Array<{ score: number; count: number; pct: number }> = [];
@@ -179,13 +180,13 @@ function drawPieChart(
   }
 
   if (activeSlices.length === 0) {
-    doc.circle(cx, cy, radius).fillAndStroke("#E2E8F0", COLOR_BORDER);
+    doc.circle(cx, cy, radius).fillAndStroke("#E5E5E5", COLOR_BORDER);
     return;
   }
 
   if (activeSlices.length === 1) {
     const s = activeSlices[0];
-    doc.circle(cx, cy, radius).fillAndStroke(colors[s.score] || "#104862", "#FFFFFF");
+    doc.circle(cx, cy, radius).fillAndStroke(colors[s.score] || "#111111", "#FFFFFF");
     doc.font("Helvetica-Bold").fontSize(8.5).fillColor(textColors[s.score] || "#FFFFFF");
     doc.text(`${s.score}; 100%`, cx - 30, cy - 5, { width: 60, align: "center", lineBreak: false });
     return;
@@ -201,7 +202,7 @@ function drawPieChart(
     (doc as any).arc(cx, cy, radius, currentAngle, endAngle);
     doc.lineTo(cx, cy);
     doc.closePath();
-    doc.fillColor(colors[slice.score] || "#46B1E1").fill();
+    doc.fillColor(colors[slice.score] || "#4D4D4D").fill();
     doc.strokeColor("#FFFFFF").lineWidth(1.5).stroke();
     doc.restore();
 
@@ -271,10 +272,10 @@ export async function generateRecapPdf(
       try {
         doc.image(logoPath, 300, 48, { width: 170 });
       } catch {
-        doc.font("Helvetica-Bold").fontSize(22).fillColor(COLOR_PRIMARY).text("ExecuTrain", 300, 48);
+        doc.font("Helvetica-Bold").fontSize(22).fillColor(COLOR_BRAND).text("ExecuTrain", 300, 48);
       }
     } else {
-      doc.font("Helvetica-Bold").fontSize(22).fillColor(COLOR_PRIMARY).text("ExecuTrain", 300, 48);
+      doc.font("Helvetica-Bold").fontSize(22).fillColor(COLOR_BRAND).text("ExecuTrain", 300, 48);
     }
 
     // Dark slate curved lower cover section
@@ -323,7 +324,7 @@ export async function generateRecapPdf(
     doc.addPage({ size: "A4", layout: "portrait" });
     doc.font("Helvetica-Bold").fontSize(21).fillColor(COLOR_PRIMARY);
     doc.text("Training Report", 50, 165, { width: 495, align: "center" });
-    doc.fillColor("#111827");
+    doc.fillColor("#111111");
     doc.text(data.courseName, 50, 193, { width: 495, align: "center" });
     doc.text("for", 50, 221, { width: 495, align: "center" });
     doc.text(data.accountName, 50, 249, { width: 495, align: "center" });
@@ -333,13 +334,13 @@ export async function generateRecapPdf(
       try {
         doc.image(logoPath, 172, 645, { width: 250 });
       } catch {
-        doc.font("Helvetica-Bold").fontSize(24).fillColor(COLOR_PRIMARY).text("ExecuTrain", 50, 650, { width: 495, align: "center" });
+        doc.font("Helvetica-Bold").fontSize(24).fillColor(COLOR_BRAND).text("ExecuTrain", 50, 650, { width: 495, align: "center" });
       }
     } else {
-      doc.font("Helvetica-Bold").fontSize(24).fillColor(COLOR_PRIMARY).text("ExecuTrain", 50, 650, { width: 495, align: "center" });
+      doc.font("Helvetica-Bold").fontSize(24).fillColor(COLOR_BRAND).text("ExecuTrain", 50, 650, { width: 495, align: "center" });
     }
 
-    doc.font("Helvetica").fontSize(11).fillColor("#111827");
+    doc.font("Helvetica").fontSize(11).fillColor("#111111");
     doc.text("Setiabudi Atrium Unit 203", 50, 716, { width: 495, align: "center" });
     doc.text("Jl. HR. Rasuna Said Kav. 62", 50, 734, { width: 495, align: "center" });
     doc.text("Jakarta Selatan - 12920", 50, 752, { width: 495, align: "center" });
@@ -349,14 +350,14 @@ export async function generateRecapPdf(
     // ==========================================
     if (!sections || sections.executiveSummary !== false) {
       doc.addPage({ size: "A4", layout: "portrait" });
-      doc.font("Helvetica-Bold").fontSize(14).fillColor("#111827");
+      doc.font("Helvetica-Bold").fontSize(14).fillColor("#111111");
       doc.text("Training Report", 45, 70, { width: 505, align: "center" });
       doc.text(data.courseName, 45, 88, { width: 505, align: "center" });
       doc.text("for", 45, 106, { width: 505, align: "center" });
       doc.text(data.accountName, 45, 124, { width: 505, align: "center" });
 
       let exY = 164;
-      doc.font("Helvetica-Bold").fontSize(10).fillColor("#111827").text("Topic:", 70, exY);
+      doc.font("Helvetica-Bold").fontSize(10).fillColor("#111111").text("Topic:", 70, exY);
       doc.font("Helvetica").fontSize(10).text(`${data.courseName} for ${data.accountName}`, 70, exY + 13, { width: 455 });
       exY += 36;
 
@@ -379,7 +380,7 @@ export async function generateRecapPdf(
       const colRight = data.participants.slice(halfCount);
       const rowHeight = 13;
       const maxRows = Math.max(colLeft.length, colRight.length);
-      doc.font("Helvetica").fontSize(9.5).fillColor("#111827");
+      doc.font("Helvetica").fontSize(9.5).fillColor("#111111");
       for (let idx = 0; idx < maxRows; idx++) {
         const yPos = exY + idx * rowHeight;
         if (yPos > 560) break;
@@ -388,7 +389,7 @@ export async function generateRecapPdf(
       }
       exY += Math.min(maxRows, 16) * rowHeight + 18;
 
-      doc.font("Helvetica-Bold").fontSize(10).fillColor("#111827").text("Comments & Suggestions", 70, exY);
+      doc.font("Helvetica-Bold").fontSize(10).fillColor("#111111").text("Comments & Suggestions", 70, exY);
       exY += 15;
       doc.font("Helvetica-Bold").fontSize(9.5).text("Comments:", 70, exY);
       exY += 13;
@@ -402,7 +403,7 @@ export async function generateRecapPdf(
       // Signatures at bottom
       const sigY = 665;
       const todayFormatted = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric" }).format(new Date());
-      doc.font("Helvetica").fontSize(10).fillColor("#111827");
+      doc.font("Helvetica").fontSize(10).fillColor("#111111");
       doc.text("Acknowledged by,", 100, sigY);
       doc.text(`Jakarta, ${todayFormatted}`, 375, sigY);
 
@@ -418,7 +419,7 @@ export async function generateRecapPdf(
     // PAGE 4: ATTACHMENTS INDEX
     // ==========================================
     doc.addPage({ size: "A4", layout: "portrait" });
-    doc.font("Helvetica-Bold").fontSize(10.5).fillColor("#111827").text("Attachments:", 70, 95);
+    doc.font("Helvetica-Bold").fontSize(10.5).fillColor("#111111").text("Attachments:", 70, 95);
     const attachmentItems = [
       (!sections || sections.prePostResults !== false) ? "Pre-Post Test Results" : null,
       includeCourseOutline ? "ExecuTrain Course Outline and Agenda" : null,
@@ -427,7 +428,7 @@ export async function generateRecapPdf(
       (!sections || sections.classEvaluation !== false) ? "ExecuTrain of Jakarta Class Evaluation" : null,
     ].filter((item): item is string => Boolean(item));
     attachmentItems.forEach((item, idx) => {
-      doc.font("Helvetica-Bold").fontSize(10).fillColor("#111827").text(`${idx + 1}.  ${item}`, 88, 114 + idx * 17);
+      doc.font("Helvetica-Bold").fontSize(10).fillColor("#111111").text(`${idx + 1}.  ${item}`, 88, 114 + idx * 17);
     });
 
     // ==========================================
@@ -493,7 +494,7 @@ export async function generateRecapPdf(
     });
 
     // Summary Row
-    doc.rect(40, currentY, printableWidth, rowHeight + 2).fill("#E2E8F0");
+    doc.rect(40, currentY, printableWidth, rowHeight + 2).fill("#E5E5E5");
     doc.strokeColor(COLOR_BORDER).lineWidth(1).rect(40, currentY, printableWidth, rowHeight + 2).stroke();
 
     doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR_SECONDARY);
@@ -618,7 +619,7 @@ export async function generateRecapPdf(
     const attTop = 120;
     const attRowH = 22;
     const drawAttendanceHeader = () => {
-      doc.rect(40, attTop, printableWidth, attRowH).fill("#111827");
+      doc.rect(40, attTop, printableWidth, attRowH).fill("#111111");
       doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#FFFFFF");
       doc.text("No", 45, attTop + 6, { width: 28, align: "center" });
       doc.text("Date and Time", 78, attTop + 6, { width: 115 });
@@ -642,7 +643,7 @@ export async function generateRecapPdf(
 
       doc.strokeColor(COLOR_BORDER).lineWidth(0.5).rect(40, attY, printableWidth, attRowH).stroke();
 
-      doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#111827");
+      doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#111111");
       doc.text(String(idx + 1), 45, attY + 6, { width: 28, align: "center" });
       doc.font("Helvetica").fillColor(COLOR_TEXT);
       doc.text(`${row.sessionDate}${row.checkinTime ? ` ${row.checkinTime}` : " -"}`, 78, attY + 6, { width: 115, lineBreak: false });
@@ -1214,10 +1215,10 @@ export async function generateRecapPdf(
       try {
         doc.image(logoPath, 400, 615, { width: 155 });
       } catch {
-        doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_PRIMARY).text("ExecuTrain", 400, 620);
+        doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_BRAND).text("ExecuTrain", 400, 620);
       }
     } else {
-      doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_PRIMARY).text("ExecuTrain", 400, 620);
+      doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_BRAND).text("ExecuTrain", 400, 620);
     }
 
     doc.font("Helvetica").fontSize(9).fillColor("#111827");

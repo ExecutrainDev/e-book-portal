@@ -28,9 +28,9 @@ export function initializeKeycloak() {
       checkLoginIframe: false,
       pkceMethod: "S256",
 
-      // Login always returns to the role-aware home; deep links are opened after
-      // the user has entered the application and selected an active role.
-      redirectUri: `${window.location.origin}/dashboard`,
+      // Preserve deep links (including reader query parameters) through Keycloak
+      // login or SSO re-authentication.
+      redirectUri: `${window.location.origin}${window.location.pathname}${window.location.search}`,
     });
   }
 

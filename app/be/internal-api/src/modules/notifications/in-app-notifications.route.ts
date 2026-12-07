@@ -46,15 +46,7 @@ inAppNotificationsRouter.patch(
 inAppNotificationsRouter.patch(
   "/:id/action-taken",
   authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
-  authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
-    const id = req.params.id;
-    const notification = await InAppNotification.findOne({
-      where: { id, recipient_subject: req.auth!.userId },
-      attributes: ["id", "action_taken_at", "read_at"],
-    });
-    if (!notification) throw new AppError(404, "Notification not found");
-    const now = new Date();
-    await notification.update({ action_taken_at: now, read_at: notification.read_at ?? now });
-    return res.json({ item: { id, action_taken_at: now.toISOString() } });
+  authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async () => {
+    throw new AppError(409, "Action Taken is recorded when Admin approves or returns the Request Form");
   })
 );
