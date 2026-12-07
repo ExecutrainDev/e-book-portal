@@ -78,12 +78,22 @@ export default function CoursesPage() {
     setDialogError(null);
     try {
       const id = editor && editor.id;
-      const { practiceFilesToAdd = [], practiceFileIdsToRemove = [], outlineToAdd, ...coursePayload } = payload;
-      const saved = await api<{ item: { id: string } }>(`/api/v1/internal/courses${id ? `/${id}` : ""}`, {
+      const { practiceFilesToAdd = [], practiceFileIdsToRemove = [], outlineToAdd, materialBookId, outlineAssignments = [], practiceAssignments = [], ...coursePayload } = payload;
+      const saved = await api<{ item: { id: string; latest_book?: { id: string } | null } }>(`/api/v1/internal/courses${id ? `/${id}` : ""}`, {
         method: id ? "PUT" : "POST",
         body: JSON.stringify(coursePayload),
       });
       const courseId = saved.item.id;
+      for (const assignment of outlineAssignments) await api(`/api/v1/internal/courses/${courseId}/outlines/${assignment.outlineId}/book`, { method: "PATCH", body: JSON.stringify({ bookId: assignment.bookId }) });
+      for (const assignment of practiceAssignments) await api(`/api/v1/internal/courses/${courseId}/practice-files/${assignment.fileId}/book`, { method: "PATCH", body: JSON.stringify({ bookId: assignment.bookId }) });
+      let targetBookId = materialBookId;
+      if (payload.book) {
+        targetBookId = saved.item.latest_book?.id;
+        if (!targetBookId) {
+          const details = await api<{ item: { latest_book?: { id: string } | null } }>(`/api/v1/internal/courses/${courseId}`);
+          targetBookId = details.item.latest_book?.id;
+        }
+      }
       let practiceUpdateFailed = false;
       for (const fileId of practiceFileIdsToRemove) {
         try {
@@ -98,7 +108,7 @@ export default function CoursesPage() {
             practiceFile.kind === "URL"
               ? practiceFile
               : { kind: "UPLOAD", fileName: practiceFile.file.name, contentBase64: await fileAsBase64(practiceFile.file) };
-          await api(`/api/v1/internal/courses/${courseId}/practice-files`, { method: "POST", body: JSON.stringify(body) });
+          await api(`/api/v1/internal/courses/${courseId}/practice-files`, { method: "POST", body: JSON.stringify({ ...body, ...(targetBookId ? { bookId: targetBookId } : {}) }) });
         } catch {
           practiceUpdateFailed = true;
         }
@@ -107,7 +117,7 @@ export default function CoursesPage() {
         try {
           await api(`/api/v1/internal/courses/${courseId}/outlines`, {
             method: "POST",
-            body: JSON.stringify({ fileName: outlineToAdd.name, contentBase64: await fileAsBase64(outlineToAdd) }),
+            body: JSON.stringify({ fileName: outlineToAdd.name, contentBase64: await fileAsBase64(outlineToAdd), ...(targetBookId ? { bookId: targetBookId } : {}) }),
           });
         } catch {
           practiceUpdateFailed = true;

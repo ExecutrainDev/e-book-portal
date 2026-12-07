@@ -151,7 +151,7 @@ async function practiceFilesForCourse(courseId: string, bookId?: string) {
   return rows.map(practiceFileDto);
 }
 
-async function persistPracticeFile(courseId: string, bookId: string, input: PracticeFileInput, transaction: Transaction) {
+async function persistPracticeFile(courseId: string, bookId: string | null, input: PracticeFileInput, transaction: Transaction) {
   if (input.kind === "URL") {
     const parsed = new URL(input.url);
     const lastPathPart = parsed.pathname.split("/").filter(Boolean).pop();
@@ -165,9 +165,8 @@ async function persistPracticeFile(courseId: string, bookId: string, input: Prac
 }
 
 async function resolveCourseBook(courseId: string, requestedBookId?: string, transaction?: Transaction) {
-  const book = requestedBookId
-    ? await Book.findOne({ where: { id: requestedBookId, course_id: courseId }, attributes: ["id"], transaction })
-    : await Book.findOne({ where: { course_id: courseId }, attributes: ["id"], order: [["created_at", "DESC"], ["id", "DESC"]], transaction });
+  if (!requestedBookId) return null;
+  const book = await Book.findOne({ where: { id: requestedBookId, course_id: courseId }, attributes: ["id"], transaction });
   if (!book) throw new AppError(409, requestedBookId ? "Choose a Book belonging to this Course" : "Add a Book to this Course before attaching its Outline or Practice Files");
   return book.id;
 }
@@ -284,6 +283,17 @@ coursesRouter.post("/:id/outlines", authorizeActiveRole(ROLES.ADMIN), authorizeC
   }
 }));
 
+coursesRouter.patch("/:id/outlines/:outlineId/book", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const course = await Course.findByPk(req.params.id);
+  if (!course) throw new AppError(404, "Course not found");
+  const body = validateBody<{ bookId: string }>(Joi.object({ bookId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).required() }).unknown(false), req.body);
+  if (!await Book.findOne({ where: { id: body.bookId, course_id: course.id }, attributes: ["id"] })) throw new AppError(404, "Book not found for this Course");
+  const outline = await CourseOutline.findOne({ where: { id: req.params.outlineId, course_id: course.id }, lock: true });
+  if (!outline) throw new AppError(404, "Course Outline not found");
+  await outline.update({ book_id: body.bookId });
+  return res.json({ item: courseOutlineDto(outline) });
+}));
+
 coursesRouter.get("/:id/practice-files", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
   const course = await Course.findByPk(req.params.id);
   if (!course) return res.status(404).json({ message: "Course not found" });
@@ -307,6 +317,17 @@ coursesRouter.post("/:id/practice-files", authorizeActiveRole(ROLES.ADMIN), auth
     await transaction.commit();
     return res.status(201).json({ item: practiceFileDto(item.get({ plain: true }) as Record<string, unknown>) });
   } catch (error) { await transaction.rollback(); throw error; }
+}));
+
+coursesRouter.patch("/:id/practice-files/:fileId/book", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const course = await Course.findByPk(req.params.id);
+  if (!course) throw new AppError(404, "Course not found");
+  const body = validateBody<{ bookId: string }>(Joi.object({ bookId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).required() }).unknown(false), req.body);
+  if (!await Book.findOne({ where: { id: body.bookId, course_id: course.id }, attributes: ["id"] })) throw new AppError(404, "Book not found for this Course");
+  const file = await CoursePracticeFile.findOne({ where: { id: req.params.fileId, course_id: course.id } });
+  if (!file) throw new AppError(404, "Practice File not found");
+  await file.update({ book_id: body.bookId });
+  return res.json({ item: practiceFileDto(file.get({ plain: true }) as Record<string, unknown>) });
 }));
 
 coursesRouter.delete("/:id/practice-files/:fileId", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
