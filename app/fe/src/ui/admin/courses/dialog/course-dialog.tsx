@@ -12,8 +12,8 @@ import { Modal } from "@mis/ui/modal";
 import { NumberInput } from "@mis/ui/number-input";
 
 export type CourseBook = { id: string; url: string; download_url?: string | null; version: string; created_at?: string };
-export type CourseOutline = { id: string; file_name: string; file_url: string; download_url?: string | null; version: string; created_at?: string };
-export type CoursePracticeFile = { id: string; name: string; url: string; download_url?: string | null; source_type: "URL" | "UPLOAD"; created_at?: string };
+export type CourseOutline = { id: string; book_id?: string | null; file_name: string; file_url: string; download_url?: string | null; version: string; created_at?: string };
+export type CoursePracticeFile = { id: string; book_id?: string | null; name: string; url: string; download_url?: string | null; source_type: "URL" | "UPLOAD"; created_at?: string };
 export type CourseValue = {
   id: string;
   course_code: string | null;
@@ -39,6 +39,9 @@ export type CoursePayload = {
   status?: Exclude<CourseValue["status"], "UNASSIGNED">;
   book?: { kind: "URL"; url: string } | { kind: "UPLOAD"; fileName: string; contentBase64: string };
   outlineToAdd?: File;
+  materialBookId?: string;
+  outlineAssignments?: Array<{ outlineId: string; bookId: string }>;
+  practiceAssignments?: Array<{ fileId: string; bookId: string }>;
   practiceFilesToAdd?: Array<{ kind: "URL"; url: string } | { kind: "UPLOAD"; file: File }>;
   practiceFileIdsToRemove?: string[];
 };
@@ -84,6 +87,9 @@ export function CourseDialog({
   const [status, setStatus] = useState<Exclude<CourseValue["status"], "UNASSIGNED">>(value?.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
   const [file, setFile] = useState<File | null>(null);
   const [newOutlineFile, setNewOutlineFile] = useState<File | null>(null);
+  const [materialBookId, setMaterialBookId] = useState("");
+  const [outlineAssignments, setOutlineAssignments] = useState<Record<string, string>>({});
+  const [practiceAssignments, setPracticeAssignments] = useState<Record<string, string>>({});
   const [practiceDrafts, setPracticeDrafts] = useState<PracticeDraft[]>([]);
   const [removedPracticeFileIds, setRemovedPracticeFileIds] = useState<string[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -92,8 +98,6 @@ export function CourseDialog({
     : value?.latest_book
       ? [value.latest_book]
       : [];
-  const hasBook = Boolean(file || existingBooks.length);
-
   const addPracticeFiles = (files: File[]) => {
     setLocalError(null);
     if (files.length)
@@ -138,9 +142,12 @@ export function CourseDialog({
       level,
       ...(value && value.status !== "UNASSIGNED" ? { status } : {}),
       ...(book ? { book } : {}),
-      ...(hasBook && newOutlineFile ? { outlineToAdd: newOutlineFile } : {}),
-      ...(hasBook && practiceFilesToAdd.length ? { practiceFilesToAdd } : {}),
-      ...(hasBook && removedPracticeFileIds.length ? { practiceFileIdsToRemove: removedPracticeFileIds } : {}),
+      ...(materialBookId ? { materialBookId } : {}),
+      outlineAssignments: Object.entries(outlineAssignments).filter(([, bookId]) => bookId).map(([outlineId, bookId]) => ({ outlineId, bookId })),
+      practiceAssignments: Object.entries(practiceAssignments).filter(([, bookId]) => bookId).map(([fileId, bookId]) => ({ fileId, bookId })),
+      ...(newOutlineFile ? { outlineToAdd: newOutlineFile } : {}),
+      ...(practiceFilesToAdd.length ? { practiceFilesToAdd } : {}),
+      ...(removedPracticeFileIds.length ? { practiceFileIdsToRemove: removedPracticeFileIds } : {}),
     });
   };
 
@@ -304,7 +311,13 @@ export function CourseDialog({
               </div>
           )}
         </section>
-        {hasBook && <>
+        <>
+        {existingBooks.length > 0 && <label className="mb-4 block text-sm text-gray-600">Attach new materials to Book
+          <select value={materialBookId} onChange={(event) => setMaterialBookId(event.target.value)} className="mt-1 h-10 w-full rounded-full border border-rose-100 bg-neutral-50 px-3">
+            <option value="">Keep unassigned for now</option>
+            {existingBooks.map((book, index) => <option key={book.id} value={book.id}>Book {book.version || index + 1}</option>)}
+          </select>
+        </label>}
         <section className="mb-6 rounded-xl bg-white p-3">
           <h3 className="mb-2 text-sm text-gray-600">Course Outline</h3>
           <p className="mb-2 text-xs text-zinc-500">Upload the training outline for this Book.</p>
@@ -328,6 +341,7 @@ export function CourseDialog({
                     </div>
                     <p className="truncate text-[11px] text-zinc-500">{outline.file_name}</p>
                   </div>
+                  {!outline.book_id && existingBooks.length > 0 && <select aria-label="Assign outline to Book" value={outlineAssignments[outline.id] ?? ""} onChange={(event) => setOutlineAssignments((items) => ({ ...items, [outline.id]: event.target.value }))} className="rounded-full border border-rose-100 bg-white px-2 py-1 text-xs"><option value="">Unassigned</option>{existingBooks.map((book, i) => <option key={book.id} value={book.id}>Book {book.version || i + 1}</option>)}</select>}
                   <a href={outline.download_url ?? undefined} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline">Open</a>
                 </li>
               ))}
@@ -376,6 +390,7 @@ export function CourseDialog({
                         {file.source_type === "URL" ? "External Link" : "Stored File"}
                       </span>
                     </div>
+                    {!file.book_id && existingBooks.length > 0 && <select aria-label="Assign practice file to Book" value={practiceAssignments[file.id] ?? ""} onChange={(event) => setPracticeAssignments((items) => ({ ...items, [file.id]: event.target.value }))} className="rounded-full border border-rose-100 bg-white px-2 py-1 text-xs"><option value="">Unassigned</option>{existingBooks.map((book, i) => <option key={book.id} value={book.id}>Book {book.version || i + 1}</option>)}</select>}
                     <IconButton
                       label={removed ? "Undo removal" : "Remove file"}
                       icon={removed ? "rotate" : "trash"}
@@ -424,7 +439,7 @@ export function CourseDialog({
             <p className="mt-3 text-xs text-zinc-500 font-sans">No Practice File added.</p>
           )}
         </section>
-        </>}
+        </>
         {!value && (
           <InfoBox className="mb-6">
             PDF and EPUB books are stored in Cloudinary. Previous book versions remain available for Training to select.
