@@ -13,7 +13,7 @@ import {
 
 import { ACTIVE_ROLE_STORAGE_KEY, getAvailableBusinessRoles } from "@/lib/auth/active-role";
 import type { MisPortalRole } from "@/config/portal-roles";
-import keycloak, { initializeKeycloak } from "@/lib/auth/keycloak";
+import keycloak, { consumeAuthReturnPath, initializeKeycloak } from "@/lib/auth/keycloak";
 import { MAILBOX_CALLBACK_KEY, MAILBOX_CALLBACK_PATH } from "@/lib/auth/quotation-mailbox-callback";
 import { apiRequest } from "@/lib/api/client";
 
@@ -105,6 +105,11 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
           setAuthError(message);
           setAuthenticated(false);
           return;
+        }
+
+        const returnPath = consumeAuthReturnPath();
+        if (returnPath && returnPath !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+          router.replace(returnPath);
         }
 
         setAuthError(null);

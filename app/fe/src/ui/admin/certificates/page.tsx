@@ -101,7 +101,6 @@ export default function CertificationPage() {
           <h3 className="text-lg font-medium text-gray-700">{designLabel(template.designKey)} Settings</h3>
           <Input label="Certificate Signee *" placeholder="Example: Maja Dewijani" value={template.signee} onChange={e => setTemplate({ ...template, signee: e.target.value })} maxLength={200} required disabled={busy} />
           <Input label="Signee Role *" placeholder="Example: Director" value={template.signeeRole} onChange={e => setTemplate({ ...template, signeeRole: e.target.value })} maxLength={100} required disabled={busy} />
-          <Input label="Serial Number Format" placeholder="{CLASS}-{MMYY}-{PRODUCT}-{seq6}" value={template.serialFormat} onChange={e => setTemplate({ ...template, serialFormat: e.target.value })} maxLength={100} disabled={busy} />
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-gray-600">
               Signature of {template.signee.trim() || "Certificate Signee"}
