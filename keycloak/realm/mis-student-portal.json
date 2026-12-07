@@ -82,6 +82,7 @@
         "pkce.code.challenge.method": "S256"
       },
       "redirectUris": [
+        "https://mis.executrain.co.id/",
         "https://mis.executrain.co.id/api/auth/callback/keycloak",
         "https://mis.executrain.co.id/dashboard",
         "http://localhost:3100/api/auth/callback/keycloak",
