@@ -19,6 +19,7 @@ export class Training extends Model {
   declare base_fee: number | null;
   declare trainer_report_note: string | null;
   declare trainer_report_suggestions: string | null;
+  declare documentation_photo_blob_key: string | null;
   declare remote_lab_url: string | null;
   declare trainer_tests_enabled: boolean;
   declare status: "DRAFT" | "SCHEDULED" | "ONGOING" | "COMPLETED" | "CANCELLED";
@@ -43,6 +44,7 @@ Training.init(
     base_fee: { type: DataTypes.DECIMAL(19, 4), allowNull: true },
     trainer_report_note: { type: DataTypes.TEXT, allowNull: true },
     trainer_report_suggestions: { type: DataTypes.TEXT, allowNull: true },
+    documentation_photo_blob_key: { type: DataTypes.STRING(700), allowNull: true },
     remote_lab_url: { type: DataTypes.STRING(500), allowNull: true },
     trainer_tests_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "DRAFT", validate: { isIn: [["DRAFT", "SCHEDULED", "ONGOING", "COMPLETED", "CANCELLED"]] } },

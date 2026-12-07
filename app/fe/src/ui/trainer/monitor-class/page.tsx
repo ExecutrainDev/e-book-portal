@@ -742,6 +742,7 @@ export default function TrainerMonitorClassPage() {
         <AttachDocumentationModal
           open={attachDocOpen}
           onClose={() => setAttachDocOpen(false)}
+          trainingId={selectedClassId}
           classNameTitle={detail?.training?.courseName || detail?.training?.name}
         />
 

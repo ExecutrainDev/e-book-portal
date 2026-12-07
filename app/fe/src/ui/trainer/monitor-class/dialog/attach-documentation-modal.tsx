@@ -6,28 +6,66 @@ import { DropBox } from "@mis/ui/drop-box";
 import { IconButton } from "@mis/ui/icon-button";
 import { Modal } from "@mis/ui/modal";
 import { useToast } from "@mis/ui/toast";
+import { useApi } from "@/hooks/use-api";
 
 type AttachDocumentationModalProps = {
   open: boolean;
   onClose: () => void;
+  trainingId?: string;
   classNameTitle?: string;
 };
+
+const fileToBase64 = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read the selected photo."));
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.readAsDataURL(file);
+  });
 
 export function AttachDocumentationModal({
   open,
   onClose,
+  trainingId,
   classNameTitle = "Power BI Fundamental | 002",
 }: AttachDocumentationModalProps) {
+  const api = useApi();
   const { showToast } = useToast();
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!photoFile) {
       showToast("Please select a photo documentation first.");
       return;
     }
-    showToast(`Documentation photo "${photoFile.name}" attached successfully!`);
-    onClose();
+    if (!trainingId) {
+      showToast("Select a training before attaching documentation.");
+      return;
+    }
+    const extension = photoFile.name.toLowerCase().split(".").pop();
+    if (!["jpg", "jpeg", "png"].includes(extension ?? "") || (photoFile.type && !["image/jpeg", "image/png"].includes(photoFile.type))) {
+      showToast("Only JPG and PNG photos are allowed.");
+      return;
+    }
+    if (!photoFile.size || photoFile.size > 10 * 1024 * 1024) {
+      showToast("Photo must be 10 MB or smaller.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api(`/api/v1/internal/trainers/me/trainings/${trainingId}/documentation`, {
+        method: "PUT",
+        body: JSON.stringify({ fileName: photoFile.name, contentBase64: await fileToBase64(photoFile) }),
+      });
+      showToast(`Documentation photo "${photoFile.name}" attached successfully.`);
+      setPhotoFile(null);
+      onClose();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Could not attach the documentation photo.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -76,6 +114,7 @@ export function AttachDocumentationModal({
             variant="ghost"
             className="!text-rose-600 hover:!bg-rose-50 font-sans"
             onClick={onClose}
+            disabled={saving}
           >
             Close
           </Button>
@@ -83,9 +122,10 @@ export function AttachDocumentationModal({
             variant="primary"
             rightIcon="floppy-disk"
             onClick={handleSave}
+            disabled={saving || !trainingId}
             className="font-sans"
           >
-            Save
+            {saving ? "Saving..." : "Save"}
           </Button>
         </div>
       </div>

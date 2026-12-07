@@ -236,7 +236,8 @@ export async function generateRecapPdf(
   data: RecapData,
   lang: "en" | "id" = "en",
   sections?: RecapSections,
-  outlinePdf?: Buffer
+  outlinePdf?: Buffer,
+  coverPhoto?: Buffer,
 ): Promise<Buffer> {
   const logoPath = findLogoPath();
   const isId = lang === "id";
@@ -266,8 +267,22 @@ export async function generateRecapPdf(
     const printableWidth = 515.28; // 595.28 - 80
 
     // ==========================================
-    // PAGE 1: COVER PAGE (Matches Reference PDF Cover with text only)
+    // PAGE 1: COVER PAGE (documentation photo sits behind the existing cover artwork)
     // ==========================================
+    if (coverPhoto?.length) {
+      try {
+        doc.save();
+        try {
+          doc.rect(0, 104, 485, 395).clip();
+          doc.image(coverPhoto, 0, 104, { fit: [485, 395], align: "center", valign: "center" });
+        } finally {
+          doc.restore();
+        }
+      } catch (error) {
+        console.warn("Could not render training documentation photo on report cover", error);
+      }
+    }
+
     if (logoPath) {
       try {
         doc.image(logoPath, 300, 48, { width: 170 });
