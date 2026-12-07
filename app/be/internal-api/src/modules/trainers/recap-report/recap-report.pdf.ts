@@ -275,8 +275,16 @@ export async function generateRecapPdf(
         try {
           // Let the photo extend under the existing right and lower cover artwork.
           // Crop it to fill the whole area so its aspect ratio cannot leave white gaps.
-          const coverArea = { x: 0, y: 104, width: 595.28, height: 410 };
-          doc.rect(coverArea.x, coverArea.y, coverArea.width, coverArea.height).clip();
+          // The photo fills only the white panel: it follows the gold/red curve
+          // on the right and the slate-blue curve along the bottom.
+          const coverArea = { x: 0, y: 118, width: 535, height: 382 };
+          doc
+            .moveTo(0, 118)
+            .lineTo(498, 118)
+            .bezierCurveTo(539, 260, 530, 420, 500, 500)
+            .bezierCurveTo(380, 468, 180, 465, 0, 495)
+            .closePath()
+            .clip();
           doc.image(coverPhoto, coverArea.x, coverArea.y, {
             cover: [coverArea.width, coverArea.height],
             align: "center",
