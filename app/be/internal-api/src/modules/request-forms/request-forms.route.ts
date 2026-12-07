@@ -1825,7 +1825,6 @@ requestFormsRouter.post(
           transaction
         );
         await transaction.commit();
-        void notifyRequestFormUpdate(form.id, "WITHDRAWN", req.auth!);
         return res.json({ item: { id: form.id, status: "DRAFT" } });
       } catch (error) {
         await transaction.rollback();

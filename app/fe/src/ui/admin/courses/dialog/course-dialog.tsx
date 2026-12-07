@@ -312,12 +312,14 @@ export function CourseDialog({
           )}
         </section>
         <>
-        {existingBooks.length > 0 && <label className="mb-4 block text-sm text-gray-600">Attach new materials to Book
-          <select value={materialBookId} onChange={(event) => setMaterialBookId(event.target.value)} className="mt-1 h-10 w-full rounded-full border border-rose-100 bg-neutral-50 px-3">
-            <option value="">Keep unassigned for now</option>
-            {existingBooks.map((book, index) => <option key={book.id} value={book.id}>Book {book.version || index + 1}</option>)}
-          </select>
-        </label>}
+        {existingBooks.length > 0 && <Dropdown
+          label="Attach new materials to Book"
+          value={materialBookId}
+          onChange={setMaterialBookId}
+          options={[{ value: "", label: "Keep unassigned for now" }, ...existingBooks.map((book, index) => ({ value: book.id, label: `Book ${book.version || index + 1}` }))]}
+          containerClassName="mb-4"
+          className="border-rose-600"
+        />}
         <section className="mb-6 rounded-xl bg-white p-3">
           <h3 className="mb-2 text-sm text-gray-600">Course Outline</h3>
           <p className="mb-2 text-xs text-zinc-500">Upload the training outline for this Book.</p>
@@ -341,7 +343,7 @@ export function CourseDialog({
                     </div>
                     <p className="truncate text-[11px] text-zinc-500">{outline.file_name}</p>
                   </div>
-                  {!outline.book_id && existingBooks.length > 0 && <select aria-label="Assign outline to Book" value={outlineAssignments[outline.id] ?? ""} onChange={(event) => setOutlineAssignments((items) => ({ ...items, [outline.id]: event.target.value }))} className="rounded-full border border-rose-100 bg-white px-2 py-1 text-xs"><option value="">Unassigned</option>{existingBooks.map((book, i) => <option key={book.id} value={book.id}>Book {book.version || i + 1}</option>)}</select>}
+                  {!outline.book_id && existingBooks.length > 0 && <Dropdown label="Assign outline to Book" value={outlineAssignments[outline.id] ?? ""} onChange={(bookId) => setOutlineAssignments((items) => ({ ...items, [outline.id]: bookId }))} options={[{ value: "", label: "Unassigned" }, ...existingBooks.map((book, i) => ({ value: book.id, label: `Book ${book.version || i + 1}` }))]} containerClassName="w-44" className="border-rose-600" />}
                   <a href={outline.download_url ?? undefined} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline">Open</a>
                 </li>
               ))}
@@ -390,7 +392,7 @@ export function CourseDialog({
                         {file.source_type === "URL" ? "External Link" : "Stored File"}
                       </span>
                     </div>
-                    {!file.book_id && existingBooks.length > 0 && <select aria-label="Assign practice file to Book" value={practiceAssignments[file.id] ?? ""} onChange={(event) => setPracticeAssignments((items) => ({ ...items, [file.id]: event.target.value }))} className="rounded-full border border-rose-100 bg-white px-2 py-1 text-xs"><option value="">Unassigned</option>{existingBooks.map((book, i) => <option key={book.id} value={book.id}>Book {book.version || i + 1}</option>)}</select>}
+                    {!file.book_id && existingBooks.length > 0 && <Dropdown label="Assign practice file to Book" value={practiceAssignments[file.id] ?? ""} onChange={(bookId) => setPracticeAssignments((items) => ({ ...items, [file.id]: bookId }))} options={[{ value: "", label: "Unassigned" }, ...existingBooks.map((book, i) => ({ value: book.id, label: `Book ${book.version || i + 1}` }))]} containerClassName="w-44" className="border-rose-600" />}
                     <IconButton
                       label={removed ? "Undo removal" : "Remove file"}
                       icon={removed ? "rotate" : "trash"}
