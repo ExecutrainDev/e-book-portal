@@ -13,10 +13,52 @@ function valueText(value: unknown): string {
   return String(value).replace(/[\r\n]+/g, " ").trim() || "-";
 }
 
-function prettyDate(value: unknown): string {
-  const date = String(value ?? "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
-  return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+function prettyDateList(values: unknown[]): string {
+  const dates = [...new Set(values.map((value) => String(value ?? "").slice(0, 10)))]
+    .filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value))
+    .sort()
+    .map((value) => new Date(`${value}T00:00:00.000Z`));
+  const validDates = dates.filter((date) => !Number.isNaN(date.getTime()));
+  if (!validDates.length) return "-";
+
+  const groups = new Map<string, Date[]>();
+  for (const date of validDates) {
+    const key = `${date.getUTCFullYear()}-${date.getUTCMonth()}`;
+    const group = groups.get(key) ?? [];
+    group.push(date);
+    groups.set(key, group);
+  }
+
+  const monthYearFormatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    month: "long",
+    year: "numeric",
+  });
+
+  return [...groups.values()].map((group) => {
+    const segments: string[] = [];
+    let rangeStart = group[0];
+    let rangeEnd = group[0];
+    const flushRange = () => {
+      const startDay = String(rangeStart.getUTCDate());
+      const endDay = String(rangeEnd.getUTCDate());
+      segments.push(rangeStart.getTime() === rangeEnd.getTime() ? startDay : `${startDay}-${endDay}`);
+    };
+
+    for (const date of group.slice(1)) {
+      const expectedNextDay = new Date(rangeEnd);
+      expectedNextDay.setUTCDate(expectedNextDay.getUTCDate() + 1);
+      if (date.getTime() === expectedNextDay.getTime()) {
+        rangeEnd = date;
+        continue;
+      }
+      flushRange();
+      rangeStart = date;
+      rangeEnd = date;
+    }
+    flushRange();
+    return `${segments.join(",")} ${monthYearFormatter.format(group[0])}`;
+  }).join(", ");
 }
 
 function addField(fields: Record<string, string>, label: string, value: unknown) {
@@ -56,10 +98,9 @@ export function createRequestFormRevisionSnapshot(detail: RequestFormRevisionDet
     addField(fields, `${prefix}Amount Observer`, course.amount_observer);
     addField(fields, `${prefix}Language`, course.language);
     addField(fields, `${prefix}Training Hours`, instructionValue(instructions, "Training Hours"));
-    addField(fields, `${prefix}Session Dates`, (course.sessions ?? [])
-      .map((session: { date: unknown }) => String(session.date ?? "").slice(0, 10))
-      .sort()
-      .map(prettyDate));
+    addField(fields, `${prefix}Session Dates`, prettyDateList(
+      (course.sessions ?? []).map((session: { date: unknown }) => session.date),
+    ));
     addField(fields, `${prefix}Room Rental`, course.room_rental);
     if (course.room_rental) {
       addField(fields, `${prefix}Room PC`, course.room_pc);
