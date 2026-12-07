@@ -87,3 +87,23 @@ export function appendRequestAuditTrail(req: Request, change: AuditChange, trans
     activeRole: req.auth.activeRole,
   }, { transaction, ipAddress: req.header("x-auth-client-ip") ?? null });
 }
+
+export function appendRequestAuditTrailBatch(req: Request, changes: AuditChange[], transaction?: Transaction) {
+  if (!req.auth) throw new Error("Validated actor context is required to audit a user action");
+  for (const change of changes) {
+    validateActionSnapshots(change.action, change.before, change.after);
+    assertSafeSnapshot(change.before, "before snapshot");
+    assertSafeSnapshot(change.after, "after snapshot");
+  }
+  if (!changes.length) return Promise.resolve([]);
+  const actor = req.auth;
+  const createdAt = new Date();
+  return AuditTrail.bulkCreate(changes.map(change => ({
+    id: randomUUID(), actor_subject: actor.userId, actor_name: actor.email ?? actor.userId,
+    actor_type: "USER", active_role: actor.activeRole ?? null, process_name: null,
+    action: change.action, object_type: change.objectType, object_id: change.objectId ?? null,
+    ip_address: req.header("x-auth-client-ip") ?? change.ipAddress ?? null,
+    source_service: change.sourceService ?? "internal-api", data_before: json(change.before), data_after: json(change.after),
+    created_at: createdAt,
+  })), { transaction });
+}

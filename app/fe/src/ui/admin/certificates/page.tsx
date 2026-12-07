@@ -21,7 +21,8 @@ import { buildPreviewVerificationPath, CertificatePreview } from "./certificate-
 import { CERTIFICATES_API, errorMessage, type CertificateData, type CertificateTemplate, type CourseAlias, type IssuedCertificateRecord } from "./types";
 
 const PAGE_SIZE = 8;
-const blankTemplate: CertificateTemplate = { id: "", name: "", serialFormat: "", signee: "", signeeRole: "", signatureImage: null };
+const blankTemplate: CertificateTemplate = { id: "", designKey: "EXECUTRAIN", name: "", serialFormat: "{CLASS}-{MMYY}-{PRODUCT}-{seq6}", signee: "", signeeRole: "", signatureImage: null };
+const designLabel = (designKey: CertificateTemplate["designKey"]) => designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain";
 const dateLabel = (date: string) => new Date(date).toLocaleDateString("en-GB", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric" });
 
 export default function CertificationPage() {
@@ -56,8 +57,8 @@ export default function CertificationPage() {
       const next = await api<CertificateData>(CERTIFICATES_API);
       setData(next);
       setTemplate(current => {
-        if (current.id || current.name || current.serialFormat || current.signee) return current;
-        const base = next.templates.find(t => t.name.toLowerCase() === "base") ?? next.templates[0];
+        if (current.id || current.name || current.signee) return current;
+        const base = next.templates.find(t => t.designKey === "EXECUTRAIN") ?? next.templates[0];
         return base ?? current;
       });
       setError("");
@@ -67,7 +68,7 @@ export default function CertificationPage() {
   useEffect(() => { void load(); const timer = setInterval(() => void load(), 30_000); return () => clearInterval(timer); }, [load]);
   const saveTemplate = async () => {
     setBusy(true); setError("");
-    try { const result = await api<{ id: string }>(`${CERTIFICATES_API}/templates`, { method: "POST", body: JSON.stringify({ ...template, id: template.id || undefined }) }); setTemplate({ ...template, id: result.id }); await load(); showToast("Certificate template saved."); }
+    try { await api<{ id: string }>(`${CERTIFICATES_API}/templates`, { method: "POST", body: JSON.stringify(template) }); await load(); showToast("Certificate template saved."); }
     catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   const saveAlias = async (body: { id?: string; courseId: string; aliasName: string }) => {
@@ -96,10 +97,11 @@ export default function CertificationPage() {
       {data && tab === "template" && <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <section className={`${card} w-full min-w-0 flex-1`}>
           <h2 className="text-2xl font-medium text-rose-600">Template Settings</h2>
-          <Dropdown label="Template" placeholder="Select or create a template" value={template.id} onChange={id => { setSignatureFile(null); setTemplate(data.templates.find(t => t.id === id) ?? blankTemplate); }} options={[{ value: "", label: "New Template" }, ...data.templates.map(t => ({ value: t.id, label: t.name }))]} disabled={busy} />
-          <Input label="Template Name *" placeholder="Example: Base" value={template.name} onChange={e => setTemplate({ ...template, name: e.target.value })} maxLength={150} required disabled={busy} />
+          <Dropdown label="Template" placeholder="Select a template" value={template.id} onChange={id => { setSignatureFile(null); setTemplate(data.templates.find(t => t.id === id) ?? blankTemplate); }} options={data.templates.map(t => ({ value: t.id, label: designLabel(t.designKey) }))} disabled={busy} />
+          <h3 className="text-lg font-medium text-gray-700">{designLabel(template.designKey)} Settings</h3>
           <Input label="Certificate Signee *" placeholder="Example: Maja Dewijani" value={template.signee} onChange={e => setTemplate({ ...template, signee: e.target.value })} maxLength={200} required disabled={busy} />
           <Input label="Signee Role *" placeholder="Example: Director" value={template.signeeRole} onChange={e => setTemplate({ ...template, signeeRole: e.target.value })} maxLength={100} required disabled={busy} />
+          <Input label="Serial Number Format" placeholder="{CLASS}-{MMYY}-{PRODUCT}-{seq6}" value={template.serialFormat} onChange={e => setTemplate({ ...template, serialFormat: e.target.value })} maxLength={100} disabled={busy} />
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-gray-600">
               Signature of {template.signee.trim() || "Certificate Signee"}
@@ -140,7 +142,7 @@ export default function CertificationPage() {
             <p>{data.criteria}</p>
             <p>Admin generates certificates after these requirements are met.</p>
           </InfoBox>
-          <Button onClick={() => void saveTemplate()} disabled={busy || !template.name.trim() || !template.signee.trim() || !template.signeeRole.trim()}>{busy ? "Saving..." : "Save Template"}</Button>
+          <Button onClick={() => void saveTemplate()} disabled={busy || !template.id || !template.signee.trim() || !template.signeeRole.trim()}>{busy ? "Saving..." : "Save Template"}</Button>
         </section>
         <section className={`${card} w-full max-w-[600px] shrink-0`}>
           <div className="flex items-center justify-between gap-3">
@@ -164,7 +166,7 @@ export default function CertificationPage() {
             </Button>
           </div>
           <CertificatePreview
-            templateName={template.name}
+            designKey={template.designKey}
             serialFormat={template.serialFormat}
             signee={template.signee}
             signeeRole={template.signeeRole}

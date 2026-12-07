@@ -5,13 +5,13 @@ import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import { Op, QueryTypes, type Transaction } from "sequelize";
 import { sequelize } from "../../database/sequelize";
-import { Account, Attendance, Certificate, CertificateCourseAlias, CertificateTemplate, Course, CourseCategory, Participant, RequestFormCourse, StudentMasterProfile, Training, TrainingAssessment, TrainingAssessmentSubmission } from "../../database/models";
+import { Account, Attendance, Certificate, CertificateCourseAlias, CertificateTemplate, Course, CourseCategory, Evaluation, Participant, RequestFormCourse, StudentMasterProfile, Training, TrainingAssessment, TrainingAssessmentSubmission } from "../../database/models";
 import { requiresPrePostTest } from "../trainings/assessment-requirement";
 import { AppError } from "../../errors/app-error";
 import { participantEligibility } from "../trainings/training-completion.policy";
 import { refreshRequestFormCompletion } from "../trainings/training-completion.service";
 
-export const CERTIFICATE_CRITERIA = "All RF Training batches completed; at least 75% session attendance";
+export const CERTIFICATE_CRITERIA = "All Request Form Training batches completed; at least 75% session attendance; Student Evaluation submitted";
 export const DEFAULT_CERTIFICATE_SERIAL_FORMAT = "{CLASS}-{MMYY}-{PRODUCT}-{seq6}";
 export const jakartaDate = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 export function formatCertificateSerial(
@@ -51,6 +51,7 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
   const ids = participants.map(p => p.id);
   const attendance = ids.length ? await Attendance.findAll({ where: { participant_id: { [Op.in]: ids } }, transaction, lock: transaction.LOCK.UPDATE }) : [];
   const submissions = ids.length && assessments.length ? await TrainingAssessmentSubmission.findAll({ where: { participant_id: { [Op.in]: ids }, assessment_id: { [Op.in]: assessments.map(a => a.id) }, submitted_at: { [Op.lte]: now } }, transaction, lock: transaction.LOCK.UPDATE }) : [];
+  const evaluations = ids.length ? await Evaluation.findAll({ where: { training_id: trainingId, participant_id: { [Op.in]: ids } }, attributes: ["participant_id"], transaction, lock: transaction.LOCK.UPDATE }) : [];
   const certificates = await Certificate.findAll({ where: { training_id: trainingId }, transaction });
   const profiles = ids.length ? await StudentMasterProfile.findAll({ where: { keycloak_subject: { [Op.in]: participants.map(p => p.student_subject).filter((id): id is string => Boolean(id)) } }, transaction }) : [];
   const accounts = profiles.length ? await Account.findAll({ where: { id: { [Op.in]: profiles.map(p => p.account_id) } }, transaction }) : [];
@@ -72,14 +73,14 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
       const cert = certificates.find(c => c.participant_id === p.id);
       return { id: p.id, name: p.full_name, accountId: profile?.account_id ?? null, accountName: accounts.find(a => a.id === profile?.account_id)?.name ?? null, deliveryMode: p.delivery_mode,
         certificateId: cert?.id ?? null, serialNumber: cert?.serial_number ?? null,
-        ...participantEligibility(group.ready, sessions.map(s => s.id), attendance.filter(a => a.participant_id === p.id), assessments, submissions.filter(s => s.participant_id === p.id).map(s => s.assessment_id), testsRequired) };
+        ...participantEligibility(group.ready, sessions.map(s => s.id), attendance.filter(a => a.participant_id === p.id), assessments, submissions.filter(s => s.participant_id === p.id).map(s => s.assessment_id), testsRequired, evaluations.some(e => e.participant_id === p.id)) };
     }),
   };
 }
 
 export type CertificateSnapshot = {
   version: 1; participantName: string; accountName: string | null; accountId: string | null;
-  courseName: string; classCode: string; year: number; requestFormNumber: string;
+  courseName: string; printedCourseName?: string; classCode: string; year: number; requestFormNumber: string; designKey?: "EXECUTRAIN" | "MICROSOFT";
   sessionDates: string[]; templateName: string; signee: string; signeeRole?: string | null; signatureImage?: string | null; serialNumber: string; issuedOn: string;
 };
 
@@ -90,31 +91,44 @@ export async function issueCertificates(trainingId: string, templateId: string, 
   if (detail.training.classFormat === "HYBRID" && detail.participants.some(p => !p.deliveryMode)) throw new AppError(409, "Set every Hybrid participant to Online or Offline in Manage Participant before generating certificates");
   const template = await CertificateTemplate.findByPk(templateId, { transaction, lock: transaction.LOCK.UPDATE });
   if (!template || !template.signature) throw new AppError(409, "Configure a certificate template and signee first");
-  formatCertificateSerial(DEFAULT_CERTIFICATE_SERIAL_FORMAT, now, "1", { classPrefix: detail.training.classPrefix, productType: detail.training.productType });
+  const designKey = template.design_key === "MICROSOFT" ? "MICROSOFT" : "EXECUTRAIN";
+  const serialFormat = template.series_format?.trim() || DEFAULT_CERTIFICATE_SERIAL_FORMAT;
+  formatCertificateSerial(serialFormat, now, "1", { classPrefix: detail.training.classPrefix, productType: detail.training.productType });
   const alias = await CertificateCourseAlias.findOne({ where: { course_id: detail.training.courseId }, transaction });
   const eligible = detail.participants.filter(p => p.eligible && !p.certificateId);
-  if (!eligible.length && !detail.participants.some(p => p.certificateId)) throw new AppError(409, "No participant meets the attendance and pre-test/post-test requirements");
-  const created: Certificate[] = [];
-  for (const participant of eligible) {
+  if (!eligible.length && !detail.participants.some(p => p.certificateId)) throw new AppError(409, "No participant meets the attendance and student evaluation requirements");
+  const serialContexts = eligible.map(participant => {
     const participantPrefix: "50" | "30" = detail.training.classFormat === "HYBRID"
       ? (participant.deliveryMode === "ONLINE" ? "30" : "50")
       : detail.training.classPrefix;
-    const serialContext = { classPrefix: participantPrefix, productType: detail.training.productType };
-    let serial: string;
-    // Global, transaction-safe sequence. Skip historical serials when importing
-    // an existing database or changing a template's format.
-    do {
-      const rows = await sequelize.query<{ last_number: string }>(`INSERT INTO certificate_serial_sequence (id,last_number) VALUES (1,1)
-        ON CONFLICT (id) DO UPDATE SET last_number=certificate_serial_sequence.last_number+1 RETURNING last_number`, { transaction, type: QueryTypes.SELECT });
-      serial = formatCertificateSerial(DEFAULT_CERTIFICATE_SERIAL_FORMAT, now, String(rows[0].last_number), serialContext);
-    } while (await Certificate.count({ where: { serial_number: serial }, transaction }));
-    const snapshot: CertificateSnapshot = { version: 1, participantName: participant.name, accountName: participant.accountName, accountId: participant.accountId,
-      courseName: alias?.alias_name ?? detail.training.courseName, classCode: detail.training.classCode, year: detail.training.year,
-      requestFormNumber: detail.requestFormNumber, sessionDates: detail.sessionDates, templateName: template.template_name,
-      signee: template.signature, signeeRole: template.signee_role ?? "Director", signatureImage: template.signature_image ?? null, serialNumber: serial, issuedOn: jakartaDate(now) };
-    created.push(await Certificate.create({ id: randomUUID(), template_id: template.id, training_id: trainingId, participant_id: participant.id,
-      alias_name: alias?.alias_name ?? null, is_alias: Boolean(alias), serial_number: serial, publish_date: jakartaDate(now), snapshot }, { transaction }));
+    return { participant, serialContext: { classPrefix: participantPrefix, productType: detail.training.productType } };
+  });
+
+  // Reserve sequence numbers in one database round trip, then check collisions
+  // as a batch so classes of 30 do not perform a serial query per participant.
+  const serials: Array<string | undefined> = Array.from({ length: eligible.length }, () => undefined);
+  while (serials.some(serial => !serial)) {
+    const missingIndexes = serials.flatMap((serial, index) => serial ? [] : [index]);
+    const reserveCount = missingIndexes.length;
+    const rows = await sequelize.query<{ last_number: string }>(`INSERT INTO certificate_serial_sequence (id,last_number) VALUES (1,:reserveCount)
+      ON CONFLICT (id) DO UPDATE SET last_number=certificate_serial_sequence.last_number+:reserveCount RETURNING last_number`, {
+      replacements: { reserveCount }, transaction, type: QueryTypes.SELECT,
+    });
+    const firstNumber = BigInt(rows[0].last_number) - BigInt(reserveCount) + 1n;
+    const candidates = Array.from({ length: reserveCount }, (_, index) => formatCertificateSerial(serialFormat, now, String(firstNumber + BigInt(index)), serialContexts[missingIndexes[index]].serialContext));
+    const collisions = new Set((await Certificate.findAll({ where: { serial_number: { [Op.in]: candidates } }, attributes: ["serial_number"], transaction })).map(c => c.serial_number));
+    candidates.forEach((serial, index) => { if (!collisions.has(serial)) serials[missingIndexes[index]] = serial; });
   }
+
+  const created = await Certificate.bulkCreate(serialContexts.map(({ participant }, index) => {
+    const serial = serials[index]!;
+    const snapshot: CertificateSnapshot = { version: 1, participantName: participant.name, accountName: participant.accountName, accountId: participant.accountId,
+      courseName: detail.training.courseName, printedCourseName: alias?.alias_name ?? detail.training.courseName, classCode: detail.training.classCode, year: detail.training.year,
+      requestFormNumber: detail.requestFormNumber, sessionDates: detail.sessionDates, templateName: template.template_name,
+      designKey, signee: template.signature!, signeeRole: template.signee_role ?? "Director", signatureImage: template.signature_image ?? null, serialNumber: serial, issuedOn: jakartaDate(now) };
+    return { id: randomUUID(), template_id: template.id, training_id: trainingId, participant_id: participant.id,
+      alias_name: alias?.alias_name ?? null, is_alias: Boolean(alias), serial_number: serial, publish_date: jakartaDate(now), snapshot };
+  }), { transaction });
   return { created, skipped: detail.participants.filter(p => !p.eligible).map(p => ({ id: p.id, name: p.name, reasons: p.reasons })), alreadyIssued: detail.participants.filter(p => p.certificateId).length };
 }
 
@@ -138,7 +152,91 @@ const LOGO_BUFFER = existsSync(LOGO_PATH) ? readFileSync(LOGO_PATH) : null;
 const SEAL_PATH = join(__dirname, "../../assets/gold-seal.png");
 const SEAL_BUFFER = existsSync(SEAL_PATH) ? readFileSync(SEAL_PATH) : null;
 
+async function microsoftCertificatePdf(snapshot: CertificateSnapshot): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: 0, info: { Title: `Certificate ${snapshot.serialNumber}`, Author: snapshot.templateName } });
+    const chunks: Buffer[] = [];
+    doc.on("data", chunk => chunks.push(chunk)); doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject);
+    const w = doc.page.width, h = doc.page.height;
+    const at = (x: number, y: number) => [w * x / 100, h * y / 100] as const;
+    const polygon = (points: Array<[number, number]>, color: string) => {
+      doc.moveTo(...at(points[0][0], points[0][1]));
+      for (const point of points.slice(1)) doc.lineTo(...at(point[0], point[1]));
+      doc.closePath().fill(color);
+    };
+    doc.rect(0, 0, w, h).fill("#FFFFFF");
+
+    // Microsoft Achievement visual: teal geometric header and green separator.
+    doc.rect(0, 0, w, h * 0.258).fill("#00A98F");
+    polygon([[0, 0], [34, 0], [17, 25.8], [0, 25.8]], "#76C6BF");
+    polygon([[0, 0], [100, 0], [100, 5], [0, 21]], "#168E86");
+    polygon([[34, 0], [48, 0], [39, 13], [29, 4]], "#22B5A2");
+    polygon([[57, 0], [70, 0], [63, 11], [53, 3]], "#16B7A5");
+    polygon([[83, 0], [100, 0], [100, 16], [94, 21], [79, 8]], "#07977F");
+    doc.rect(0, h * 0.254, w, h * 0.014).fill("#7FC34E");
+    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(12).text("MICROSOFT CERTIFICATE OF", w * 0.57, h * 0.08, { width: w * 0.35, align: "right", characterSpacing: 1.5 });
+    doc.font("Helvetica").fontSize(49).text("Achievement", w * 0.17, h * 0.115, { width: w * 0.79, align: "right", characterSpacing: -1.5, lineBreak: false });
+
+    doc.fillColor("#263948").font("Helvetica").fontSize(13).text("This certificate accredits that", w * 0.12, h * 0.315, { width: w * 0.76, align: "center" });
+    doc.font("Helvetica").fontSize(30).text(snapshot.participantName, w * 0.10, h * 0.365, { width: w * 0.80, align: "center", height: 42, ellipsis: true, lineBreak: false });
+    doc.font("Helvetica").fontSize(13).text("has successfully completed the following", w * 0.39, h * 0.495, { width: w * 0.40, align: "left" });
+    doc.font("Helvetica-Bold").fontSize(13).text("Microsoft Official Course:", w * 0.39, h * 0.525, { width: w * 0.40, align: "left" });
+    doc.font("Helvetica").fontSize(15).text(snapshot.printedCourseName ?? snapshot.courseName, w * 0.39, h * 0.562, { width: w * 0.40, height: 40, ellipsis: true, lineBreak: false });
+
+    // Four-color partner mark, built as vector so no development watermark is present.
+    const logoX = w * 0.065, logoY = h * 0.535, tile = 9;
+    doc.rect(logoX, logoY, tile, tile).fill("#F25022"); doc.rect(logoX + tile + 2, logoY, tile, tile).fill("#7FBA00");
+    doc.rect(logoX, logoY + tile + 2, tile, tile).fill("#00A4EF"); doc.rect(logoX + tile + 2, logoY + tile + 2, tile, tile).fill("#FFB900");
+    doc.fillColor("#303030").font("Helvetica-Bold").fontSize(15).text("Microsoft Partner", logoX + 25, logoY + 2, { width: 150 });
+    doc.fillColor("#777777").font("Helvetica").fontSize(7).text("Silver Learning", logoX + 25, logoY + 19, { width: 150 });
+
+    // Blue achievement seal, recreated as vector and without the reference watermark.
+    const cx = w * 0.885, cy = h * 0.505, radius = w * 0.087;
+    const points: Array<[number, number]> = [];
+    for (let i = 0; i < 72; i++) {
+      const r = radius * (i % 2 === 0 ? 1 : 0.91), a = -Math.PI / 2 + i * Math.PI / 36;
+      points.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+    doc.moveTo(points[0][0], points[0][1]); points.slice(1).forEach(([x, y]) => doc.lineTo(x, y));
+    doc.closePath().fillAndStroke("#D7E6F8", "#24539A");
+    doc.circle(cx, cy, radius * 0.78).lineWidth(2).strokeColor("#24539A").stroke();
+    doc.circle(cx, cy, radius * 0.55).lineWidth(1).strokeColor("#24539A").stroke();
+    const starPoints: Array<[number, number]> = [];
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? radius * 0.34 : radius * 0.15, a = -Math.PI / 2 + i * Math.PI / 5;
+      starPoints.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+    doc.moveTo(starPoints[0][0], starPoints[0][1]); starPoints.slice(1).forEach(([x, y]) => doc.lineTo(x, y));
+    doc.closePath().fill("#24539A");
+    doc.fontSize(5.8).text("MICROSOFT CERTIFICATE OF ACHIEVEMENT", cx - radius * 0.75, cy + radius * 0.58, { width: radius * 1.5, align: "center" });
+
+    // Teal footer; dynamic date, signer, and system-generated serial remain editable data.
+    doc.rect(0, h * 0.90, w, h * 0.10).fill("#14A99B");
+    polygon([[0, 90], [24, 90], [13, 100], [0, 100]], "#72C9C0");
+    polygon([[100, 90], [77, 90], [89, 100], [100, 100]], "#078E83");
+    const issueDate = new Date(snapshot.issuedOn);
+    const issueDateLabel = Number.isNaN(issueDate.getTime()) ? snapshot.issuedOn : issueDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Jakarta" });
+    doc.fillColor("#153E43").font("Helvetica").fontSize(7).text(`Jakarta, ${issueDateLabel}`, w * 0.07, h * 0.86, { width: w * 0.26 });
+    const sigX = w * 0.65, sigY = h * 0.77, sigWidth = w * 0.20;
+    if (snapshot.signatureImage?.startsWith("data:image/png;base64,")) {
+      try { doc.image(Buffer.from(snapshot.signatureImage.slice("data:image/png;base64,".length), "base64"), sigX + 18, sigY - 20, { fit: [sigWidth - 36, 22], align: "center", valign: "bottom" }); } catch { /* Ignore invalid signature PNG. */ }
+    }
+    doc.strokeColor("#23444A").lineWidth(0.7).moveTo(sigX, h * 0.80).lineTo(sigX + sigWidth, h * 0.80).stroke();
+    doc.fillColor("#153E43").font("Helvetica").fontSize(8).text(snapshot.signee, sigX, h * 0.765, { width: sigWidth, align: "center" });
+    doc.fontSize(6.5).text(snapshot.signeeRole?.trim() || "Microsoft Certified Trainer", sigX, h * 0.81, { width: sigWidth, align: "center" });
+    doc.font("Helvetica").fontSize(6.5).text(snapshot.serialNumber, w * 0.86, h * 0.81, { width: w * 0.12, align: "right" });
+
+    const verificationBaseUrl = (process.env.CERTIFICATE_VERIFICATION_URL ?? process.env.FRONTEND_BASE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+    const qr = QRCode.create(`${verificationBaseUrl}/preview-certificate-verification?serial=${encodeURIComponent(snapshot.serialNumber)}`, { errorCorrectionLevel: "M" });
+    const qrSize = qr.modules.size, box = w * 0.055, cell = box / qrSize, qx = w * 0.02, qy = h * 0.918;
+    doc.rect(qx - 2, qy - 2, box + 4, box + 4).fill("#FFFFFF");
+    for (let row = 0; row < qrSize; row++) for (let col = 0; col < qrSize; col++) if (qr.modules.get(row, col)) doc.rect(qx + col * cell, qy + row * cell, cell + 0.1, cell + 0.1).fill("#111111");
+    doc.end();
+  });
+}
+
 export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buffer> {
+  if (snapshot.designKey === "MICROSOFT") return microsoftCertificatePdf(snapshot);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: 0, info: { Title: `Certificate ${snapshot.serialNumber}`, Author: snapshot.templateName } });
     const chunks: Buffer[] = [];
@@ -192,7 +290,7 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
     doc.fillColor("#111111").font("Times-Italic").fontSize(34).text(snapshot.participantName, pageW * 0.08, pageH * 0.315, { width: centerW, align: "center", height: 48, ellipsis: true });
     doc.fillColor("#333333").font("Times-Italic").fontSize(18).text("has successfully completed the requirements", pageW * 0.08, pageH * 0.425, { width: centerW, align: "center" });
     doc.fillColor("#333333").font("Times-Italic").fontSize(18).text("of the training course", pageW * 0.08, pageH * 0.465, { width: centerW, align: "center" });
-    doc.fillColor("#111111").font("Times-Roman").fontSize(20).text(snapshot.courseName, pageW * 0.08, pageH * 0.53, { width: centerW, align: "center", height: 42, ellipsis: true });
+    doc.fillColor("#111111").font("Times-Roman").fontSize(20).text(snapshot.printedCourseName ?? snapshot.courseName, pageW * 0.08, pageH * 0.53, { width: centerW, align: "center", height: 42, ellipsis: true });
 
     const issuedDateObj = new Date(snapshot.issuedOn);
     const formattedDate = Number.isNaN(issuedDateObj.getTime())

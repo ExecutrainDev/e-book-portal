@@ -7,7 +7,7 @@ import { Account, Certificate, CertificateCourseAlias, CertificateTemplate, Cour
 import { AppError } from "../../errors/app-error";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
-import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
+import { appendRequestAuditTrail, appendRequestAuditTrailBatch } from "../audit-trail/audit-trail.service";
 import { CERTIFICATE_CRITERIA, certificatePdf, certificateTrainingDetail, DEFAULT_CERTIFICATE_SERIAL_FORMAT, formatCertificateSerial, issueCertificates, type CertificateSnapshot } from "./certificates.service";
 
 export const certificatesRouter = Router();
@@ -17,12 +17,23 @@ certificatesRouter.param("id", (_req, _res, next, id) => { next(Joi.string().gui
 
 certificatesRouter.get("/", authorizedBusinessHandler(permission(ACCESS_ACTIONS.VIEW), async (_auth, _req, res) => {
   const [templates, aliases, courses, trainings, certificates, accounts] = await Promise.all([
-    CertificateTemplate.findAll({ order: [["template_name", "ASC"]] }), CertificateCourseAlias.findAll({ order: [["created_at", "DESC"]] }),
+    CertificateTemplate.findAll({ order: [["created_at", "ASC"], ["template_name", "ASC"]] }), CertificateCourseAlias.findAll({ order: [["created_at", "DESC"]] }),
     Course.findAll({ attributes: ["id", "name"], order: [["name", "ASC"]] }),
     Training.findAll({ attributes: ["id", "name", "course_id", "class_code", "class_code_year", "status"], order: [["created_at", "DESC"]] }),
     Certificate.findAll({ order: [["created_at", "DESC"]] }), Account.findAll({ attributes: ["id", "name"], order: [["name", "ASC"]] }),
   ]);
-  return res.json({ templates: templates.map(t => ({ id: t.id, name: t.template_name, serialFormat: t.series_format ?? "", signee: t.signature ?? "", signeeRole: t.signee_role ?? "Director", signatureImage: t.signature_image ?? null })), criteria: CERTIFICATE_CRITERIA,
+  const templateByDesign = new Map<string, CertificateTemplate>();
+  for (const item of templates) {
+    const designKey = item.design_key === "MICROSOFT" ? "MICROSOFT" : "EXECUTRAIN";
+    if (!templateByDesign.has(designKey)) templateByDesign.set(designKey, item);
+  }
+  return res.json({ templates: (["EXECUTRAIN", "MICROSOFT"] as const).flatMap(designKey => {
+    const t = templateByDesign.get(designKey);
+    if (!t) return [];
+    let serialFormat = t.series_format?.trim() || DEFAULT_CERTIFICATE_SERIAL_FORMAT;
+    try { formatCertificateSerial(serialFormat, new Date(), "1"); } catch { serialFormat = DEFAULT_CERTIFICATE_SERIAL_FORMAT; }
+    return [{ id: t.id, name: t.template_name, designKey, serialFormat, signee: t.signature ?? "", signeeRole: t.signee_role ?? "Director", signatureImage: t.signature_image ?? null }];
+  }), criteria: CERTIFICATE_CRITERIA,
     aliases: aliases.map(a => ({ id: a.id, courseId: a.course_id, courseName: courses.find(c => c.id === a.course_id)?.name ?? "", aliasName: a.alias_name, usedSince: a.created_at })),
     courses, accounts,
     trainings: trainings.filter(t => !["DRAFT", "CANCELLED"].includes(t.status)).map(t => ({ id: t.id, classCode: t.class_code, year: t.class_code_year, courseId: t.course_id, courseName: courses.find(c => c.id === t.course_id)?.name ?? t.name, status: t.status })),
@@ -36,8 +47,9 @@ certificatesRouter.get("/", authorizedBusinessHandler(permission(ACCESS_ACTIONS.
 }));
 
 certificatesRouter.post("/templates", authorizedBusinessHandler(permission(ACCESS_ACTIONS.CREATE), async (_auth, req, res) => {
-  const body = validateBody<{ id?: string; name: string; serialFormat?: string; signee: string; signeeRole?: string; signatureImage?: string | null }>(Joi.object({
-    id: Joi.string().guid(),
+  const body = validateBody<{ id: string; designKey: "EXECUTRAIN" | "MICROSOFT"; name: string; serialFormat?: string; signee: string; signeeRole?: string; signatureImage?: string | null }>(Joi.object({
+    id: guid(),
+    designKey: Joi.string().valid("EXECUTRAIN", "MICROSOFT").required(),
     name: Joi.string().trim().max(150).required(),
     serialFormat: Joi.string().trim().max(100).allow("").optional(),
     signee: Joi.string().trim().max(200).required(),
@@ -47,9 +59,12 @@ certificatesRouter.post("/templates", authorizedBusinessHandler(permission(ACCES
   const serialFormat = body.serialFormat?.trim() || DEFAULT_CERTIFICATE_SERIAL_FORMAT;
   formatCertificateSerial(serialFormat, new Date(), "1");
   const item = await sequelize.transaction(async transaction => {
-    const before = body.id ? await CertificateTemplate.findByPk(body.id, { transaction, lock: transaction.LOCK.UPDATE }) : null;
-    if (body.id && !before) throw new AppError(404, "Template not found");
+    const before = await CertificateTemplate.findByPk(body.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!before) throw new AppError(404, "Template not found");
+    const storedDesignKey = before.design_key === "MICROSOFT" ? "MICROSOFT" : "EXECUTRAIN";
+    if (storedDesignKey !== body.designKey) throw new AppError(409, "Template design does not match the selected template");
     const values = {
+      design_key: body.designKey,
       template_name: body.name,
       series_format: serialFormat,
       signature: body.signee,
@@ -58,8 +73,8 @@ certificatesRouter.post("/templates", authorizedBusinessHandler(permission(ACCES
       publish_criteria: CERTIFICATE_CRITERIA,
     };
     const old = before ? Object.fromEntries(Object.keys(values).map(k => [k, before.get(k)])) : null;
-    const item = before ? await before.update(values, { transaction }) : await CertificateTemplate.create(values, { transaction });
-    if (!old || JSON.stringify(old) !== JSON.stringify(values)) await appendRequestAuditTrail(req, { action: old ? "UPDATE" : "CREATE", objectType: "CERTIFICATE_TEMPLATE", objectId: item.id, ...(old ? { before: old } : {}), after: values }, transaction);
+    const item = await before.update(values, { transaction });
+    if (JSON.stringify(old) !== JSON.stringify(values)) await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "CERTIFICATE_TEMPLATE", objectId: item.id, before: old, after: values }, transaction);
     return item;
   });
   res.json({ id: item.id });
@@ -102,7 +117,7 @@ certificatesRouter.post("/generate", authorizedBusinessHandler(permission(ACCESS
   const body = validateBody<{ trainingId: string; templateId: string }>(Joi.object({ trainingId: guid(), templateId: guid() }).unknown(false), req.body);
   const result = await sequelize.transaction(async transaction => {
     const result = await issueCertificates(body.trainingId, body.templateId, transaction);
-    for (const cert of result.created) await appendRequestAuditTrail(req, { action: "CREATE", objectType: "CERTIFICATE", objectId: cert.id, after: { training_id: cert.training_id, participant_id: cert.participant_id, serial_number: cert.serial_number } }, transaction);
+    await appendRequestAuditTrailBatch(req, result.created.map(cert => ({ action: "CREATE", objectType: "CERTIFICATE", objectId: cert.id, after: { training_id: cert.training_id, participant_id: cert.participant_id, serial_number: cert.serial_number } })), transaction);
     return { createdCount: result.created.length, alreadyIssued: result.alreadyIssued, skipped: result.skipped };
   });
   res.json(result);

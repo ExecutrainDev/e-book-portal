@@ -29,6 +29,7 @@ export function participantEligibility(
   assessments: Array<{ id: string; kind: string; questions?: unknown[] }>,
   submittedAssessmentIds: string[],
   testsRequired = true,
+  evaluationSubmitted = true,
 ) {
   const present = new Set(attendance.filter((a) => a.status === "PRESENT" || a.status === "LATE").map((a) => a.session_id));
   const submitted = new Set(submittedAssessmentIds);
@@ -37,7 +38,8 @@ export function participantEligibility(
   const testsConfigured = !testsRequired || (assessments.some((a) => a.kind === "PRE_TEST" && (a.questions?.length ?? 0) > 0) && assessments.some((a) => a.kind === "POST_TEST" && (a.questions?.length ?? 0) > 0));
   const reasons: string[] = [];
   if (!sessionIds.length || attendanceCount * 4 < sessionIds.length * 3) reasons.push("At least 75% session attendance is required.");
-  return { eligible: reasons.length === 0, reasons, attendanceCount, sessionCount: sessionIds.length, submittedCount, assessmentCount: assessments.length, testsConfigured, rfReady };
+  if (!evaluationSubmitted) reasons.push("Student evaluation must be submitted.");
+  return { eligible: reasons.length === 0, reasons, attendanceCount, sessionCount: sessionIds.length, submittedCount, assessmentCount: assessments.length, testsConfigured, evaluationSubmitted, rfReady };
 }
 
 // DECIMAL(19,4) arithmetic: preserve rupiah precision without floating-point multiplication.
