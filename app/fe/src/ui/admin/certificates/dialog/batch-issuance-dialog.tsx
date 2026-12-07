@@ -64,7 +64,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
         </header>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <CertificatePreview
-          templateName={selectedTemplate.name}
+          designKey={selectedTemplate.designKey}
           serialFormat={selectedTemplate.serialFormat}
           classPrefix={sampleClassPrefix}
           productType={detail.training.productType}
@@ -84,10 +84,10 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
             onClick={() =>
               window.open(
                 buildPreviewVerificationPath({
-                  serial: formatPreviewSerial(detail.training.classPrefix, detail.training.productType),
+                  serial: formatPreviewSerial(selectedTemplate.serialFormat, sampleClassPrefix, detail.training.productType),
                   name: sampleParticipant?.name,
                   company: sampleParticipant?.accountName || "Public Participant",
-                  course: printedCourseName,
+                  course: detail.training.courseName,
                   date: todayLabel.replace(/^Jakarta,\s*/i, ""),
                   location: "Jakarta",
                 }),
@@ -149,7 +149,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
         {detail && <>
           <InfoBox title="Generate Batch Certificate">
             <p>{eligible} of {detail.participants.length} participants are eligible for a new certificate.</p>
-            <p>Required: all RF batches completed and at least 75% session attendance.</p>
+            <p>Required: all RF batches completed, at least 75% session attendance, and student evaluation submitted.</p>
           </InfoBox>
           {hybridModesMissing && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Set Online/Offline for every Hybrid participant in Manage Participant before generating certificates.</p>}
           {!detail.ready && <div role="status" className="flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
@@ -201,6 +201,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
                   {!p.certificateId && (
                     <div className="flex flex-col gap-0.5 text-xs text-zinc-500">
                       <span>Attendance {p.attendanceCount}/{p.sessionCount} · Tests {p.submittedCount}/{p.assessmentCount}</span>
+                      <span>Student evaluation {p.evaluationSubmitted ? "submitted" : "not submitted"}</span>
                       {p.reasons.map(reason => (
                         <span key={reason} className="text-rose-600/80">{reason}</span>
                       ))}

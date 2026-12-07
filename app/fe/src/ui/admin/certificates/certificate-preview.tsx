@@ -3,12 +3,19 @@
 import { useMemo } from "react";
 import QRCode from "qrcode";
 
-export function formatPreviewSerial(classPrefix = "50", productType = "A") {
+export function formatPreviewSerial(serialFormat: string, classPrefix = "50", productType = "A") {
   const now = new Date();
-  const year = String(now.getFullYear());
-  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const dateParts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit" }).formatToParts(now).map(part => [part.type, part.value]));
+  const year = dateParts.year;
+  const month = dateParts.month;
   const mmyy = `${month}${year.slice(-2)}`;
-  return `${classPrefix}-${mmyy}-${productType.trim() || "A"}-000001`;
+  return (serialFormat.trim() || "{CLASS}-{MMYY}-{PRODUCT}-{seq6}")
+    .replaceAll("{CLASS}", classPrefix)
+    .replaceAll("{MMYY}", mmyy)
+    .replaceAll("{PRODUCT}", productType.trim() || "A")
+    .replaceAll("{YYYY}", year)
+    .replaceAll("{MM}", month)
+    .replace(/\{seq([1-9])\}/g, (_, width) => "1".padStart(Number(width), "0"));
 }
 
 function PreviewQrSvg({ url = "https://executrain.co.id" }: { url?: string }) {
@@ -113,7 +120,7 @@ export function buildPreviewVerificationPath(input?: PreviewVerificationInput) {
 }
 
 export function CertificatePreview({
-  templateName,
+  designKey,
   serialFormat,
   classPrefix,
   productType,
@@ -125,7 +132,7 @@ export function CertificatePreview({
   courseName,
   issuedDateLabel,
 }: {
-  templateName: string;
+  designKey: "EXECUTRAIN" | "MICROSOFT";
   serialFormat: string;
   classPrefix?: "50" | "30";
   productType?: string;
@@ -137,7 +144,7 @@ export function CertificatePreview({
   courseName?: string;
   issuedDateLabel?: string;
 }) {
-  const previewSerial = formatPreviewSerial(classPrefix, productType);
+  const previewSerial = formatPreviewSerial(serialFormat, classPrefix, productType);
   const displaySignee = signee.trim() || "Maja Dewijani";
   const displayRole = signeeRole?.trim() || "Director";
   const displayParticipant = participantName?.trim() || "Thomas Gustin Alifan";
@@ -158,6 +165,61 @@ export function CertificatePreview({
   );
   const qrTargetUrl =
     typeof window !== "undefined" ? `${window.location.origin}${verificationPath}` : verificationPath;
+
+  if (designKey === "MICROSOFT") {
+    return <div className="mx-auto w-full max-w-[600px] overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 p-3 shadow-inner">
+      <div className="relative mx-auto aspect-[297/210] w-full select-none overflow-hidden bg-white text-[#172b3b] shadow-md" style={{ fontFamily: "Arial, Helvetica, sans-serif" }}>
+        <div className="absolute inset-x-0 top-0 h-[25.8%] overflow-hidden bg-gradient-to-r from-[#85c9c3] via-[#00a98f] to-[#009879]">
+          <svg className="absolute inset-0 h-full w-full opacity-40" viewBox="0 0 1000 240" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 180 130 40l90 90 90-115 110 130 90-70 90 90 95-125 95 85 95-95 115 130v80H0Z" fill="#c8f1eb" />
+            <path d="m300 0 80 80-65 65-80-80Zm180 0 62 62-53 53-62-62Zm270 10 86 86-70 70-86-86Zm180-10 70 70-58 58-70-70Z" fill="#13b8a0" />
+            <path d="M0 210h1000" stroke="#d6ed43" strokeWidth="5" />
+          </svg>
+          <p className="absolute right-[7%] top-[8%] text-[clamp(6px,0.8vw,10px)] font-semibold tracking-[0.12em] text-white">MICROSOFT CERTIFICATE OF</p>
+          <p className="absolute left-[18%] right-[5%] top-[11.5%] text-right text-[clamp(27px,5vw,60px)] font-light leading-none tracking-[-0.05em] text-white">Achievement</p>
+        </div>
+        <div className="absolute inset-x-0 top-[25.4%] h-[1.4%] bg-[#7fc34e]" />
+
+        <p className="absolute inset-x-[15%] top-[31.5%] text-center text-[clamp(7px,0.95vw,12px)]">This certificate accredits that</p>
+        <p className="absolute inset-x-[13%] top-[37%] truncate text-center text-[clamp(16px,2.75vw,33px)] font-light text-[#263948]">{displayParticipant}</p>
+        <div className="absolute left-[39%] top-[49%] w-[37%] text-[clamp(6px,0.83vw,10px)] leading-snug">
+          <p>has successfully completed the following</p><p className="font-semibold">Microsoft Official Course:</p>
+          <p className="mt-[2%] text-[clamp(7px,1vw,12px)] font-medium">{displayCourse}</p>
+        </div>
+        <div className="absolute left-[6.5%] top-[52%] flex items-center gap-[1%]">
+          <span className="grid grid-cols-2 gap-[2px]" aria-hidden="true">
+            <i className="h-[clamp(5px,0.8vw,9px)] w-[clamp(5px,0.8vw,9px)] bg-[#f25022]" /><i className="h-[clamp(5px,0.8vw,9px)] w-[clamp(5px,0.8vw,9px)] bg-[#7fba00]" />
+            <i className="h-[clamp(5px,0.8vw,9px)] w-[clamp(5px,0.8vw,9px)] bg-[#00a4ef]" /><i className="h-[clamp(5px,0.8vw,9px)] w-[clamp(5px,0.8vw,9px)] bg-[#ffb900]" />
+          </span>
+          <span className="text-[clamp(8px,1.2vw,15px)] font-semibold tracking-tight">Microsoft Partner</span>
+        </div>
+        <div className="absolute right-[7%] top-[43%] grid aspect-square w-[15%] place-items-center rounded-full border-[3px] border-[#24539a] bg-[radial-gradient(circle,#fff_0_46%,#d9e8fa_47%_53%,#fff_54%)] text-center text-[#24539a] shadow-sm">
+          <div className="grid h-[82%] w-[82%] place-items-center rounded-full border border-[#24539a] px-[7%]">
+            <span className="text-[clamp(4px,0.58vw,7px)] font-bold leading-tight tracking-[0.08em]">MICROSOFT<br/><strong className="text-[clamp(8px,1.2vw,15px)]">★</strong><br/>CERTIFICATE OF<br/>ACHIEVEMENT</span>
+          </div>
+        </div>
+
+        <div className="absolute inset-x-0 bottom-0 h-[10.5%] overflow-hidden bg-gradient-to-r from-[#75c9c0] via-[#10ae9d] to-[#00a988]">
+          <svg className="absolute inset-0 h-full w-full opacity-40" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 0h240L90 100H0Zm1000 0H760l140 100h100Z" fill="#bdece6" />
+            <path d="M0 30h100v6H0m24-20h90v6H24m-5 43h90v6H19m880-54h90v6h-90m-20 26h90v6h-90m5 26h90v6h-90" stroke="#d4f2ed" strokeWidth="4" />
+          </svg>
+        </div>
+        <p className="absolute bottom-[12.6%] left-[4%] z-10 text-[clamp(4px,0.55vw,7px)] text-[#183e4a]">{displayDate}</p>
+        <div className="absolute bottom-[14.5%] right-[7%] z-10 flex items-end gap-[2%] text-[#183e4a]">
+          <div className="flex min-w-[150px] flex-col items-center">
+            {signatureImage ? <img src={signatureImage} alt="" className="h-[clamp(10px,1.7vw,20px)] max-w-[80%] object-contain" /> : <div className="h-[clamp(10px,1.7vw,20px)]" />}
+            <span className="w-full border-t border-[#23444a] pt-[1px] text-center text-[clamp(5px,0.65vw,8px)]">{displaySignee}</span>
+            <span className="text-[clamp(4px,0.55vw,7px)]">{displayRole}</span>
+          </div>
+          <span className="whitespace-nowrap text-[clamp(4px,0.58vw,7px)]">{previewSerial}</span>
+        </div>
+        <a href={verificationPath} target="_blank" rel="noopener noreferrer" title="Open Certificate Verification Preview" className="absolute bottom-[1.1%] left-[1.2%] z-20 aspect-square w-[5.3%] border border-white bg-white p-[1px]">
+          <PreviewQrSvg url={qrTargetUrl} />
+        </a>
+      </div>
+    </div>;
+  }
 
   return (
     <div className="mx-auto w-full max-w-[600px] overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 p-3 shadow-inner">

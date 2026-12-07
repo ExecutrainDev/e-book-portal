@@ -28,23 +28,25 @@ test("RF requires complete allocation and every batch completed, with valid past
   assert.equal(rfCompletionReady("APPROVED", [course], batches, new Date("2026-11-15")), false);
   assert.equal(rfCompletionReady("APPROVED", [course], [{ ...batches[0], sessions: [] }, batches[1]], now), false);
 });
-test("participant graduation requires at least half of sessions; tests remain informational", () => {
+test("participant graduation requires at least 75% attendance and submitted student evaluation", () => {
   const attendance = sessions.map(s => ({ session_id: s.id, status: "PRESENT" }));
   const questions = [{ id: "q", prompt: "Question", choices: ["A", "B"] }];
   const assessments = [{ id: "pre1", kind: "PRE_TEST", questions }, { id: "pre2", kind: "PRE_TEST", questions }, { id: "post", kind: "POST_TEST", questions }];
   const check = (ready, a, tests, submitted) => participantEligibility(ready, sessions.map(s => s.id), a, tests, submitted);
   assert.equal(check(true, attendance, assessments, ["pre1", "pre2", "post"]).eligible, true);
+  assert.equal(participantEligibility(true, sessions.map(s => s.id), attendance, assessments, ["pre1", "pre2", "post"], true, false).eligible, false);
+  assert.match(participantEligibility(true, sessions.map(s => s.id), attendance, assessments, ["pre1", "pre2", "post"], true, false).reasons.join(" "), /Student evaluation/);
   assert.equal(check(false, attendance, assessments, ["pre1", "pre2", "post"]).eligible, true);
-  assert.equal(check(true, [attendance[0]], assessments, ["pre1", "pre2", "post"]).eligible, true);
+  assert.equal(check(true, [attendance[0]], assessments, ["pre1", "pre2", "post"]).eligible, false);
   assert.equal(check(true, [{ ...attendance[0], status: "LATE" }, attendance[1]], assessments, ["pre1", "pre2", "post"]).eligible, true);
-  assert.equal(check(true, [{ ...attendance[0], status: "EXCUSED" }, attendance[1]], assessments, ["pre1", "pre2", "post"]).eligible, true);
+  assert.equal(check(true, [{ ...attendance[0], status: "EXCUSED" }, attendance[1]], assessments, ["pre1", "pre2", "post"]).eligible, false);
   assert.equal(check(true, [], assessments, ["pre1", "pre2", "post"]).eligible, false);
   assert.equal(check(true, attendance, assessments, ["pre1", "post"]).eligible, true);
   assert.equal(check(true, attendance, [], []).eligible, true);
   assert.equal(check(true, attendance, [assessments[0]], ["pre1"]).eligible, true);
   assert.equal(participantEligibility(true, sessions.map(s => s.id), attendance, [], [], false).eligible, true);
   assert.equal(participantEligibility(true, sessions.map(s => s.id), [], [], [], false).eligible, false);
-  assert.equal(check(true, [attendance[0], attendance[0]], assessments, ["pre1", "pre2", "post"]).eligible, true);
+  assert.equal(check(true, [attendance[0], attendance[0]], assessments, ["pre1", "pre2", "post"]).eligible, false);
 });
 test("invoice arithmetic preserves DECIMAL precision and rejects overflow", () => {
   assert.equal(multiplyPrice("123.4567", 4), "493.8268");
