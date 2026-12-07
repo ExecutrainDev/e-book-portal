@@ -30,7 +30,9 @@ export function initializeKeycloak() {
 
       // Preserve deep links (including reader query parameters) through Keycloak
       // login or SSO re-authentication.
-      redirectUri: `${window.location.origin}${window.location.pathname}${window.location.search}`,
+      redirectUri: window.location.pathname === "/"
+        ? `${window.location.origin}/dashboard`
+        : `${window.location.origin}${window.location.pathname}${window.location.search}`,
     });
   }
 
