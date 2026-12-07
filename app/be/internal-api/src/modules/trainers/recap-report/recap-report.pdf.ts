@@ -276,15 +276,12 @@ export async function generateRecapPdf(
           // Let the photo extend under the existing right and lower cover artwork.
           // Crop it to fill the whole area so its aspect ratio cannot leave white gaps.
           const coverArea = { x: 0, y: 104, width: 595.28, height: 410 };
-          const image = doc.openImage(coverPhoto);
-          const scale = Math.max(coverArea.width / image.width, coverArea.height / image.height);
-          const imageWidth = image.width * scale;
-          const imageHeight = image.height * scale;
-          const imageX = coverArea.x + (coverArea.width - imageWidth) / 2;
-          const imageY = coverArea.y + (coverArea.height - imageHeight) / 2;
-
           doc.rect(coverArea.x, coverArea.y, coverArea.width, coverArea.height).clip();
-          doc.image(coverPhoto, imageX, imageY, { width: imageWidth, height: imageHeight });
+          doc.image(coverPhoto, coverArea.x, coverArea.y, {
+            cover: [coverArea.width, coverArea.height],
+            align: "center",
+            valign: "center",
+          });
         } finally {
           doc.restore();
         }
