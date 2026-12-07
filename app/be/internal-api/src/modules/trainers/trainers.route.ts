@@ -21,7 +21,7 @@ import { summarizeTrainingTests } from "./training-test-monitor";
 import { sendPortalActivationEmail } from "../notifications/portal-activation-email.service";
 import { isPastJakartaDate } from "../request-forms/training-dates";
 import { recordExpiredAttendance } from "../trainings/attendance.service";
-import { createBlobReadUrl, isAzureBlobKey } from "../../services/azure-blob-storage";
+import { createBlobReadUrl, deleteBlob, downloadBlob, isAzureBlobKey, uploadBlob } from "../../services/azure-blob-storage";
 
 export const trainersRouter = Router();
 const pageNumber = (value: unknown, fallback: number, max: number) => {
@@ -942,6 +942,52 @@ trainersRouter.put("/me/trainings/:id/trainer-tests", authorizeActiveRole(ROLES.
   });
 }));
 
+trainersRouter.put("/me/trainings/:id/documentation", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
+  let profile = await TrainerProfile.findOne({ where: { keycloak_subject: auth.userId } });
+  if (!profile && auth.email) profile = await TrainerProfile.findOne({ where: { email: auth.email } });
+  if (!profile) throw new AppError(404, "Trainer profile not found");
+  if (profile.status !== "ACTIVE") throw new AppError(403, "Active Trainer profile is required");
+
+  const assignedTrainings = await findTrainingsInTrainerScope(profile.id);
+  if (!assignedTrainings.some((item) => item.id === req.params.id)) throw new AppError(404, "Assigned Training not found");
+
+  const fileName = typeof req.body?.fileName === "string" ? req.body.fileName.trim() : "";
+  const contentBase64 = typeof req.body?.contentBase64 === "string" ? req.body.contentBase64 : "";
+  if (!fileName || fileName.length > 255 || !contentBase64 || contentBase64.length > 14_000_000) {
+    throw new AppError(400, "Choose a JPG or PNG photo up to 10 MB");
+  }
+  const extension = fileName.toLowerCase().split(".").pop();
+  if (extension !== "jpg" && extension !== "jpeg" && extension !== "png") throw new AppError(400, "Only JPG and PNG photos are allowed");
+  const buffer = Buffer.from(contentBase64, "base64");
+  if (!buffer.length || buffer.length > 10 * 1024 * 1024 || buffer.toString("base64").replace(/=+$/, "") !== contentBase64.replace(/=+$/, "")) {
+    throw new AppError(400, "Photo must be a valid file up to 10 MB");
+  }
+  const isPng = buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if ((extension === "png" && !isPng) || ((extension === "jpg" || extension === "jpeg") && !isJpeg)) {
+    throw new AppError(400, "Photo contents do not match its file type");
+  }
+
+  const training = await Training.findByPk(req.params.id);
+  if (!training) throw new AppError(404, "Assigned Training not found");
+  const blob = await uploadBlob({
+    container: "image",
+    blobName: `training-documentation/${training.id}/${randomUUID()}.${extension === "jpeg" ? "jpg" : extension}`,
+    buffer,
+    contentType: isPng ? "image/png" : "image/jpeg",
+    downloadName: fileName,
+  });
+  const oldBlobKey = training.documentation_photo_blob_key;
+  try {
+    await training.update({ documentation_photo_blob_key: blob.blobKey });
+  } catch (error) {
+    await deleteBlob(blob.blobKey).catch(() => undefined);
+    throw error;
+  }
+  if (oldBlobKey && isAzureBlobKey(oldBlobKey)) await deleteBlob(oldBlobKey).catch((error) => console.warn("Could not delete replaced training documentation photo", error));
+  return res.json({ success: true, trainingId: training.id });
+}));
+
 trainersRouter.get(
   "/me/trainings/:id/recap-pdf",
   authorizeActiveRole(ROLES.TRAINER, ROLES.ADMIN, ROLES.PIC),
@@ -991,7 +1037,10 @@ trainersRouter.get(
       const recapData = await getRecapData(req.params.id);
       const includeCourseOutline = !sections || sections.courseOutline !== false;
       const outlinePdf = includeCourseOutline ? await getRecapOutlinePdf(req.params.id) : undefined;
-      const pdfBuffer = await generateRecapPdf(recapData, lang, sections, outlinePdf);
+      const coverPhoto = training.documentation_photo_blob_key && isAzureBlobKey(training.documentation_photo_blob_key)
+        ? await downloadBlob(training.documentation_photo_blob_key)
+        : undefined;
+      const pdfBuffer = await generateRecapPdf(recapData, lang, sections, outlinePdf, coverPhoto);
 
       const safeFilename = `Training_Report_${lang.toUpperCase()}_${recapData.courseName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
       res.setHeader("Content-Type", "application/pdf");
