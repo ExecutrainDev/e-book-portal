@@ -32,7 +32,7 @@ certificatesRouter.get("/", authorizedBusinessHandler(permission(ACCESS_ACTIONS.
     if (!t) return [];
     let serialFormat = t.series_format?.trim() || DEFAULT_CERTIFICATE_SERIAL_FORMAT;
     try { formatCertificateSerial(serialFormat, new Date(), "1"); } catch { serialFormat = DEFAULT_CERTIFICATE_SERIAL_FORMAT; }
-    return [{ id: t.id, name: t.template_name, designKey, serialFormat, signee: t.signature ?? "", signeeRole: t.signee_role ?? "Director", signatureImage: t.signature_image ?? null }];
+    return [{ id: t.id, name: designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain", designKey, serialFormat, signee: t.signature ?? "", signeeRole: t.signee_role ?? "Director", signatureImage: t.signature_image ?? null }];
   }), criteria: CERTIFICATE_CRITERIA,
     aliases: aliases.map(a => ({ id: a.id, courseId: a.course_id, courseName: courses.find(c => c.id === a.course_id)?.name ?? "", aliasName: a.alias_name, usedSince: a.created_at })),
     courses, accounts,
@@ -114,9 +114,9 @@ certificatesRouter.get("/trainings/:id", authorizedBusinessHandler(permission(AC
 }));
 
 certificatesRouter.post("/generate", authorizedBusinessHandler(permission(ACCESS_ACTIONS.CREATE), async (_auth, req, res) => {
-  const body = validateBody<{ trainingId: string; templateId: string }>(Joi.object({ trainingId: guid(), templateId: guid() }).unknown(false), req.body);
+  const body = validateBody<{ trainingId: string }>(Joi.object({ trainingId: guid() }).unknown(false), req.body);
   const result = await sequelize.transaction(async transaction => {
-    const result = await issueCertificates(body.trainingId, body.templateId, transaction);
+    const result = await issueCertificates(body.trainingId, transaction);
     await appendRequestAuditTrailBatch(req, result.created.map(cert => ({ action: "CREATE", objectType: "CERTIFICATE", objectId: cert.id, after: { training_id: cert.training_id, participant_id: cert.participant_id, serial_number: cert.serial_number } })), transaction);
     return { createdCount: result.created.length, alreadyIssued: result.alreadyIssued, skipped: result.skipped };
   });

@@ -84,14 +84,15 @@ export type CertificateSnapshot = {
   sessionDates: string[]; templateName: string; signee: string; signeeRole?: string | null; signatureImage?: string | null; serialNumber: string; issuedOn: string;
 };
 
-export async function issueCertificates(trainingId: string, templateId: string, transaction: Transaction, now = new Date()) {
+export async function issueCertificates(trainingId: string, transaction: Transaction, now = new Date()) {
   // Recheck on POST under the RF lock, never trust eligibility sent by a browser.
   const detail = await certificateTrainingDetail(trainingId, transaction, now);
   if (!detail.ready) throw new AppError(409, "All Training batches from this Request Form must be completed before generating certificates");
   if (detail.training.classFormat === "HYBRID" && detail.participants.some(p => !p.deliveryMode)) throw new AppError(409, "Set every Hybrid participant to Online or Offline in Manage Participant before generating certificates");
-  const template = await CertificateTemplate.findByPk(templateId, { transaction, lock: transaction.LOCK.UPDATE });
+  const designKey = detail.training.productType === "C" ? "MICROSOFT" : "EXECUTRAIN";
+  const template = await CertificateTemplate.findOne({ where: { design_key: designKey }, order: [["created_at", "ASC"], ["id", "ASC"]], transaction, lock: transaction.LOCK.UPDATE });
   if (!template || !template.signature) throw new AppError(409, "Configure a certificate template and signee first");
-  const designKey = template.design_key === "MICROSOFT" ? "MICROSOFT" : "EXECUTRAIN";
+  const templateName = designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain";
   const serialFormat = template.series_format?.trim() || DEFAULT_CERTIFICATE_SERIAL_FORMAT;
   formatCertificateSerial(serialFormat, now, "1", { classPrefix: detail.training.classPrefix, productType: detail.training.productType });
   const alias = await CertificateCourseAlias.findOne({ where: { course_id: detail.training.courseId }, transaction });
@@ -124,7 +125,7 @@ export async function issueCertificates(trainingId: string, templateId: string, 
     const serial = serials[index]!;
     const snapshot: CertificateSnapshot = { version: 1, participantName: participant.name, accountName: participant.accountName, accountId: participant.accountId,
       courseName: detail.training.courseName, printedCourseName: alias?.alias_name ?? detail.training.courseName, classCode: detail.training.classCode, year: detail.training.year,
-      requestFormNumber: detail.requestFormNumber, sessionDates: detail.sessionDates, templateName: template.template_name,
+      requestFormNumber: detail.requestFormNumber, sessionDates: detail.sessionDates, templateName,
       designKey, signee: template.signature!, signeeRole: template.signee_role ?? "Director", signatureImage: template.signature_image ?? null, serialNumber: serial, issuedOn: jakartaDate(now) };
     return { id: randomUUID(), template_id: template.id, training_id: trainingId, participant_id: participant.id,
       alias_name: alias?.alias_name ?? null, is_alias: Boolean(alias), serial_number: serial, publish_date: jakartaDate(now), snapshot };

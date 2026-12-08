@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
-import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
 import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
@@ -16,7 +15,6 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
 }) {
   const api = useApi();
   const [trainingId, setTrainingId] = useState("");
-  const [templateId, setTemplateId] = useState(templates.length === 1 ? templates[0].id : "");
   const [detail, setDetail] = useState<TrainingEligibility | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,7 +29,9 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
   }, [api, trainingId]);
   const eligibleParticipants = detail?.participants.filter(p => p.eligible && !p.certificateId) ?? [];
   const eligible = eligibleParticipants.length;
-  const selectedTemplate = templates.find(t => t.id === templateId);
+  const selectedDesign = detail?.training.productType === "C" ? "MICROSOFT" : "EXECUTRAIN";
+  const selectedTemplate = templates.find(t => t.designKey === selectedDesign);
+  const selectedTemplateName = selectedDesign === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain";
   const selectedTraining = trainings.find(t => t.id === trainingId);
   const sampleParticipant = eligibleParticipants[0] ?? detail?.participants[0];
   const hybridModesMissing = detail?.training.classFormat === "HYBRID" && detail.participants.some(p => !p.deliveryMode);
@@ -42,9 +42,9 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
   const hasFinishedTraining = trainings.some(t => !t.status || t.status === "COMPLETED");
 
   const submit = async () => {
-    if (!detail?.ready || !eligible || !templateId || busy || hybridModesMissing) return;
+    if (!detail?.ready || !eligible || !selectedTemplate?.signee || busy || hybridModesMissing) return;
     setBusy(true); setError("");
-    try { const result = await api<{ createdCount: number }>(`${CERTIFICATES_API}/generate`, { method: "POST", body: JSON.stringify({ trainingId, templateId }) }); onGenerated(result.createdCount); }
+    try { const result = await api<{ createdCount: number }>(`${CERTIFICATES_API}/generate`, { method: "POST", body: JSON.stringify({ trainingId }) }); onGenerated(result.createdCount); }
     catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   };
@@ -143,8 +143,10 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
           disabled={busy}
         />
         {!hasFinishedTraining && <p className="text-sm text-zinc-500">No completed Training is available.</p>}
-        <Dropdown label="Certificate Template" placeholder="Pick a Template" value={templateId} onChange={setTemplateId} options={templates.map(t => ({ value: t.id, label: t.name }))} disabled={busy} />
-        {!templates.length && <p className="text-sm text-zinc-500">Save a template in the Template tab first.</p>}
+        {detail && <InfoBox title="Certificate Template">
+          <p>Product type {detail.training.productType ?? "A"} uses <strong>{selectedTemplateName}</strong> automatically.</p>
+        </InfoBox>}
+        {detail && !selectedTemplate?.signee && <p role="status" className="text-sm text-amber-700">Configure the signee and signature for {selectedTemplateName} in the Template tab first.</p>}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {detail && <>
           <InfoBox title="Generate Batch Certificate">
@@ -169,7 +171,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
             </ul>
           </div>}
         </>}
-        <footer className="flex justify-end gap-3"><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => setPreviewing(true)} disabled={busy || loading || !detail?.ready || !eligible || !templateId || Boolean(hybridModesMissing)}>Generate Certificate</Button></footer>
+        <footer className="flex justify-end gap-3"><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => setPreviewing(true)} disabled={busy || loading || !detail?.ready || !eligible || !selectedTemplate?.signee || Boolean(hybridModesMissing)}>Generate Certificate</Button></footer>
       </div>
 
       {/* Floating Right Side Modal for Participant Eligibility Details */}
