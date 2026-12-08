@@ -32,7 +32,7 @@ type TrainingDetailResponse = {
     expectedStudents?: number;
     accountName?: string | null;
   };
-  book: { id: string; name: string; url: string } | null;
+  book: { id: string; name: string } | null;
   practiceFile: { id: string; name: string; url: string } | null;
   accounts: Array<{
     name: string;
@@ -546,7 +546,7 @@ export function SessionPlanModal({
                           >
                             {detail?.book?.name || "No book assigned"}
                           </span>
-                          {detail?.book?.url && (
+                          {detail?.book && (
                             <IconButton
                               label="View Book"
                               icon="eye"

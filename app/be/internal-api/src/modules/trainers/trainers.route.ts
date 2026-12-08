@@ -14,7 +14,7 @@ import { KeycloakProvisioningError, keycloakAccountProvisioner } from "../accoun
 import { findSessionsInTrainerScope, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
 import Joi from "joi";
 import { getRecapData, getRecapOutlinePdf } from "./recap-report/recap-report.service";
-import { assertPicReportAccess } from "./recap-report/recap-report-access";
+import { assertPicReportAccess, assertTrainerReportAccess } from "./recap-report/recap-report-access";
 import { generateRecapPdf } from "./recap-report/recap-report.pdf";
 import { getTrainingReportAvailabilityMap, REPORT_SECTION_LABELS, type ReportSectionKey } from "./recap-report/recap-report-readiness";
 import { summarizeTrainingTests } from "./training-test-monitor";
@@ -559,18 +559,11 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
   const course = training.get("course") as Course;
   const account = training.get("account") as Account | null;
 
-  // Resolve Book
-  let bookRow: Book | null = null;
-  if (training.book_id) {
-    bookRow = await Book.findByPk(training.book_id);
-  }
-  if (!bookRow && training.course_id) {
-    bookRow = await Book.findOne({
-      where: { course_id: training.course_id },
-      order: [["created_at", "DESC"]],
-    });
-  }
-  let book: { id: string; name: string; url: string } | null = null;
+  // The Book selected during approval is the sole Book for this Training.
+  const bookRow = training.book_id
+    ? await Book.findOne({ where: { id: training.book_id, course_id: training.course_id } })
+    : null;
+  let book: { id: string; name: string } | null = null;
   if (bookRow) {
     const d = new Date(bookRow.created_at);
     const version = `V ${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
@@ -579,7 +572,6 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     book = {
       id: bookRow.id,
       name: displayName,
-      url: isAzureBlobKey(bookRow.azure_blob_key) ? createBlobReadUrl(bookRow.azure_blob_key) : bookRow.file_url,
     };
   }
 
@@ -997,6 +989,7 @@ trainersRouter.get(
       const training = await Training.findByPk(req.params.id);
       if (!training) throw new AppError(404, "Training not found");
       await assertPicReportAccess(auth, training.id, training.account_id, training.status);
+      await assertTrainerReportAccess(auth, training.id, training.status);
 
       const lang = (req.query.lang as string)?.toLowerCase() === "id" ? "id" : "en";
       let sections: {
@@ -1063,6 +1056,7 @@ trainersRouter.get(
       const training = await Training.findByPk(req.params.id);
       if (!training) throw new AppError(404, "Training not found");
       await assertPicReportAccess(auth, training.id, training.account_id, training.status);
+      await assertTrainerReportAccess(auth, training.id, training.status);
 
       const recapData = await getRecapData(req.params.id);
       return res.json(recapData);
