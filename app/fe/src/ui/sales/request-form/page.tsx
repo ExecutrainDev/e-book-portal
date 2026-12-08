@@ -1910,24 +1910,6 @@ export default function RequestFormPage({
                     key={index}
                     className="space-y-4 rounded-2xl border border-rose-100 bg-white p-4 shadow-2xs"
                   >
-                    {mode === "REQUEST" && line.classFormat === "INHOUSE" && (
-                      <Input
-                        label="Location Training"
-                        required
-                        maxLength={500}
-                        value={[line.locationName, line.locationAddress]
-                          .filter(Boolean)
-                          .join(" · ")}
-                        onChange={(event) =>
-                          updateLine(index, {
-                            locationName: "",
-                            locationAddress: event.target.value,
-                          })
-                        }
-                        placeholder="Training location name and address"
-                      />
-                    )}
-
                     {mode === "REQUEST" && line.locationType === "ONLINE" && (
                       <p className="text-sm text-zinc-950/60 font-sans">
                         Online training does not require a physical location.
@@ -2019,6 +2001,23 @@ export default function RequestFormPage({
                               />
                             ))}
                           </div>
+                          {line.classFormat === "INHOUSE" && (
+                            <Input
+                              label="Location Training"
+                              required
+                              maxLength={500}
+                              value={[line.locationName, line.locationAddress]
+                                .filter(Boolean)
+                                .join(" · ")}
+                              onChange={(event) =>
+                                updateLine(index, {
+                                  locationName: "",
+                                  locationAddress: event.target.value,
+                                })
+                              }
+                              placeholder="Training location name and address"
+                            />
+                          )}
                         </div>
                       </div>
                     )}

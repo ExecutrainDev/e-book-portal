@@ -3,13 +3,11 @@ import {
   Account,
   Attendance,
   CourseOutline,
-  BookingRoom,
   Course,
   Evaluation,
   Participant,
   RequestForm,
   RequestFormCourse,
-  Room,
   StudentMasterProfile,
   TrainerParticipantAssessment,
   TrainerProfile,
@@ -122,26 +120,28 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
   const participantIds = participants.map((p) => p.id);
 
   let locationName = "ExecuTrain of Jakarta";
-  let locationAddress = "Setiabudi Atrium Unit 203, Jl. HR. Rasuna Said Kav. 62, Jakarta Selatan - 12920";
+  let locationAddress = "";
+  const classFormat = String(training.class_format ?? "OFFLINE").toUpperCase();
 
   if (training.request_form_id) {
     const rfCourse = await RequestFormCourse.findOne({
       where: { request_form_id: training.request_form_id, course_id: training.course_id },
     });
-    if (rfCourse?.location_name) locationName = rfCourse.location_name;
-    if (rfCourse?.location_address) locationAddress = rfCourse.location_address;
-  }
-
-  if (sessionIds.length > 0) {
-    const booking = await BookingRoom.findOne({
-      where: { session_id: { [Op.in]: sessionIds } },
-    });
-    if (booking) {
-      const room = await Room.findByPk(booking.room_id);
-      if (room) {
-        locationName = `${room.name} (${room.room_code})`;
-      }
+    if (classFormat === "INHOUSE") {
+      const requestedLocation = [rfCourse?.location_name, rfCourse?.location_address]
+        .map((value) => value?.trim())
+        .filter((value): value is string => Boolean(value))
+        .join(", ");
+      locationName = requestedLocation || "-";
+    } else if (classFormat === "ONLINE") {
+      locationName = "Online";
+    } else {
+      locationName = "ExecuTrain of Jakarta";
     }
+  } else if (classFormat === "ONLINE") {
+    locationName = "Online";
+  } else {
+    locationName = "ExecuTrain of Jakarta";
   }
 
   const subjects = participants.map((p) => p.student_subject).filter((v): v is string => Boolean(v));

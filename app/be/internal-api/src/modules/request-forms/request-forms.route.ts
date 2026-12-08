@@ -430,9 +430,11 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
     companyName: item.account_name || "",
     fieldPicName: item.field_pic_name || item.pic_name || "",
     fieldPicPhone: item.field_pic_number || item.pic_phone_number || "",
-    location: classFormat === "INHOUSE"
-      ? firstCourse?.location_name || firstCourse?.location_address || item.account_address || ""
-      : classFormat === "ONLINE" ? "Online" : "",
+    location: classFormat === "ONLINE"
+      ? "Online"
+      : classFormat === "INHOUSE"
+        ? [firstCourse?.location_name, firstCourse?.location_address].filter(Boolean).join(", ")
+        : "ExecuTrain of Jakarta",
     classFormat,
     serviceType: firstCourse?.service_type || "STANDARD",
     language: firstCourse?.language || item.language || "",
