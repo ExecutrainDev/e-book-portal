@@ -3,6 +3,7 @@ import { Op } from "sequelize";
 import { ROLES } from "@mis/shared-types";
 import { Attendance, Certificate, Course, CourseCategory, Evaluation, Participant, StudentMasterProfile, TrainerProfile, Training, TrainingSession, TrainingTrainerAssignment } from "../../database/models";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
+import { scheduledStatus } from "../trainings/training-completion.policy";
 
 export const studentCourseHistoryRouter = Router();
 
@@ -49,8 +50,13 @@ studentCourseHistoryRouter.get("/me", authorizedBusinessHandler({ roles: [ROLES.
   }
   const sessionsByTraining = new Map<string, TrainingSession[]>();
   for (const session of sessions) sessionsByTraining.set(session.training_id, [...(sessionsByTraining.get(session.training_id) ?? []), session]);
+  const now = new Date();
+  const historyTrainings = trainings.filter((training) =>
+    scheduledStatus(training.status, sessionsByTraining.get(training.id) ?? [], now) !== "SCHEDULED"
+  );
+  if (!historyTrainings.length) return res.json({ items: [] });
 
-  return res.json({ items: trainings.map((training) => {
+  return res.json({ items: historyTrainings.map((training) => {
     const participantId = participantByTraining.get(training.id)!;
     const trainingSessions = sessionsByTraining.get(training.id) ?? [];
     const attendedCount = trainingSessions.filter((session) => {
@@ -59,9 +65,10 @@ studentCourseHistoryRouter.get("/me", authorizedBusinessHandler({ roles: [ROLES.
     }).length;
     const course = courseById.get(training.course_id);
     const certificate = certificates.find((item) => item.participant_id === participantId);
-    const status = training.status !== "COMPLETED"
+    const effectiveTrainingStatus = scheduledStatus(training.status, trainingSessions, now);
+    const status = effectiveTrainingStatus !== "COMPLETED"
       ? "Running"
-      : trainingSessions.length > 0 && attendedCount * 2 >= trainingSessions.length ? "Finished" : "Not Pass";
+      : trainingSessions.length > 0 && attendedCount * 4 >= trainingSessions.length * 3 ? "Finished" : "Not Pass";
     return {
       id: training.id,
       courseName: course?.name ?? training.name,
