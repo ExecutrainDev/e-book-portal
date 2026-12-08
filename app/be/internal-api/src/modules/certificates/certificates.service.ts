@@ -14,6 +14,14 @@ import { refreshRequestFormCompletion } from "../trainings/training-completion.s
 export const CERTIFICATE_CRITERIA = "All Request Form Training batches completed; at least 75% session attendance; Student Evaluation submitted";
 export const DEFAULT_CERTIFICATE_SERIAL_FORMAT = "{CLASS}-{MMYY}-{PRODUCT}-{seq6}";
 export const jakartaDate = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+function certificateVerificationBaseUrl() {
+  return (
+    process.env.CERTIFICATE_VERIFICATION_URL?.trim() ||
+    process.env.INTERNAL_FRONTEND_URL?.trim() ||
+    process.env.FRONTEND_BASE_URL?.trim() ||
+    "https://mis.executrain.co.id"
+  ).replace(/\/+$/, "");
+}
 function formatTrainingDateRange(values: string[]) {
   const dates = [...new Set(values)].map(value => {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -266,7 +274,7 @@ async function microsoftCertificatePdf(snapshot: CertificateSnapshot): Promise<B
     doc.fontSize(6.5).text(snapshot.signeeRole?.trim() || "Microsoft Certified Trainer", sigX, h * 0.81, { width: sigWidth, align: "center" });
     doc.font("Helvetica").fontSize(6.5).text(snapshot.serialNumber, w * 0.86, h * 0.81, { width: w * 0.12, align: "right" });
 
-    const verificationBaseUrl = (process.env.CERTIFICATE_VERIFICATION_URL ?? process.env.FRONTEND_BASE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+    const verificationBaseUrl = certificateVerificationBaseUrl();
     const qr = QRCode.create(`${verificationBaseUrl}/preview-certificate-verification?serial=${encodeURIComponent(snapshot.serialNumber)}`, { errorCorrectionLevel: "M" });
     const qrSize = qr.modules.size, box = w * 0.055, cell = box / qrSize, qx = w * 0.02, qy = h * 0.918;
     doc.rect(qx - 2, qy - 2, box + 4, box + 4).fill("#FFFFFF");
@@ -300,11 +308,7 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
     doc.lineWidth(0.9).strokeColor("#7D2923").rect(innerX, innerY, pageW - innerX * 2, pageH - innerY * 2).stroke();
 
     // Top-left real scannable QR code -> portal certificate verification page (left 6.8%, top 7%, width 10.5%)
-    const verificationBaseUrl = (
-      process.env.CERTIFICATE_VERIFICATION_URL ??
-      process.env.FRONTEND_BASE_URL ??
-      "http://localhost:3000"
-    ).replace(/\/+$/, "");
+    const verificationBaseUrl = certificateVerificationBaseUrl();
     const qrTargetUrl = `${verificationBaseUrl}/preview-certificate-verification?serial=${encodeURIComponent(snapshot.serialNumber)}`;
     const qr = QRCode.create(qrTargetUrl, { errorCorrectionLevel: "M" });
     const qrModules = qr.modules.size;
