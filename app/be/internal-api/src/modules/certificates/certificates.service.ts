@@ -14,6 +14,37 @@ import { refreshRequestFormCompletion } from "../trainings/training-completion.s
 export const CERTIFICATE_CRITERIA = "All Request Form Training batches completed; at least 75% session attendance; Student Evaluation submitted";
 export const DEFAULT_CERTIFICATE_SERIAL_FORMAT = "{CLASS}-{MMYY}-{PRODUCT}-{seq6}";
 export const jakartaDate = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+function formatTrainingDateRange(values: string[]) {
+  const dates = [...new Set(values)].map(value => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return null;
+    const [, year, month, day] = match;
+    return { value, year: Number(year), month: Number(month), day: Number(day), time: Date.UTC(Number(year), Number(month) - 1, Number(day)) };
+  }).filter((date): date is NonNullable<typeof date> => Boolean(date)).sort((a, b) => a.time - b.time);
+  if (!dates.length) return "Training dates unavailable";
+  const ranges: Array<{ start: typeof dates[number]; end: typeof dates[number] }> = [];
+  for (const date of dates) {
+    const last = ranges[ranges.length - 1];
+    if (last && date.time - last.end.time === 86_400_000) last.end = date;
+    else ranges.push({ start: date, end: date });
+  }
+  const years = new Set(dates.map(date => date.year));
+  const monthName = (date: typeof dates[number]) => new Date(date.time).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+  const formatted = ranges.map(({ start, end }, index) => {
+    if (years.size > 1) {
+      const startLabel = `${monthName(start)} ${start.day}, ${start.year}`;
+      const endLabel = `${monthName(end)} ${end.day}, ${end.year}`;
+      return start.value === end.value ? startLabel : `${startLabel} - ${endLabel}`;
+    }
+    const sameMonth = start.month === end.month && start.year === end.year;
+    const previous = ranges[index - 1]?.end;
+    const showMonth = !previous || previous.month !== start.month || previous.year !== start.year;
+    const startLabel = `${showMonth ? `${monthName(start)} ` : ""}${start.day}`;
+    const endLabel = sameMonth ? String(end.day) : `${monthName(end)} ${end.day}`;
+    return start.value === end.value ? startLabel : `${startLabel} - ${endLabel}`;
+  });
+  return years.size === 1 ? `${formatted.join(", ")}, ${dates[0].year}` : formatted.join(", ");
+}
 export function formatCertificateSerial(
   format: string,
   date: Date,
@@ -81,8 +112,17 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
 export type CertificateSnapshot = {
   version: 1; participantName: string; accountName: string | null; accountId: string | null;
   courseName: string; printedCourseName?: string; classCode: string; year: number; requestFormNumber: string; designKey?: "EXECUTRAIN" | "MICROSOFT";
-  sessionDates: string[]; templateName: string; signee: string; signeeRole?: string | null; signatureImage?: string | null; serialNumber: string; issuedOn: string;
+  sessionDates: string[]; trainingDateLabel?: string; templateName: string; signee: string; signeeRole?: string | null; signatureImage?: string | null; serialNumber: string; issuedOn: string;
 };
+
+function certificateTrainingDateLabel(snapshot: Pick<CertificateSnapshot, "trainingDateLabel" | "sessionDates" | "issuedOn">) {
+  if (snapshot.trainingDateLabel) return snapshot.trainingDateLabel;
+  if (snapshot.sessionDates?.length) return formatTrainingDateRange(snapshot.sessionDates);
+  const issuedOn = new Date(snapshot.issuedOn);
+  return Number.isNaN(issuedOn.getTime())
+    ? snapshot.issuedOn
+    : issuedOn.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Jakarta" });
+}
 
 export async function issueCertificates(trainingId: string, transaction: Transaction, now = new Date()) {
   // Recheck on POST under the RF lock, never trust eligibility sent by a browser.
@@ -112,7 +152,7 @@ export async function issueCertificates(trainingId: string, transaction: Transac
     const missingIndexes = serials.flatMap((serial, index) => serial ? [] : [index]);
     const reserveCount = missingIndexes.length;
     const rows = await sequelize.query<{ last_number: string }>(`INSERT INTO certificate_serial_sequence (id,last_number) VALUES (1,:reserveCount)
-      ON CONFLICT (id) DO UPDATE SET last_number=certificate_serial_sequence.last_number+:reserveCount RETURNING last_number`, {
+      ON CONFLICT (id) DO UPDATE SET last_number=certificate_serial_sequence.last_number+EXCLUDED.last_number RETURNING last_number`, {
       replacements: { reserveCount }, transaction, type: QueryTypes.SELECT,
     });
     const firstNumber = BigInt(rows[0].last_number) - BigInt(reserveCount) + 1n;
@@ -125,7 +165,7 @@ export async function issueCertificates(trainingId: string, transaction: Transac
     const serial = serials[index]!;
     const snapshot: CertificateSnapshot = { version: 1, participantName: participant.name, accountName: participant.accountName, accountId: participant.accountId,
       courseName: detail.training.courseName, printedCourseName: alias?.alias_name ?? detail.training.courseName, classCode: detail.training.classCode, year: detail.training.year,
-      requestFormNumber: detail.requestFormNumber, sessionDates: detail.sessionDates, templateName,
+      requestFormNumber: detail.requestFormNumber, sessionDates: detail.sessionDates, trainingDateLabel: formatTrainingDateRange(detail.sessionDates), templateName,
       designKey, signee: template.signature!, signeeRole: template.signee_role ?? "Director", signatureImage: template.signature_image ?? null, serialNumber: serial, issuedOn: jakartaDate(now) };
     return { id: randomUUID(), template_id: template.id, training_id: trainingId, participant_id: participant.id,
       alias_name: alias?.alias_name ?? null, is_alias: Boolean(alias), serial_number: serial, publish_date: jakartaDate(now), snapshot };
@@ -143,7 +183,7 @@ export async function verifyCertificateBySerial(serial: string) {
     participantName: snapshot.participantName,
     companyName: snapshot.accountName ?? "Public Participant",
     courseName: snapshot.courseName,
-    courseDate: snapshot.issuedOn,
+    courseDate: certificateTrainingDateLabel(snapshot),
     trainingLocation: "Jakarta",
   };
 }
@@ -215,8 +255,7 @@ async function microsoftCertificatePdf(snapshot: CertificateSnapshot): Promise<B
     doc.rect(0, h * 0.90, w, h * 0.10).fill("#14A99B");
     polygon([[0, 90], [24, 90], [13, 100], [0, 100]], "#72C9C0");
     polygon([[100, 90], [77, 90], [89, 100], [100, 100]], "#078E83");
-    const issueDate = new Date(snapshot.issuedOn);
-    const issueDateLabel = Number.isNaN(issueDate.getTime()) ? snapshot.issuedOn : issueDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Jakarta" });
+    const issueDateLabel = certificateTrainingDateLabel(snapshot);
     doc.fillColor("#153E43").font("Helvetica").fontSize(7).text(`Jakarta, ${issueDateLabel}`, w * 0.07, h * 0.86, { width: w * 0.26 });
     const sigX = w * 0.65, sigY = h * 0.77, sigWidth = w * 0.20;
     if (snapshot.signatureImage?.startsWith("data:image/png;base64,")) {
@@ -293,10 +332,7 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
     doc.fillColor("#333333").font("Times-Italic").fontSize(18).text("of the training course", pageW * 0.08, pageH * 0.465, { width: centerW, align: "center" });
     doc.fillColor("#111111").font("Times-Roman").fontSize(20).text(snapshot.printedCourseName ?? snapshot.courseName, pageW * 0.08, pageH * 0.53, { width: centerW, align: "center", height: 42, ellipsis: true });
 
-    const issuedDateObj = new Date(snapshot.issuedOn);
-    const formattedDate = Number.isNaN(issuedDateObj.getTime())
-      ? snapshot.issuedOn
-      : issuedDateObj.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Jakarta" });
+    const formattedDate = certificateTrainingDateLabel(snapshot);
     doc.fillColor("#333333").font("Times-Roman").fontSize(15).text(`Jakarta, ${formattedDate}`, pageW * 0.08, pageH * 0.605, { width: centerW, align: "center" });
 
     // Gold Seal: top 28%, right 6.8%, width 17% (exact PNG rendered from GoldSealSvg)

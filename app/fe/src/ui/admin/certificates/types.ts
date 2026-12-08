@@ -9,7 +9,7 @@ export type CertificateData = {
   trainings: TrainingOption[]; issued: IssuedCertificateRecord[];
 };
 export type TrainingEligibility = {
-  training: TrainingOption & { status: string; classFormat?: "ONLINE" | "OFFLINE" | "INHOUSE" | "HYBRID"; classPrefix?: "50" | "30"; productType?: string }; ready: boolean; requestFormNumber: string;
+  training: TrainingOption & { status: string; classFormat?: "ONLINE" | "OFFLINE" | "INHOUSE" | "HYBRID"; classPrefix?: "50" | "30"; productType?: string }; ready: boolean; requestFormNumber: string; sessionDates: string[];
   batches: { id: string; classCode: string; year: number; status: string }[];
   participants: { id: string; name: string; accountId: string | null; accountName: string | null; deliveryMode: "ONLINE" | "OFFLINE" | null; certificateId: string | null; serialNumber: string | null;
     eligible: boolean; reasons: string[]; attendanceCount: number; sessionCount: number; submittedCount: number; assessmentCount: number; evaluationSubmitted: boolean }[];

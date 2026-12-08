@@ -8,7 +8,7 @@ import { InfoBox } from "@mis/ui/info-box";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { useApi } from "@/hooks/use-api";
-import { buildPreviewVerificationPath, CertificatePreview, formatPreviewSerial } from "../certificate-preview";
+import { buildPreviewVerificationPath, CertificatePreview, formatPreviewSerial, formatTrainingDateRange } from "../certificate-preview";
 import { CERTIFICATES_API, errorMessage, type TrainingOption, type CertificateTemplate, type CourseAlias, type TrainingEligibility } from "../types";
 
 export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClose, onGenerated }: {
@@ -39,7 +39,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
   const sampleClassPrefix = detail?.training.classFormat === "HYBRID" ? (sampleParticipant?.deliveryMode === "ONLINE" ? "30" : "50") : detail?.training.classPrefix;
   const courseId = detail?.training.courseId ?? selectedTraining?.courseId;
   const printedCourseName = aliases.find(a => a.courseId === courseId)?.aliasName ?? detail?.training.courseName ?? selectedTraining?.courseName ?? "";
-  const todayLabel = `Jakarta, ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Jakarta" })}`;
+  const trainingDateLabel = formatTrainingDateRange(detail?.sessionDates ?? []);
   const hasFinishedTraining = trainings.some(t => !t.status || t.status === "COMPLETED");
 
   const submit = async () => {
@@ -75,7 +75,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
           participantName={sampleParticipant?.name}
           companyName={sampleParticipant?.accountName || "Public Participant"}
           courseName={printedCourseName}
-          issuedDateLabel={todayLabel}
+          issuedDateLabel={`Jakarta, ${trainingDateLabel}`}
         />
         <footer className="flex justify-end gap-3">
           <Button variant="ghost" onClick={() => setPreviewing(false)} disabled={busy}>Back</Button>
@@ -89,7 +89,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
                   name: sampleParticipant?.name,
                   company: sampleParticipant?.accountName || "Public Participant",
                   course: detail.training.courseName,
-                  date: todayLabel.replace(/^Jakarta,\s*/i, ""),
+                  date: trainingDateLabel,
                   location: "Jakarta",
                 }),
                 "_blank",
