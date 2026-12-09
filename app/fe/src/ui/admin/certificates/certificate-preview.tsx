@@ -18,38 +18,6 @@ export function formatPreviewSerial(serialFormat: string, classPrefix = "50", pr
     .replace(/\{seq([1-9])\}/g, (_, width) => "1".padStart(Number(width), "0"));
 }
 
-export function formatTrainingDateRange(values: string[]) {
-  const dates = [...new Set(values)].flatMap(value => {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    if (!match) return [];
-    const [, year, month, day] = match;
-    return [{ value, year: Number(year), month: Number(month), day: Number(day), time: Date.UTC(Number(year), Number(month) - 1, Number(day)) }];
-  }).sort((a, b) => a.time - b.time);
-  if (!dates.length) return "Training dates unavailable";
-  const ranges: Array<{ start: typeof dates[number]; end: typeof dates[number] }> = [];
-  for (const date of dates) {
-    const last = ranges[ranges.length - 1];
-    if (last && date.time - last.end.time === 86_400_000) last.end = date;
-    else ranges.push({ start: date, end: date });
-  }
-  const years = new Set(dates.map(date => date.year));
-  const monthName = (date: typeof dates[number]) => new Date(date.time).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
-  const formatted = ranges.map(({ start, end }, index) => {
-    if (years.size > 1) {
-      const startLabel = `${monthName(start)} ${start.day}, ${start.year}`;
-      const endLabel = `${monthName(end)} ${end.day}, ${end.year}`;
-      return start.value === end.value ? startLabel : `${startLabel} - ${endLabel}`;
-    }
-    const sameMonth = start.month === end.month && start.year === end.year;
-    const previous = ranges[index - 1]?.end;
-    const showMonth = !previous || previous.month !== start.month || previous.year !== start.year;
-    const startLabel = `${showMonth ? `${monthName(start)} ` : ""}${start.day}`;
-    const endLabel = sameMonth ? String(end.day) : `${monthName(end)} ${end.day}`;
-    return start.value === end.value ? startLabel : `${startLabel} - ${endLabel}`;
-  });
-  return years.size === 1 ? `${formatted.join(", ")}, ${dates[0].year}` : formatted.join(", ");
-}
-
 function PreviewQrSvg({ url = "https://executrain.co.id" }: { url?: string }) {
   const { size, cells } = useMemo(() => {
     const qr = QRCode.create(url, { errorCorrectionLevel: "M" });
@@ -162,6 +130,7 @@ export function CertificatePreview({
   participantName,
   companyName,
   courseName,
+  trainingLocation,
   issuedDateLabel,
 }: {
   designKey: "EXECUTRAIN" | "MICROSOFT";
@@ -174,6 +143,7 @@ export function CertificatePreview({
   participantName?: string;
   companyName?: string;
   courseName?: string;
+  trainingLocation?: string;
   issuedDateLabel?: string;
 }) {
   const previewSerial = formatPreviewSerial(serialFormat, classPrefix, productType);
@@ -181,8 +151,10 @@ export function CertificatePreview({
   const displayRole = signeeRole?.trim() || "Director";
   const displayParticipant = participantName?.trim() || "Thomas Gustin Alifan";
   const displayCourse = courseName?.trim() || "Microsoft Excel 365 Customized for Allianz Indonesia";
-  const displayDate = issuedDateLabel?.trim() || "Jakarta, May 20, 2026";
   const isTrainingPreview = Boolean(participantName?.trim() || courseName?.trim());
+  const displayLocation = isTrainingPreview ? trainingLocation?.trim() ?? "" : "Jakarta";
+  const dateText = issuedDateLabel?.trim() || "May 20, 2026";
+  const displayDate = [displayLocation, dateText].filter(Boolean).join(", ");
   const verificationPath = buildPreviewVerificationPath(
     isTrainingPreview
       ? {
@@ -190,8 +162,8 @@ export function CertificatePreview({
           name: displayParticipant,
           company: companyName?.trim() || "Public Participant",
           course: displayCourse,
-          date: displayDate.replace(/^Jakarta,\s*/i, ""),
-          location: "Jakarta",
+          date: dateText,
+          location: displayLocation,
         }
       : undefined,
   );

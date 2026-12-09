@@ -114,9 +114,12 @@ certificatesRouter.get("/trainings/:id", authorizedBusinessHandler(permission(AC
 }));
 
 certificatesRouter.post("/generate", authorizedBusinessHandler(permission(ACCESS_ACTIONS.CREATE), async (_auth, req, res) => {
-  const body = validateBody<{ trainingId: string }>(Joi.object({ trainingId: guid() }).unknown(false), req.body);
+  const body = validateBody<{ trainingId: string; trainingLocation?: string }>(Joi.object({
+    trainingId: guid(),
+    trainingLocation: Joi.string().trim().max(150).allow("").optional(),
+  }).unknown(false), req.body);
   const result = await sequelize.transaction(async transaction => {
-    const result = await issueCertificates(body.trainingId, transaction);
+    const result = await issueCertificates(body.trainingId, body.trainingLocation, transaction);
     await appendRequestAuditTrailBatch(req, result.created.map(cert => ({ action: "CREATE", objectType: "CERTIFICATE", objectId: cert.id, after: { training_id: cert.training_id, participant_id: cert.participant_id, serial_number: cert.serial_number } })), transaction);
     return { createdCount: result.created.length, alreadyIssued: result.alreadyIssued, skipped: result.skipped };
   });

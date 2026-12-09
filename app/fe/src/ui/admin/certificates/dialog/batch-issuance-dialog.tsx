@@ -5,10 +5,11 @@ import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
 import { InfoBox } from "@mis/ui/info-box";
+import { Input } from "@mis/ui/input";
 import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { useApi } from "@/hooks/use-api";
-import { buildPreviewVerificationPath, CertificatePreview, formatPreviewSerial, formatTrainingDateRange } from "../certificate-preview";
+import { buildPreviewVerificationPath, CertificatePreview, formatPreviewSerial } from "../certificate-preview";
 import { CERTIFICATES_API, errorMessage, type TrainingOption, type CertificateTemplate, type CourseAlias, type TrainingEligibility } from "../types";
 
 export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClose, onGenerated }: {
@@ -16,6 +17,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
 }) {
   const api = useApi();
   const [trainingId, setTrainingId] = useState("");
+  const [trainingLocation, setTrainingLocation] = useState("");
   const [detail, setDetail] = useState<TrainingEligibility | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -25,12 +27,18 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
     let active = true; setDetail(null); setError(""); setPreviewing(false);
     if (!trainingId) return;
     setLoading(true);
-    api<TrainingEligibility>(`${CERTIFICATES_API}/trainings/${trainingId}`).then(value => { if (active) setDetail(value); }).catch(e => { if (active) setError(errorMessage(e)); }).finally(() => { if (active) setLoading(false); });
+    api<TrainingEligibility>(`${CERTIFICATES_API}/trainings/${trainingId}`).then(value => {
+      if (!active) return;
+      setDetail(value);
+      setTrainingLocation(value.training.trainingType === "INHOUSE" ? "" : "Jakarta");
+    }).catch(e => { if (active) setError(errorMessage(e)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [api, trainingId]);
   const eligibleParticipants = detail?.participants.filter(p => p.eligible && !p.certificateId) ?? [];
   const eligible = eligibleParticipants.length;
   const selectedDesign = detail?.training.productType === "C" ? "MICROSOFT" : "EXECUTRAIN";
+  const isInHouse = detail?.training.trainingType === "INHOUSE";
+  const locationMissing = Boolean(isInHouse && !trainingLocation.trim());
   const selectedTemplate = templates.find(t => t.designKey === selectedDesign);
   const selectedTemplateName = selectedDesign === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain";
   const selectedTraining = trainings.find(t => t.id === trainingId);
@@ -39,13 +47,13 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
   const sampleClassPrefix = detail?.training.classFormat === "HYBRID" ? (sampleParticipant?.deliveryMode === "ONLINE" ? "30" : "50") : detail?.training.classPrefix;
   const courseId = detail?.training.courseId ?? selectedTraining?.courseId;
   const printedCourseName = aliases.find(a => a.courseId === courseId)?.aliasName ?? detail?.training.courseName ?? selectedTraining?.courseName ?? "";
-  const trainingDateLabel = formatTrainingDateRange(detail?.sessionDates ?? []);
+  const trainingDateLabel = detail?.trainingDateLabel ?? "Training dates unavailable";
   const hasFinishedTraining = trainings.some(t => !t.status || t.status === "COMPLETED");
 
   const submit = async () => {
-    if (!detail?.ready || !eligible || !selectedTemplate?.signee || busy || hybridModesMissing) return;
+    if (!detail?.ready || !eligible || !selectedTemplate?.signee || locationMissing || busy || hybridModesMissing) return;
     setBusy(true); setError("");
-    try { const result = await api<{ createdCount: number }>(`${CERTIFICATES_API}/generate`, { method: "POST", body: JSON.stringify({ trainingId }) }); onGenerated(result.createdCount); }
+    try { const result = await api<{ createdCount: number }>(`${CERTIFICATES_API}/generate`, { method: "POST", body: JSON.stringify({ trainingId, trainingLocation: trainingLocation.trim() }) }); onGenerated(result.createdCount); }
     catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   };
@@ -75,7 +83,8 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
           participantName={sampleParticipant?.name}
           companyName={sampleParticipant?.accountName || "Public Participant"}
           courseName={printedCourseName}
-          issuedDateLabel={`Jakarta, ${trainingDateLabel}`}
+          issuedDateLabel={trainingDateLabel}
+          trainingLocation={trainingLocation}
         />
         <footer className="flex justify-end gap-3">
           <Button variant="ghost" onClick={() => setPreviewing(false)} disabled={busy}>Back</Button>
@@ -90,7 +99,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
                   company: sampleParticipant?.accountName || "Public Participant",
                   course: detail.training.courseName,
                   date: trainingDateLabel,
-                  location: "Jakarta",
+                  location: trainingLocation,
                 }),
                 "_blank",
                 "noopener,noreferrer",
@@ -144,6 +153,16 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
           disabled={busy}
         />
         {!hasFinishedTraining && <p className="text-sm text-zinc-500">No completed Training is available.</p>}
+        {detail && <Input
+          label="Training Location"
+          placeholder={isInHouse ? "Enter training location" : "Jakarta"}
+          value={trainingLocation}
+          onChange={event => setTrainingLocation(event.target.value)}
+          maxLength={150}
+          required={Boolean(isInHouse)}
+          disabled={busy}
+        />}
+        {locationMissing && <p role="alert" className="-mt-3 text-xs text-red-600">Training location is required for In-House training.</p>}
         {detail && <InfoBox title="Certificate Template">
           <p>Product type {detail.training.productType ?? "A"} uses <strong>{selectedTemplateName}</strong> automatically.</p>
         </InfoBox>}
@@ -172,7 +191,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
             </ul>
           </div>}
         </>}
-        <footer className="flex justify-end gap-3"><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => setPreviewing(true)} disabled={busy || loading || !detail?.ready || !eligible || !selectedTemplate?.signee || Boolean(hybridModesMissing)}>Generate Certificate</Button></footer>
+        <footer className="flex justify-end gap-3"><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => setPreviewing(true)} disabled={busy || loading || !detail?.ready || !eligible || !selectedTemplate?.signee || locationMissing || Boolean(hybridModesMissing)}>Generate Certificate</Button></footer>
       </div>
 
       {/* Floating Right Side Modal for Participant Eligibility Details */}

@@ -33,25 +33,37 @@ function formatTrainingDateRange(values: string[]) {
   const ranges: Array<{ start: typeof dates[number]; end: typeof dates[number] }> = [];
   for (const date of dates) {
     const last = ranges[ranges.length - 1];
-    if (last && date.time - last.end.time === 86_400_000) last.end = date;
+    if (last && date.time - last.end.time === 86_400_000 && date.month === last.end.month && date.year === last.end.year) last.end = date;
     else ranges.push({ start: date, end: date });
   }
+  const monthGroups: Array<{ year: number; month: number; ranges: typeof ranges }> = [];
+  for (const range of ranges) {
+    const last = monthGroups[monthGroups.length - 1];
+    if (last?.year === range.start.year && last.month === range.start.month) last.ranges.push(range);
+    else monthGroups.push({ year: range.start.year, month: range.start.month, ranges: [range] });
+  }
   const years = new Set(dates.map(date => date.year));
-  const monthName = (date: typeof dates[number]) => new Date(date.time).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
-  const formatted = ranges.map(({ start, end }, index) => {
-    if (years.size > 1) {
-      const startLabel = `${monthName(start)} ${start.day}, ${start.year}`;
-      const endLabel = `${monthName(end)} ${end.day}, ${end.year}`;
-      return start.value === end.value ? startLabel : `${startLabel} - ${endLabel}`;
-    }
-    const sameMonth = start.month === end.month && start.year === end.year;
-    const previous = ranges[index - 1]?.end;
-    const showMonth = !previous || previous.month !== start.month || previous.year !== start.year;
-    const startLabel = `${showMonth ? `${monthName(start)} ` : ""}${start.day}`;
-    const endLabel = sameMonth ? String(end.day) : `${monthName(end)} ${end.day}`;
-    return start.value === end.value ? startLabel : `${startLabel} - ${endLabel}`;
-  });
-  return years.size === 1 ? `${formatted.join(", ")}, ${dates[0].year}` : formatted.join(", ");
+  const monthName = (year: number, month: number, abbreviated: boolean) => new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", { month: abbreviated ? "short" : "long", timeZone: "UTC" });
+  const render = (abbreviated: boolean) => {
+    const renderedGroups = monthGroups.map(group => {
+      const tokens = group.ranges.map(({ start, end }) => ({
+        text: start.value === end.value ? String(start.day) : `${start.day} - ${end.day}`,
+        isRange: start.value !== end.value,
+      }));
+      const separator = tokens.length === 2 && (tokens.every(token => !token.isRange) || (tokens[0].isRange && !tokens[1].isRange)) ? " & " : ", ";
+      const yearLabel = years.size > 1 ? `, ${group.year}` : "";
+      return { text: `${monthName(group.year, group.month, abbreviated)} ${tokens.map(token => token.text).join(separator)}${yearLabel}`, tokens };
+    });
+    const separator = renderedGroups.length === 2
+      && renderedGroups.every(group => group.tokens.length === 1)
+      && (renderedGroups.every(group => !group.tokens[0].isRange) || (renderedGroups[0].tokens[0].isRange && !renderedGroups[1].tokens[0].isRange))
+      ? " & "
+      : ", ";
+    const dateLabel = renderedGroups.map(group => group.text).join(separator);
+    return years.size === 1 ? `${dateLabel}, ${dates[0].year}` : dateLabel;
+  };
+  const fullMonthLabel = render(false);
+  return fullMonthLabel.length > 34 ? render(true) : fullMonthLabel;
 }
 export function formatCertificateSerial(
   format: string,
@@ -102,11 +114,13 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
   const isOnline = training.class_format === "ONLINE" || rfCourse?.class_format === "ONLINE";
   const classPrefix: "50" | "30" = isOnline ? "30" : "50";
   const productType = category?.product_type ?? "A";
+  const sessionDates = [...new Set(sessions.map(s => jakartaDate(new Date(s.starts_at))))].sort();
   return {
-    training: { id: training.id, classCode: training.class_code, year: training.class_code_year, name: training.name, courseId: training.course_id, courseName: course?.name ?? training.name, status: training.status, classFormat: training.class_format, classPrefix, productType },
+    training: { id: training.id, classCode: training.class_code, year: training.class_code_year, name: training.name, courseId: training.course_id, courseName: course?.name ?? training.name, status: training.status, trainingType: training.training_type, classFormat: training.class_format, classPrefix, productType },
     requestFormNumber: group.form.request_form_number, ready: group.ready,
     batches: group.trainings.map(t => ({ id: t.id, classCode: t.class_code, year: t.class_code_year, status: t.status })),
-    sessionDates: [...new Set(sessions.map(s => jakartaDate(new Date(s.starts_at))))].sort(),
+    sessionDates,
+    trainingDateLabel: formatTrainingDateRange(sessionDates),
     participants: participants.map(p => {
       const profile = profiles.find(s => s.keycloak_subject === p.student_subject);
       const cert = certificates.find(c => c.participant_id === p.id);
@@ -120,23 +134,31 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
 export type CertificateSnapshot = {
   version: 1; participantName: string; accountName: string | null; accountId: string | null;
   courseName: string; printedCourseName?: string; classCode: string; year: number; requestFormNumber: string; designKey?: "EXECUTRAIN" | "MICROSOFT";
-  sessionDates: string[]; trainingDateLabel?: string; templateName: string; signee: string; signeeRole?: string | null; signatureImage?: string | null; serialNumber: string; issuedOn: string;
+  sessionDates: string[]; trainingDateLabel?: string; trainingLocation?: string; templateName: string; signee: string; signeeRole?: string | null; signatureImage?: string | null; serialNumber: string; issuedOn: string;
 };
 
 function certificateTrainingDateLabel(snapshot: Pick<CertificateSnapshot, "trainingDateLabel" | "sessionDates" | "issuedOn">) {
-  if (snapshot.trainingDateLabel) return snapshot.trainingDateLabel;
   if (snapshot.sessionDates?.length) return formatTrainingDateRange(snapshot.sessionDates);
+  if (snapshot.trainingDateLabel) return snapshot.trainingDateLabel;
   const issuedOn = new Date(snapshot.issuedOn);
   return Number.isNaN(issuedOn.getTime())
     ? snapshot.issuedOn
     : issuedOn.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Jakarta" });
 }
 
-export async function issueCertificates(trainingId: string, transaction: Transaction, now = new Date()) {
+function certificateTrainingLocation(snapshot: Pick<CertificateSnapshot, "trainingLocation">) {
+  return snapshot.trainingLocation === undefined ? "Jakarta" : snapshot.trainingLocation.trim();
+}
+
+export async function issueCertificates(trainingId: string, trainingLocationInput: string | undefined, transaction: Transaction, now = new Date()) {
   // Recheck on POST under the RF lock, never trust eligibility sent by a browser.
   const detail = await certificateTrainingDetail(trainingId, transaction, now);
   if (!detail.ready) throw new AppError(409, "All Training batches from this Request Form must be completed before generating certificates");
   if (detail.training.classFormat === "HYBRID" && detail.participants.some(p => !p.deliveryMode)) throw new AppError(409, "Set every Hybrid participant to Online or Offline in Manage Participant before generating certificates");
+  const trainingLocation = trainingLocationInput === undefined
+    ? (detail.training.trainingType === "INHOUSE" ? "" : "Jakarta")
+    : trainingLocationInput.trim();
+  if (detail.training.trainingType === "INHOUSE" && !trainingLocation) throw new AppError(400, "Training location is required for In-House training");
   const designKey = detail.training.productType === "C" ? "MICROSOFT" : "EXECUTRAIN";
   const template = await CertificateTemplate.findOne({ where: { design_key: designKey }, order: [["created_at", "ASC"], ["id", "ASC"]], transaction, lock: transaction.LOCK.UPDATE });
   if (!template || !template.signature) throw new AppError(409, "Configure a certificate template and signee first");
@@ -173,7 +195,7 @@ export async function issueCertificates(trainingId: string, transaction: Transac
     const serial = serials[index]!;
     const snapshot: CertificateSnapshot = { version: 1, participantName: participant.name, accountName: participant.accountName, accountId: participant.accountId,
       courseName: detail.training.courseName, printedCourseName: alias?.alias_name ?? detail.training.courseName, classCode: detail.training.classCode, year: detail.training.year,
-      requestFormNumber: detail.requestFormNumber, sessionDates: detail.sessionDates, trainingDateLabel: formatTrainingDateRange(detail.sessionDates), templateName,
+      requestFormNumber: detail.requestFormNumber, sessionDates: detail.sessionDates, trainingDateLabel: detail.trainingDateLabel, trainingLocation, templateName,
       designKey, signee: template.signature!, signeeRole: template.signee_role ?? "Director", signatureImage: template.signature_image ?? null, serialNumber: serial, issuedOn: jakartaDate(now) };
     return { id: randomUUID(), template_id: template.id, training_id: trainingId, participant_id: participant.id,
       alias_name: alias?.alias_name ?? null, is_alias: Boolean(alias), serial_number: serial, publish_date: jakartaDate(now), snapshot };
@@ -192,7 +214,7 @@ export async function verifyCertificateBySerial(serial: string) {
     companyName: snapshot.accountName ?? "Public Participant",
     courseName: snapshot.courseName,
     courseDate: certificateTrainingDateLabel(snapshot),
-    trainingLocation: "Jakarta",
+    trainingLocation: certificateTrainingLocation(snapshot) || "-",
   };
 }
 
@@ -264,7 +286,8 @@ async function microsoftCertificatePdf(snapshot: CertificateSnapshot): Promise<B
     polygon([[0, 90], [24, 90], [13, 100], [0, 100]], "#72C9C0");
     polygon([[100, 90], [77, 90], [89, 100], [100, 100]], "#078E83");
     const issueDateLabel = certificateTrainingDateLabel(snapshot);
-    doc.fillColor("#153E43").font("Helvetica").fontSize(7).text(`Jakarta, ${issueDateLabel}`, w * 0.07, h * 0.86, { width: w * 0.26 });
+    const dateAndLocation = [certificateTrainingLocation(snapshot), issueDateLabel].filter(Boolean).join(", ");
+    doc.fillColor("#153E43").font("Helvetica").fontSize(7).text(dateAndLocation, w * 0.07, h * 0.86, { width: w * 0.26 });
     const sigX = w * 0.65, sigY = h * 0.77, sigWidth = w * 0.20;
     if (snapshot.signatureImage?.startsWith("data:image/png;base64,")) {
       try { doc.image(Buffer.from(snapshot.signatureImage.slice("data:image/png;base64,".length), "base64"), sigX + 18, sigY - 20, { fit: [sigWidth - 36, 22], align: "center", valign: "bottom" }); } catch { /* Ignore invalid signature PNG. */ }
@@ -337,7 +360,8 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
     doc.fillColor("#111111").font("Times-Roman").fontSize(20).text(snapshot.printedCourseName ?? snapshot.courseName, pageW * 0.08, pageH * 0.53, { width: centerW, align: "center", height: 42, ellipsis: true });
 
     const formattedDate = certificateTrainingDateLabel(snapshot);
-    doc.fillColor("#333333").font("Times-Roman").fontSize(15).text(`Jakarta, ${formattedDate}`, pageW * 0.08, pageH * 0.605, { width: centerW, align: "center" });
+    const dateAndLocation = [certificateTrainingLocation(snapshot), formattedDate].filter(Boolean).join(", ");
+    doc.fillColor("#333333").font("Times-Roman").fontSize(15).text(dateAndLocation, pageW * 0.08, pageH * 0.605, { width: centerW, align: "center" });
 
     // Gold Seal: top 28%, right 6.8%, width 17% (exact PNG rendered from GoldSealSvg)
     const sealDiameter = pageW * 0.17;
