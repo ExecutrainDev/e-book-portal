@@ -71,7 +71,7 @@ export default function CertificationPage() {
     try { await api<{ id: string }>(`${CERTIFICATES_API}/templates`, { method: "POST", body: JSON.stringify(template) }); await load(); showToast("Certificate template saved."); }
     catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
-  const saveAlias = async (body: { id?: string; courseId: string; aliasName: string }) => {
+  const saveAlias = async (body: { id?: string; trainingId: string; aliasName: string }) => {
     setBusy(true); setDialogError("");
     try { await api(`${CERTIFICATES_API}/aliases`, { method: "POST", body: JSON.stringify(body) }); setAliasEditor(undefined); await load(); showToast("Certificate alias saved."); }
     catch (e) { setDialogError(errorMessage(e)); } finally { setBusy(false); }
@@ -176,8 +176,8 @@ export default function CertificationPage() {
       {data && tab === "aliases" && <section className={card}>
         <div className="flex items-center justify-between gap-3"><h2 className="text-2xl font-medium text-rose-600">Aliases</h2><AddButton onClick={() => { setDialogError(""); setAliasEditor(null); }}>Add Alias</AddButton></div>
         {!aliases.length ? <EmptyState description="No Certificate Aliases Found" onAdd={() => { setDialogError(""); setAliasEditor(null); }} addLabel="Add Alias" /> : <>
-          <div className="overflow-x-auto rounded-xl border border-gray-200"><table className="w-full text-left text-sm"><thead className="bg-neutral-100 text-sm font-normal text-zinc-950/60 border-b border-[#E9E9E9]"><tr><th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Course</th><th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Certificate Alias</th><th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Used Since</th><th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Action</th></tr></thead><tbody>
-            {aliases.slice((currentAliasPage - 1) * PAGE_SIZE, currentAliasPage * PAGE_SIZE).map(a => <tr key={a.id} className="border-t border-gray-200"><td className="p-3">{a.courseName}</td><td className="p-3">{a.aliasName}</td><td className="p-3">{dateLabel(a.usedSince)}</td><td className="p-3"><div className="flex gap-1"><IconButton icon="pen-nib" label={`Edit ${a.aliasName}`} onClick={() => { setDialogError(""); setAliasEditor(a); }} /><IconButton icon="trash" label={`Delete ${a.aliasName}`} onClick={() => setDeletingAlias(a)} /></div></td></tr>)}
+          <div className="overflow-x-auto rounded-xl border border-gray-200"><table className="w-full text-left text-sm"><thead className="bg-neutral-100 text-sm font-normal text-zinc-950/60 border-b border-[#E9E9E9]"><tr><th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Training</th><th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Course</th><th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Certificate Alias</th><th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Used Since</th><th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Action</th></tr></thead><tbody>
+            {aliases.slice((currentAliasPage - 1) * PAGE_SIZE, currentAliasPage * PAGE_SIZE).map(a => <tr key={a.id} className="border-t border-gray-200"><td className="p-3">{a.trainingLabel}</td><td className="p-3">{a.courseName}</td><td className="p-3">{a.aliasName}</td><td className="p-3">{dateLabel(a.usedSince)}</td><td className="p-3"><div className="flex gap-1"><IconButton icon="pen-nib" label={`Edit ${a.aliasName}`} onClick={() => { setDialogError(""); setAliasEditor(a); }} /><IconButton icon="trash" label={`Delete ${a.aliasName}`} onClick={() => setDeletingAlias(a)} /></div></td></tr>)}
           </tbody></table></div><Pagination page={currentAliasPage} totalPages={Math.max(1, Math.ceil(aliases.length / PAGE_SIZE))} pageSize={PAGE_SIZE} totalItems={aliases.length} onPageChange={setAliasPage} />
         </>}
       </section>}
@@ -194,7 +194,7 @@ export default function CertificationPage() {
         </>}
       </section>}
     </div>
-    {aliasEditor !== undefined && data && <AliasDialog value={aliasEditor} courses={data.courses} busy={busy} error={dialogError} onClose={() => { if (!busy) setAliasEditor(undefined); }} onSubmit={body => void saveAlias(body)} />}
+    {aliasEditor !== undefined && data && <AliasDialog value={aliasEditor} trainings={data.trainings} busy={busy} error={dialogError} onClose={() => { if (!busy) setAliasEditor(undefined); }} onSubmit={body => void saveAlias(body)} />}
     <DeleteConfirmationModal open={Boolean(deletingAlias)} itemName={deletingAlias?.aliasName ?? ""} description="Delete this course alias? Already issued certificates keep their original course name." onClose={() => { if (!busy) setDeletingAlias(null); }} onConfirm={() => void deleteAlias()} />
     {generating && data && <BatchIssuanceDialog trainings={data.trainings} templates={data.templates} aliases={data.aliases} onClose={() => setGenerating(false)} onGenerated={count => { setGenerating(false); void load(); showToast(`${count} certificate(s) generated.`); }} />}
     {viewing && <IssuanceDetailsDialog issuance={viewing} onClose={() => setViewing(null)} />}

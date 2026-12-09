@@ -45,10 +45,9 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
   const sampleParticipant = eligibleParticipants[0] ?? detail?.participants[0];
   const hybridModesMissing = detail?.training.classFormat === "HYBRID" && detail.participants.some(p => !p.deliveryMode);
   const sampleClassPrefix = detail?.training.classFormat === "HYBRID" ? (sampleParticipant?.deliveryMode === "ONLINE" ? "30" : "50") : detail?.training.classPrefix;
-  const courseId = detail?.training.courseId ?? selectedTraining?.courseId;
-  const printedCourseName = aliases.find(a => a.courseId === courseId)?.aliasName ?? detail?.training.courseName ?? selectedTraining?.courseName ?? "";
+  const printedCourseName = aliases.find(a => a.trainingId === trainingId)?.aliasName ?? detail?.training.courseName ?? selectedTraining?.courseName ?? "";
   const trainingDateLabel = detail?.trainingDateLabel ?? "Training dates unavailable";
-  const hasFinishedTraining = trainings.some(t => !t.status || t.status === "COMPLETED");
+  const hasAvailableTraining = trainings.some(t => (!t.status || t.status === "COMPLETED") && !t.allCertificatesIssued);
 
   const submit = async () => {
     if (!detail?.ready || !eligible || !selectedTemplate?.signee || locationMissing || busy || hybridModesMissing) return;
@@ -97,7 +96,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
                   serial: formatPreviewSerial(selectedTemplate.serialFormat, sampleClassPrefix, detail.training.productType),
                   name: sampleParticipant?.name,
                   company: sampleParticipant?.accountName || "Public Participant",
-                  course: detail.training.courseName,
+                  course: printedCourseName,
                   date: trainingDateLabel,
                   location: trainingLocation,
                 }),
@@ -140,7 +139,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
           placeholder="Pick a Training"
           value={trainingId}
           onChange={setTrainingId}
-          options={trainings.map(t => {
+          options={trainings.filter(t => !t.allCertificatesIssued).map(t => {
             const isFinished = !t.status || t.status === "COMPLETED";
             return {
               value: t.id,
@@ -152,7 +151,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
           searchable
           disabled={busy}
         />
-        {!hasFinishedTraining && <p className="text-sm text-zinc-500">No completed Training is available.</p>}
+        {!hasAvailableTraining && <p className="text-sm text-zinc-500">No Training is available for certificate issuance. Certificates may already be issued for all participants.</p>}
         {detail && <Input
           label="Training Location"
           placeholder={isInHouse ? "Enter training location" : "Jakarta"}

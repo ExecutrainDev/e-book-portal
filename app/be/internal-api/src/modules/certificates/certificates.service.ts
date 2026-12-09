@@ -165,7 +165,7 @@ export async function issueCertificates(trainingId: string, trainingLocationInpu
   const templateName = designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain";
   const serialFormat = template.series_format?.trim() || DEFAULT_CERTIFICATE_SERIAL_FORMAT;
   formatCertificateSerial(serialFormat, now, "1", { classPrefix: detail.training.classPrefix, productType: detail.training.productType });
-  const alias = await CertificateCourseAlias.findOne({ where: { course_id: detail.training.courseId }, transaction });
+  const alias = await CertificateCourseAlias.findOne({ where: { training_id: trainingId }, transaction });
   const eligible = detail.participants.filter(p => p.eligible && !p.certificateId);
   if (!eligible.length && !detail.participants.some(p => p.certificateId)) throw new AppError(409, "No participant meets the attendance and student evaluation requirements");
   const serialContexts = eligible.map(participant => {

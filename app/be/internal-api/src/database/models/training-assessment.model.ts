@@ -47,12 +47,14 @@ TrainingAssessmentSubmission.init({
 
 export class CertificateCourseAlias extends Model {
   declare id: string;
-  declare course_id: string;
+  declare course_id: string | null;
+  declare training_id: string | null;
   declare alias_name: string;
   declare created_at: Date;
 }
 CertificateCourseAlias.init({
   id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
-  course_id: { type: DataTypes.UUID, allowNull: false, unique: true },
+  course_id: { type: DataTypes.UUID, allowNull: true },
+  training_id: { type: DataTypes.UUID, allowNull: true, unique: true },
   alias_name: { type: DataTypes.STRING(150), allowNull: false },
 }, { sequelize, tableName: "certificate_course_alias", timestamps: true, createdAt: "created_at", updatedAt: "updated_at" });

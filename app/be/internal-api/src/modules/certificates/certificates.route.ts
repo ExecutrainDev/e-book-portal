@@ -16,11 +16,12 @@ const guid = () => Joi.string().guid().required();
 certificatesRouter.param("id", (_req, _res, next, id) => { next(Joi.string().guid().validate(id).error ? new AppError(400, "Invalid identifier") : undefined); });
 
 certificatesRouter.get("/", authorizedBusinessHandler(permission(ACCESS_ACTIONS.VIEW), async (_auth, _req, res) => {
-  const [templates, aliases, courses, trainings, certificates, accounts] = await Promise.all([
+  const [templates, aliases, courses, trainings, certificates, accounts, participants] = await Promise.all([
     CertificateTemplate.findAll({ order: [["created_at", "ASC"], ["template_name", "ASC"]] }), CertificateCourseAlias.findAll({ order: [["created_at", "DESC"]] }),
     Course.findAll({ attributes: ["id", "name"], order: [["name", "ASC"]] }),
     Training.findAll({ attributes: ["id", "name", "course_id", "class_code", "class_code_year", "status"], order: [["created_at", "DESC"]] }),
     Certificate.findAll({ order: [["created_at", "DESC"]] }), Account.findAll({ attributes: ["id", "name"], order: [["name", "ASC"]] }),
+    Participant.findAll({ attributes: ["training_id"], raw: true }),
   ]);
   const templateByDesign = new Map<string, CertificateTemplate>();
   for (const item of templates) {
@@ -34,9 +35,13 @@ certificatesRouter.get("/", authorizedBusinessHandler(permission(ACCESS_ACTIONS.
     try { formatCertificateSerial(serialFormat, new Date(), "1"); } catch { serialFormat = DEFAULT_CERTIFICATE_SERIAL_FORMAT; }
     return [{ id: t.id, name: designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain", designKey, serialFormat, signee: t.signature ?? "", signeeRole: t.signee_role ?? "Director", signatureImage: t.signature_image ?? null }];
   }), criteria: CERTIFICATE_CRITERIA,
-    aliases: aliases.map(a => ({ id: a.id, courseId: a.course_id, courseName: courses.find(c => c.id === a.course_id)?.name ?? "", aliasName: a.alias_name, usedSince: a.created_at })),
+    aliases: aliases.filter(a => a.training_id).map(a => { const training = trainings.find(t => t.id === a.training_id); return { id: a.id, trainingId: a.training_id, courseName: courses.find(c => c.id === training?.course_id)?.name ?? training?.name ?? "", trainingLabel: training ? `${training.class_code} / ${training.class_code_year}` : "", aliasName: a.alias_name, usedSince: a.created_at }; }),
     courses, accounts,
-    trainings: trainings.filter(t => !["DRAFT", "CANCELLED"].includes(t.status)).map(t => ({ id: t.id, classCode: t.class_code, year: t.class_code_year, courseId: t.course_id, courseName: courses.find(c => c.id === t.course_id)?.name ?? t.name, status: t.status })),
+    trainings: trainings.filter(t => !["DRAFT", "CANCELLED"].includes(t.status)).map(t => {
+      const participantCount = participants.filter(p => p.training_id === t.id).length;
+      const issuedCount = certificates.filter(c => c.training_id === t.id).length;
+      return { id: t.id, classCode: t.class_code, year: t.class_code_year, courseId: t.course_id, courseName: courses.find(c => c.id === t.course_id)?.name ?? t.name, status: t.status, allCertificatesIssued: participantCount > 0 && issuedCount >= participantCount };
+    }),
     issued: trainings.filter(t => certificates.some(c => c.training_id === t.id)).map(t => {
       const issued = certificates.filter(c => c.training_id === t.id);
       return { id: t.id, classCode: t.class_code, year: t.class_code_year, courseId: t.course_id, courseName: courses.find(c => c.id === t.course_id)?.name ?? t.name,
@@ -81,16 +86,16 @@ certificatesRouter.post("/templates", authorizedBusinessHandler(permission(ACCES
 }));
 
 certificatesRouter.post("/aliases", authorizedBusinessHandler(permission(ACCESS_ACTIONS.CREATE), async (_auth, req, res) => {
-  const body = validateBody<{ id?: string; courseId: string; aliasName: string }>(Joi.object({ id: Joi.string().guid(), courseId: guid(), aliasName: Joi.string().trim().max(150).required() }).unknown(false), req.body);
+  const body = validateBody<{ id?: string; trainingId: string; aliasName: string }>(Joi.object({ id: Joi.string().guid(), trainingId: guid(), aliasName: Joi.string().trim().max(150).required() }).unknown(false), req.body);
   const item = await sequelize.transaction(async transaction => {
-    const course = await Course.findByPk(body.courseId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!course) throw new AppError(404, "Course not found");
-    const duplicate = await CertificateCourseAlias.findOne({ where: { course_id: body.courseId }, transaction });
-    if (duplicate && duplicate.id !== body.id) throw new AppError(409, "This Course already has an alias");
+    const training = await Training.findByPk(body.trainingId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!training || training.status !== "COMPLETED") throw new AppError(404, "Finished Training not found");
+    const duplicate = await CertificateCourseAlias.findOne({ where: { training_id: body.trainingId }, transaction });
+    if (duplicate && duplicate.id !== body.id) throw new AppError(409, "This Training already has an alias");
     const before = body.id ? await CertificateCourseAlias.findByPk(body.id, { transaction, lock: transaction.LOCK.UPDATE }) : null;
     if (body.id && !before) throw new AppError(404, "Alias not found");
-    const values = { course_id: body.courseId, alias_name: body.aliasName };
-    const old = before ? { course_id: before.course_id, alias_name: before.alias_name } : null;
+    const values = { course_id: null, training_id: body.trainingId, alias_name: body.aliasName };
+    const old = before ? { training_id: before.training_id, alias_name: before.alias_name } : null;
     const item = before ? await before.update(values, { transaction }) : await CertificateCourseAlias.create(values, { transaction });
     if (!old || JSON.stringify(old) !== JSON.stringify(values)) await appendRequestAuditTrail(req, { action: old ? "UPDATE" : "CREATE", objectType: "CERTIFICATE_ALIAS", objectId: item.id, ...(old ? { before: old } : {}), after: values }, transaction);
     return item;
@@ -102,7 +107,7 @@ certificatesRouter.delete("/aliases/:id", authorizedBusinessHandler(permission(A
   await sequelize.transaction(async transaction => {
     const item = await CertificateCourseAlias.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!item) throw new AppError(404, "Alias not found");
-    await appendRequestAuditTrail(req, { action: "DELETE", objectType: "CERTIFICATE_ALIAS", objectId: item.id, before: { course_id: item.course_id, alias_name: item.alias_name } }, transaction);
+    await appendRequestAuditTrail(req, { action: "DELETE", objectType: "CERTIFICATE_ALIAS", objectId: item.id, before: { training_id: item.training_id, alias_name: item.alias_name } }, transaction);
     await item.destroy({ transaction });
   });
   res.json({ deleted: true });
