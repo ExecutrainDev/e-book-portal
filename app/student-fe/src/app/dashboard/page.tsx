@@ -91,7 +91,7 @@ export default function DashboardPage() {
       setOverview(res.summary);
       setStudentProfile(res.profile);
       setFinishedCourses(
-        (historyRes.items || []).filter((item) => item.status === "Finished"),
+        (historyRes.items || []).filter((item) => item.status === "Finished" && item.certificate?.id),
       );
 
       const ongoing =
@@ -371,7 +371,7 @@ export default function DashboardPage() {
         {/* 3. Middle Row: My Running Course & My Profile */}
         <div className="order-3 grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
           {/* Left: My Running Course */}
-          <div className="flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
+          <div className="self-start flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
             <div className="flex items-center gap-2">
               <LordIcon
                 src="book"
@@ -505,7 +505,75 @@ export default function DashboardPage() {
             )}
           </div>
 
-          {/* Right: My Activity */}
+          {/* Right: certificates ready to download and activity */}
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <LordIcon
+                    src="certificate"
+                    size={20}
+                    trigger="hover"
+                    colors="primary:#4b5563,secondary:#9ca3af"
+                  />
+                  <h2 className="text-base font-medium text-slate-900">
+                    Certificates Ready
+                  </h2>
+                  {!loadingCourse && finishedCourses.length > 0 && (
+                    <Badge variant="info" showDot={false}>{finishedCourses.length}</Badge>
+                  )}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  rightIcon="arrow-right"
+                  onClick={() => router.push("/course-history")}
+                >
+                  View All
+                </Button>
+              </div>
+              <div className="h-px w-full bg-zinc-950/10" />
+
+              {loadingCourse ? (
+                <div className="flex min-h-24 items-center justify-center rounded-xl border border-rose-50 bg-neutral-50 text-sm text-zinc-950/60">
+                  Loading certificates...
+                </div>
+              ) : finishedCourses.length === 0 ? (
+                <EmptyState
+                  icon="certificate"
+                  iconSize={40}
+                  description="No certificates ready to download"
+                  className="min-h-28 rounded-xl border border-rose-50 bg-neutral-50"
+                />
+              ) : (
+                <div className="max-h-[300px] space-y-3 overflow-y-auto pr-1">
+                  {finishedCourses.map((course) => (
+                    <div key={course.id} className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                        <LordIcon src="certificate" size={18} colors="primary:#de1641,secondary:#de1641" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-gray-700">{course.courseName}</p>
+                        <p className="truncate text-xs text-zinc-500">
+                          {course.certificate?.serialNumber || course.sessionDates}
+                        </p>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        leftIcon="download"
+                        className="shrink-0"
+                        onClick={() => void handleViewCertificate(course)}
+                      >
+                        View Certificate
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+          {/* My Activity */}
           <div className="flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
             <div className="flex items-center gap-2">
               <LordIcon
@@ -589,162 +657,9 @@ export default function DashboardPage() {
               })}
             </div>
           </div>
-        </div>
-
-        {/* 4. Bottom Row: Certificate Ready to Download */}
-        <div className="order-4 flex w-full flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <LordIcon
-                src="certificate"
-                size={20}
-                trigger="hover"
-                colors="primary:#4b5563,secondary:#9ca3af"
-              />
-              <h2 className="text-base font-medium text-slate-900">
-                Certificate Ready to Download
-              </h2>
-            </div>
-            <Button
-              variant="primary"
-              size="sm"
-              rightIcon="arrow-right"
-              onClick={() => router.push("/course-history")}
-            >
-              View All Course History
-            </Button>
-          </div>
-          <div className="h-px w-full bg-zinc-950/10" />
-
-          <div className="flex flex-col gap-4">
-            {loadingCourse ? (
-              <div className="flex min-h-[180px] items-center justify-center rounded-xl border border-rose-50 bg-neutral-50 text-sm text-zinc-950/60">
-                Loading certificates...
-              </div>
-            ) : finishedCourses.length === 0 ? (
-              <EmptyState
-                icon="certificate"
-                iconSize={48}
-                description="No finished courses yet"
-                className="min-h-[180px] rounded-xl border border-rose-50 bg-neutral-50"
-              />
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
-                <table className="w-full min-w-[1050px] text-left text-sm font-sans">
-                  <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
-                    <tr>
-                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
-                        COURSE & CATEGORY
-                      </th>
-                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
-                        TRAINER
-                      </th>
-                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
-                        DATE SESSION
-                      </th>
-                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
-                        TYPE
-                      </th>
-                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
-                        ATTENDANCE
-                      </th>
-                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
-                        TRAINING HOURS
-                      </th>
-                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
-                        STATUS
-                      </th>
-                      <th className="px-3.5 py-3 font-normal text-zinc-950/40 uppercase">
-                        ACTION
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E9E9E9]">
-                    {finishedCourses.map((course) => (
-                      <tr
-                        key={course.id}
-                        className="transition-colors hover:bg-neutral-50/50"
-                      >
-                        <td className="px-3.5 py-3 font-medium text-zinc-950/70">
-                          <div className="text-sm font-medium text-zinc-950/80">
-                            {course.courseName}
-                          </div>
-                          <div className="mt-0.5 inline-flex items-center gap-1.5">
-                            <LordIcon
-                              src="category"
-                              size={14}
-                              colors="primary:#de1641,secondary:#de1641"
-                              className="shrink-0"
-                            />
-                            <span className="text-xs font-medium text-rose-600">
-                              {course.category}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-3.5 py-3 text-sm font-medium text-zinc-950/70">
-                          {course.trainer}
-                        </td>
-                        <td className="px-3.5 py-3 text-sm font-medium">
-                          <div className="text-xs font-medium text-rose-600">
-                            {course.sessionCount} Sessions
-                          </div>
-                          <div className="whitespace-pre-line text-xs font-medium text-zinc-950/60">
-                            {course.sessionDates}
-                          </div>
-                        </td>
-                        <td className="px-3.5 py-3 whitespace-nowrap">
-                          <Badge variant="warning" showDot>
-                            {course.type}
-                          </Badge>
-                        </td>
-                        <td className="px-3.5 py-3 text-sm font-medium text-zinc-950/70">
-                          {course.attendance}
-                        </td>
-                        <td className="px-3.5 py-3 text-sm font-medium text-zinc-950/70">
-                          {course.trainingHours === null
-                            ? "-"
-                            : `${Number.isInteger(course.trainingHours) ? course.trainingHours : course.trainingHours.toFixed(1)} Hours`}
-                        </td>
-                        <td className="px-3.5 py-3 whitespace-nowrap">
-                          <Badge variant="success" showDot>
-                            Finished
-                          </Badge>
-                        </td>
-                        <td className="px-3.5 py-3 whitespace-nowrap">
-                          {!course.evaluationSubmitted ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              leftIcon="file-check"
-                              className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
-                              onClick={() => router.push(`/evaluation-form?trainingId=${encodeURIComponent(course.id)}`)}
-                            >
-                              Waiting for Evaluation
-                            </Button>
-                          ) : course.certificate ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              leftIcon="certificate"
-                              className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
-                              onClick={() => void handleViewCertificate(course)}
-                            >
-                              View Certificate
-                            </Button>
-                          ) : (
-                            <span className="text-sm font-medium text-zinc-950/60">
-                              -
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </div>
         </div>
+
       </div>
 
       <Modal
