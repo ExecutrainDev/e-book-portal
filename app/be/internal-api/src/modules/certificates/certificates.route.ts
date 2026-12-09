@@ -8,7 +8,7 @@ import { AppError } from "../../errors/app-error";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
 import { appendRequestAuditTrail, appendRequestAuditTrailBatch } from "../audit-trail/audit-trail.service";
-import { CERTIFICATE_CRITERIA, certificatePdf, certificateTrainingDetail, DEFAULT_CERTIFICATE_SERIAL_FORMAT, formatCertificateSerial, issueCertificates, type CertificateSnapshot } from "./certificates.service";
+import { CERTIFICATE_CRITERIA, certificatePdf, certificateTrainingDetail, DEFAULT_CERTIFICATE_SERIAL_FORMAT, formatCertificateSerial, issueCertificates, jakartaDate, type CertificateSnapshot } from "./certificates.service";
 
 export const certificatesRouter = Router();
 const permission = (action: typeof ACCESS_ACTIONS[keyof typeof ACCESS_ACTIONS]) => ({ roles: [ROLES.ADMIN], resourceGroup: "CERTIFICATE" as const, action });
@@ -116,6 +116,59 @@ certificatesRouter.delete("/aliases/:id", authorizedBusinessHandler(permission(A
 certificatesRouter.get("/trainings/:id", authorizedBusinessHandler(permission(ACCESS_ACTIONS.VIEW), async (_auth, req, res) => {
   const detail = await sequelize.transaction(transaction => certificateTrainingDetail(req.params.id, transaction));
   res.json(detail);
+}));
+
+certificatesRouter.post("/preview", authorizedBusinessHandler(permission(ACCESS_ACTIONS.VIEW), async (_auth, req, res) => {
+  const body = validateBody<{
+    designKey: "EXECUTRAIN" | "MICROSOFT";
+    serialNumber: string;
+    participantName: string;
+    companyName?: string;
+    courseName: string;
+    trainingDateLabel?: string;
+    trainingLocation?: string;
+    signee: string;
+    signeeRole?: string;
+    signatureImage?: string | null;
+  }>(Joi.object({
+    designKey: Joi.string().valid("EXECUTRAIN", "MICROSOFT").required(),
+    serialNumber: Joi.string().trim().max(255).required(),
+    participantName: Joi.string().trim().max(255).required(),
+    companyName: Joi.string().trim().max(255).allow("").optional(),
+    courseName: Joi.string().trim().max(255).required(),
+    trainingDateLabel: Joi.string().trim().max(300).allow("").optional(),
+    trainingLocation: Joi.string().trim().max(150).allow("").optional(),
+    signee: Joi.string().trim().max(200).required(),
+    signeeRole: Joi.string().trim().max(100).allow("").optional(),
+    signatureImage: Joi.string().pattern(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/).max(5_000_000).allow(null, "").optional(),
+  }).unknown(false), req.body);
+
+  const today = jakartaDate(new Date());
+  const templateName = body.designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain";
+  const snapshot: CertificateSnapshot = {
+    version: 1,
+    participantName: body.participantName,
+    accountName: body.companyName?.trim() || null,
+    accountId: null,
+    courseName: body.courseName,
+    printedCourseName: body.courseName,
+    classCode: "PREVIEW",
+    year: Number(today.slice(0, 4)),
+    requestFormNumber: "PREVIEW",
+    designKey: body.designKey,
+    sessionDates: [],
+    trainingDateLabel: body.trainingDateLabel?.trim() || today,
+    trainingLocation: body.trainingLocation === undefined ? "Jakarta" : body.trainingLocation.trim(),
+    templateName,
+    signee: body.signee,
+    signeeRole: body.signeeRole?.trim() || null,
+    signatureImage: body.signatureImage || null,
+    serialNumber: body.serialNumber,
+    issuedOn: today,
+  };
+  const pdf = await certificatePdf(snapshot);
+  res.setHeader("Cache-Control", "private, no-store");
+  return res.json({ fileName: "certificate-preview.pdf", contentBase64: pdf.toString("base64") });
 }));
 
 certificatesRouter.post("/generate", authorizedBusinessHandler(permission(ACCESS_ACTIONS.CREATE), async (_auth, req, res) => {
