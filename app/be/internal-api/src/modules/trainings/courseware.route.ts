@@ -126,8 +126,6 @@ coursewareRouter.get(
         })
       : [];
     const bookById = new Map(books.map((item) => [item.id, item]));
-    const latestBookByCourse = new Map<string, Book>();
-    for (const book of books) if (!latestBookByCourse.has(book.course_id)) latestBookByCourse.set(book.course_id, book);
 
     const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
     const courseMap = new Map(
@@ -178,7 +176,8 @@ coursewareRouter.get(
           category: "Professional Development",
         };
         const trainerName = trainingTrainerMap.get(training.id) || "Trainer";
-        const book = (training.book_id && bookById.get(training.book_id)) || latestBookByCourse.get(training.course_id) || null;
+        const assignedBook = training.book_id ? bookById.get(training.book_id) : null;
+        const book = assignedBook?.course_id === training.course_id ? assignedBook : null;
 
         const allMaterials = await materialRows(training.id);
         const sharedMaterials = allMaterials.filter((m) => m.sharedAt !== null);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 import { Checkbox } from "@mis/ui/checkbox";
@@ -87,6 +88,7 @@ export function SessionPlanModal({
   onClose,
   onManageTests,
 }: SessionPlanModalProps) {
+  const router = useRouter();
   const api = useApi();
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<"module" | "resource">("module");
@@ -554,7 +556,7 @@ export function SessionPlanModal({
                               variant="default"
                               onClick={() => {
                                 const readerUrl = `/trainer/book-reader?trainingId=${encodeURIComponent(detail.training.id)}&title=${encodeURIComponent(detail.book!.name)}`;
-                                window.open(readerUrl, "_blank", "noopener,noreferrer");
+                                router.push(readerUrl);
                               }}
                             />
                           )}

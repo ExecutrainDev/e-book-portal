@@ -64,10 +64,9 @@ export async function authorizeCoursewareBookPdf(trainingId: string, subject: st
   ]);
   if (!enrollment || !training) throw new AppError(404, "Courseware book not found");
 
-  let book = training.book_id
+  const book = training.book_id
     ? await Book.findOne({ where: { id: training.book_id, course_id: training.course_id } })
     : null;
-  if (!book) book = await Book.findOne({ where: { course_id: training.course_id }, order: [["created_at", "DESC"], ["id", "DESC"]] });
   if (!book) throw new AppError(404, "No book is assigned to this Training");
   if (!book.azure_blob_key || !isAzureBlobKey(book.azure_blob_key)) throw new AppError(409, "This book is not stored in Azure Course storage");
 
