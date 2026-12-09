@@ -45,24 +45,18 @@ function parseInput(body: unknown, editing = false): CourseInput {
       try { parsed = new URL(value.url.trim()); } catch { throw new AppError(400, "Enter a valid book URL"); }
       if (!(["https:", "http:"].includes(parsed.protocol))) throw new AppError(400, "Book URL must use HTTP or HTTPS");
       book = { kind: "URL", url: parsed.toString() };
-    } else if (value.kind === "UPLOAD" && typeof value.fileName === "string" && (value.fileName.toLowerCase().endsWith(".pdf") || value.fileName.toLowerCase().endsWith(".epub")) && typeof value.contentBase64 === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(value.contentBase64)) {
+    } else if (value.kind === "UPLOAD" && typeof value.fileName === "string" && value.fileName.toLowerCase().endsWith(".pdf") && typeof value.contentBase64 === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(value.contentBase64)) {
       const buffer = Buffer.from(value.contentBase64, "base64");
-      const isEpub = value.fileName.toLowerCase().endsWith(".epub");
-      if (isEpub) {
-        if (!buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) throw new AppError(400, "Book must be a valid EPUB file");
-      } else {
-        if (!buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) throw new AppError(400, "Book must be a valid PDF file");
-      }
+      if (!buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) throw new AppError(400, "Book must be a valid PDF file");
       book = { kind: "UPLOAD", fileName: value.fileName.slice(0, 255), contentBase64: value.contentBase64 };
-    } else throw new AppError(400, "Choose a valid PDF or EPUB file");
+    } else throw new AppError(400, "Choose a valid PDF file");
   }
   const status = editing ? raw.status as "ACTIVE" | "INACTIVE" : undefined;
   return { courseCode: raw.courseCode.trim(), name: raw.name.trim(), categoryId: raw.categoryId, durationDays: Number(raw.durationDays), level: raw.level as typeof LEVELS[number], ...(status ? { status } : {}), book };
 }
 
 async function uploadBook(buffer: Buffer, publicId: string, fileName: string) {
-  const ext = fileName.toLowerCase().endsWith(".epub") ? "epub" : "pdf";
-  const uploaded = await uploadBlob({ container: "documents", blobName: `course-books/${publicId}.${ext}`, buffer, contentType: ext === "epub" ? "application/epub+zip" : "application/pdf", downloadName: fileName });
+  const uploaded = await uploadBlob({ container: "documents", blobName: `course-books/${publicId}.pdf`, buffer, contentType: "application/pdf", downloadName: fileName });
   return { url: uploaded.url, blobKey: uploaded.blobKey };
 }
 

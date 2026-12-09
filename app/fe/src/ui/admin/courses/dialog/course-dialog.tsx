@@ -114,9 +114,8 @@ export function CourseDialog({
     if (file) {
       const lowerName = file.name.toLowerCase();
       const isPdf = file.type === "application/pdf" || lowerName.endsWith(".pdf");
-      const isEpub = file.type === "application/epub+zip" || lowerName.endsWith(".epub");
-      if (!isPdf && !isEpub) {
-        setLocalError("Choose a PDF or EPUB file.");
+      if (!isPdf || !lowerName.endsWith(".pdf")) {
+        setLocalError("Choose a PDF file.");
         return;
       }
       try {
@@ -253,7 +252,7 @@ export function CourseDialog({
           <h3 className="mb-2 text-sm text-gray-600">Book</h3>
           <DropBox
             label={null}
-            description="PDF or EPUB"
+            description="PDF only"
             file={file}
             onFileChange={(nextFile) => {
               setFile(nextFile);
@@ -262,11 +261,11 @@ export function CourseDialog({
                 setPracticeDrafts([]);
               }
             }}
-            accept="application/pdf,.pdf,application/epub+zip,.epub"
+            accept="application/pdf,.pdf"
             showFilePreview={true}
             dropMessage={
               <span className="text-sm text-gray-600 font-sans">
-                Drag / Drop book PDF or EPUB here or <span className="text-rose-600 font-medium">Choose from Computer</span>
+                Drag / Drop book PDF here or <span className="text-rose-600 font-medium">Choose from Computer</span>
               </span>
             }
           />
@@ -444,7 +443,7 @@ export function CourseDialog({
         </>
         {!value && (
           <InfoBox className="mb-6">
-            PDF and EPUB books are stored in Cloudinary. Previous book versions remain available for Training to select.
+            PDF books are stored in course storage. Previous book versions remain available for Training to select.
           </InfoBox>
         )}
         <footer className="flex justify-end gap-3">
