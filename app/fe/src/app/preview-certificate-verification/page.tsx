@@ -208,22 +208,23 @@ function PreviewCertificateVerificationContent() {
             ) : (
               <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
                 {rows.map((item) => {
-                  const isCertificateCode = item.title === "Certificate Code";
+                  const isSingleLine = item.title === "Certificate Code" || item.title === "Course Date";
+                  const mobileValueSize = item.title === "Course Date" ? "text-[10px]" : "text-[11px]";
                   return (
                     <div
                       key={item.title}
-                      className={`self-stretch flex justify-between items-start ${isCertificateCode ? "gap-2 sm:gap-4" : "gap-4"}`}
+                      className={`self-stretch flex justify-between items-start ${isSingleLine ? "gap-2 sm:gap-4" : "gap-4"}`}
                     >
-                      <div className={`${isCertificateCode ? "w-auto sm:w-40" : "w-40"} flex shrink-0 items-center gap-2 text-zinc-950/60`}>
+                      <div className={`${isSingleLine ? "w-auto sm:w-40" : "w-40"} flex shrink-0 items-center gap-2 text-zinc-950/60`}>
                         <LordIcon
                           src={item.icon}
                           size={17}
                           colors="primary:#de1641,secondary:#de1641"
                           className="shrink-0"
                         />
-                        <span className={`font-sans ${isCertificateCode ? "whitespace-nowrap text-xs sm:text-sm" : ""}`}>{item.title}</span>
+                        <span className={`font-sans ${isSingleLine ? "whitespace-nowrap text-xs sm:text-sm" : ""}`}>{item.title}</span>
                       </div>
-                      <div className={`${isCertificateCode ? "flex-none whitespace-nowrap text-[11px] sm:text-sm" : "flex-1 break-words"} text-gray-700 font-medium font-sans text-right`}>
+                      <div className={`${isSingleLine ? `flex-none whitespace-nowrap ${mobileValueSize} sm:text-sm` : "flex-1 break-words"} text-gray-700 font-medium font-sans text-right`}>
                         {item.value}
                       </div>
                     </div>
