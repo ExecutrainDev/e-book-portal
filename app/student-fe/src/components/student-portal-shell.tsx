@@ -2,26 +2,17 @@
 
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import {
+  CalendarCheck2, FileCheck2, BookOpen, GraduationCap, Monitor, UserRound,
+  PenTool, Compass, UsersRound, Shapes, FileText, BarChart3, Home,
+  type LucideIcon,
+} from "lucide-react";
 import { PortalShell, type PortalNavigation, type PortalNavigationSection } from "@mis/ui/portal-shell";
-import { LordIcon, type LordIconName } from "@mis/ui/lord-icon";
 import { ROLES } from "@mis/shared-types";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
 
-function renderNavLordIcon(name: LordIconName) {
-  return ({ active }: { active: boolean }) => (
-    <LordIcon
-      src={name}
-      size={20}
-      trigger="hover"
-      target="a,button"
-      colors={active ? "primary:#ffffff,secondary:#ffffff" : "primary:#4b5563,secondary:#9ca3af"}
-      className={
-        active
-          ? ""
-          : "transition-colors duration-150 group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"
-      }
-    />
-  );
+function renderNavIcon(Icon: LucideIcon) {
+  return <Icon size={20} strokeWidth={1.8} aria-hidden="true" />;
 }
 
 const studentSections: PortalNavigationSection[] = [
@@ -31,37 +22,37 @@ const studentSections: PortalNavigationSection[] = [
       {
         key: "attendance",
         label: "Attendance",
-        icon: renderNavLordIcon("calendar-check"),
+        icon: renderNavIcon(CalendarCheck2),
         href: "/attendance",
       },
       {
         key: "evaluation-form",
         label: "Evaluation Form",
-        icon: renderNavLordIcon("file-check"),
+        icon: renderNavIcon(FileCheck2),
         href: "/evaluation-form",
       },
       {
         key: "course-history",
         label: "Course History",
-        icon: renderNavLordIcon("book"),
+        icon: renderNavIcon(BookOpen),
         href: "/course-history",
       },
       {
         key: "e-courseware",
         label: "e-Courseware",
-        icon: renderNavLordIcon("student-cap"),
+        icon: renderNavIcon(GraduationCap),
         href: "/e-courseware",
       },
       {
         key: "remote-lab",
         label: "Remote Lab",
-        icon: renderNavLordIcon("desktop-alt"),
+        icon: renderNavIcon(Monitor),
         href: "/remote-lab",
       },
       {
         key: "my-profile",
         label: "My Profile",
-        icon: renderNavLordIcon("avatar-circle"),
+        icon: renderNavIcon(UserRound),
         href: "/my-profile",
       },
     ],
@@ -72,13 +63,13 @@ const studentSections: PortalNavigationSection[] = [
       {
         key: "pre-post-test",
         label: "Pre / Post Test",
-        icon: renderNavLordIcon("pen-nib"),
+        icon: renderNavIcon(PenTool),
         href: "/pre-post-test",
       },
       {
         key: "learning-path",
         label: "Learning Path",
-        icon: renderNavLordIcon("compass"),
+        icon: renderNavIcon(Compass),
         href: "/learning-path",
       },
     ],
@@ -92,25 +83,25 @@ const picSections: PortalNavigationSection[] = [
       {
         key: "training-account",
         label: "Training Account",
-        icon: renderNavLordIcon("avatars-group"),
+        icon: renderNavIcon(UsersRound),
         href: "/training-account",
       },
       {
         key: "skill-matrix",
         label: "Skill Matrix",
-        icon: renderNavLordIcon("figures"),
+        icon: renderNavIcon(Shapes),
         href: "/skill-matrix",
       },
       {
         key: "training-report",
         label: "Training Report",
-        icon: renderNavLordIcon("file-text"),
+        icon: renderNavIcon(FileText),
         href: "/training-report",
       },
       {
         key: "my-profile",
         label: "My Profile",
-        icon: renderNavLordIcon("avatar-circle"),
+        icon: renderNavIcon(UserRound),
         href: "/my-profile",
       },
     ],
@@ -121,7 +112,7 @@ const picSections: PortalNavigationSection[] = [
       {
         key: "class-request",
         label: "Class Request",
-        icon: renderNavLordIcon("file-check"),
+        icon: renderNavIcon(FileCheck2),
         href: "/class-request",
       },
     ],
@@ -139,7 +130,7 @@ export function StudentPortalShell({ children, title = "Dashboard" }: { children
     dashboard: {
       key: "dashboard",
       label: isPic ? "PIC Dashboard" : "Student Dashboard",
-      icon: renderNavLordIcon(isPic ? "bar-chart" : "home"),
+      icon: renderNavIcon(isPic ? BarChart3 : Home),
       href: "/dashboard",
     },
     sections: isPic ? picSections : studentSections,
@@ -153,6 +144,7 @@ export function StudentPortalShell({ children, title = "Dashboard" }: { children
       activeRole={activeRole}
       availableRoles={availableRoles}
       sidebarWidth="w-[280px]"
+      pageTransition
       onRoleChange={(role) => {
         const selected = availableRoles.find((candidate) => candidate === role);
         if (selected) {

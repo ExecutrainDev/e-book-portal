@@ -4,12 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, X, UserRound, LogOut } from "lucide-react";
 import { Button } from "./button";
 import { Dropdown } from "./dropdown";
 import { IconButton } from "./icon-button";
 import { LogoutConfirmationModal } from "./logout-confirmation-modal";
-import { LordIcon } from "./lord-icon";
 
 export type PortalNavigationItem = {
   key: string;
@@ -45,6 +44,7 @@ type PortalShellProps = {
   headerActions?: ReactNode;
   sidebarFooter?: ReactNode | ((context: { collapsed: boolean }) => ReactNode);
   sidebarWidth?: string;
+  pageTransition?: boolean;
 };
 
 function NavigationLink({ item, active, collapsed, onNavigate }: {
@@ -131,6 +131,7 @@ export function PortalShell({
   headerActions,
   sidebarFooter,
   sidebarWidth = "w-[260px]",
+  pageTransition = false,
 }: PortalShellProps) {
   const pathname = usePathname();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -172,15 +173,10 @@ export function PortalShell({
             aria-label="User profile"
             className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-cyan-300 to-sky-500 rounded-[100px] inline-flex justify-center items-center gap-3 shrink-0 select-none shadow-xs"
           >
-            <LordIcon
-              src="avatar"
-              size={20}
-              colors="primary:#ffffff,secondary:#ffffff"
-              className="shrink-0"
-            />
+            <UserRound size={20} strokeWidth={1.8} aria-hidden="true" />
           </div>
         </div>
-        <Button variant="destructive" size="default" leftIcon="person-exit" onClick={() => setLogoutOpen(true)}>Logout</Button>
+        <Button variant="destructive" size="default" leftIcon={<LogOut size={18} strokeWidth={1.8} aria-hidden="true" />} onClick={() => setLogoutOpen(true)}>Logout</Button>
       </div>
     </header>
 
@@ -205,7 +201,11 @@ export function PortalShell({
         <div className="absolute right-3 top-3 z-10"><IconButton label="Close menu" icon={<X size={19} />} onClick={closeMobileSidebar} /></div>
         <PortalSidebar navigation={navigation} activePath={pathname} userName={userName} activeRole={activeRole} collapsed={false} onNavigate={closeMobileSidebar} sidebarFooter={sidebarFooter} />
       </aside>
-      <main className="flex min-w-0 flex-1 flex-col px-4 pt-0 pb-5 md:px-5 lg:px-6">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col px-4 pt-0 pb-5 md:px-5 lg:px-6">
+        <div key={pageTransition ? pathname : undefined} className={pageTransition ? "portal-route-enter min-h-0 flex-1" : "min-h-0 flex-1"}>
+          {children}
+        </div>
+      </main>
     </div>
     <LogoutConfirmationModal open={logoutOpen} onClose={() => setLogoutOpen(false)} onConfirm={onLogout} />
   </div>;

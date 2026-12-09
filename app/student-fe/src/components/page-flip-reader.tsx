@@ -43,6 +43,8 @@ export function PageFlipReader({
   const pageFlipRef = useRef<PageFlipType | null>(null);
   const blobUrlsRef = useRef<string[]>([]);
   const abortControllersRef = useRef<AbortController[]>([]);
+  const loadPageRef = useRef<((pageNum: number, token: string) => Promise<string | null>) | null>(null);
+  const pageRequestsRef = useRef(new Map<number, Promise<string | null>>());
   const rootContainerRef = useRef<HTMLDivElement>(null);
   const currentPageRef = useRef(0);
   const dimensionsRef = useRef<{ width: number; height: number }>({ width: 680, height: 920 });
@@ -176,7 +178,9 @@ export function PageFlipReader({
       pageFlip.loadFromImages(images);
 
       // Scale canvas backing store for HiDPI / zoom clarity so 1555x2200 page images are not downscaled to 1x CSS pixels
-      const renderScale = Math.min(3, Math.max(window.devicePixelRatio || 1, 2.5));
+      // Avoid forcing a very large backing canvas on ordinary displays; this
+      // keeps page turns responsive while retaining extra detail on HiDPI screens.
+      const renderScale = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
       try {
         const ui = (pageFlip as unknown as { getUI: () => { resizeCanvas?: () => void; canvas?: HTMLCanvasElement } }).getUI();
         if (ui && typeof ui.resizeCanvas === "function" && ui.canvas) {
@@ -192,7 +196,7 @@ export function PageFlipReader({
             if (ctx) {
               ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
               ctx.imageSmoothingEnabled = true;
-              ctx.imageSmoothingQuality = "high";
+              ctx.imageSmoothingQuality = "medium";
             }
           };
           ui.resizeCanvas();
@@ -237,15 +241,17 @@ export function PageFlipReader({
     const urls: string[] = new Array(pageCount).fill(PLACEHOLDER_PAGE);
     blobUrlsRef.current = new Array(pageCount).fill("");
 
-    async function fetchSinglePage(pageNum: number, token: string) {
+    async function fetchSinglePage(pageNum: number, token: string): Promise<string | null> {
       if (pageNum < 1 || pageNum > pageCount) return null;
       const idx = pageNum - 1;
-      if (blobUrlsRef.current[idx]) return blobUrlsRef.current[idx];
+      if (blobUrlsRef.current[idx]) return blobUrlsRef.current[idx] ?? null;
+      const existingRequest = pageRequestsRef.current.get(pageNum);
+      if (existingRequest) return existingRequest;
 
-      const controller = new AbortController();
-      abortControllersRef.current.push(controller);
-
-      try {
+      const request = (async () => {
+        const controller = new AbortController();
+        abortControllersRef.current.push(controller);
+        try {
         const res = await fetch(`${API_BASE}${documentPath}/pages/${pageNum}`, {
           headers: { Authorization: `Bearer ${token}`, "x-active-role": "student" },
           cache: "force-cache",
@@ -280,12 +286,20 @@ export function PageFlipReader({
           }
         }
         return objUrl;
-      } catch (err) {
-        if (controller.signal.aborted) return null;
-        console.warn(`Could not load page ${pageNum}`, err);
-        return null;
-      }
+        } catch (err) {
+          if (controller.signal.aborted) return null;
+          console.warn(`Could not load page ${pageNum}`, err);
+          return null;
+        }
+      })();
+      pageRequestsRef.current.set(pageNum, request);
+      void request.finally(() => {
+        if (pageRequestsRef.current.get(pageNum) === request) pageRequestsRef.current.delete(pageNum);
+      });
+      return request;
     }
+
+    loadPageRef.current = fetchSinglePage;
 
     async function startProgressiveLoad() {
       try {
@@ -322,6 +336,8 @@ export function PageFlipReader({
 
     return () => {
       active = false;
+      if (loadPageRef.current === fetchSinglePage) loadPageRef.current = null;
+      pageRequestsRef.current.clear();
       abortControllersRef.current.forEach((c) => c.abort());
       abortControllersRef.current = [];
       blobUrlsRef.current.forEach((u) => u && URL.revokeObjectURL(u));
@@ -342,37 +358,18 @@ export function PageFlipReader({
     async function loadAroundCurrent() {
       try {
         const token = await getAccessToken();
-        for (const p of targetPages) {
-          if (p >= 1 && p <= pageCount && !blobUrlsRef.current[p - 1]) {
-            void fetch(`${API_BASE}${documentPath}/pages/${p}`, {
-              headers: { Authorization: `Bearer ${token}`, "x-active-role": "student" },
-              cache: "force-cache",
-            })
-              .then((r) => (r.ok ? r.blob() : null))
-              .then((blob) => {
-                if (!blob) return;
-                const objUrl = URL.createObjectURL(blob);
-                blobUrlsRef.current[p - 1] = objUrl;
-                const pageObj = pageFlipRef.current?.getPage(p - 1) as unknown as { image?: HTMLImageElement; isLoad?: boolean } | undefined;
-                if (pageObj?.image) {
-                  pageObj.isLoad = false;
-                  pageObj.image.onload = () => {
-                    pageObj.isLoad = true;
-                    pageFlipRef.current?.update();
-                  };
-                  pageObj.image.src = objUrl;
-                }
-              })
-              .catch(() => undefined);
-          }
-        }
+        const loadPage = loadPageRef.current;
+        if (!loadPage) return;
+        await Promise.all(targetPages
+          .filter((page) => page >= 1 && page <= pageCount)
+          .map((page) => loadPage(page, token)));
       } catch {
         // Ignore background prefetch error
       }
     }
 
     void loadAroundCurrent();
-  }, [currentPage, documentInfo, documentPath, getAccessToken, loading]);
+  }, [currentPage, documentInfo, getAccessToken, loading]);
 
   // Keep print and save shortcuts disabled while the reader is open.
   useEffect(() => {

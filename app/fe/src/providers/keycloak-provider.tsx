@@ -21,6 +21,7 @@ type AuthContextValue = {
   keycloak: KeycloakType;
   availableRoles: MisPortalRole[];
   activeRole: MisPortalRole | null;
+  rolesReady: boolean;
   setActiveRole: (role: MisPortalRole) => void;
   hasAccessLogAdminRole: boolean;
   /** Temporary compatibility alias for existing pages during the UI migration. */
@@ -222,6 +223,7 @@ if (isPublicAuthRoute) {
         keycloak,
         availableRoles,
         activeRole,
+        rolesReady,
         setActiveRole,
         hasAccessLogAdminRole,
         roles: availableRoles,
@@ -283,6 +285,7 @@ return (
       keycloak,
       availableRoles,
       activeRole,
+      rolesReady,
       setActiveRole,
       hasAccessLogAdminRole,
       roles: availableRoles,

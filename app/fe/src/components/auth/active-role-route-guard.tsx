@@ -8,20 +8,24 @@ import {
   isRegisteredFrontendRoute,
 } from "@/lib/routing/route-access";
 import { useAuth } from "@/providers/keycloak-provider";
+import { ROLES } from "@mis/shared-types";
 
 export function ActiveRoleRouteGuard({ children }: { children: ReactNode }) {
-  const { activeRole, hasAccessLogAdminRole } = useAuth();
+  const { activeRole, availableRoles, rolesReady, hasAccessLogAdminRole } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
 
   const isKnownRoute = isRegisteredFrontendRoute(pathname);
-  const roleCanAccessRoute = canActiveRoleAccessRoute(pathname, activeRole, undefined, hasAccessLogAdminRole);
-  const isBookReaderRoute =
-    pathname === "/admin/book-reader" ||
-    pathname.startsWith("/admin/book-reader/") ||
-    pathname === "/trainer/book-reader" ||
-    pathname.startsWith("/trainer/book-reader/");
-  const waitingForReaderRole = isBookReaderRoute && activeRole === null;
+  const isAdminBookReader = pathname === "/admin/book-reader" || pathname.startsWith("/admin/book-reader/");
+  const isTrainerBookReader = pathname === "/trainer/book-reader" || pathname.startsWith("/trainer/book-reader/");
+  const isBookReaderRoute = isAdminBookReader || isTrainerBookReader;
+  const readerRoleCanAccess = isAdminBookReader
+    ? availableRoles.includes(ROLES.ADMIN)
+    : availableRoles.includes(ROLES.ADMIN) || availableRoles.includes(ROLES.TRAINER);
+  const roleCanAccessRoute = isBookReaderRoute
+    ? readerRoleCanAccess
+    : canActiveRoleAccessRoute(pathname, activeRole, undefined, hasAccessLogAdminRole);
+  const waitingForReaderRole = isBookReaderRoute && !rolesReady;
 
   useEffect(() => {
     if (isKnownRoute && !roleCanAccessRoute && !waitingForReaderRole) {
