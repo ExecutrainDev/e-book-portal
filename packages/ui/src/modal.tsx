@@ -1,6 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 type ModalProps = {
   open: boolean;
@@ -10,13 +12,19 @@ type ModalProps = {
 };
 
 export function Modal({ open, onClose, children, className = "" }: ModalProps) {
-  if (!open) {
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setPortalTarget(document.body);
+  }, []);
+
+  if (!open || !portalTarget) {
     return null;
   }
 
   const hasCustomMaxWidth = /\bmax-w-/.test(className);
 
-  return (
+  return createPortal((
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button
         type="button"
@@ -43,5 +51,5 @@ export function Modal({ open, onClose, children, className = "" }: ModalProps) {
         {children}
       </div>
     </div>
-  );
+  ), portalTarget);
 }
