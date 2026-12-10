@@ -418,6 +418,70 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
   });
 }
 
+function certificateFontPath(fileName: string) {
+  const candidates = [
+    join(__dirname, "../../assets/fonts", fileName),
+    join(process.cwd(), "app/be/internal-api/src/assets/fonts", fileName),
+    join("/usr/share/fonts/truetype/msttcorefonts", fileName.toLowerCase()),
+    join("/usr/share/fonts/truetype/microsoft", fileName.toLowerCase()),
+    join("C:/Windows/Fonts", fileName),
+  ];
+  return candidates.find(existsSync);
+}
+
+export async function certificateHardcopyPdf(snapshot: CertificateSnapshot): Promise<Buffer> {
+  const isMicrosoft = snapshot.designKey === "MICROSOFT";
+  const width = isMicrosoft ? 784.92 : 720;
+  const height = isMicrosoft ? 609.48 : 540;
+  const nameFont = certificateFontPath(isMicrosoft ? "arial.ttf" : "MTCORSVA.TTF");
+  const courseFont = certificateFontPath(isMicrosoft ? "arial.ttf" : "timesbd.ttf");
+  const detailFont = certificateFontPath(isMicrosoft ? "arial.ttf" : "BKANT.TTF");
+  const codeFont = certificateFontPath("GOTHIC.TTF");
+  const qr = QRCode.create(`${certificateVerificationBaseUrl()}/preview-certificate-verification?serial=${encodeURIComponent(snapshot.serialNumber)}`, { errorCorrectionLevel: "M" });
+
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: [width, height], margin: 0, info: { Title: `Print Certificate ${snapshot.serialNumber}`, Author: snapshot.templateName } });
+    const chunks: Buffer[] = [];
+    doc.on("data", chunk => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+    if (nameFont) doc.registerFont("CertificateName", nameFont);
+    if (courseFont) doc.registerFont("CertificateCourse", courseFont);
+    if (detailFont) doc.registerFont("CertificateDetails", detailFont);
+    if (codeFont) doc.registerFont("CertificateCode", codeFont);
+
+    // This PDF is a transparent overlay for the pre-printed certificate stock.
+    // Keep only variable fields and the verification QR; the paper supplies artwork/signature.
+    const centerX = width / 2;
+    if (isMicrosoft) {
+      doc.fillColor("#000000").font(nameFont ? "CertificateName" : "Helvetica").fontSize(29)
+        .text(snapshot.participantName, width * 0.12, height * 0.385, { width: width * 0.76, align: "center", lineBreak: false, ellipsis: true });
+      doc.font(courseFont ? "CertificateCourse" : "Helvetica").fontSize(12)
+        .text(snapshot.printedCourseName ?? snapshot.courseName, width * 0.15, height * 0.565, { width: width * 0.70, align: "center", lineBreak: false, ellipsis: true });
+      doc.font(detailFont ? "CertificateDetails" : "Helvetica").fontSize(10)
+        .text(`${certificateTrainingLocation(snapshot)}, ${certificateTrainingDateLabel(snapshot)}`, width * 0.15, height * 0.625, { width: width * 0.70, align: "center", lineBreak: false, ellipsis: true });
+      const box = 40, x = width * 0.89, y = height * 0.90;
+      const cell = box / qr.modules.size;
+      for (let row = 0; row < qr.modules.size; row++) for (let col = 0; col < qr.modules.size; col++) if (qr.modules.get(row, col)) doc.rect(x + col * cell, y + row * cell, cell + 0.1, cell + 0.1).fill("#000000");
+      doc.fillColor("#000000").font(codeFont ? "CertificateCode" : "Helvetica").fontSize(10)
+        .text(snapshot.serialNumber, width * 0.67, height * 0.965, { width: width * 0.20, align: "right", lineBreak: false });
+    } else {
+      doc.fillColor("#000000").font(nameFont ? "CertificateName" : "Times-Italic").fontSize(40)
+        .text(snapshot.participantName, width * 0.12, height * 0.55, { width: width * 0.76, align: "center", lineBreak: false, ellipsis: true });
+      doc.font(courseFont ? "CertificateCourse" : "Times-Bold").fontSize(12)
+        .text(snapshot.printedCourseName ?? snapshot.courseName, width * 0.15, height * 0.705, { width: width * 0.70, align: "center", lineBreak: false, ellipsis: true });
+      doc.font(detailFont ? "CertificateDetails" : "Times-Roman").fontSize(10)
+        .text(`${certificateTrainingLocation(snapshot)}, ${certificateTrainingDateLabel(snapshot)}`, width * 0.15, height * 0.755, { width: width * 0.70, align: "center", lineBreak: false, ellipsis: true });
+      const box = 54, x = width * 0.13, y = height * 0.12;
+      const cell = box / qr.modules.size;
+      for (let row = 0; row < qr.modules.size; row++) for (let col = 0; col < qr.modules.size; col++) if (qr.modules.get(row, col)) doc.rect(x + col * cell, y + row * cell, cell + 0.1, cell + 0.1).fill("#000000");
+      doc.fillColor("#000000").font(codeFont ? "CertificateCode" : "Helvetica").fontSize(10)
+        .text(snapshot.serialNumber, width * 0.77, height * 0.965, { width: width * 0.18, align: "right", lineBreak: false });
+    }
+    doc.end();
+  });
+}
+
 export async function certificatePdfForRecord(certificate: Certificate): Promise<Buffer> {
   const snapshot = certificate.snapshot as CertificateSnapshot;
   if (snapshot.signatureImage) return certificatePdf(snapshot);

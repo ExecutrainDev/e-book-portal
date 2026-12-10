@@ -15,7 +15,7 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
   const [account, setAccount] = useState("ALL");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<{ url: string; fileName: string; name: string; serialNumber?: string } | null>(null);
+  const [preview, setPreview] = useState<{ url: string; fileName: string; name: string; certificateId: string; serialNumber?: string; hardcopy: boolean } | null>(null);
   const previewFrame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     let active = true;
@@ -29,7 +29,17 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
     try {
       const doc = await api<{ contentBase64: string; fileName: string }>(`${CERTIFICATES_API}/${certificateId}/document`);
       const bytes = Uint8Array.from(atob(doc.contentBase64), c => c.charCodeAt(0));
-      setPreview({ url: URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), fileName: doc.fileName, name, serialNumber });
+      setPreview({ url: URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), fileName: doc.fileName, name, certificateId, serialNumber, hardcopy: false });
+    } catch (e) { setError(errorMessage(e)); }
+    finally { setBusy(false); }
+  };
+  const previewHardcopy = async () => {
+    if (!preview) return;
+    setBusy(true); setError("");
+    try {
+      const doc = await api<{ contentBase64: string; fileName: string }>(`${CERTIFICATES_API}/${preview.certificateId}/hardcopy-document`);
+      const bytes = Uint8Array.from(atob(doc.contentBase64), c => c.charCodeAt(0));
+      setPreview(current => current ? { ...current, url: URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), fileName: doc.fileName, hardcopy: true } : current);
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   };
@@ -60,7 +70,7 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
       </aside>
     </div>
     {preview && <Modal open onClose={() => setPreview(null)} className="w-full max-w-3xl p-5">
-      <div className="flex flex-col gap-5"><header className="flex justify-between"><h2 className="text-2xl font-medium text-gray-600">Preview Certificate</h2><IconButton label="Close Preview" icon="cross" onClick={() => setPreview(null)} /></header>
+      <div className="flex flex-col gap-5"><header className="flex justify-between"><h2 className="text-2xl font-medium text-gray-600">{preview.hardcopy ? "Preview Hardcopy Certificate" : "Preview Certificate"}</h2><IconButton label="Close Preview" icon="cross" onClick={() => setPreview(null)} /></header>
         <div className="rounded-xl bg-neutral-50 p-3"><p>{preview.name}</p><p className="text-sm text-rose-600">{issuance.classCode} / {issuance.year} | {issuance.courseName}</p></div>
         <iframe ref={previewFrame} title={`Certificate for ${preview.name}`} src={preview.url} className="h-[55vh] w-full rounded-xl border border-rose-50" />
         <footer className="flex justify-end gap-3">
@@ -70,9 +80,9 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
           >
             Preview Portal
           </Button>
-          <Button variant="ghost" onClick={() => previewFrame.current?.contentWindow?.print()}>
-            Print Certificate
-          </Button>
+          {preview.hardcopy
+            ? <Button onClick={() => previewFrame.current?.contentWindow?.print()}>Print Certificate</Button>
+            : <Button onClick={() => void previewHardcopy()} disabled={busy}>Preview Hardcopy</Button>}
           <Button onClick={() => { const anchor = document.createElement("a"); anchor.href = preview.url; anchor.download = preview.fileName; anchor.click(); }}>Download Certificate</Button>
         </footer>
       </div>
