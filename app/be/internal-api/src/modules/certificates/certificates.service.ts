@@ -290,7 +290,7 @@ async function microsoftCertificatePdf(snapshot: CertificateSnapshot): Promise<B
     doc.fillColor("#153E43").font("Helvetica").fontSize(7).text(dateAndLocation, w * 0.07, h * 0.86, { width: w * 0.26 });
     const sigX = w * 0.65, sigY = h * 0.77, sigWidth = w * 0.20;
     if (snapshot.signatureImage?.startsWith("data:image/png;base64,")) {
-      try { doc.image(Buffer.from(snapshot.signatureImage.slice("data:image/png;base64,".length), "base64"), sigX + 18, sigY - 20, { fit: [sigWidth - 36, 22], align: "center", valign: "bottom" }); } catch { /* Ignore invalid signature PNG. */ }
+      try { doc.image(Buffer.from(snapshot.signatureImage.slice("data:image/png;base64,".length), "base64"), sigX + 18, h * 0.715, { fit: [sigWidth - 36, 22], align: "center", valign: "bottom" }); } catch { /* Ignore invalid signature PNG. */ }
     }
     doc.strokeColor("#23444A").lineWidth(0.7).moveTo(sigX, h * 0.80).lineTo(sigX + sigWidth, h * 0.80).stroke();
     doc.fillColor("#153E43").font("Helvetica").fontSize(8).text(snapshot.signee, sigX, h * 0.765, { width: sigWidth, align: "center" });
@@ -388,13 +388,26 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
     const sigLeft = serialX - 18 - sigWidth;
     const sigLineY = bottomBaseline - 18;
 
+    let signatureDrawn = false;
     if (snapshot.signatureImage && snapshot.signatureImage.startsWith("data:image/png;base64,")) {
       try {
         const sigBuf = Buffer.from(snapshot.signatureImage.slice("data:image/png;base64,".length), "base64");
         doc.image(sigBuf, sigLeft + 7, sigLineY - 68, { fit: [170, 48], align: "center", valign: "bottom" });
+        signatureDrawn = true;
       } catch {
         // Ignore invalid signature PNG
       }
+    }
+    if (!signatureDrawn) {
+      const x = sigLeft + 37, y = sigLineY - 64;
+      doc.save().strokeColor("#242424").lineWidth(1.05).lineCap("round").lineJoin("round");
+      doc.moveTo(x, y + 26).bezierCurveTo(x + 6, y + 5, x + 7, y + 44, x + 13, y + 25)
+        .bezierCurveTo(x + 18, y + 7, x + 17, y + 34, x + 24, y + 23)
+        .bezierCurveTo(x + 30, y + 12, x + 28, y + 29, x + 36, y + 20)
+        .bezierCurveTo(x + 42, y + 11, x + 45, y + 27, x + 53, y + 17)
+        .bezierCurveTo(x + 61, y + 7, x + 62, y + 30, x + 72, y + 16).stroke();
+      doc.moveTo(x + 48, y + 29).bezierCurveTo(x + 59, y + 23, x + 74, y + 23, x + 88, y + 21).stroke();
+      doc.restore();
     }
     doc.fillColor("#222222").font("Times-Italic").fontSize(14).text(snapshot.signee, sigLeft, sigLineY - 19, { width: sigWidth, align: "center" });
     doc.lineWidth(0.9).strokeColor("#333333").moveTo(sigLeft, sigLineY).lineTo(sigLeft + sigWidth, sigLineY).stroke();
@@ -403,4 +416,13 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
 
     doc.end();
   });
+}
+
+export async function certificatePdfForRecord(certificate: Certificate): Promise<Buffer> {
+  const snapshot = certificate.snapshot as CertificateSnapshot;
+  if (snapshot.signatureImage) return certificatePdf(snapshot);
+  const template = certificate.template_id
+    ? await CertificateTemplate.findByPk(certificate.template_id, { attributes: ["signature_image"] })
+    : null;
+  return certificatePdf({ ...snapshot, signatureImage: template?.signature_image ?? null });
 }

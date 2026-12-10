@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@mis/ui/button";
 import { Dropdown } from "@mis/ui/dropdown";
 import { IconButton } from "@mis/ui/icon-button";
@@ -16,6 +16,7 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ url: string; fileName: string; name: string; serialNumber?: string } | null>(null);
+  const previewFrame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     let active = true;
     api<TrainingEligibility>(`${CERTIFICATES_API}/trainings/${issuance.id}`).then(value => { if (active) setDetail(value); }).catch(e => { if (active) setError(errorMessage(e)); });
@@ -61,13 +62,16 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
     {preview && <Modal open onClose={() => setPreview(null)} className="w-full max-w-3xl p-5">
       <div className="flex flex-col gap-5"><header className="flex justify-between"><h2 className="text-2xl font-medium text-gray-600">Preview Certificate</h2><IconButton label="Close Preview" icon="cross" onClick={() => setPreview(null)} /></header>
         <div className="rounded-xl bg-neutral-50 p-3"><p>{preview.name}</p><p className="text-sm text-rose-600">{issuance.classCode} / {issuance.year} | {issuance.courseName}</p></div>
-        <iframe title={`Certificate for ${preview.name}`} src={preview.url} className="h-[55vh] w-full rounded-xl border border-rose-50" />
+        <iframe ref={previewFrame} title={`Certificate for ${preview.name}`} src={preview.url} className="h-[55vh] w-full rounded-xl border border-rose-50" />
         <footer className="flex justify-end gap-3">
           <Button
             variant="ghost"
             onClick={() => window.open(buildPreviewVerificationPath(preview.serialNumber), "_blank", "noopener,noreferrer")}
           >
             Preview Portal
+          </Button>
+          <Button variant="ghost" onClick={() => previewFrame.current?.contentWindow?.print()}>
+            Print Certificate
           </Button>
           <Button onClick={() => { const anchor = document.createElement("a"); anchor.href = preview.url; anchor.download = preview.fileName; anchor.click(); }}>Download Certificate</Button>
         </footer>

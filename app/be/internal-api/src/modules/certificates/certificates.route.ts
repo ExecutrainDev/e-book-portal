@@ -8,7 +8,7 @@ import { AppError } from "../../errors/app-error";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
 import { appendRequestAuditTrail, appendRequestAuditTrailBatch } from "../audit-trail/audit-trail.service";
-import { CERTIFICATE_CRITERIA, certificatePdf, certificateTrainingDetail, DEFAULT_CERTIFICATE_SERIAL_FORMAT, formatCertificateSerial, issueCertificates, jakartaDate, type CertificateSnapshot } from "./certificates.service";
+import { CERTIFICATE_CRITERIA, certificatePdf, certificatePdfForRecord, certificateTrainingDetail, DEFAULT_CERTIFICATE_SERIAL_FORMAT, formatCertificateSerial, issueCertificates, jakartaDate, type CertificateSnapshot } from "./certificates.service";
 
 export const certificatesRouter = Router();
 const permission = (action: typeof ACCESS_ACTIONS[keyof typeof ACCESS_ACTIONS]) => ({ roles: [ROLES.ADMIN], resourceGroup: "CERTIFICATE" as const, action });
@@ -194,7 +194,7 @@ certificatesRouter.get("/me/:id/document", authorizedBusinessHandler({ roles: [R
   const participant = await Participant.findOne({ where: { id: certificate.participant_id, ...ownership }, attributes: ["id"] });
   if (!participant) throw new AppError(404, "Certificate not found");
   if (certificate.snapshot?.version !== 1) throw new AppError(409, "This historical certificate has no saved document snapshot");
-  const pdf = await certificatePdf(certificate.snapshot as CertificateSnapshot);
+  const pdf = await certificatePdfForRecord(certificate);
   res.setHeader("Cache-Control", "private, no-store");
   return res.json({ fileName: `${certificate.serial_number.replace(/[^a-z0-9_-]/gi, "_")}.pdf`, contentBase64: pdf.toString("base64") });
 }));
@@ -203,7 +203,7 @@ certificatesRouter.get("/:id/document", authorizedBusinessHandler(permission(ACC
   const certificate = await Certificate.findByPk(req.params.id);
   if (!certificate) throw new AppError(404, "Certificate not found");
   if (certificate.snapshot?.version !== 1) throw new AppError(409, "This historical certificate has no saved document snapshot");
-  const pdf = await certificatePdf(certificate.snapshot as CertificateSnapshot);
+  const pdf = await certificatePdfForRecord(certificate);
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ fileName: `${certificate.serial_number.replace(/[^a-z0-9_-]/gi, "_")}.pdf`, contentBase64: pdf.toString("base64") });
 }));
