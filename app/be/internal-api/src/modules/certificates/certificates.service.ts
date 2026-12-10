@@ -218,10 +218,19 @@ export async function verifyCertificateBySerial(serial: string) {
   };
 }
 
-const LOGO_PATH = join(__dirname, "../../assets/ExecuTrain_logo.png");
-const LOGO_BUFFER = existsSync(LOGO_PATH) ? readFileSync(LOGO_PATH) : null;
-const SEAL_PATH = join(__dirname, "../../assets/gold-seal.png");
-const SEAL_BUFFER = existsSync(SEAL_PATH) ? readFileSync(SEAL_PATH) : null;
+function findCertificateAsset(fileName: string) {
+  const candidates = [
+    join(__dirname, "../../assets", fileName),
+    join(__dirname, "../../../src/assets", fileName),
+    join(process.cwd(), "src/assets", fileName),
+    join(process.cwd(), "app/be/internal-api/src/assets", fileName),
+  ];
+  return candidates.find(existsSync) ?? null;
+}
+const LOGO_PATH = findCertificateAsset("ExecuTrain_logo.png");
+const LOGO_BUFFER = LOGO_PATH ? readFileSync(LOGO_PATH) : null;
+const SEAL_PATH = findCertificateAsset("gold-seal.png");
+const SEAL_BUFFER = SEAL_PATH ? readFileSync(SEAL_PATH) : null;
 
 async function microsoftCertificatePdf(snapshot: CertificateSnapshot): Promise<Buffer> {
   return new Promise((resolve, reject) => {
