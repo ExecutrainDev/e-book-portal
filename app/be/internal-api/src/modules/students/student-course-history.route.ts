@@ -76,7 +76,9 @@ studentCourseHistoryRouter.get("/me", authorizedBusinessHandler({ roles: [ROLES.
       trainer: trainerByTraining.get(training.id) || "-",
       sessionCount: trainingSessions.length,
       sessionDates: trainingSessions.map((session) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(session.starts_at))).join(", "),
-      type: training.training_type === "PUBLIC" || training.training_type === "ONLINE_PUBLIC" ? "Public" : "In-House",
+      type: training.training_type === "PUBLIC" || training.training_type === "ONLINE_PUBLIC"
+        ? "Public"
+        : training.training_type === "INHOUSE" ? "In-House" : "Private",
       attendance: `${attendedCount}/${trainingSessions.length}`,
       trainingHours: course?.duration_minutes == null ? null : course.duration_minutes / 60,
       status,

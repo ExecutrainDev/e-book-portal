@@ -25,7 +25,7 @@ export type CourseHistoryItem = {
   trainer: string;
   sessionCount: number;
   sessionDates: string;
-  type: "Public" | "In-House";
+  type: "Public" | "Private" | "In-House";
   attendance: string;
   trainingHours: number | null;
   status: "Running" | "Not Pass" | "Finished";
@@ -43,7 +43,7 @@ type CourseHistoryResponse = {
     trainer: string;
     sessionCount: number;
     sessionDates: string;
-    type: "Public" | "In-House";
+    type: "Public" | "Private" | "In-House";
     attendance: string;
     trainingHours: number | null;
     status: CourseHistoryItem["status"];
