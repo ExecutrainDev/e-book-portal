@@ -1043,7 +1043,7 @@ export async function generateRecapPdf(
       doc.strokeColor("#000000").lineWidth(0.6).rect(30, y, lWidth, headerH).stroke();
       mX.slice(1, -1).forEach((x) => doc.moveTo(x, y).lineTo(x, y + headerH).stroke());
       doc.font("Helvetica-Bold").fontSize(7).fillColor("#FFFFFF");
-      mHeaders.forEach((label, i) => doc.text(label, mX[i] + 3, y + 4, { width: mX[i + 1] - mX[i] - 6, height: headerH - 8, align: i < 8 ? "center" : "left", valign: "center" }));
+      mHeaders.forEach((label, i) => doc.text(label, mX[i] + 3, y + 4, { width: mX[i + 1] - mX[i] - 6, height: headerH - 8, align: i < 8 ? "center" : "left" }));
     };
 
     drawRawHeader(mTop);
