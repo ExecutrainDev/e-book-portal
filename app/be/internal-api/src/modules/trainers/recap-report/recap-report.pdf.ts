@@ -9,10 +9,7 @@ const COLOR_PRIMARY = "#111111";
 const COLOR_SECONDARY = "#262626";
 const COLOR_TEXT = "#333333";
 const COLOR_MUTED = "#666666";
-const COLOR_BORDER = "#BDBDBD";
-const COLOR_BG_LIGHT = "#F2F2F2";
 const COLOR_BAR_PRE = "#000000";
-const COLOR_BAR_POST = "#FFFFFF";
 
 function findLogoPath(): string | null {
   const candidates = [
@@ -29,39 +26,12 @@ function findLogoPath(): string | null {
 }
 
 function drawPageHeader(
-  doc: PDFKit.PDFDocument,
-  title: string,
-  logoPath: string | null,
-  isLandscape = false
+  _doc: PDFKit.PDFDocument,
+  _title: string,
+  _logoPath: string | null,
+  _isLandscape = false
 ) {
-  const width = isLandscape ? 841.89 : 595.28;
-  const left = 40;
-  const right = width - 40;
-  const y = 30;
-
-  if (logoPath) {
-    try {
-      doc.image(logoPath, left, y - 5, { width: 90 });
-    } catch {
-      doc.font("Helvetica-Bold").fontSize(13).fillColor(COLOR_PRIMARY).text("ExecuTrain", left, y);
-    }
-  } else {
-    doc.font("Helvetica-Bold").fontSize(13).fillColor(COLOR_PRIMARY).text("ExecuTrain", left, y);
-  }
-
-  doc
-    .font("Helvetica-Bold")
-    .fontSize(10)
-    .fillColor(COLOR_PRIMARY)
-    .text("TRAINING REPORT", right - 200, y, { width: 200, align: "right" });
-
-  doc
-    .font("Helvetica")
-    .fontSize(8)
-    .fillColor(COLOR_MUTED)
-    .text(title, right - 250, y + 13, { width: 250, align: "right" });
-
-  doc.strokeColor(COLOR_PRIMARY).lineWidth(1).moveTo(left, y + 26).lineTo(right, y + 26).stroke();
+  void _doc;
 }
 
 function drawPageFooter(
@@ -75,25 +45,12 @@ function drawPageFooter(
   const left = 40;
   const right = width - 40;
   const y = height - 25;
-
   const oldBottom = doc.page.margins.bottom;
   doc.page.margins.bottom = 0;
-
-  doc.strokeColor(COLOR_BORDER).lineWidth(0.5).moveTo(left, y).lineTo(right, y).stroke();
-
-  doc
-    .font("Helvetica")
-    .fontSize(8)
-    .fillColor(COLOR_MUTED)
-    .text("PT ExecuTrain Nusantara Jaya  •  www.executrain.co.id", left, y + 6, { lineBreak: false });
-
+  doc.strokeColor("#BDBDBD").lineWidth(0.5).moveTo(left, y).lineTo(right, y).stroke();
+  doc.font("Helvetica").fontSize(8).fillColor(COLOR_MUTED).text("PT ExecuTrain Nusantara Jaya  |  www.executrain.co.id", left, y + 6, { lineBreak: false });
   const pageLabel = lang === "id" ? "Halaman" : "Page";
-  doc
-    .font("Helvetica")
-    .fontSize(8)
-    .fillColor(COLOR_MUTED)
-    .text(`${pageLabel} ${pageNum}`, right - 100, y + 6, { width: 100, align: "right", lineBreak: false });
-
+  doc.font("Helvetica").fontSize(8).fillColor(COLOR_MUTED).text(`${pageLabel} ${pageNum}`, right - 100, y + 6, { width: 100, align: "right", lineBreak: false });
   doc.page.margins.bottom = oldBottom;
 }
 
@@ -102,22 +59,18 @@ function drawDividerPage(
   _tag: string,
   title: string,
   courseName: string,
-  logoPath: string | null,
+  _logoPath: string | null,
   accountName?: string,
   dateStr?: string,
   _lang: "en" | "id" = "en"
 ) {
   doc.addPage({ size: "A4", layout: "portrait", margins: { top: 40, bottom: 40, left: 40, right: 40 } });
 
-  if (logoPath) {
-    try {
-      doc.image(logoPath, 50, 50, { width: 110 });
-    } catch {
-      doc.font("Helvetica-Bold").fontSize(16).fillColor(COLOR_PRIMARY).text("ExecuTrain", 50, 50);
-    }
+  let y = title === "Class Evaluation" || title === "Evaluasi Kelas" ? 210 : 260;
+  if (title === "Class Evaluation" || title === "Evaluasi Kelas") {
+    doc.font("Helvetica-Bold").fontSize(14).fillColor("#111111").text("ExecuTrain of Jakarta", 50, y, { width: 495, align: "center" });
+    y += 24;
   }
-
-  let y = 260;
   doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_PRIMARY).text(title, 50, y, { width: 495, align: "center" });
   y += doc.heightOfString(title, { width: 495 }) + 12;
 
@@ -155,17 +108,17 @@ function drawPieChart(
   doc.text(title, cx - 104, cy - radius - 35, { width: 208, align: "center" });
 
   const colors: Record<number, string> = {
-    5: "#000000",
-    4: "#FFFFFF",
-    3: "#000000",
-    2: "#FFFFFF",
-    1: "#000000",
+    5: "#666666",
+    4: "#294A78",
+    3: "#5B9BD5",
+    2: "#9CC2E5",
+    1: "#D9EAF7",
   };
 
   const textColors: Record<number, string> = {
     5: "#FFFFFF",
     4: "#FFFFFF",
-    3: "#FFFFFF",
+    3: "#111111",
     2: "#111111",
     1: "#111111",
   };
@@ -184,6 +137,11 @@ function drawPieChart(
     return;
   }
 
+  const chartTotal = activeSlices.reduce((sum, slice) => sum + slice.count, 0) || total;
+  activeSlices.forEach((slice) => {
+    slice.pct = Math.round((slice.count / chartTotal) * 100);
+  });
+
   if (activeSlices.length === 1) {
     const s = activeSlices[0];
     doc.circle(cx, cy, radius).fillAndStroke(colors[s.score] || "#000000", "#000000");
@@ -195,7 +153,7 @@ function drawPieChart(
   let currentAngle = -Math.PI / 2;
 
   for (const slice of activeSlices) {
-    const sliceAngle = (slice.count / total) * (2 * Math.PI);
+    const sliceAngle = (slice.count / chartTotal) * (2 * Math.PI);
     const endAngle = currentAngle + sliceAngle;
 
     doc.save();
@@ -629,27 +587,14 @@ export async function generateRecapPdf(
     doc.addPage({ size: "A4", layout: "portrait" });
     drawPageHeader(doc, `Attachment 3: ${isId ? "Daftar Kehadiran Partisipan" : "Participant Attendance List"}`, logoPath);
 
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(14)
-      .fillColor(COLOR_PRIMARY)
-      .text(isId ? "DAFTAR KEHADIRAN PARTISIPAN" : "PARTICIPANT ATTENDANCE LIST", 40, 75);
-
-    doc
-      .font("Helvetica")
-      .fontSize(9)
-      .fillColor(COLOR_MUTED)
-      .text(
-        `Course: ${data.courseName}  •  Class Code: ${data.courseCode}  •  Total: ${data.participants.length} ${isId ? "Peserta" : "Participants"}`,
-        40,
-        95
-      );
-
-    const attTop = 120;
+    const attTop = 30;
     const attRowH = 22;
+    const attCols = [40, 73, 198, 368, 40 + printableWidth];
     const drawAttendanceHeader = () => {
+      doc.rect(40, attTop, printableWidth, attRowH).fill("#000000");
       doc.strokeColor("#000000").lineWidth(0.75).rect(40, attTop, printableWidth, attRowH).stroke();
-      doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#000000");
+      attCols.slice(1, -1).forEach((x) => doc.moveTo(x, attTop).lineTo(x, attTop + attRowH).stroke());
+      doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#FFFFFF");
       doc.text("No", 45, attTop + 6, { width: 28, align: "center" });
       doc.text("Date and Time", 78, attTop + 6, { width: 115 });
       doc.text("Full Name", 198, attTop + 6, { width: 165 });
@@ -665,11 +610,10 @@ export async function generateRecapPdf(
         attY = attTop + attRowH;
         drawAttendanceHeader();
       }
-      doc
-        .rect(40, attY, printableWidth, attRowH)
-        .fill("#FFFFFF");
+      doc.rect(40, attY, printableWidth, attRowH).fill(idx % 2 === 0 ? "#D9D9D9" : "#FFFFFF");
 
       doc.strokeColor("#000000").lineWidth(0.75).rect(40, attY, printableWidth, attRowH).stroke();
+      attCols.slice(1, -1).forEach((x) => doc.moveTo(x, attY).lineTo(x, attY + attRowH).stroke());
 
       doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#111111");
       doc.text(String(idx + 1), 45, attY + 6, { width: 28, align: "center" });
@@ -711,105 +655,84 @@ export async function generateRecapPdf(
       { key: "work_efficiency", label: "Kecepatan Kerja (Work speed & efficiency)" },
     ];
 
-    data.participants.forEach((student, sIdx) => {
+    data.participants.forEach((student) => {
       doc.addPage({ size: "A4", layout: "portrait" });
-      drawPageHeader(
-        doc,
-        `Attachment 4: ${isId ? "Evaluasi Partisipan" : "Participant Evaluation"} (${sIdx + 1}/${data.participants.length})`,
-        logoPath
-      );
+      doc.font("Helvetica-Bold").fontSize(14).fillColor("#000000").text("Training Evaluation", 40, 48, { width: printableWidth, align: "center" });
+      doc.font("Helvetica").fontSize(9).fillColor("#000000").text("(Laporan Hasil Pelatihan)", 40, 65, { width: printableWidth, align: "center" });
 
-      doc
-        .font("Helvetica-Bold")
-        .fontSize(14)
-        .fillColor(COLOR_PRIMARY)
-        .text(isId ? "EVALUASI PELATIHAN PARTISIPAN" : "PARTICIPANT TRAINING EVALUATION", 40, 75);
-
-      // Student Header Info Card
-      const sCardY = 95;
-      doc.roundedRect(40, sCardY, printableWidth, 84, 5).fillAndStroke(COLOR_BG_LIGHT, COLOR_BORDER);
-      doc.rect(40, sCardY, 5, 84).fill(COLOR_PRIMARY);
-
-      doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR_SECONDARY);
-      doc.text(isId ? "Nama Peserta" : "Participant Name", 55, sCardY + 12);
-      doc.text(":", 145, sCardY + 12);
-      doc.font("Helvetica-Bold").fontSize(10).fillColor(COLOR_PRIMARY).text(student.name, 155, sCardY + 11, { width: 170 });
-
-      doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR_SECONDARY);
-      doc.text(isId ? "Perusahaan" : "Company", 55, sCardY + 34);
-      doc.text(":", 145, sCardY + 34);
-      doc.font("Helvetica").fontSize(9).fillColor(COLOR_TEXT).text(data.accountName, 155, sCardY + 34, { width: 170 });
-
-      doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR_SECONDARY);
-      doc.text(isId ? "Materi / Kelas" : "Course", 55, sCardY + 56);
-      doc.text(":", 145, sCardY + 56);
-      doc.font("Helvetica").fontSize(9).fillColor(COLOR_TEXT).text(data.courseName, 155, sCardY + 56, { width: 380 });
-
-      doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR_SECONDARY);
-      doc.text(isId ? "Tanggal Pelatihan" : "Training Date", 330, sCardY + 12);
-      doc.text(":", 405, sCardY + 12);
-      doc.font("Helvetica").fontSize(9).fillColor(COLOR_TEXT).text(data.dateDisplay, 415, sCardY + 12, { width: 130 });
-
-      doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR_SECONDARY);
-      doc.text(isId ? "Instruktur" : "Instructor", 330, sCardY + 34);
-      doc.text(":", 405, sCardY + 34);
-      doc.font("Helvetica").fontSize(9).fillColor(COLOR_TEXT).text(data.trainerName, 415, sCardY + 34, { width: 130 });
+      const metaRows = [
+        ["Name (Nama)", student.name, "Training Date (Tanggal)", data.dateDisplay],
+        ["Company (Perusahaan)", data.accountName, "Instructor (Pengajar)", data.trainerName],
+        ["Course (Nama Kelas)", data.courseName, "", ""],
+      ];
+      let metaY = 92;
+      for (const [leftLabel, leftValue, rightLabel, rightValue] of metaRows) {
+        doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#000000").text(leftLabel, 48, metaY, { width: 110, lineBreak: false });
+        doc.font("Helvetica").text(`:  ${leftValue}`, 158, metaY, { width: 205, lineBreak: false });
+        if (rightLabel) {
+          doc.font("Helvetica-Bold").text(rightLabel, 330, metaY, { width: 105, lineBreak: false });
+          doc.font("Helvetica").text(`:  ${rightValue}`, 435, metaY, { width: 115, lineBreak: false });
+        }
+        metaY += 17;
+      }
+      doc.strokeColor("#000000").lineWidth(2).moveTo(48, 151).lineTo(548, 151).stroke();
 
       // Criteria Table Heading
       doc
         .font("Helvetica-Bold")
         .fontSize(9.5)
         .fillColor(COLOR_SECONDARY)
-        .text("I. Evaluation for student during the training:", 40, 192);
+        .text("I. Evaluation for student during the training:", 40, 170);
+      doc.font("Helvetica").fontSize(8).fillColor("#000000").text("(Penilaian untuk peserta selama pelatihan berlangsung)", 40, 182);
 
       // Criteria Table
-      const cTableTop = 208;
-      const cRowH = 24;
-      const cColW = 42;
+      const cTableTop = 201;
+      const cRowH = 34;
+      const cColW = 52;
 
+      doc.rect(40, cTableTop, printableWidth, cRowH + 2).fill("#FFFFFF");
       doc.strokeColor("#000000").lineWidth(0.75).rect(40, cTableTop, printableWidth, cRowH + 2).stroke();
 
       doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#000000");
-      doc.text("NO", 45, cTableTop + 8, { width: 25, align: "center" });
-      doc.text(isId ? "KRITERIA PENILAIAN" : "ASSESSMENT CRITERIA", 75, cTableTop + 8, { width: 220 });
-      doc.text("1", 300, cTableTop + 8, { width: cColW, align: "center" });
-      doc.text("2", 342, cTableTop + 8, { width: cColW, align: "center" });
-      doc.text("3", 384, cTableTop + 8, { width: cColW, align: "center" });
-      doc.text("4", 426, cTableTop + 8, { width: cColW, align: "center" });
-      doc.text("5", 468, cTableTop + 8, { width: cColW + 15, align: "center" });
+      doc.text("NO", 45, cTableTop + 13, { width: 25, align: "center" });
+      doc.text("ASSESSMENT CRITERIA", 80, cTableTop + 13, { width: 210 });
+      [1, 2, 3, 4, 5].forEach((score) => doc.text(String(score), 295 + (score - 1) * cColW, cTableTop + 13, { width: cColW, align: "center" }));
+      const cBounds = [40, 75, 295, 347, 399, 451, 503, 555];
+      cBounds.slice(1, -1).forEach((x) => doc.moveTo(x, cTableTop).lineTo(x, cTableTop + cRowH + 2).stroke());
 
       let cCurrentY = cTableTop + cRowH + 2;
       criteriaLabels.forEach((cr, cIdx) => {
-        doc
-          .rect(40, cCurrentY, printableWidth, cRowH)
-          .fill("#FFFFFF");
+        doc.rect(40, cCurrentY, printableWidth, cRowH).fill("#FFFFFF");
 
         doc.strokeColor("#000000").lineWidth(0.75).rect(40, cCurrentY, printableWidth, cRowH).stroke();
+        cBounds.slice(1, -1).forEach((x) => doc.moveTo(x, cCurrentY).lineTo(x, cCurrentY + cRowH).stroke());
 
         doc.font("Helvetica").fontSize(8.5).fillColor("#000000");
         doc.text(String(cIdx + 1), 45, cCurrentY + 7, { width: 25, align: "center" });
-        doc.text(cr.label, 75, cCurrentY + 7, { width: 220 });
+        const [indonesianLabel, englishLabel = ""] = cr.label.replace(")", "").split(" (");
+        doc.font("Helvetica-Bold").fontSize(8.5).text(englishLabel, 80, cCurrentY + 6, { width: 210, lineBreak: false });
+        doc.font("Helvetica").fontSize(7.5).text(`(${indonesianLabel})`, 80, cCurrentY + 18, { width: 210, lineBreak: false });
 
         const score = (student.assessmentScores as any)[cr.key] as number | undefined;
 
         // Draw checkmark "X" in appropriate score column
         const scoreColMap: Record<number, number> = {
           1: 300,
-          2: 342,
-          3: 384,
-          4: 426,
-          5: 468,
+          2: 347,
+          3: 399,
+          4: 451,
+          5: 503,
         };
         if (score && scoreColMap[score]) {
           const checkX = scoreColMap[score];
-          const checkW = score === 5 ? cColW + 15 : cColW;
+          const checkW = cColW;
           doc
             .font("Helvetica-Bold")
             .fontSize(10)
             .fillColor(COLOR_PRIMARY)
-            .text("X", checkX, cCurrentY + 6, { width: checkW, align: "center" });
+            .text("X", checkX, cCurrentY + 12, { width: checkW, align: "center" });
         } else {
-          doc.font("Helvetica-Bold").fontSize(9).fillColor("#000000").text("-", 300, cCurrentY + 6, { width: 225, align: "center" });
+          doc.font("Helvetica-Bold").fontSize(9).fillColor("#000000").text("-", 295, cCurrentY + 12, { width: 260, align: "center" });
         }
 
         cCurrentY += cRowH;
@@ -822,26 +745,20 @@ export async function generateRecapPdf(
         .fontSize(10.5)
         .fillColor(COLOR_PRIMARY)
         .text("II. Remarks and Suggestions:", 40, sNoteY);
-
-      doc
-        .roundedRect(40, sNoteY + 16, printableWidth, 80, 6)
-        .fillAndStroke("#FFFFFF", COLOR_BORDER);
-
-      doc
-        .font("Helvetica")
-        .fontSize(9)
-        .fillColor(COLOR_TEXT)
-        .text(student.trainerNote || "-", 52, sNoteY + 26, {
-          width: printableWidth - 24,
-          align: "justify",
-          lineGap: 3,
-        });
+      doc.font("Helvetica").fontSize(8).fillColor("#000000").text("(Komentar dan Saran)", 40, sNoteY + 13);
+      const remarks = (student.trainerNote || "-").split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+      let remarksY = sNoteY + 28;
+      for (const remark of remarks) {
+        doc.circle(47, remarksY + 5, 1.7).fill("#000000");
+        doc.font("Helvetica").fontSize(8.5).fillColor("#000000").text(remark, 55, remarksY, { width: printableWidth - 15 });
+        remarksY += Math.max(13, doc.heightOfString(remark, { width: printableWidth - 15 }) + 3);
+      }
 
       doc
         .font("Helvetica")
         .fontSize(7.5)
         .fillColor(COLOR_MUTED)
-        .text("Note : 1 = Very Disappointed 2= Disappointed 3=Fair 4=Good 5=Excellent", 40, sNoteY + 104);
+        .text("Note: 1 = Very Disappointed  2 = Disappointed  3 = Fair  4 = Good  5 = Excellent", 40, Math.max(sNoteY + 100, remarksY + 8));
     });
   }
 
@@ -906,6 +823,7 @@ export async function generateRecapPdf(
     const eTableTop = emY + 16;
     const eRowH = 20;
 
+    doc.rect(40, eTableTop, printableWidth, eRowH).fill("#D9E5F3");
     doc.strokeColor("#000000").lineWidth(0.75).rect(40, eTableTop, printableWidth, eRowH).stroke();
 
     doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#000000");
@@ -916,6 +834,8 @@ export async function generateRecapPdf(
     doc.text("3", 419, eTableTop + 6, { width: 30, align: "center", lineBreak: false });
     doc.text("4", 451, eTableTop + 6, { width: 30, align: "center", lineBreak: false });
     doc.text("5", 483, eTableTop + 6, { width: 30, align: "center", lineBreak: false });
+    const eBounds = [40, 70, 350, 385, 420, 455, 490, 555];
+    eBounds.slice(1, -1).forEach((x) => doc.moveTo(x, eTableTop).lineTo(x, eTableTop + eRowH).stroke());
 
     const qKeys = [
       { key: "overall", label: "Overall rating of this training" },
@@ -928,11 +848,10 @@ export async function generateRecapPdf(
 
     let eCurrentY = eTableTop + eRowH;
     qKeys.forEach((q, idx) => {
-      doc
-        .rect(40, eCurrentY, printableWidth, eRowH)
-        .fill("#FFFFFF");
+      doc.rect(40, eCurrentY, printableWidth, eRowH).fill(idx % 2 === 0 ? "#D9D9D9" : "#FFFFFF");
 
       doc.strokeColor("#000000").lineWidth(0.75).rect(40, eCurrentY, printableWidth, eRowH).stroke();
+      eBounds.slice(1, -1).forEach((x) => doc.moveTo(x, eCurrentY).lineTo(x, eCurrentY + eRowH).stroke());
 
       const qDist = data.evaluationSummary.questionDistribution[q.key];
 
@@ -1008,6 +927,10 @@ export async function generateRecapPdf(
         ];
 
     for (const sec of feedbackSections) {
+      if (qFY > 770) {
+        doc.addPage({ size: "A4", layout: "portrait" });
+        qFY = 45;
+      }
       doc
         .font("Helvetica-Bold")
         .fontSize(9)
@@ -1016,14 +939,19 @@ export async function generateRecapPdf(
 
       qFY += 13;
 
-      for (const item of sec.items.slice(0, 5)) {
+      for (const item of sec.items) {
+        const itemHeight = Math.max(13, doc.heightOfString(item, { width: printableWidth - 20 }) + 3);
+        if (qFY + itemHeight > 790) {
+          doc.addPage({ size: "A4", layout: "portrait" });
+          qFY = 45;
+        }
         doc.circle(46, qFY + 4, 1.8).fill(COLOR_MUTED);
         doc
           .font("Helvetica")
           .fontSize(8)
           .fillColor(COLOR_TEXT)
-          .text(item, 54, qFY, { width: printableWidth - 20, lineBreak: false });
-        qFY += 13;
+          .text(item, 54, qFY, { width: printableWidth - 20 });
+        qFY += itemHeight;
       }
       qFY += 5;
     }
@@ -1103,72 +1031,54 @@ export async function generateRecapPdf(
     doc.addPage({ size: "A4", layout: "landscape", margins: { top: 30, bottom: 30, left: 30, right: 30 } });
     drawPageHeader(doc, "Attachment 5: Raw Feedback Data Matrix", logoPath, true);
 
-    const lWidth = 841.89 - 60; // 781.89
+    const lWidth = 841.89 - 60;
+    const mTop = 36;
+    const headerH = 68;
+    const mX = [30, 54, 144, 174, 204, 234, 264, 294, 324, 394, 498, 602, 706, 811.89];
+    const mHeaders = isId
+      ? ["No", "Nama Peserta", "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Rekomendasi untuk rekan kerja?", "Hal terbaik dari pelatihan ini", "Hal yang ingin diubah", "Pelatihan tambahan", "Komentar tambahan"]
+      : ["No", "Your Name", "Overall rating of this training", "Instructor's understanding of subject", "Instructor's presentation", "Class manual", "Overall impression of ExecuTrain", "Customer Service and Technical Support", "Would you recommend this course to other people in your company?", "The best thing about this course was", "If I could change one thing about this course, I would", "What additional courses or trainings would you like in the future?", "Please make any additional comments"];
+    const drawRawHeader = (y: number) => {
+      doc.rect(30, y, lWidth, headerH).fill("#000000");
+      doc.strokeColor("#000000").lineWidth(0.6).rect(30, y, lWidth, headerH).stroke();
+      mX.slice(1, -1).forEach((x) => doc.moveTo(x, y).lineTo(x, y + headerH).stroke());
+      doc.font("Helvetica-Bold").fontSize(7).fillColor("#FFFFFF");
+      mHeaders.forEach((label, i) => doc.text(label, mX[i] + 3, y + 4, { width: mX[i + 1] - mX[i] - 6, height: headerH - 8, align: i < 8 ? "center" : "left", valign: "center" }));
+    };
 
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(13)
-      .fillColor(COLOR_PRIMARY)
-      .text(
-        isId
-          ? "TABEL EVALUASI KELAS KESELURUHAN (RAW FEEDBACK DATA MATRIX)"
-          : "OVERALL CLASS EVALUATION TABLE (RAW FEEDBACK DATA MATRIX)",
-        30,
-        65,
-        { lineBreak: false }
-      );
-
-    const mTop = 85;
-    const mRowH = 34;
-
-    // Table Header (13 columns matching reference document)
-    doc.strokeColor("#000000").lineWidth(0.75).rect(30, mTop, lWidth, 24).stroke();
-
-    doc.font("Helvetica-Bold").fontSize(7).fillColor("#000000");
-    doc.text("NO", 31, mTop + 8, { width: 18, align: "center", lineBreak: false });
-    doc.text(isId ? "NAMA PESERTA" : "PARTICIPANT NAME", 50, mTop + 8, { width: 70, lineBreak: false });
-    doc.text("Q1", 121, mTop + 8, { width: 22, align: "center", lineBreak: false });
-    doc.text("Q2", 143, mTop + 8, { width: 22, align: "center", lineBreak: false });
-    doc.text("Q3", 165, mTop + 8, { width: 22, align: "center", lineBreak: false });
-    doc.text("Q4", 187, mTop + 8, { width: 22, align: "center", lineBreak: false });
-    doc.text("Q5", 209, mTop + 8, { width: 22, align: "center", lineBreak: false });
-    doc.text("Q6", 231, mTop + 8, { width: 22, align: "center", lineBreak: false });
-    doc.text(isId ? "REKOMENDASI" : "RECOMMEND", 254, mTop + 8, { width: 34, align: "center", lineBreak: false });
-    doc.text(isId ? "HAL TERBAIK" : "THE BEST THING", 290, mTop + 8, { width: 140, lineBreak: false });
-    doc.text(isId ? "JIKA BISA DIUBAH" : "IF I COULD CHANGE", 432, mTop + 8, { width: 125, lineBreak: false });
-    doc.text(isId ? "PELATIHAN TAMBAHAN" : "ADDITIONAL COURSES", 559, mTop + 8, { width: 125, lineBreak: false });
-    doc.text(isId ? "KOMENTAR TAMBAHAN" : "ADDITIONAL COMMENTS", 686, mTop + 8, { width: 122, lineBreak: false });
-
-    let mY = mTop + 24;
+    drawRawHeader(mTop);
+    let mY = mTop + headerH;
     data.participants.forEach((p, idx) => {
-      doc
-        .rect(30, mY, lWidth, mRowH)
-        .fill("#FFFFFF");
-
-      doc.strokeColor("#000000").lineWidth(0.75).rect(30, mY, lWidth, mRowH).stroke();
-
-      doc.font("Helvetica").fontSize(7.5).fillColor("#000000");
-      doc.text(String(idx + 1), 31, mY + 6, { width: 18, align: "center", lineBreak: false });
-      doc.font("Helvetica-Bold").text(p.name, 50, mY + 6, { width: 70, ellipsis: true, lineBreak: false });
-
-      doc.font("Helvetica").fontSize(7.5);
       const scoreText = (score: number) => p.hasEvaluation && score > 0 ? String(score) : "-";
-      doc.text(scoreText(p.evaluationFeedback.overall), 121, mY + 6, { width: 22, align: "center", lineBreak: false });
-      doc.text(scoreText(p.evaluationFeedback.instructor_understanding), 143, mY + 6, { width: 22, align: "center", lineBreak: false });
-      doc.text(scoreText(p.evaluationFeedback.instructor_presentation), 165, mY + 6, { width: 22, align: "center", lineBreak: false });
-      doc.text(scoreText(p.evaluationFeedback.class_manual), 187, mY + 6, { width: 22, align: "center", lineBreak: false });
-      doc.text(scoreText(p.evaluationFeedback.impression_company), 209, mY + 6, { width: 22, align: "center", lineBreak: false });
-      doc.text(scoreText(p.evaluationFeedback.customer_services), 231, mY + 6, { width: 22, align: "center", lineBreak: false });
-
-      // Recommend (Yes)
-      doc.text(p.evaluationFeedback.recommend || "-", 254, mY + 6, { width: 34, align: "center", lineBreak: false });
-
-      doc.text(p.evaluationFeedback.bestThing || "-", 290, mY + 4, { width: 140, height: 26, ellipsis: true });
-      doc.text(p.evaluationFeedback.changeThing || "-", 432, mY + 4, { width: 125, height: 26, ellipsis: true });
-      doc.text(p.evaluationFeedback.additionalCourses || "-", 559, mY + 4, { width: 125, height: 26, ellipsis: true });
-      doc.text(p.evaluationFeedback.additionalComments || "-", 686, mY + 4, { width: 122, height: 26, ellipsis: true });
-
-      mY += mRowH;
+      const cells = [
+        String(idx + 1), p.name,
+        scoreText(p.evaluationFeedback.overall),
+        scoreText(p.evaluationFeedback.instructor_understanding),
+        scoreText(p.evaluationFeedback.instructor_presentation),
+        scoreText(p.evaluationFeedback.class_manual),
+        scoreText(p.evaluationFeedback.impression_company),
+        scoreText(p.evaluationFeedback.customer_services),
+        p.evaluationFeedback.recommend || "-",
+        p.evaluationFeedback.bestThing || "-",
+        p.evaluationFeedback.changeThing || "-",
+        p.evaluationFeedback.additionalCourses || "-",
+        p.evaluationFeedback.additionalComments || "-",
+      ];
+      doc.font("Helvetica").fontSize(7);
+      const rowH = Math.min(100, Math.max(28, ...cells.map((text, i) => doc.heightOfString(text, { width: mX[i + 1] - mX[i] - 6 }) + 8)));
+      if (mY + rowH > 570) {
+        doc.addPage({ size: "A4", layout: "landscape", margins: { top: 30, bottom: 30, left: 30, right: 30 } });
+        drawRawHeader(mTop);
+        mY = mTop + headerH;
+      }
+      doc.rect(30, mY, lWidth, rowH).fill(idx % 2 === 0 ? "#D0D0D0" : "#FFFFFF");
+      doc.strokeColor("#000000").lineWidth(0.6).rect(30, mY, lWidth, rowH).stroke();
+      mX.slice(1, -1).forEach((x) => doc.moveTo(x, mY).lineTo(x, mY + rowH).stroke());
+      cells.forEach((value, i) => {
+        doc.font(i === 1 ? "Helvetica-Bold" : "Helvetica").fontSize(7).fillColor("#000000");
+        doc.text(value, mX[i] + 3, mY + 4, { width: mX[i + 1] - mX[i] - 6, height: rowH - 6, align: i < 8 ? "center" : "left" });
+      });
+      mY += rowH;
     });
   }
 
