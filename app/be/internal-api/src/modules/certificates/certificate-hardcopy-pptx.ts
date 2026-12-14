@@ -128,11 +128,16 @@ function updateShapeText(slide: string, shapeName: string, values: string[], occ
       return value === undefined ? "<a:t></a:t>" : `<a:t>${xml(value)}</a:t>`;
     });
     if (insertIfEmpty && index === 0) {
-      const serialParagraph = `<a:p><a:pPr algn="r"/><a:r><a:rPr lang="en-US" sz="1000"><a:latin typeface="Century Gothic"/></a:rPr><a:t>${xml(values[0] ?? "")}</a:t></a:r><a:endParaRPr lang="en-US" sz="1000"><a:latin typeface="Century Gothic"/></a:endParaRPr></a:p>`;
+      const serialParagraph = `<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="1000"><a:latin typeface="Century Gothic"/></a:rPr><a:t>${xml(values[0] ?? "")}</a:t></a:r><a:endParaRPr lang="en-US" sz="1000"><a:latin typeface="Century Gothic"/></a:endParaRPr></a:p>`;
       replaced = replaced.replace(/<a:p>[\s\S]*?<\/a:p>/, serialParagraph);
     }
     return replaced;
   });
+}
+
+function positionShape(slide: string, shapeName: string, x: number, y: number) {
+  const shapePattern = new RegExp(`(<p:sp>(?:(?!<p:sp>).)*?<p:cNvPr[^>]*name="${shapeName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*>(?:(?!<p:sp>).)*?</p:sp>)`, "s");
+  return slide.replace(shapePattern, shape => shape.replace(/(<a:off x=")(-?\d+)(" y=")(-?\d+)("\/>)/, (_match, prefix, _oldX, middle, _oldY, suffix) => `${prefix}${x}${middle}${y}${suffix}`));
 }
 
 function templatePath(isMicrosoft: boolean) {
@@ -165,6 +170,8 @@ export async function certificateHardcopyPptx(snapshot: CertificateSnapshot) {
     slide = updateShapeText(slide, "Text Box 18", [course]);
     slide = updateShapeText(slide, "Text Box 19", [locationAndDate]);
     slide = updateShapeText(slide, "Rectangle 10", [snapshot.serialNumber], 0, true);
+    // Keep the template's existing serial text box; center it directly under the QR using the PPTX shape geometry.
+    slide = positionShape(slide, "Rectangle 10", 8_230_394, 6_643_688);
   } else {
     slide = updateShapeText(slide, "Title 1", [snapshot.participantName]);
     slide = updateShapeText(slide, "Rectangle 3", [course, locationAndDate]);
