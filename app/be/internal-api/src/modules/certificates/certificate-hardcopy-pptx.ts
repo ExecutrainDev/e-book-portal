@@ -135,9 +135,13 @@ function updateShapeText(slide: string, shapeName: string, values: string[], occ
   });
 }
 
-function positionShape(slide: string, shapeName: string, x: number, y: number) {
-  const shapePattern = new RegExp(`(<p:sp>(?:(?!<p:sp>).)*?<p:cNvPr[^>]*name="${shapeName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*>(?:(?!<p:sp>).)*?</p:sp>)`, "s");
-  return slide.replace(shapePattern, shape => shape.replace(/(<a:off x=")(-?\d+)(" y=")(-?\d+)("\/>)/, (_match, prefix, _oldX, middle, _oldY, suffix) => `${prefix}${x}${middle}${y}${suffix}`));
+function positionShape(slide: string, shapeName: string, x: number, y: number, occurrence = 0) {
+  const shapePattern = new RegExp(`(<p:sp>(?:(?!<p:sp>).)*?<p:cNvPr[^>]*name="${shapeName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*>(?:(?!<p:sp>).)*?</p:sp>)`, "gs");
+  let shapeOccurrence = 0;
+  return slide.replace(shapePattern, shape => {
+    if (shapeOccurrence++ !== occurrence) return shape;
+    return shape.replace(/(<a:off x=")(-?\d+)(" y=")(-?\d+)("\/>)/, (_match, prefix, _oldX, middle, _oldY, suffix) => `${prefix}${x}${middle}${y}${suffix}`);
+  });
 }
 
 function templatePath(isMicrosoft: boolean) {
@@ -170,12 +174,14 @@ export async function certificateHardcopyPptx(snapshot: CertificateSnapshot) {
     slide = updateShapeText(slide, "Text Box 18", [course]);
     slide = updateShapeText(slide, "Text Box 19", [locationAndDate]);
     slide = updateShapeText(slide, "Rectangle 10", [snapshot.serialNumber], 0, true);
-    // Keep the template's existing serial text box; center it directly under the QR using the PPTX shape geometry.
-    slide = positionShape(slide, "Rectangle 10", 8_230_394, 6_643_688);
+    // Position comes from the supplied Microsoft hardcopy example: serial centered below the QR.
+    slide = positionShape(slide, "Rectangle 10", 8_230_394, 6_727_825);
   } else {
     slide = updateShapeText(slide, "Title 1", [snapshot.participantName]);
     slide = updateShapeText(slide, "Rectangle 3", [course, locationAndDate]);
     slide = updateShapeText(slide, "Rectangle 3", [snapshot.serialNumber], 1);
+    // Position comes from the supplied ExecuTrain hardcopy example.
+    slide = positionShape(slide, "Rectangle 3", 4_495_800, 6_200_775, 1);
   }
   slideEntry.data = Buffer.from(slide, "utf8");
 
