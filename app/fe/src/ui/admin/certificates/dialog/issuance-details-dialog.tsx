@@ -49,24 +49,6 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   };
-  const printHardcopy = async () => {
-    if (!preview) return;
-    const printWindow = window.open("about:blank", "_blank");
-    if (!printWindow) {
-      setError("Browser memblokir jendela cetak. Izinkan pop-up untuk aplikasi ini lalu coba lagi.");
-      return;
-    }
-    setBusy(true); setError("");
-    try {
-      const result = await api<{ html: string }>(`${CERTIFICATES_API}/${preview.certificateId}/hardcopy-print`);
-      printWindow.document.open();
-      printWindow.document.write(result.html);
-      printWindow.document.close();
-    } catch (e) {
-      printWindow.close();
-      setError(errorMessage(e));
-    } finally { setBusy(false); }
-  };
   const participants = detail?.participants.filter(p => p.certificateId) ?? [];
   const accountOptions = [...new Map(participants.filter(p => p.accountId).map(p => [p.accountId!, { value: p.accountId!, label: p.accountName ?? "Account unavailable" }])).values()];
   return <>
@@ -104,8 +86,7 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
           >
             Preview Portal
           </Button>
-          <Button onClick={() => void printHardcopy()} disabled={busy}>Print Hardcopy</Button>
-          <Button onClick={() => void downloadHardcopy()} disabled={busy}>Download Hardcopy PPTX</Button>
+          <Button onClick={() => void downloadHardcopy()} disabled={busy}>Download PPTX untuk dicetak di PowerPoint</Button>
           <Button onClick={() => { const anchor = document.createElement("a"); anchor.href = preview.url; anchor.download = preview.fileName; anchor.click(); }}>Download Certificate</Button>
         </footer>
       </div>
