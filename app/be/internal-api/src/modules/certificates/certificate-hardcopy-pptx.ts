@@ -177,3 +177,34 @@ export async function certificateHardcopyPptx(snapshot: CertificateSnapshot) {
   qrEntry.data = await QRCode.toBuffer(`${certificateVerificationBaseUrl()}/preview-certificate-verification?serial=${encodeURIComponent(snapshot.serialNumber)}`, { errorCorrectionLevel: "M", type: "png", margin: 4 });
   return zipEntries(entries);
 }
+
+function svgText(value: string) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
+export async function certificateHardcopyPrintHtml(snapshot: CertificateSnapshot) {
+  const isMicrosoft = snapshot.designKey === "MICROSOFT";
+  const width = isMicrosoft ? 10_328_275 : 9_144_000;
+  const height = isMicrosoft ? 7_118_350 : 6_858_000;
+  const inches = (emu: number) => (emu / 914_400).toFixed(4);
+  const course = snapshot.printedCourseName ?? snapshot.courseName;
+  const locationAndDate = [certificateTrainingLocation(snapshot), certificateTrainingDateLabel(snapshot)].filter(Boolean).join(", ");
+  const qr = await QRCode.toDataURL(`${certificateVerificationBaseUrl()}/preview-certificate-verification?serial=${encodeURIComponent(snapshot.serialNumber)}`, { errorCorrectionLevel: "M", margin: 4, width: 320 });
+  const text = isMicrosoft
+    ? `<text x="4844256" y="2769394" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="381000">${svgText(snapshot.participantName)}</text>
+<text x="5659438" y="4225925" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="152400">${svgText(course)}</text>
+<text x="5507038" y="4883944" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="127000">${svgText(locationAndDate)}</text>
+<text x="8974138" y="5518150" text-anchor="middle" dominant-baseline="middle" font-family="Century Gothic, sans-serif" font-size="127000">${svgText(snapshot.serialNumber)}</text>
+<image x="8440738" y="5692775" width="950912" height="950913" href="${qr}" preserveAspectRatio="none"/>`
+    : `<image x="228600" y="309563" width="985838" height="985837" href="${qr}" preserveAspectRatio="none"/>
+<text x="4228306" y="2971800" text-anchor="middle" dominant-baseline="middle" font-family="Monotype Corsiva, cursive" font-size="508000">${svgText(snapshot.participantName)}</text>
+<text x="4231100" y="4755000" text-anchor="middle" dominant-baseline="middle" font-family="Times New Roman, serif" font-size="152400" font-weight="700">${svgText(course)}</text>
+<text x="4231100" y="5030000" text-anchor="middle" dominant-baseline="middle" font-family="Book Antiqua, serif" font-size="127000">${svgText(locationAndDate)}</text>
+<text x="8115300" y="6400000" text-anchor="middle" dominant-baseline="middle" font-family="Century Gothic, sans-serif" font-size="114300">${svgText(snapshot.serialNumber)}</text>`;
+
+  const pageWidth = inches(width);
+  const pageHeight = inches(height);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hardcopy Certificate ${svgText(snapshot.serialNumber)}</title><style>
+@page{size:${pageWidth}in ${pageHeight}in;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff}body{width:${pageWidth}in;height:${pageHeight}in}.page,svg{display:block;width:100%;height:100%}svg{font-family:Arial,sans-serif;color:#000}@media screen{body{margin:16px auto;box-shadow:0 2px 16px #999}}@media print{body{margin:0;box-shadow:none}}
+</style></head><body><main class="page"><svg xmlns="http://www.w3.org/2000/svg" width="${pageWidth}in" height="${pageHeight}in" viewBox="0 0 ${width} ${height}" role="img" aria-label="Hardcopy certificate for ${svgText(snapshot.participantName)}">${text}</svg></main><script>window.addEventListener('load',()=>{document.fonts.ready.then(()=>{window.focus();window.print()})})</script></body></html>`;
+}

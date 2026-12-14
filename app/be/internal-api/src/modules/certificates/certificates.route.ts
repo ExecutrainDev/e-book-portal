@@ -9,7 +9,7 @@ import { authorizedBusinessHandler } from "../../utils/authorized-business-handl
 import { validateBody } from "../../utils/joi-validation";
 import { appendRequestAuditTrail, appendRequestAuditTrailBatch } from "../audit-trail/audit-trail.service";
 import { CERTIFICATE_CRITERIA, certificatePdf, certificatePdfForRecord, certificateTrainingDetail, DEFAULT_CERTIFICATE_SERIAL_FORMAT, formatCertificateSerial, issueCertificates, jakartaDate, type CertificateSnapshot } from "./certificates.service";
-import { certificateHardcopyPptx } from "./certificate-hardcopy-pptx";
+import { certificateHardcopyPrintHtml, certificateHardcopyPptx } from "./certificate-hardcopy-pptx";
 
 export const certificatesRouter = Router();
 const permission = (action: typeof ACCESS_ACTIONS[keyof typeof ACCESS_ACTIONS]) => ({ roles: [ROLES.ADMIN], resourceGroup: "CERTIFICATE" as const, action });
@@ -216,4 +216,13 @@ certificatesRouter.get("/:id/hardcopy-document", authorizedBusinessHandler(permi
   const pptx = await certificateHardcopyPptx(certificate.snapshot as CertificateSnapshot);
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ fileName: `${certificate.serial_number.replace(/[^a-z0-9_-]/gi, "_")}_hardcopy.pptx`, contentBase64: pptx.toString("base64") });
+}));
+
+certificatesRouter.get("/:id/hardcopy-print", authorizedBusinessHandler(permission(ACCESS_ACTIONS.VIEW), async (_auth, req, res) => {
+  const certificate = await Certificate.findByPk(req.params.id);
+  if (!certificate) throw new AppError(404, "Certificate not found");
+  if (certificate.snapshot?.version !== 1) throw new AppError(409, "This historical certificate has no saved document snapshot");
+  const html = await certificateHardcopyPrintHtml(certificate.snapshot as CertificateSnapshot);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ html });
 }));
