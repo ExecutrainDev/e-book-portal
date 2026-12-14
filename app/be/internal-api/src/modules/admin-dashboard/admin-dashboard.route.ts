@@ -86,8 +86,7 @@ adminDashboardRouter.get(
       managedStudentCount,
       newStudentThisMonth,
       roomReservationsThisMonth,
-      completedThisMonth,
-      completedPreviousMonth,
+      completedTrainingRows,
       certificatesThisMonth,
       certificatesPreviousMonth,
       waitingRequests,
@@ -102,8 +101,11 @@ adminDashboardRouter.get(
       RoomReservation.count({
         where: { status: "BOOKED", booking_date: { [Op.gte]: currentMonthStartDate, [Op.lt]: currentMonthEndDate } },
       }),
-      Training.count({ where: { status: "COMPLETED", updated_at: { [Op.gte]: currentRange.start, [Op.lt]: currentRange.end } } }),
-      Training.count({ where: { status: "COMPLETED", updated_at: { [Op.gte]: previousRange.start, [Op.lt]: previousRange.end } } }),
+      Training.findAll({
+        where: { status: "COMPLETED" },
+        attributes: ["id"],
+        include: [{ model: TrainingSession, as: "sessions", attributes: ["ends_at"], required: true }],
+      }),
       Certificate.count({ where: { publish_date: { [Op.ne]: null }, created_at: { [Op.gte]: currentRange.start, [Op.lt]: currentRange.end } } }),
       Certificate.count({ where: { publish_date: { [Op.ne]: null }, created_at: { [Op.gte]: previousRange.start, [Op.lt]: previousRange.end } } }),
       RequestForm.findAll({
@@ -123,10 +125,20 @@ adminDashboardRouter.get(
           { model: TrainingSession, as: "sessions", attributes: ["id", "starts_at"], required: false, include: [{ model: BookingRoom, as: "roomBookings", attributes: ["room_id"], required: false, include: [{ model: Room, as: "room", attributes: ["name"], required: false }] }] },
           { model: TrainingTrainerAssignment, as: "trainerAssignments", where: { ended_at: null }, required: false, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["name"], required: false }] },
         ],
-        order: [["created_at", "DESC"]],
+        order: [["class_code", "ASC"]],
         limit: 6,
       }),
     ]);
+
+    const lastCompletionByTraining = new Map<string, Date>();
+    for (const training of completedTrainingRows) {
+      const sessions = training.get("sessions") as TrainingSession[];
+      const lastSession = sessions.reduce<Date | null>((latest, session) =>
+        !latest || session.ends_at > latest ? session.ends_at : latest, null);
+      if (lastSession) lastCompletionByTraining.set(training.id, lastSession);
+    }
+    const completedThisMonth = [...lastCompletionByTraining.values()].filter((date) => date >= currentRange.start && date < currentRange.end).length;
+    const completedPreviousMonth = [...lastCompletionByTraining.values()].filter((date) => date >= previousRange.start && date < previousRange.end).length;
 
     const trainingRoomSessionIds = await TrainingSession.findAll({
       where: { starts_at: { [Op.gte]: currentRange.start, [Op.lt]: currentRange.end } },
