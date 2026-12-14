@@ -30,6 +30,7 @@ import { coursewareRouter } from "../modules/trainings/courseware.route";
 import { studentProfileRouter } from "../modules/students/student-profile.route";
 import { studentCourseHistoryRouter } from "../modules/students/student-course-history.route";
 import { invoicesRouter } from "../modules/invoice/invoice.route";
+import { salesDashboardRouter } from "../modules/sales-dashboard/sales-dashboard.route";
 export const routes = Router();
 routes.use(healthRouter);
 routes.get("/api/v1/certificates/verify", async (req, res, next) => {
@@ -51,6 +52,7 @@ routes.use("/api/v1/internal/industries", industriesRouter);
 routes.use("/api/v1/internal/accounts", accountsRouter);
 routes.use("/api/v1/internal/pics", picManagementRouter);
 routes.use("/api/v1/internal/quotations", quotationsRouter);
+routes.use("/api/v1/internal/sales-dashboard", salesDashboardRouter);
 routes.use("/api/v1/internal/invoices", invoicesRouter);
 routes.use("/api/v1/internal/students", studentManagementRouter);
 routes.use("/api/v1/internal/course-categories", courseCategoriesRouter);
