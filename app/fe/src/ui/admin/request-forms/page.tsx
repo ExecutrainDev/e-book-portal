@@ -862,9 +862,11 @@ export default function RequestFormReviewPage() {
     }
   }, [activeTab, loadTrainings]);
 
-  // Deep link from notification emails: /admin/trainings?tab=requested&requestFormId=<id>
+  // Deep links from dashboard notifications and training calendar.
   useEffect(() => {
-    const requestFormId = new URLSearchParams(window.location.search).get("requestFormId");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab")?.toLowerCase() === "requested") setActiveTab("REQUESTED");
+    const requestFormId = params.get("requestFormId");
     if (requestFormId) void open(requestFormId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
