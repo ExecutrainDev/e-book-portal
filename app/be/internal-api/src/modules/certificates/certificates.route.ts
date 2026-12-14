@@ -8,7 +8,8 @@ import { AppError } from "../../errors/app-error";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
 import { appendRequestAuditTrail, appendRequestAuditTrailBatch } from "../audit-trail/audit-trail.service";
-import { CERTIFICATE_CRITERIA, certificateHardcopyPdf, certificatePdf, certificatePdfForRecord, certificateTrainingDetail, DEFAULT_CERTIFICATE_SERIAL_FORMAT, formatCertificateSerial, issueCertificates, jakartaDate, type CertificateSnapshot } from "./certificates.service";
+import { CERTIFICATE_CRITERIA, certificatePdf, certificatePdfForRecord, certificateTrainingDetail, DEFAULT_CERTIFICATE_SERIAL_FORMAT, formatCertificateSerial, issueCertificates, jakartaDate, type CertificateSnapshot } from "./certificates.service";
+import { certificateHardcopyPptx } from "./certificate-hardcopy-pptx";
 
 export const certificatesRouter = Router();
 const permission = (action: typeof ACCESS_ACTIONS[keyof typeof ACCESS_ACTIONS]) => ({ roles: [ROLES.ADMIN], resourceGroup: "CERTIFICATE" as const, action });
@@ -212,7 +213,7 @@ certificatesRouter.get("/:id/hardcopy-document", authorizedBusinessHandler(permi
   const certificate = await Certificate.findByPk(req.params.id);
   if (!certificate) throw new AppError(404, "Certificate not found");
   if (certificate.snapshot?.version !== 1) throw new AppError(409, "This historical certificate has no saved document snapshot");
-  const pdf = await certificateHardcopyPdf(certificate.snapshot as CertificateSnapshot);
+  const pptx = await certificateHardcopyPptx(certificate.snapshot as CertificateSnapshot);
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ fileName: `${certificate.serial_number.replace(/[^a-z0-9_-]/gi, "_")}_hardcopy.pdf`, contentBase64: pdf.toString("base64") });
+  res.json({ fileName: `${certificate.serial_number.replace(/[^a-z0-9_-]/gi, "_")}_hardcopy.pptx`, contentBase64: pptx.toString("base64") });
 }));
