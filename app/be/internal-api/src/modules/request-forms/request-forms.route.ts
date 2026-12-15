@@ -2958,10 +2958,25 @@ requestFormReviewRouter.get("/", authorizeCapability("REQUEST_FORM", ACCESS_ACTI
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
   const accountId = typeof req.query.accountId === "string" ? req.query.accountId : "ALL";
   if (!["ALL", "WAITING", "REVISION", "APPROVED", "CANCELLED"].includes(status)) throw new AppError(400, "Invalid status filter");
+  if (search.length > 150) throw new AppError(400, "Search is too long");
   const where: Record<string, unknown> = {};
   if (status !== "ALL") where.status = status;
   if (accountId !== "ALL") { if (!isUuid(accountId)) throw new AppError(400, "Invalid Account filter"); where.account_id = accountId; }
-  if (search) Object.assign(where, { [Op.or]: [{ "$account.name$": { [Op.iLike]: escapeLike(search) } }, { "$quotation.quotation_code$": { [Op.iLike]: escapeLike(search) } }, { "$courses.course.name$": { [Op.iLike]: escapeLike(search) } }, { "$courses.proposed_course_name$": { [Op.iLike]: escapeLike(search) } }] });
+  if (search) {
+    const matchingForms = await sequelize.query<{ id: string }>(`
+      SELECT DISTINCT request_form.id
+      FROM request_form
+      LEFT JOIN account ON account.id = request_form.account_id
+      LEFT JOIN quotation ON quotation.id = request_form.quotation_id
+      LEFT JOIN request_form_course ON request_form_course.request_form_id = request_form.id
+      LEFT JOIN course ON course.id = request_form_course.course_id
+      WHERE account.name ILIKE :pattern ESCAPE E'\\\\'
+        OR quotation.quotation_code ILIKE :pattern ESCAPE E'\\\\'
+        OR course.name ILIKE :pattern ESCAPE E'\\\\'
+        OR request_form_course.proposed_course_name ILIKE :pattern ESCAPE E'\\\\'
+    `, { replacements: { pattern: escapeLike(search) }, type: QueryTypes.SELECT });
+    where.id = { [Op.in]: matchingForms.map((form) => form.id) };
+  }
   const { rows, count } = await RequestForm.findAndCountAll({
     where, include: [
       { model: Account, as: "account", attributes: ["id", "name"], required: true },
