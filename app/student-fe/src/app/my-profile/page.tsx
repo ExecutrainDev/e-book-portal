@@ -93,7 +93,10 @@ export default function MyProfilePage() {
   };
 
   const handleConfirmSavePassword = async () => {
-    if (!keycloak.token) return setErrorMessage("Please sign in again before changing your password.");
+    if (!keycloak.token || activeRole !== ROLES.STUDENT) {
+      setErrorMessage("Please sign in with your Student account before changing your password.");
+      return;
+    }
     try {
       await keycloak.updateToken(30);
       const result = await apiRequest<{ changed: boolean; emailSent: boolean }>("/api/v1/internal/student-profile/me/password", keycloak.token, activeRole, {
