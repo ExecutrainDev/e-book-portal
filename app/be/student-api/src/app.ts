@@ -3,12 +3,13 @@ import cors from "cors";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { randomUUID } from "node:crypto";
-import { apiErrorFormatter, createHttp5xxMonitor, createLogger } from "@mis/logger";
+import { apiErrorFormatter, createCentralAlertReporter, createHttp5xxMonitor, createLogger } from "@mis/logger";
 import { routes } from "./routes";
 import { notFound } from "./middlewares/not-found.middleware";
 import { errorHandler } from "./middlewares/error-handler.middleware";
 import { gatewayServiceError } from "./middlewares/gateway-service-error.middleware";
 import "./database/models";
+import { env } from "./config/env";
 
 export const app = express();
 app.use(helmet());
@@ -20,7 +21,11 @@ app.use(pinoHttp({ logger, genReqId: (req, res) => { const id = req.headers["x-r
     censor: "[REDACTED]",
   },
 }));
-app.use(createHttp5xxMonitor({ service: "student-api", logger }));
+app.use(createHttp5xxMonitor({
+  service: "student-api",
+  logger,
+  report: createCentralAlertReporter("student-api", env.apiGatewayUrl, env.gatewaySharedSecret),
+}));
 app.use(apiErrorFormatter);
 app.use(express.json());
 app.use(routes);

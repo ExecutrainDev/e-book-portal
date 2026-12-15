@@ -19,6 +19,7 @@ export { TrainerParticipantAssessment } from "./trainer-participant-assessment.m
 export { SecurityAccessLog } from "./security-access-log.model";
 export { SecurityAccessLogArchive } from "./security-access-log-archive.model";
 export { KeycloakEventSyncCheckpoint } from "./keycloak-event-sync-checkpoint.model";
+export { SystemMonitorAlert } from "./system-monitor-alert.model";
 export { AuditTrailArchive } from "./audit-trail-archive.model";
 export {
   Attendance, AuditTrail, BookingRoom, Certificate, CertificateTemplate, ClassMaterial, Course,

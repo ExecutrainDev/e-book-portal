@@ -10,7 +10,7 @@ import { corsMiddleware } from "./middlewares/cors.middleware";
 import { requestId } from "./middlewares/request-id.middleware";
 import { apiRateLimit } from "./middlewares/rate-limit.middleware";
 import { authenticate } from "./middlewares/authenticate.middleware";
-import { authenticateUserProvisioner } from "./middlewares/authenticate-user-provisioner.middleware";
+import { authenticateSystemMonitor, authenticateUserProvisioner } from "./middlewares/authenticate-user-provisioner.middleware";
 import { verifyIdentity } from "./middlewares/verify-identity.middleware";
 import { authorizeBoundary, authorizeInternalBoundary } from "./middlewares/authorize-boundary.middleware";
 
@@ -20,7 +20,7 @@ import { realmProxy, resourcesProxy, adminProxy } from "./proxy/keycloak.proxy";
 
 import { externalProxy } from "./proxy/external.proxy";
 import { internalProxy } from "./proxy/internal.proxy";
-import { accountAdminProxy, accessLogsAdminProxy } from "./proxy/admin.proxy";
+import { accountAdminProxy, accessLogsAdminProxy, systemMonitoringAdminProxy } from "./proxy/admin.proxy";
 import { authenticateGatewaySecret, authenticateGatewayService } from "./middlewares/authenticate-service.middleware";
 import { internalServiceProxy, monitoringAlertProxy, studentPicServiceProxy } from "./proxy/service.proxy";
 
@@ -114,6 +114,7 @@ app.use("/api/v1/monitoring/alerts", authenticateGatewaySecret, monitoringAlertP
 // Separate administrative identity route; it intentionally does not select or union a business activeRole.
 app.use(`${API_PREFIX}/admin/accounts`, authenticateUserProvisioner, accountAdminProxy);
 app.use(`${API_PREFIX}/admin/access-logs`, authenticateUserProvisioner, accessLogsAdminProxy);
+app.use(`${API_PREFIX}/admin/system-monitoring`, authenticateSystemMonitor, systemMonitoringAdminProxy);
 
 // Public certificate verification lookup (used by QR codes on issued certificates)
 app.use(`${API_PREFIX}/certificates/verify`, createProxyMiddleware({

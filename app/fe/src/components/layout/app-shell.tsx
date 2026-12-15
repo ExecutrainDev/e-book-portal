@@ -41,6 +41,7 @@ const departmentLordIcons: Record<string, LordIconName> = {
   "account-credentials": "avatar-circle",
   "audit-trail": "clock",
   "access-logs": "clock",
+  "system-monitoring": "desktop-alt",
 
   // Finance specific keys
   "due-date": "calendar-dots",
@@ -97,7 +98,7 @@ function asPortalItem(item: NavigationItem): PortalNavigationItem {
   };
 }
 
-function getNavigation(activeRole: ReturnType<typeof useAuth>["activeRole"], includeAccessLogs: boolean): PortalNavigation {
+function getNavigation(activeRole: ReturnType<typeof useAuth>["activeRole"], includeAccessLogs: boolean, includeSystemMonitoring: boolean): PortalNavigation {
   const configured = activeRole ? navigationByRole[activeRole] : null;
   const sections = (configured?.sections ?? []).map((section) => ({
     title: section.title,
@@ -116,6 +117,12 @@ function getNavigation(activeRole: ReturnType<typeof useAuth>["activeRole"], inc
       ],
     });
   }
+  if (includeSystemMonitoring) {
+    sections.push({
+      title: "Technical Operations",
+      items: [asPortalItem({ key: "system-monitoring", label: "System Monitoring", icon: "monitor", href: "/admin/system-monitoring" })],
+    });
+  }
   return {
     ...(configured?.dashboard ? { dashboard: asPortalItem(configured.dashboard) } : {}),
     ...(configured?.dashboardSectionTitle ? { dashboardSectionTitle: configured.dashboardSectionTitle } : {}),
@@ -125,14 +132,14 @@ function getNavigation(activeRole: ReturnType<typeof useAuth>["activeRole"], inc
 }
 
 export function AppShell({ children, title = "Dashboard" }: AppShellProps) {
-  const { keycloak, availableRoles, activeRole, setActiveRole, hasAccessLogAdminRole } = useAuth();
+  const { keycloak, availableRoles, activeRole, setActiveRole, hasAccessLogAdminRole, hasSystemMonitorRole } = useAuth();
   const router = useRouter();
   const name = [keycloak.tokenParsed?.name, keycloak.tokenParsed?.preferred_username, keycloak.tokenParsed?.email]
     .find((value): value is string => typeof value === "string" && value.length > 0) ?? "-";
 
   return <PortalShell
     title={title}
-    navigation={getNavigation(activeRole, hasAccessLogAdminRole)}
+    navigation={getNavigation(activeRole, hasAccessLogAdminRole, hasSystemMonitorRole)}
     userName={name}
     activeRole={activeRole}
     availableRoles={availableRoles}

@@ -20,6 +20,7 @@ import { requestFormsRouter, requestFormReviewRouter } from "../modules/request-
 import { inAppNotificationsRouter } from "../modules/notifications/in-app-notifications.route";
 import { notificationTemplatesRouter } from "../modules/notifications/notification-templates.route";
 import { monitoringAlertRouter } from "../modules/monitoring/monitoring-alert.route";
+import { systemMonitoringRouter } from "../modules/monitoring/system-monitoring.route";
 import { certificatesRouter } from "../modules/certificates/certificates.route";
 import { verifyCertificateBySerial } from "../modules/certificates/certificates.service";
 import { trainingAssessmentsRouter } from "../modules/trainings/training-assessments.route";
@@ -77,3 +78,4 @@ routes.use("/api/v1/internal/trainer-assessments", trainerAssessmentsRouter);
 routes.use("/api/v1/internal-service", internalServiceRoutes);
 routes.use("/api/v1/admin/accounts", adminContext, accountProvisioningRouter);
 routes.use("/api/v1/admin/access-logs", adminContext, accessLogsRouter);
+routes.use("/api/v1/admin/system-monitoring", adminContext, systemMonitoringRouter);

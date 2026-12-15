@@ -11,7 +11,7 @@ import { useAuth } from "@/providers/keycloak-provider";
 import { ROLES } from "@mis/shared-types";
 
 export function ActiveRoleRouteGuard({ children }: { children: ReactNode }) {
-  const { activeRole, availableRoles, rolesReady, hasAccessLogAdminRole } = useAuth();
+  const { activeRole, availableRoles, rolesReady, hasAccessLogAdminRole, hasSystemMonitorRole } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -24,7 +24,7 @@ export function ActiveRoleRouteGuard({ children }: { children: ReactNode }) {
     : availableRoles.includes(ROLES.ADMIN) || availableRoles.includes(ROLES.TRAINER);
   const roleCanAccessRoute = isBookReaderRoute
     ? readerRoleCanAccess
-    : canActiveRoleAccessRoute(pathname, activeRole, undefined, hasAccessLogAdminRole);
+    : canActiveRoleAccessRoute(pathname, activeRole, undefined, hasAccessLogAdminRole, hasSystemMonitorRole);
   const waitingForReaderRole = isBookReaderRoute && !rolesReady;
 
   useEffect(() => {

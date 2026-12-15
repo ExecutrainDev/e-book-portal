@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { apiErrorBody, getRequestId } from "@mis/logger";
 import { env } from "../../config/env";
-import { sendFailureAlert } from "./failure-alert.service";
+import { recordCriticalAlert } from "./failure-alert.service";
 import { logger } from "./logger";
 
 export const monitoringAlertRouter = Router();
@@ -31,11 +31,10 @@ monitoringAlertRouter.post("/", async (req, res) => {
 
   try {
     logger.error(alert, "Repeated HTTP 5xx failures reported by a service");
-    const sent = await sendFailureAlert(alert);
-    if (!sent) return res.status(503).json(apiErrorBody("ALERT_CHANNEL_NOT_CONFIGURED", "The email alert channel is not configured.", getRequestId(req, res)));
+    await recordCriticalAlert(alert);
     return res.status(202).json({ status: "accepted", requestId: getRequestId(req, res) });
   } catch (error) {
-    logger.error({ err: error, requestId: alert.requestId, service: alert.service }, "Could not send critical error alert");
+    logger.error({ err: error, requestId: alert.requestId, service: alert.service }, "Could not record critical error alert");
     return res.status(503).json(apiErrorBody("ALERT_DELIVERY_FAILED", "The monitoring alert could not be delivered.", getRequestId(req, res)));
   }
 });

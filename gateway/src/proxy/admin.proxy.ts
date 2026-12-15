@@ -14,3 +14,10 @@ export const accessLogsAdminProxy = createProxyMiddleware({
   xfwd: true,
   pathRewrite: (path) => `/api/v1/admin/access-logs${path}`,
 });
+
+export const systemMonitoringAdminProxy = createProxyMiddleware({
+  target: env.internalApiUrl,
+  changeOrigin: true,
+  xfwd: true,
+  pathRewrite: (path) => `/api/v1/admin/system-monitoring${path}`,
+});

@@ -1,5 +1,4 @@
-import { env } from "../../config/env";
-import { sendFailureAlert } from "./failure-alert.service";
+import { recordCriticalAlert } from "./failure-alert.service";
 import { logger } from "./logger";
 
 const targets = [
@@ -11,7 +10,8 @@ const targets = [
 const intervalMs = Number(process.env.MONITOR_INTERVAL_MS ?? 30_000);
 const failureThreshold = Number(process.env.MONITOR_FAILURE_THRESHOLD ?? 2);
 const startupGraceMs = Number(process.env.MONITOR_STARTUP_GRACE_MS ?? 90_000);
-const startedAt = Date.now();
+let timer: NodeJS.Timeout | undefined;
+let startedAt = 0;
 const failureCounts = new Map<string, number>();
 const activeIncidents = new Set<string>();
 
@@ -33,7 +33,7 @@ async function checkTarget(target: typeof targets[number]) {
     if (Date.now() - startedAt >= startupGraceMs && count >= failureThreshold && !activeIncidents.has(target.name)) {
       logger.fatal({ target: target.name, url: target.url, failure, consecutiveFailures: count }, "Critical service outage detected");
       try {
-        await sendFailureAlert({
+        await recordCriticalAlert({
           service: target.name,
           requestId: `health-${Date.now()}`,
           method: "GET",
@@ -59,6 +59,15 @@ async function poll() {
   await Promise.all(targets.map(checkTarget));
 }
 
-logger.info({ targets: targets.map(({ name }) => name), intervalMs, failureThreshold, recipientConfigured: Boolean(env.developerSupportEmail) }, "System health monitoring started");
-void poll();
-setInterval(() => void poll(), intervalMs);
+export function startHealthMonitoring() {
+  if (timer) return () => undefined;
+  startedAt = Date.now();
+  logger.info({ targets: targets.map(({ name }) => name), intervalMs, failureThreshold }, "System health monitoring started");
+  void poll();
+  timer = setInterval(() => void poll(), intervalMs);
+  timer.unref();
+  return () => {
+    if (timer) clearInterval(timer);
+    timer = undefined;
+  };
+}

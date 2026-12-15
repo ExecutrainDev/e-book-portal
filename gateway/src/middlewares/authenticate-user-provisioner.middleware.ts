@@ -8,6 +8,10 @@ export function getUserProvisionerRole(roles: readonly string[]): string | null 
   return roles.find((role) => isKeycloakAdminRole(role) && role === KEYCLOAK_ADMIN_ROLES.USER_PROVISIONER) ?? null;
 }
 
+export function getSystemMonitorRole(roles: readonly string[]): string | null {
+  return roles.find((role) => isKeycloakAdminRole(role) && role === KEYCLOAK_ADMIN_ROLES.SYSTEM_MONITOR) ?? null;
+}
+
 export function overwriteTrustedAdminHeaders(
   headers: Record<string, string | string[] | undefined>,
   userId: string,
@@ -23,8 +27,12 @@ export function overwriteTrustedAdminHeaders(
   headers["x-gateway-secret"] = gatewaySecret;
 }
 
-/** Administrative identity is separate from business activeRole and is only used on the account provisioning route. */
-export async function authenticateUserProvisioner(req: Request, res: Response, next: NextFunction) {
+async function authenticateAdministrativeRole(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+  resolveRole: (roles: readonly string[]) => string | null,
+) {
   const typed = await verifyIdentity(req, res);
   if (!typed?.sub) return;
   let currentRoles: string[];
@@ -34,10 +42,20 @@ export async function authenticateUserProvisioner(req: Request, res: Response, n
     return res.status(503).json({ code: "ROLE_CHECK_UNAVAILABLE", message: "Unable to verify current role assignments. Try again shortly." });
   }
 
-  const adminRole = getUserProvisionerRole(currentRoles);
+  const adminRole = resolveRole(currentRoles);
   if (!adminRole) return res.status(403).json({ message: "Forbidden" });
 
   // Never forward client-provided trusted context; the Internal API validates the gateway secret too.
   overwriteTrustedAdminHeaders(req.headers, typed.sub, adminRole, env.gatewaySharedSecret);
   return next();
+}
+
+/** Account provisioning remains restricted to its dedicated administrative role. */
+export function authenticateUserProvisioner(req: Request, res: Response, next: NextFunction) {
+  return authenticateAdministrativeRole(req, res, next, getUserProvisionerRole);
+}
+
+/** Technical monitoring is a separate administrative identity, not a business activeRole. */
+export function authenticateSystemMonitor(req: Request, res: Response, next: NextFunction) {
+  return authenticateAdministrativeRole(req, res, next, getSystemMonitorRole);
 }
