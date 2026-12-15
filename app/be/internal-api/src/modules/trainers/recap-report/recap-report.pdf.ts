@@ -590,15 +590,25 @@ export async function generateRecapPdf(
     const attTop = 30;
     const attRowH = 22;
     const attCols = [40, 73, 198, 368, 40 + printableWidth];
+    const attCellPadX = 8;
+    const attCellText = (value: string, column: number, y: number, options: { align?: "left" | "center"; font?: "Helvetica" | "Helvetica-Bold"; color?: string; ellipsis?: boolean } = {}) => {
+      const left = attCols[column];
+      const width = attCols[column + 1] - left - attCellPadX * 2;
+      doc.font(options.font ?? "Helvetica").fontSize(8.5).fillColor(options.color ?? "#000000");
+      doc.text(value, left + attCellPadX, y, {
+        width,
+        align: options.align ?? "left",
+        lineBreak: false,
+        ...(options.ellipsis ? { ellipsis: true } : {}),
+      });
+    };
     const drawAttendanceHeader = () => {
       doc.rect(40, attTop, printableWidth, attRowH).fill("#000000");
       doc.strokeColor("#000000").lineWidth(0.75).rect(40, attTop, printableWidth, attRowH).stroke();
       attCols.slice(1, -1).forEach((x) => doc.moveTo(x, attTop).lineTo(x, attTop + attRowH).stroke());
-      doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#FFFFFF");
-      doc.text("No", 45, attTop + 6, { width: 28, align: "center" });
-      doc.text("Date and Time", 78, attTop + 6, { width: 115 });
-      doc.text("Full Name", 198, attTop + 6, { width: 165 });
-      doc.text("Email Address", 368, attTop + 6, { width: 182 });
+      ["No", "Date and Time", "Full Name", "Email Address"].forEach((label, column) => {
+        attCellText(label, column, attTop + 6, { align: column === 0 ? "center" : "left", font: "Helvetica-Bold", color: "#FFFFFF" });
+      });
     };
     drawAttendanceHeader();
 
@@ -615,12 +625,10 @@ export async function generateRecapPdf(
       doc.strokeColor("#000000").lineWidth(0.75).rect(40, attY, printableWidth, attRowH).stroke();
       attCols.slice(1, -1).forEach((x) => doc.moveTo(x, attY).lineTo(x, attY + attRowH).stroke());
 
-      doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#111111");
-      doc.text(String(idx + 1), 45, attY + 6, { width: 28, align: "center" });
-      doc.font("Helvetica").fillColor("#000000");
-      doc.text(`${row.sessionDate}${row.checkinTime ? ` ${row.checkinTime}` : " -"}`, 78, attY + 6, { width: 115, lineBreak: false });
-      doc.text(row.participantName, 198, attY + 6, { width: 165, ellipsis: true, lineBreak: false });
-      doc.text(row.email || "-", 368, attY + 6, { width: 182, ellipsis: true, lineBreak: false });
+      attCellText(String(idx + 1), 0, attY + 6, { align: "center", font: "Helvetica-Bold", color: "#111111" });
+      attCellText(`${row.sessionDate}${row.checkinTime ? ` ${row.checkinTime}` : " -"}`, 1, attY + 6);
+      attCellText(row.participantName, 2, attY + 6, { ellipsis: true });
+      attCellText(row.email || "-", 3, attY + 6, { ellipsis: true });
 
       attY += attRowH;
     });
@@ -660,33 +668,36 @@ export async function generateRecapPdf(
       doc.font("Helvetica-Bold").fontSize(14).fillColor("#000000").text("Training Evaluation", 40, 48, { width: printableWidth, align: "center" });
       doc.font("Helvetica").fontSize(9).fillColor("#000000").text("(Laporan Hasil Pelatihan)", 40, 65, { width: printableWidth, align: "center" });
 
-      const metaRows = [
-        ["Name (Nama)", student.name, "Training Date (Tanggal)", data.dateDisplay],
-        ["Company (Perusahaan)", data.accountName, "Instructor (Pengajar)", data.trainerName],
-        ["Course (Nama Kelas)", data.courseName, "", ""],
+      const metaRows: Array<[string, string]> = [
+        ["Name (Nama)", student.name],
+        ["Company (Perusahaan)", data.accountName],
+        ["Course (Nama Kelas)", data.courseName],
+        ["Date (Tanggal)", data.dateDisplay],
+        ["Instructor (Pengajar)", data.trainerName],
       ];
       let metaY = 92;
-      for (const [leftLabel, leftValue, rightLabel, rightValue] of metaRows) {
-        doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#000000").text(leftLabel, 48, metaY, { width: 110, lineBreak: false });
-        doc.font("Helvetica").text(`:  ${leftValue}`, 158, metaY, { width: 205, lineBreak: false });
-        if (rightLabel) {
-          doc.font("Helvetica-Bold").text(rightLabel, 330, metaY, { width: 105, lineBreak: false });
-          doc.font("Helvetica").text(`:  ${rightValue}`, 435, metaY, { width: 115, lineBreak: false });
-        }
-        metaY += 17;
+      for (const [label, value] of metaRows) {
+        const valueX = 190;
+        const valueWidth = 350;
+        doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#000000").text(label, 48, metaY, { width: 128, lineBreak: false });
+        doc.font("Helvetica").fontSize(8.5).fillColor("#000000").text(":", 178, metaY, { lineBreak: false });
+        doc.font("Helvetica").fontSize(8.5).fillColor("#000000").text(value, valueX, metaY, { width: valueWidth });
+        const valueHeight = doc.heightOfString(value, { width: valueWidth });
+        metaY += Math.max(17, valueHeight + 2);
       }
-      doc.strokeColor("#000000").lineWidth(2).moveTo(48, 151).lineTo(548, 151).stroke();
+      const metadataBottom = metaY + 3;
+      doc.strokeColor("#000000").lineWidth(2).moveTo(48, metadataBottom).lineTo(548, metadataBottom).stroke();
 
       // Criteria Table Heading
       doc
         .font("Helvetica-Bold")
         .fontSize(9.5)
         .fillColor(COLOR_SECONDARY)
-        .text("I. Evaluation for student during the training:", 40, 170);
-      doc.font("Helvetica").fontSize(8).fillColor("#000000").text("(Penilaian untuk peserta selama pelatihan berlangsung)", 40, 182);
+        .text("I. Evaluation for student during the training:", 40, metadataBottom + 15);
+      doc.font("Helvetica").fontSize(8).fillColor("#000000").text("(Penilaian untuk peserta selama pelatihan berlangsung)", 40, metadataBottom + 27);
 
       // Criteria Table
-      const cTableTop = 201;
+      const cTableTop = metadataBottom + 46;
       const cRowH = 34;
       const cColW = 52;
 
@@ -1033,8 +1044,9 @@ export async function generateRecapPdf(
 
     const lWidth = 841.89 - 60;
     const mTop = 36;
-    const headerH = 68;
-    const mX = [30, 54, 144, 174, 204, 234, 264, 294, 324, 394, 498, 602, 706, 811.89];
+    const headerH = 88;
+    // Wider rating columns keep header words intact; comment columns share the remaining page width.
+    const mX = [30, 60, 130, 190, 250, 310, 355, 415, 475, 545, 612, 679, 746, 811.89];
     const mHeaders = isId
       ? ["No", "Nama Peserta", "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Rekomendasi untuk rekan kerja?", "Hal terbaik dari pelatihan ini", "Hal yang ingin diubah", "Pelatihan tambahan", "Komentar tambahan"]
       : ["No", "Your Name", "Overall rating of this training", "Instructor's understanding of subject", "Instructor's presentation", "Class manual", "Overall impression of ExecuTrain", "Customer Service and Technical Support", "Would you recommend this course to other people in your company?", "The best thing about this course was", "If I could change one thing about this course, I would", "What additional courses or trainings would you like in the future?", "Please make any additional comments"];
@@ -1042,8 +1054,8 @@ export async function generateRecapPdf(
       doc.rect(30, y, lWidth, headerH).fill("#000000");
       doc.strokeColor("#000000").lineWidth(0.6).rect(30, y, lWidth, headerH).stroke();
       mX.slice(1, -1).forEach((x) => doc.moveTo(x, y).lineTo(x, y + headerH).stroke());
-      doc.font("Helvetica-Bold").fontSize(7).fillColor("#FFFFFF");
-      mHeaders.forEach((label, i) => doc.text(label, mX[i] + 3, y + 4, { width: mX[i + 1] - mX[i] - 6, height: headerH - 8, align: i < 8 ? "center" : "left" }));
+      doc.font("Helvetica-Bold").fontSize(8).fillColor("#FFFFFF");
+      mHeaders.forEach((label, i) => doc.text(label, mX[i] + 5, y + 4, { width: mX[i + 1] - mX[i] - 10, height: headerH - 8, align: i < 8 ? "center" : "left" }));
     };
 
     drawRawHeader(mTop);
@@ -1065,7 +1077,7 @@ export async function generateRecapPdf(
         p.evaluationFeedback.additionalComments || "-",
       ];
       doc.font("Helvetica").fontSize(7);
-      const rowH = Math.min(100, Math.max(28, ...cells.map((text, i) => doc.heightOfString(text, { width: mX[i + 1] - mX[i] - 6 }) + 8)));
+      const rowH = Math.min(100, Math.max(28, ...cells.map((text, i) => doc.heightOfString(text, { width: mX[i + 1] - mX[i] - 14 }) + 12)));
       if (mY + rowH > 570) {
         doc.addPage({ size: "A4", layout: "landscape", margins: { top: 30, bottom: 30, left: 30, right: 30 } });
         drawRawHeader(mTop);
@@ -1076,7 +1088,7 @@ export async function generateRecapPdf(
       mX.slice(1, -1).forEach((x) => doc.moveTo(x, mY).lineTo(x, mY + rowH).stroke());
       cells.forEach((value, i) => {
         doc.font(i === 1 ? "Helvetica-Bold" : "Helvetica").fontSize(7).fillColor("#000000");
-        doc.text(value, mX[i] + 3, mY + 4, { width: mX[i + 1] - mX[i] - 6, height: rowH - 6, align: i < 8 ? "center" : "left" });
+        doc.text(value, mX[i] + 7, mY + 6, { width: mX[i + 1] - mX[i] - 14, height: rowH - 10, align: i < 8 ? "center" : "left" });
       });
       mY += rowH;
     });

@@ -86,7 +86,7 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
           >
             Preview Portal
           </Button>
-          <Button onClick={() => void downloadHardcopy()} disabled={busy}>Download Hardcopy version</Button>
+          <Button onClick={() => void downloadHardcopy()} disabled={busy}>Download Hardcopy Version</Button>
           <Button onClick={() => { const anchor = document.createElement("a"); anchor.href = preview.url; anchor.download = preview.fileName; anchor.click(); }}>Download Certificate</Button>
         </footer>
       </div>
