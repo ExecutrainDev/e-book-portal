@@ -131,7 +131,7 @@ export function StudentPortalShell({ children, title = "Dashboard" }: { children
       key: "dashboard",
       label: isPic ? "PIC Dashboard" : "Student Dashboard",
       icon: renderNavIcon(isPic ? BarChart3 : Home),
-      href: "/dashboard",
+      href: isPic ? "/pic-dashboard" : "/dashboard",
     },
     sections: isPic ? picSections : studentSections,
   };
@@ -149,7 +149,7 @@ export function StudentPortalShell({ children, title = "Dashboard" }: { children
         const selected = availableRoles.find((candidate) => candidate === role);
         if (selected) {
           setActiveRole(selected);
-          router.replace("/dashboard");
+          router.replace(role === ROLES.PIC ? "/pic-dashboard" : "/dashboard");
         }
       }}
       roleLabel={(role) => (role === ROLES.PIC ? "PIC" : role[0].toUpperCase() + role.slice(1))}

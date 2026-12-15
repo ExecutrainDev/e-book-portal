@@ -5,6 +5,7 @@ import { DashboardWelcomePanel } from "@mis/ui/dashboard-welcome-panel";
 import { useAuth } from "@/providers/keycloak-provider";
 import { ROLES, type BusinessRole } from "@mis/shared-types";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useApi } from "@/hooks/use-api";
@@ -373,6 +374,11 @@ function getDashboardTitle(role: BusinessRole | null) {
 
 export default function DashboardPage() {
   const { keycloak, availableRoles, activeRole } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (activeRole === ROLES.TRAINER) router.replace("/trainer/my-class-list");
+  }, [activeRole, router]);
 
   const email = typeof keycloak.tokenParsed?.email === "string" ? keycloak.tokenParsed.email : "";
 
@@ -394,6 +400,8 @@ export default function DashboardPage() {
   if (activeRole === ROLES.ADMIN) {
     return <AppShell title="Dashboard"><AdminDashboard /></AppShell>;
   }
+
+  if (activeRole === ROLES.TRAINER) return null;
 
   return (
     <AppShell title="Dashboard">
