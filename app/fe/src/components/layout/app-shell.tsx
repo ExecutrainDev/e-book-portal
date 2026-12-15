@@ -140,7 +140,7 @@ export function AppShell({ children, title = "Dashboard" }: AppShellProps) {
       const selected = getSelectableActiveRole(availableRoles, role);
       if (selected) {
         setActiveRole(selected);
-        router.replace("/dashboard");
+        router.replace(selected === ROLES.TRAINER ? "/trainer/my-class-list" : "/dashboard");
       }
     }}
     roleLabel={(role) => role === ROLES.ADMIN ? "Admin" : role[0].toUpperCase() + role.slice(1)}

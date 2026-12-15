@@ -29,7 +29,7 @@ export function ActiveRoleRouteGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (isKnownRoute && !roleCanAccessRoute && !waitingForReaderRole) {
-      router.replace(activeRole ? "/dashboard" : "/no-access");
+      router.replace(activeRole === ROLES.TRAINER ? "/trainer/my-class-list" : activeRole ? "/dashboard" : "/no-access");
     }
   }, [activeRole, isKnownRoute, roleCanAccessRoute, router, waitingForReaderRole]);
 

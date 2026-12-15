@@ -56,7 +56,7 @@ export type FeatureAccessEntry = {
 };
 
 export type RoleNavigation = {
-  dashboard: NavigationItem;
+  dashboard?: NavigationItem;
   dashboardSectionTitle?: string;
   dashboardSectionItems?: readonly NavigationItem[];
   sections: readonly { title: string; items: readonly NavigationItem[] }[];
@@ -103,11 +103,8 @@ export const FEATURE_ACCESS_MATRIX: readonly FeatureAccessEntry[] = [
   {
     key: "dashboard",
     label: "Dashboard",
-    labelByRole: {
-      [ROLES.TRAINER]: "Trainer Dashboard",
-    },
     icon: "dashboard",
-    roles: MIS_PORTAL_ROLES,
+    roles: MIS_PORTAL_ROLES.filter((role) => role !== ROLES.TRAINER),
     route: "/dashboard",
     placementByRole: Object.fromEntries(
       MIS_PORTAL_ROLES.map((role) => [
@@ -234,12 +231,7 @@ function buildRoleNavigation(role: MisPortalRole): RoleNavigation {
   const entries = FEATURE_ACCESS_MATRIX.filter((entry) => entry.roles.includes(role));
   const dashboardEntry = entries.find((entry) => entry.key === "dashboard");
   const dashboardPlacement = dashboardEntry?.placementByRole?.[role];
-  const dashboard = dashboardEntry ? toNavigationItem(dashboardEntry, role) : {
-    key: "dashboard",
-    label: "Dashboard",
-    icon: "dashboard" as const,
-    disabled: true,
-  };
+  const dashboard = dashboardEntry ? toNavigationItem(dashboardEntry, role) : undefined;
 
   const sections: { title: string; items: NavigationItem[] }[] = [];
   const dashboardSectionItems: NavigationItem[] = [];
@@ -263,7 +255,7 @@ function buildRoleNavigation(role: MisPortalRole): RoleNavigation {
   }
 
   return {
-    dashboard,
+    ...(dashboard ? { dashboard } : {}),
     ...(dashboardPlacement?.kind === "dashboard" && dashboardPlacement.sectionTitle
       ? { dashboardSectionTitle: dashboardPlacement.sectionTitle }
       : {}),

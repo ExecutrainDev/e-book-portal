@@ -69,12 +69,14 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
       window.localStorage.removeItem(ACTIVE_ROLE_STORAGE_KEY);
     }
 
-    if (currentRole && nextActiveRole && currentRole !== nextActiveRole) {
-      router.replace("/dashboard");
+    if (nextActiveRole === ROLES.TRAINER && (pathname === "/dashboard" || pathname === "/")) {
+      router.replace("/trainer/my-class-list");
+    } else if (currentRole && nextActiveRole && currentRole !== nextActiveRole) {
+      router.replace(nextActiveRole === ROLES.TRAINER ? "/trainer/my-class-list" : "/dashboard");
     }
 
     setRolesReady(true);
-  }, [router]);
+  }, [pathname, router]);
 
   useEffect(() => {
     if (isPublicAuthRoute) {
@@ -186,7 +188,7 @@ useEffect(() => {
   if (availableRoles.length === 0 && !hasAccessLogAdminRole && pathname !== "/no-access") {
     router.replace("/no-access");
   } else if (availableRoles.length > 0 && pathname === "/no-access") {
-    router.replace("/dashboard");
+    router.replace(activeRole === ROLES.TRAINER ? "/trainer/my-class-list" : "/dashboard");
   }
 }, [authenticated, availableRoles, hasAccessLogAdminRole, pathname, rolesReady, router]);
 
@@ -194,6 +196,12 @@ useEffect(() => {
   if (authenticated && rolesReady && activeRole === ROLES.SALES && pathname === "/dashboard" &&
       window.sessionStorage.getItem(MAILBOX_CALLBACK_KEY)) {
     router.replace(MAILBOX_CALLBACK_PATH);
+  }
+}, [authenticated, rolesReady, activeRole, pathname, router]);
+
+useEffect(() => {
+  if (authenticated && rolesReady && activeRole === ROLES.TRAINER && (pathname === "/dashboard" || pathname === "/")) {
+    router.replace("/trainer/my-class-list");
   }
 }, [authenticated, rolesReady, activeRole, pathname, router]);
 

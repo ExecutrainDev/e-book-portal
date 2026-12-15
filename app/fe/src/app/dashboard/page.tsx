@@ -15,14 +15,14 @@ import { Badge } from "@mis/ui/badge";
 type SalesDashboardData = {
   year: number;
   metrics: {
-    managedAccounts: number;
+    activeAccounts: number;
     assignedPics: number;
     unassignedPics: number;
     formMade: number;
     formChange: number;
   };
   monthlyForms: number[];
-  needsAction: Array<{ id: string; name: string; email: string }>;
+  needsAction: Array<{ id: string; name: string; email: string; accountName: string }>;
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -31,7 +31,7 @@ type AdminDashboardData = {
   year: number;
   metrics: {
     managedStudents: number;
-    newStudentsThisMonth: number;
+    newStudentsInYear: number;
     roomBooked: number;
     finishedTraining: number;
     finishedTrainingChange: number;
@@ -88,7 +88,7 @@ function SalesDashboard() {
   }, [data?.monthlyForms]);
 
   const cards: Array<{ label: string; value: number | undefined; note: string; icon: LordIconName }> = [
-    { label: "Managed Account", value: data?.metrics.managedAccounts, note: "Account aktif yang ditugaskan kepada Anda", icon: "building" },
+    { label: "Active Account", value: data?.metrics.activeAccounts, note: "Total Account aktif", icon: "building" },
     { label: "Assigned PIC", value: data?.metrics.assignedPics, note: "PIC dengan Account", icon: "avatar-circle" },
     { label: "Unassigned PIC", value: data?.metrics.unassignedPics, note: "PIC tanpa Account", icon: "avatar-circle" },
   ];
@@ -149,7 +149,7 @@ function SalesDashboard() {
                   const value = data?.monthlyForms[index] ?? 0;
                   const height = value ? Math.max((value / chartScale.max) * 100, 3) : 0;
                   return <div key={month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-                    <div title={`${value} quotation`} className={`w-full max-w-8 rounded-t-md ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#ff6578] to-[#ed1644]" : "bg-[#ff9caf]"}`} style={{ height: `${height}%` }} />
+                    <div title={`${value} form`} className={`w-full max-w-8 rounded-t-md ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#ff6578] to-[#ed1644]" : "bg-[#ff9caf]"}`} style={{ height: `${height}%` }} />
                   </div>;
                 })}
               </div>
@@ -170,10 +170,10 @@ function SalesDashboard() {
             {!loading && data?.needsAction.length === 0 && <p className="py-4 text-center text-xs text-zinc-500">Tidak ada tindak lanjut saat ini.</p>}
             {data?.needsAction.map((pic) => (
               <Link key={pic.id} href="/sales/person-in-charge" className="group flex items-start gap-3 rounded-2xl border border-rose-100 bg-[#fffafb] p-3 transition-colors hover:bg-rose-50">
-                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-rose-500 text-[10px] leading-none text-rose-500">!</span>
+                <LordIcon src="warning-circle" size={20} trigger="hover" colors="primary:#ff3157,secondary:#ff3157" className="mt-0.5 shrink-0" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-medium text-rose-600">PIC has not Login</span>
-                  <span className="mt-0.5 block text-[10px] leading-4 text-zinc-500">{pic.name} ({pic.email}) belum pernah login sejak akun dibuat.</span>
+                  <span className="block text-sm font-medium text-rose-600">PIC has not Login</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-zinc-500">PIC with an account of {pic.accountName || "-"} has never logged in since the account was created.</span>
                 </span>
                 <span aria-hidden className="mt-1 text-lg leading-4 text-zinc-400 transition-transform group-hover:translate-x-0.5">›</span>
               </Link>
@@ -219,8 +219,8 @@ function AdminDashboard() {
   };
 
   const cards: Array<{ label: string; value: number | undefined; note: ReactNode; icon: LordIconName }> = [
-    { label: "Managed Student", value: data?.metrics.managedStudents, note: <><span className="text-green-600">+ {data?.metrics.newStudentsThisMonth ?? 0}</span> This Year</>, icon: "student-cap" },
-    { label: "Room Booked", value: data?.metrics.roomBooked, note: "Times per Month", icon: "calendar-circle" },
+    { label: "Managed Student", value: data?.metrics.managedStudents, note: <><span className="text-green-600">+ {data?.metrics.newStudentsInYear ?? 0}</span> New in {year}</>, icon: "student-cap" },
+    { label: "Room Booked", value: data?.metrics.roomBooked, note: `Bookings in ${year}`, icon: "calendar-circle" },
     { label: "Finished Training", value: data?.metrics.finishedTraining, note: comparison(data?.metrics.finishedTrainingChange), icon: "bookmark" },
     { label: "Certificate Generated", value: data?.metrics.certificatesGenerated, note: comparison(data?.metrics.certificatesGeneratedChange), icon: "badge-check" },
   ];
@@ -313,20 +313,20 @@ function AdminDashboard() {
           <Link href="/admin/trainings" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#f21a45] to-[#d9153f] px-3 py-1.5 text-[10px] font-medium text-white hover:brightness-105">View All Training <span aria-hidden>→</span></Link>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-[10px] text-zinc-600">
-            <thead><tr className="bg-[#f7f6f6] text-[9px] uppercase text-[#45465F]">{["Code", "Course & Trainer", "Type", "Date Session", "Room", "Status", "Action"].map((label, index) => <th key={label} className={`px-2 py-2 font-normal ${index === 0 ? "rounded-l-xl" : ""} ${index === 6 ? "rounded-r-xl" : ""}`}>{label}</th>)}</tr></thead>
+          <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left text-sm text-zinc-600">
+            <thead><tr className="bg-[#f7f6f6] text-xs uppercase text-[#45465F]">{["Code", "Course & Trainer", "Type", "Date Session", "Room", "Status", "Action"].map((label, index) => <th key={label} className={`px-3 py-3 font-medium ${index === 0 ? "rounded-l-xl" : ""} ${index === 6 ? "rounded-r-xl" : ""}`}>{label}</th>)}</tr></thead>
             <tbody>
               {loading && <tr><td colSpan={7} className="px-2 py-8 text-center text-zinc-400">Memuat training…</td></tr>}
               {!loading && data?.runningTrainings.length === 0 && <tr><td colSpan={7} className="px-2 py-8 text-center text-zinc-400">Tidak ada training yang sedang berjalan.</td></tr>}
               {data?.runningTrainings.map((training) => (
                 <tr key={training.id} className="border-b border-rose-50 [&>td]:border-b [&>td]:border-rose-50">
-                  <td className="whitespace-nowrap px-2 py-2.5">{training.code}</td>
-                  <td className="px-2 py-2.5"><span className="block font-medium text-rose-600">{training.trainerName}</span><span className="mt-0.5 block">{training.courseName}</span><span className="mt-0.5 flex items-center gap-1 text-rose-600"><LordIcon src="people" size={12} />{training.participantCount} Participant</span></td>
-                  <td className="px-2 py-2.5"><Badge variant={training.type.includes("PUBLIC") ? "warning" : "neutral"}>{training.type.replaceAll("_", " ")}</Badge></td>
-                  <td className="px-2 py-2.5"><span className="block font-medium text-rose-600">{training.sessionCount} Sessions</span><span className="mt-0.5 block max-w-28 leading-3">{training.sessionDates.join(", ") || "-"}</span></td>
-                  <td className="px-2 py-2.5">{training.roomName}</td>
-                  <td className="px-2 py-2.5"><Badge variant="success" showDot>Running</Badge></td>
-                  <td className="px-2 py-2.5"><Link href={`/admin/trainings?trainingId=${encodeURIComponent(training.id)}`} className="inline-flex items-center gap-1 rounded-full border border-rose-100 px-2.5 py-1.5 text-[9px] text-[#45465F] hover:bg-rose-50"><LordIcon src="eye" size={12} />Training Detail</Link></td>
+                  <td className="whitespace-nowrap px-3 py-3">{training.code}</td>
+                  <td className="px-3 py-3"><span className="block font-medium text-rose-600">{training.trainerName}</span><span className="mt-0.5 block">{training.courseName}</span><span className="mt-1 flex items-center gap-1 text-xs text-rose-600"><LordIcon src="people" size={14} />{training.participantCount} Participant</span></td>
+                  <td className="px-3 py-3"><Badge variant={training.type.includes("PUBLIC") ? "warning" : "neutral"}>{training.type.replaceAll("_", " ")}</Badge></td>
+                  <td className="px-3 py-3"><span className="block font-medium text-rose-600">{training.sessionCount} Sessions</span><span className="mt-1 block max-w-36 leading-5">{training.sessionDates.join(", ") || "-"}</span></td>
+                  <td className="px-3 py-3">{training.roomName}</td>
+                  <td className="px-3 py-3"><Badge variant="success" showDot>Running</Badge></td>
+                  <td className="px-3 py-3"><Link href={`/admin/trainings?trainingId=${encodeURIComponent(training.id)}`} className="inline-flex items-center gap-1 rounded-full border border-rose-100 px-3 py-2 text-xs text-[#45465F] hover:bg-rose-50"><LordIcon src="eye" size={14} />Training Detail</Link></td>
                 </tr>
               ))}
             </tbody>
@@ -352,10 +352,6 @@ function getDashboardTitle(role: BusinessRole | null) {
 
   if (role === ROLES.SALES) {
     return "Sales Dashboard";
-  }
-
-  if (role === ROLES.TRAINER) {
-    return "Trainer Dashboard";
   }
 
   return "No Business Role Assigned";

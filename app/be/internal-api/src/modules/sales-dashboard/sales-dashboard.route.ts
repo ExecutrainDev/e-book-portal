@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { Op } from "sequelize";
 import { ROLES } from "@mis/shared-types";
-import { Account, RequestForm, SalesAccountAssignment, SecurityAccessLog, SecurityAccessLogArchive } from "../../database/models";
+import { Account, RequestForm, SecurityAccessLog, SecurityAccessLogArchive } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { studentPicClient } from "../../integrations/student-api/student-api.client";
@@ -39,30 +39,21 @@ salesDashboardRouter.get(
       return res.status(400).json({ message: "Invalid year" });
     }
 
-    const [assignments, allPics] = await Promise.all([
-      SalesAccountAssignment.findAll({
-        where: { sales_subject: auth.userId, ended_at: null },
-        attributes: ["account_id"],
-        raw: true,
-      }),
+    const [allPics, activeAccountCount] = await Promise.all([
       studentPicClient.list(auth),
+      Account.count({ where: { status: "ACTIVE" } }),
     ]);
-    const assignedAccountIds = [...new Set(assignments.map((assignment) => assignment.account_id))];
-    const accounts = assignedAccountIds.length
-      ? await Account.findAll({
-          where: { id: { [Op.in]: assignedAccountIds }, status: "ACTIVE" },
-          attributes: ["id"],
-          raw: true,
-        })
-      : [];
-    const managedAccountIds = new Set(accounts.map((account) => account.id));
 
     const activeAssignmentIds = (pic: (typeof allPics.items)[number]) =>
       pic.assignments.filter((assignment) => !assignment.ended_at).map((assignment) => assignment.account_id);
     const currentPics = allPics.items.filter((pic) => pic.status !== "INACTIVE");
-    const assignedPics = currentPics.filter((pic) => activeAssignmentIds(pic).length > 0);
-    const unassignedPics = currentPics.filter((pic) => activeAssignmentIds(pic).length === 0);
-    const managedPics = currentPics.filter((pic) => activeAssignmentIds(pic).some((id) => managedAccountIds.has(id)));
+    const picAccountIds = [...new Set(currentPics.flatMap(activeAssignmentIds))];
+    const picAccounts = picAccountIds.length
+      ? await Account.findAll({ where: { id: { [Op.in]: picAccountIds }, status: "ACTIVE" }, attributes: ["id", "name"], raw: true })
+      : [];
+    const accountNames = new Map<string, string>(picAccounts.map((account): [string, string] => [account.id, account.name]));
+    const assignedPics = currentPics.filter((pic) => activeAssignmentIds(pic).some((id) => accountNames.has(id)));
+    const unassignedPics = currentPics.filter((pic) => !assignedPics.includes(pic));
 
     const now = new Date();
     const { year: currentYear, monthIndex: currentMonthIndex } = currentJakartaMonth(now);
@@ -89,12 +80,12 @@ salesDashboardRouter.get(
       if (month >= 0 && month < 12) monthlyForms[month] += 1;
     }
 
-    const managedPicSubjects = managedPics.map((pic) => pic.keycloak_subject).filter(Boolean);
-    const successfulLogins = managedPicSubjects.length
+    const assignedPicSubjects = assignedPics.map((pic) => pic.keycloak_subject).filter(Boolean);
+    const successfulLogins = assignedPicSubjects.length
       ? await Promise.all([
           SecurityAccessLog.findAll({
             where: {
-              actor_subject: { [Op.in]: managedPicSubjects },
+              actor_subject: { [Op.in]: assignedPicSubjects },
               event_type: "LOGIN",
               outcome: "SUCCESS",
             },
@@ -104,7 +95,7 @@ salesDashboardRouter.get(
           }),
           SecurityAccessLogArchive.findAll({
             where: {
-              actor_subject: { [Op.in]: managedPicSubjects },
+              actor_subject: { [Op.in]: assignedPicSubjects },
               event_type: "LOGIN",
               outcome: "SUCCESS",
             },
@@ -115,15 +106,20 @@ salesDashboardRouter.get(
         ])
       : [[], []];
     const loggedInSubjects = new Set(successfulLogins.flatMap((rows) => rows.map((login) => login.actor_subject)));
-    const needsAction = managedPics
+    const needsAction = assignedPics
       .filter((pic) => !loggedInSubjects.has(pic.keycloak_subject))
-      .map((pic) => ({ id: pic.id, name: pic.name, email: pic.email }))
+      .map((pic) => ({
+        id: pic.id,
+        name: pic.name,
+        email: pic.email,
+        accountName: [...new Set(activeAssignmentIds(pic).map((id) => accountNames.get(id)).filter(Boolean))].join(", "),
+      }))
       .slice(0, 10);
 
     return res.json({
       year,
       metrics: {
-        managedAccounts: managedAccountIds.size,
+        activeAccounts: activeAccountCount,
         assignedPics: assignedPics.length,
         unassignedPics: unassignedPics.length,
         formMade,

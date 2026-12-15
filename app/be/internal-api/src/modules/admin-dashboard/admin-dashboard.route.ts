@@ -25,8 +25,6 @@ export const adminDashboardRouter = Router();
 
 const HOUR = 60 * 60 * 1000;
 const JAKARTA_OFFSET = 7 * HOUR;
-const ACTIVE_TRAINING_STATUSES = ["SCHEDULED", "ONGOING"] as const;
-
 function monthRange(year: number, monthIndex: number) {
   return {
     start: new Date(Date.UTC(year, monthIndex, 1) - JAKARTA_OFFSET),
@@ -71,30 +69,22 @@ adminDashboardRouter.get(
     const year = validYear(req.query.year, current.year);
     if (!year) return res.status(400).json({ message: "Invalid year" });
 
-    const currentRange = monthRange(current.year, current.monthIndex);
-    const currentMonthStartDate = `${current.year}-${String(current.monthIndex + 1).padStart(2, "0")}-01`;
-    const nextMonthDate = new Date(Date.UTC(current.year, current.monthIndex + 1, 1));
-    const currentMonthEndDate = `${nextMonthDate.getUTCFullYear()}-${String(nextMonthDate.getUTCMonth() + 1).padStart(2, "0")}-01`;
-    const previousRange = monthRange(
-      current.monthIndex === 0 ? current.year - 1 : current.year,
-      (current.monthIndex + 11) % 12,
-    );
     const selectedYearStart = monthRange(year, 0).start;
     const selectedYearEnd = monthRange(year, 11).end;
+    const previousYearStart = monthRange(year - 1, 0).start;
 
     const [
       managedStudentCount,
-      newStudentThisMonth,
-      roomReservationsThisMonth,
+      newStudentsInYear,
+      roomReservationsInYear,
       completedTrainingRows,
-      certificatesThisMonth,
-      certificatesPreviousMonth,
+      certificatesInYear,
+      certificatesPreviousYear,
       waitingRequests,
       activeStudentProfiles,
-      activeTrainings,
       runningTrainingRows,
     ] = await Promise.all([
-      StudentMasterProfile.count({ where: { portal_enabled: true, created_at: { [Op.gte]: selectedYearStart, [Op.lt]: selectedYearEnd } } }),
+      StudentMasterProfile.count({ where: { portal_enabled: true } }),
       StudentMasterProfile.count({
         where: { portal_enabled: true, created_at: { [Op.gte]: selectedYearStart, [Op.lt]: selectedYearEnd } },
       }),
@@ -107,7 +97,7 @@ adminDashboardRouter.get(
         include: [{ model: TrainingSession, as: "sessions", attributes: ["ends_at"], required: true }],
       }),
       Certificate.count({ where: { publish_date: { [Op.ne]: null }, created_at: { [Op.gte]: selectedYearStart, [Op.lt]: selectedYearEnd } } }),
-      Certificate.count({ where: { publish_date: { [Op.ne]: null }, created_at: { [Op.gte]: monthRange(year - 1, 11).start, [Op.lt]: selectedYearStart } } }),
+      Certificate.count({ where: { publish_date: { [Op.ne]: null }, created_at: { [Op.gte]: previousYearStart, [Op.lt]: selectedYearStart } } }),
       RequestForm.findAll({
         where: { status: "WAITING" },
         attributes: ["id", "request_form_number", "training_title", "account_id", "created_at"],
@@ -116,7 +106,6 @@ adminDashboardRouter.get(
         limit: 5,
       }),
       StudentMasterProfile.findAll({ where: { portal_enabled: true }, attributes: ["id", "name", "email", "account_id", "keycloak_subject"], raw: true }),
-      Training.findAll({ where: { status: { [Op.in]: ACTIVE_TRAINING_STATUSES } }, attributes: ["account_id"], raw: true }),
       Training.findAll({
         where: { status: "ONGOING" },
         attributes: ["id", "class_code", "class_code_year", "name", "training_type", "expected_students"],
@@ -137,11 +126,11 @@ adminDashboardRouter.get(
         !latest || session.ends_at > latest ? session.ends_at : latest, null);
       if (lastSession) lastCompletionByTraining.set(training.id, lastSession);
     }
-    const completedThisMonth = [...lastCompletionByTraining.values()].filter((date) => date >= selectedYearStart && date < selectedYearEnd).length;
-    const completedPreviousMonth = [...lastCompletionByTraining.values()].filter((date) => date >= monthRange(year - 1, 0).start && date < selectedYearStart).length;
+    const completedInYear = [...lastCompletionByTraining.values()].filter((date) => date >= selectedYearStart && date < selectedYearEnd).length;
+    const completedPreviousYear = [...lastCompletionByTraining.values()].filter((date) => date >= previousYearStart && date < selectedYearStart).length;
 
     const trainingRoomSessionIds = await TrainingSession.findAll({
-      where: { starts_at: { [Op.gte]: currentRange.start, [Op.lt]: currentRange.end } },
+      where: { starts_at: { [Op.gte]: selectedYearStart, [Op.lt]: selectedYearEnd } },
       attributes: ["id"],
       include: [
         { model: Training, as: "training", attributes: ["id"], where: { status: { [Op.ne]: "CANCELLED" } }, required: true },
@@ -204,12 +193,12 @@ adminDashboardRouter.get(
       year,
       metrics: {
         managedStudents: managedStudentCount,
-        newStudentsThisMonth: newStudentThisMonth,
-        roomBooked: roomReservationsThisMonth + trainingRoomBookingCount,
-        finishedTraining: completedThisMonth,
-        finishedTrainingChange: completedThisMonth - completedPreviousMonth,
-        certificatesGenerated: certificatesThisMonth,
-        certificatesGeneratedChange: certificatesThisMonth - certificatesPreviousMonth,
+        newStudentsInYear,
+        roomBooked: roomReservationsInYear + trainingRoomBookingCount,
+        finishedTraining: completedInYear,
+        finishedTrainingChange: completedInYear - completedPreviousYear,
+        certificatesGenerated: certificatesInYear,
+        certificatesGeneratedChange: certificatesInYear - certificatesPreviousYear,
       },
       monthlyActiveStudents: monthlyActiveSubjects.map((subjects) => subjects.size),
       needsAction: {
