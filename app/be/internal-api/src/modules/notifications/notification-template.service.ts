@@ -12,7 +12,6 @@ export const REQUEST_FORM_UPDATED_TRIGGER = "REQUEST_FORM_UPDATED";
 export const PORTAL_ACCOUNT_ACTIVATION_TRIGGER = "PORTAL_ACCOUNT_ACTIVATION";
 export const REQUEST_FORM_SUBMITTED_IN_APP_TRIGGER = "REQUEST_FORM_SUBMITTED_IN_APP";
 export const REQUEST_FORM_SLA_IN_APP_TRIGGER = "REQUEST_FORM_SLA_IN_APP";
-export const INVOICE_PUBLISHED_IN_APP_TRIGGER = "INVOICE_PUBLISHED_IN_APP";
 
 type TriggerDefinition = { variables: readonly string[]; requiredVariables: readonly string[] };
 
@@ -59,10 +58,6 @@ export const TRIGGER_DEFINITIONS: Record<string, TriggerDefinition> = {
   [REQUEST_FORM_SLA_IN_APP_TRIGGER]: {
     variables: ["request_form_number", "account_name", "training_title", "submitted_at"],
     requiredVariables: ["request_form_number"],
-  },
-  [INVOICE_PUBLISHED_IN_APP_TRIGGER]: {
-    variables: ["invoice_number", "bill_to_name"],
-    requiredVariables: ["invoice_number"],
   },
 };
 
