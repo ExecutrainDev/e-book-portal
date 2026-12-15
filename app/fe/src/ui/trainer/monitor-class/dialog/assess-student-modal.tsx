@@ -170,7 +170,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
   };
 
   return (
-    <Modal open={open} onClose={handleCloseAll} className="max-w-[420px] w-full p-5">
+    <Modal open={open} onClose={handleCloseAll} className="max-h-[90vh] w-full max-w-[420px] overflow-y-auto p-5">
       {view === "list" ? (
         /* View 1: All Participants List */
         <div className="flex flex-col gap-6">
@@ -187,7 +187,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
             {loading ? <div className="py-5 text-center text-sm text-zinc-500">Loading saved assessments...</div> : null}
             {!loading && participants.length === 0 ? <div className="py-5 text-center text-sm text-zinc-500">No participants are registered in this Training.</div> : null}
 
-            <div className="flex flex-col gap-3 max-h-80 overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:#e5e7eb_transparent]">
+            <div className="flex max-h-[32vh] flex-col gap-3 overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:#e5e7eb_transparent]">
               {participants.map((participant, index) => (
                 <div key={participant.id} className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-3">
