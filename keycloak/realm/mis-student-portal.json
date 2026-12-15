@@ -66,6 +66,10 @@
       {
         "name": "mis-user-provisioner",
         "description": "Administrative identity role for MIS account provisioning; not a business role"
+      },
+      {
+        "name": "mis-system-monitor",
+        "description": "Administrative identity role for viewing MIS system monitoring alerts; not a business role"
       }
     ]
   },

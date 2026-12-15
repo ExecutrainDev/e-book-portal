@@ -16,7 +16,7 @@ export function adminContext(req: Request, res: Response, next: NextFunction) {
   }
   const userId = req.header("x-auth-admin-user-id");
   const role = req.header("x-auth-admin-role");
-  if (!userId?.trim() || !isKeycloakAdminRole(role) || role !== KEYCLOAK_ADMIN_ROLES.USER_PROVISIONER) {
+  if (!userId?.trim() || !isKeycloakAdminRole(role)) {
     return res.status(403).json({ message: "Invalid administrative context" });
   }
   req.adminAuth = { userId, role };

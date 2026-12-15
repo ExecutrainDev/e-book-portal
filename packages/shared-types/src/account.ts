@@ -9,6 +9,7 @@ export type AccountSource = (typeof ACCOUNT_SOURCES)[keyof typeof ACCOUNT_SOURCE
 /** Administrative identity roles are deliberately separate from business Role/activeRole. */
 export const KEYCLOAK_ADMIN_ROLES = {
   USER_PROVISIONER: "mis-user-provisioner",
+  SYSTEM_MONITOR: "mis-system-monitor",
 } as const;
 
 export type KeycloakAdminRole = (typeof KEYCLOAK_ADMIN_ROLES)[keyof typeof KEYCLOAK_ADMIN_ROLES];
@@ -18,5 +19,5 @@ export function isAccountSource(value: unknown): value is AccountSource {
 }
 
 export function isKeycloakAdminRole(value: unknown): value is KeycloakAdminRole {
-  return value === KEYCLOAK_ADMIN_ROLES.USER_PROVISIONER;
+  return value === KEYCLOAK_ADMIN_ROLES.USER_PROVISIONER || value === KEYCLOAK_ADMIN_ROLES.SYSTEM_MONITOR;
 }

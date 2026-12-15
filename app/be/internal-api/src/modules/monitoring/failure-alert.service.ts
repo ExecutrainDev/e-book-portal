@@ -1,6 +1,4 @@
-import nodemailer from "nodemailer";
-import { env } from "../../config/env";
-import { logger } from "./logger";
+import { SystemMonitorAlert } from "../../database/models/system-monitor-alert.model";
 
 export type FailureAlert = {
   service: string;
@@ -13,44 +11,17 @@ export type FailureAlert = {
   summary?: string;
 };
 
-let transport: nodemailer.Transporter | undefined;
-
-export async function sendFailureAlert(alert: FailureAlert): Promise<boolean> {
-  if (!env.developerSupportEmail) {
-    logger.warn({ service: alert.service, requestId: alert.requestId }, "Critical alert not sent: DEVELOPER_SUPPORT_EMAIL is not configured");
-    return false;
-  }
-  if (!env.mailHost || !env.mailUsername || !env.mailPassword || !env.mailFromAddress) {
-    logger.error({ service: alert.service, requestId: alert.requestId }, "Critical alert not sent: SMTP configuration is incomplete");
-    return false;
-  }
-
-  transport ??= nodemailer.createTransport({
-    host: env.mailHost,
-    port: env.mailPort,
-    secure: env.mailPort === 465,
-    auth: { user: env.mailUsername, pass: env.mailPassword },
-    requireTLS: env.mailEncryption === "tls",
+/** Store only the alert summary; full error context stays in structured service logs. */
+export async function recordCriticalAlert(alert: FailureAlert): Promise<void> {
+  await SystemMonitorAlert.create({
+    service: alert.service.slice(0, 80),
+    request_id: alert.requestId.slice(0, 100),
+    method: alert.method.slice(0, 12),
+    path: alert.path.split("?")[0].slice(0, 300),
+    status_code: alert.statusCode,
+    occurrences: alert.occurrences,
+    window_minutes: alert.windowMinutes,
+    summary: alert.summary?.slice(0, 400) ?? null,
+    created_at: new Date(),
   });
-  const subject = alert.summary
-    ? `[MIS Critical] ${alert.service}: ${alert.path} failed`
-    : `[MIS Critical] Repeated server errors in ${alert.service}`;
-  await transport.sendMail({
-    from: { name: env.mailFromName, address: env.mailFromAddress },
-    to: env.developerSupportEmail,
-    subject,
-    text: [
-      alert.summary ? "A critical system failure was detected." : "Repeated server-side failures were detected.",
-      `Service: ${alert.service}`,
-      `Request ID: ${alert.requestId}`,
-      `Endpoint: ${alert.method} ${alert.path}`,
-      `Last HTTP status: ${alert.statusCode}`,
-      `Occurrences: ${alert.occurrences} within ${alert.windowMinutes} minute(s)`,
-      alert.summary ? `Summary: ${alert.summary}` : "",
-      "",
-      "Use the request ID and service logs to investigate. No request body, query string, or authentication token is included.",
-    ].filter(Boolean).join("\n"),
-  });
-  logger.info({ service: alert.service, requestId: alert.requestId }, "Critical error alert email sent");
-  return true;
 }

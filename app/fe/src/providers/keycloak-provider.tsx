@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { usePathname, useRouter } from "next/navigation";
 
 import type KeycloakType from "keycloak-js";
-import { isKeycloakAdminRole, ROLES } from "@mis/shared-types";
+import { isKeycloakAdminRole, KEYCLOAK_ADMIN_ROLES, ROLES } from "@mis/shared-types";
 import {
   getSelectableActiveRole,
   resolveActiveRole,
@@ -24,6 +24,7 @@ type AuthContextValue = {
   rolesReady: boolean;
   setActiveRole: (role: MisPortalRole) => void;
   hasAccessLogAdminRole: boolean;
+  hasSystemMonitorRole: boolean;
   /** Temporary compatibility alias for existing pages during the UI migration. */
   roles: MisPortalRole[];
 };
@@ -37,6 +38,7 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
   const [availableRoles, setAvailableRoles] = useState<MisPortalRole[]>([]);
   const [activeRole, setActiveRoleState] = useState<MisPortalRole | null>(null);
   const [hasAccessLogAdminRole, setHasAccessLogAdminRole] = useState(false);
+  const [hasSystemMonitorRole, setHasSystemMonitorRole] = useState(false);
   const activeRoleRef = useRef<MisPortalRole | null>(null);
   const hasTrainerRole = availableRoles.includes(ROLES.TRAINER);
   const pathname = usePathname();
@@ -48,7 +50,8 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
 
   const refreshAvailableRoles = useCallback(() => {
     const nextRoles = getAvailableBusinessRoles(keycloak.realmAccess?.roles ?? []);
-    const hasAdminRole = (keycloak.realmAccess?.roles ?? []).some(isKeycloakAdminRole);
+    const realmRoles = keycloak.realmAccess?.roles ?? [];
+    const hasAdminRole = realmRoles.some(isKeycloakAdminRole);
     const currentRole = activeRoleRef.current;
     const storedRole = window.localStorage.getItem(ACTIVE_ROLE_STORAGE_KEY);
     const nextActiveRole =
@@ -59,7 +62,8 @@ export function KeycloakAuthProvider({ children }: { children: ReactNode }) {
           : resolveActiveRole(nextRoles, storedRole);
 
     setAvailableRoles(nextRoles);
-    setHasAccessLogAdminRole(hasAdminRole);
+    setHasAccessLogAdminRole(realmRoles.includes(KEYCLOAK_ADMIN_ROLES.USER_PROVISIONER));
+    setHasSystemMonitorRole(realmRoles.includes(KEYCLOAK_ADMIN_ROLES.SYSTEM_MONITOR));
     activeRoleRef.current = nextActiveRole;
     setActiveRoleState(nextActiveRole);
 
@@ -185,12 +189,12 @@ const setActiveRole = useCallback((role: MisPortalRole) => {
 useEffect(() => {
   if (!authenticated || !rolesReady) return;
 
-  if (availableRoles.length === 0 && !hasAccessLogAdminRole && pathname !== "/no-access") {
+  if (availableRoles.length === 0 && !hasAccessLogAdminRole && !hasSystemMonitorRole && pathname !== "/no-access") {
     router.replace("/no-access");
   } else if (availableRoles.length > 0 && pathname === "/no-access") {
     router.replace(activeRole === ROLES.TRAINER ? "/trainer/my-class-list" : "/dashboard");
   }
-}, [authenticated, availableRoles, hasAccessLogAdminRole, pathname, rolesReady, router]);
+}, [authenticated, availableRoles, hasAccessLogAdminRole, hasSystemMonitorRole, pathname, rolesReady, router]);
 
 useEffect(() => {
   if (authenticated && rolesReady && activeRole === ROLES.SALES && pathname === "/dashboard" &&
@@ -234,6 +238,7 @@ if (isPublicAuthRoute) {
         rolesReady,
         setActiveRole,
         hasAccessLogAdminRole,
+        hasSystemMonitorRole,
         roles: availableRoles,
       }}
     >
@@ -279,7 +284,7 @@ if (!authenticated) {
   );
 }
 
-if (!rolesReady || (availableRoles.length === 0 && !hasAccessLogAdminRole && pathname !== "/no-access")) {
+  if (!rolesReady || (availableRoles.length === 0 && !hasAccessLogAdminRole && !hasSystemMonitorRole && pathname !== "/no-access")) {
   return (
     <main className="flex min-h-screen items-center justify-center">
       <p className="text-sm text-gray-600">Loading access context...</p>
@@ -296,6 +301,7 @@ return (
       rolesReady,
       setActiveRole,
       hasAccessLogAdminRole,
+      hasSystemMonitorRole,
       roles: availableRoles,
     }}
   >

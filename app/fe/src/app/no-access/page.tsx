@@ -8,7 +8,7 @@ import { LogoutConfirmationModal } from "@mis/ui/logout-confirmation-modal";
 import { useAuth } from "@/providers/keycloak-provider";
 
 export default function NoAccessPage() {
-  const { keycloak, hasAccessLogAdminRole } = useAuth();
+  const { keycloak, hasAccessLogAdminRole, hasSystemMonitorRole } = useAuth();
   const [logoutConfirmationOpen, setLogoutConfirmationOpen] = useState(false);
 
   const handleLogout = () => {
@@ -29,6 +29,14 @@ export default function NoAccessPage() {
             href="/admin/access-logs"
           >
             Open Access Logs
+          </Link>
+        )}
+        {hasSystemMonitorRole && (
+          <Link
+            className="mt-5 inline-flex rounded-full border border-rose-200 px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50"
+            href="/admin/system-monitoring"
+          >
+            Open System Monitoring
           </Link>
         )}
         <Button
