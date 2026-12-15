@@ -224,7 +224,7 @@ export default function MyProfilePage() {
               icon="info"
               className="w-full"
             >
-              Only an Sales can make profile changes in the database. Students can only change their passwords for the account portal.
+              Students can only change their passwords for the account portal.
             </InfoBox>
           </div>
 
@@ -315,11 +315,11 @@ export default function MyProfilePage() {
       <Modal
         open={isConfirmModalOpen}
         onClose={() => setIsConfirmModalOpen(false)}
-        className="w-[480px] max-w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col gap-6 shadow-2xl font-sans"
+        className="w-full max-w-[360px] p-4 bg-white rounded-3xl border border-rose-50 flex flex-col gap-4 shadow-2xl font-sans"
       >
-        <div className="w-full flex flex-col gap-4">
+        <div className="w-full flex flex-col gap-3">
           <div className="w-full flex justify-between items-start">
-            <h2 className="text-gray-600 text-2xl font-medium font-sans">
+            <h2 className="text-gray-600 text-xl font-medium font-sans">
               Save New Password?
             </h2>
             <IconButton
