@@ -141,9 +141,45 @@ export async function createCompletionInvoice(group: NonNullable<Awaited<ReturnT
 }
 
 export async function processTrainingCompletion(now = new Date()) {
+  // Refresh every scheduled/running class independently of its Request Form.
+  // This keeps old or non-standard RF records from leaving a Training stuck
+  // in ONGOING after its final session has ended.
+  const scheduledTrainings = await Training.findAll({
+    where: { status: { [Op.in]: ["SCHEDULED", "ONGOING"] } },
+    attributes: ["id"],
+    order: [["id", "ASC"]],
+  });
+  const failures: Error[] = [];
+  for (const row of scheduledTrainings) {
+    try {
+      await sequelize.transaction(async (transaction) => {
+        const training = await Training.findByPk(row.id, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!training) return;
+        const sessions = await TrainingSession.findAll({
+          where: { training_id: training.id },
+          attributes: ["id", "training_id", "starts_at", "ends_at"],
+          transaction,
+        });
+        const next = scheduledStatus(training.status, sessions, now) as Training["status"];
+        if (next === training.status) return;
+        const before = training.status;
+        await training.update({ status: next }, { transaction });
+        await appendAuditTrail({
+          action: "UPDATE",
+          objectType: "TRAINING",
+          objectId: training.id,
+          before: { status: before },
+          after: { status: next },
+          processName: "training-schedule-status",
+        }, null, { transaction });
+      });
+    } catch (error) {
+      failures.push(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
+
   // Include completed RFs for catch-up after downtime or a previously failed invoice.
   const forms = await RequestForm.findAll({ where: { status: { [Op.in]: ["WAITING", "APPROVED"] } }, attributes: ["id"], order: [["id", "ASC"]] });
-  const failures: Error[] = [];
   for (const form of forms) {
     try {
       // Status transitions must persist even when financial data needs correction.

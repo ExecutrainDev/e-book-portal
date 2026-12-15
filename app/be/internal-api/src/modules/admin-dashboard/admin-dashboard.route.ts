@@ -20,6 +20,7 @@ import {
 } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
+import { scheduledStatus } from "../trainings/training-completion.policy";
 
 export const adminDashboardRouter = Router();
 
@@ -111,11 +112,10 @@ adminDashboardRouter.get(
         attributes: ["id", "class_code", "class_code_year", "name", "training_type", "expected_students"],
         include: [
           { model: Course, as: "course", attributes: ["name"], required: false },
-          { model: TrainingSession, as: "sessions", attributes: ["id", "starts_at"], required: false, include: [{ model: BookingRoom, as: "roomBookings", attributes: ["room_id"], required: false, include: [{ model: Room, as: "room", attributes: ["name"], required: false }] }] },
+          { model: TrainingSession, as: "sessions", attributes: ["id", "starts_at", "ends_at"], required: false, include: [{ model: BookingRoom, as: "roomBookings", attributes: ["room_id"], required: false, include: [{ model: Room, as: "room", attributes: ["name"], required: false }] }] },
           { model: TrainingTrainerAssignment, as: "trainerAssignments", where: { ended_at: null }, required: false, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["name"], required: false }] },
         ],
         order: [["class_code", "ASC"]],
-        limit: 6,
       }),
     ]);
 
@@ -164,11 +164,20 @@ adminDashboardRouter.get(
       if (month >= 0 && month < 12) monthlyActiveSubjects[month].add(event.actor_subject);
     }
 
-    const trainingIds = runningTrainingRows.map((training) => training.id);
+    const actuallyRunningRows = runningTrainingRows.filter((training) => {
+      const sessions = training.get("sessions") as TrainingSession[];
+      if (!sessions.length) return false;
+      const validSessions = sessions.every((session) => session.ends_at.getTime() > session.starts_at.getTime());
+      if (!validSessions) return false;
+      const firstStart = Math.min(...sessions.map((session) => session.starts_at.getTime()));
+      const lastEnd = Math.max(...sessions.map((session) => session.ends_at.getTime()));
+      return now.getTime() >= firstStart && now.getTime() < lastEnd && scheduledStatus(training.status, sessions, now) === "ONGOING";
+    }).slice(0, 6);
+    const trainingIds = actuallyRunningRows.map((training) => training.id);
     const participantRows = trainingIds.length
       ? await Participant.findAll({ where: { training_id: { [Op.in]: trainingIds } }, attributes: ["training_id"], raw: true })
       : [];
-    const runningTrainings = runningTrainingRows.map((training) => {
+    const runningTrainings = actuallyRunningRows.map((training) => {
       const sessions = (training.get("sessions") as TrainingSession[]).slice().sort((a, b) => a.starts_at.getTime() - b.starts_at.getTime());
       const dates = [...new Set(sessions.map((session) => sessionDateLabel(session.starts_at)))];
       const room = sessions.flatMap((session) => (session.get("roomBookings") as BookingRoom[]).map((booking) => booking.get("room") as Room | null)).find(Boolean);
