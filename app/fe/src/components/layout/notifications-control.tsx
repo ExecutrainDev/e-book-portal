@@ -14,15 +14,17 @@ export function NotificationsControl() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [actionRequiredCount, setActionRequiredCount] = useState(0);
+  const [actionTakenCount, setActionTakenCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (activeRole !== ROLES.ADMIN) return;
     try {
-      const result = await api<{ items: NotificationItem[]; unreadCount: number }>("/api/v1/internal/notifications");
+      const result = await api<{ items: NotificationItem[]; actionRequiredCount?: number; actionTakenCount?: number }>("/api/v1/internal/notifications");
       setItems(result.items);
-      setUnreadCount(result.unreadCount);
+      setActionRequiredCount(result.actionRequiredCount ?? result.items.filter((item) => !item.action_taken_at).length);
+      setActionTakenCount(result.actionTakenCount ?? result.items.filter((item) => !!item.action_taken_at).length);
       setError(null);
     } catch (loadError) {
       console.error("Could not load in-app notifications", loadError);
@@ -33,7 +35,8 @@ export function NotificationsControl() {
   useEffect(() => {
     if (activeRole !== ROLES.ADMIN) {
       setItems([]);
-      setUnreadCount(0);
+      setActionRequiredCount(0);
+      setActionTakenCount(0);
       setError(null);
       return;
     }
@@ -46,7 +49,6 @@ export function NotificationsControl() {
     try {
       await api(`/api/v1/internal/notifications/${notification.id}/read`, { method: "PATCH" });
       setItems((current) => current.map((item) => item.id === notification.id ? { ...item, read_at: item.read_at ?? new Date().toISOString(), tone: "info" } : item));
-      if (!notification.read_at) setUnreadCount((count) => Math.max(0, count - 1));
     } catch (readError) {
       console.error("Could not mark notification as read", readError);
     }
@@ -60,7 +62,7 @@ export function NotificationsControl() {
         <button
           type="button"
           data-notifications-trigger="true"
-          aria-label={`Notifications, ${unreadCount} unread`}
+          aria-label={`Notifications, ${actionRequiredCount} action required`}
           aria-expanded={open}
           onClick={() => {
             setOpen((prev) => !prev);
@@ -76,9 +78,9 @@ export function NotificationsControl() {
             colors="primary:#e11d48,secondary:#e11d48"
             className="shrink-0"
           />
-          {unreadCount > 0 && (
+          {actionRequiredCount > 0 && (
             <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold leading-none text-white shadow-xs">
-              {unreadCount > 99 ? "99+" : unreadCount}
+              {actionRequiredCount > 99 ? "99+" : actionRequiredCount}
             </span>
           )}
         </button>
@@ -86,6 +88,8 @@ export function NotificationsControl() {
           open={open}
           onClose={() => setOpen(false)}
           notifications={items}
+          actionRequiredCount={actionRequiredCount}
+          actionTakenCount={actionTakenCount}
           error={error}
           onSelect={(notification) => void selectNotification(notification)}
         />
