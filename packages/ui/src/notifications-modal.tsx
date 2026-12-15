@@ -21,6 +21,8 @@ type NotificationsModalProps = {
   open: boolean;
   onClose: () => void;
   notifications: readonly NotificationItem[];
+  actionRequiredCount?: number;
+  actionTakenCount?: number;
   error?: string | null;
   onSelect?: (notification: NotificationItem) => void;
   className?: string;
@@ -30,6 +32,8 @@ export function NotificationsModal({
   open,
   onClose,
   notifications,
+  actionRequiredCount,
+  actionTakenCount,
   error,
   onSelect,
   className = "",
@@ -134,14 +138,14 @@ export function NotificationsModal({
                 onClick={() => setActiveTab("PENDING")}
                 className="flex-1 justify-center text-center"
               >
-                Action Required{pendingItems.length > 0 ? ` (${pendingItems.length})` : ""}
+                Action Required{(actionRequiredCount ?? pendingItems.length) > 0 ? ` (${actionRequiredCount ?? pendingItems.length})` : ""}
               </TabButton>
               <TabButton
                 active={activeTab === "ACTION_TAKEN"}
                 onClick={() => setActiveTab("ACTION_TAKEN")}
                 className="flex-1 justify-center text-center"
               >
-                Action Taken{actionTakenItems.length > 0 ? ` (${actionTakenItems.length})` : ""}
+                Action Taken{(actionTakenCount ?? actionTakenItems.length) > 0 ? ` (${actionTakenCount ?? actionTakenItems.length})` : ""}
               </TabButton>
             </TabList>
           </div>
@@ -169,8 +173,14 @@ export function NotificationsModal({
               </div>
             ) : (
               currentItems.map((notification) => {
-                const isDanger = notification.tone !== "info";
-                const isUnread = !notification.read_at;
+                const isActionTaken = Boolean(notification.action_taken_at);
+                const isDanger = !isActionTaken && notification.tone !== "info";
+                const isUnread = !isActionTaken && !notification.read_at;
+                const title = isActionTaken && notification.title.endsWith("Baru Perlu Diproses")
+                  ? notification.title.replace("Baru Perlu Diproses", "Telah Diproses")
+                  : isActionTaken && notification.title.toLowerCase().includes("belum diproses")
+                    ? "Pengingat SLA Telah Ditindaklanjuti"
+                    : notification.title;
 
                 return (
                   <button
@@ -215,7 +225,7 @@ export function NotificationsModal({
                           className={`truncate font-sans text-sm font-medium ${isDanger ? "text-red-600" : "text-[#169BDE]"
                             }`}
                         >
-                          {notification.title}
+                          {title}
                         </span>
                         <span className="line-clamp-2 font-sans text-sm text-zinc-950/60">
                           {notification.message}

@@ -1,5 +1,6 @@
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { Router } from "express";
+import { Op } from "sequelize";
 import { ACCESS_ACTIONS, ROLES } from "@mis/shared-types";
 import { InAppNotification } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
@@ -14,17 +15,28 @@ inAppNotificationsRouter.get(
   authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.VIEW),
   authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
     const recipient = req.auth!.userId;
-    const [items, unreadCount] = await Promise.all([
+    const pendingWhere = { recipient_subject: recipient, action_taken_at: null };
+    const actionTakenWhere = { recipient_subject: recipient, action_taken_at: { [Op.not]: null } };
+    const [pendingItems, actionTakenItems, actionRequiredCount, actionTakenCount] = await Promise.all([
       InAppNotification.findAll({
         attributes: ["id", "title", "message", "target_path", "created_at", "read_at", "action_taken_at"],
-        where: { recipient_subject: recipient },
+        where: pendingWhere,
         order: [["created_at", "DESC"]],
         limit: 50,
         raw: true,
       }),
-      InAppNotification.count({ where: { recipient_subject: recipient, read_at: null } }),
+      InAppNotification.findAll({
+        attributes: ["id", "title", "message", "target_path", "created_at", "read_at", "action_taken_at"],
+        where: actionTakenWhere,
+        order: [["created_at", "DESC"]],
+        limit: 50,
+        raw: true,
+      }),
+      InAppNotification.count({ where: pendingWhere }),
+      InAppNotification.count({ where: actionTakenWhere }),
     ]);
-    return res.json({ items, unreadCount });
+    const items = [...pendingItems, ...actionTakenItems].sort((left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime());
+    return res.json({ items, actionRequiredCount, actionTakenCount, unreadCount: actionRequiredCount });
   })
 );
 

@@ -3336,7 +3336,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
         processName: "training-merge-registration-form",
       }, transaction);
 
-      await InAppNotification.update({ action_taken_at: now }, { where: { event_key: { [Op.like]: `%:${lockedForm.id}:%` }, action_taken_at: null }, transaction });
+      await InAppNotification.update({ title: "Request Form Disetujui", action_taken_at: now }, { where: { event_key: { [Op.like]: `%:${lockedForm.id}:%` }, action_taken_at: null }, transaction });
 
       return {
         targetTrainingId: targetTraining.id,
@@ -3547,7 +3547,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       },
       processName: "request-form-allocate-training",
     }, transaction);
-    await InAppNotification.update({ action_taken_at: now }, { where: { event_key: { [Op.like]: `%:${lockedForm.id}:%` }, action_taken_at: null }, transaction });
+    await InAppNotification.update({ title: "Request Form Disetujui", action_taken_at: now }, { where: { event_key: { [Op.like]: `%:${lockedForm.id}:%` }, action_taken_at: null }, transaction });
     return { trainingIds, createdTrainings, allocatedThisAction: allocatedAfter - allocatedBefore, allocatedStudents: allocatedAfter, remainingStudents: remainingAfter, status: lockedForm.status, invoiceId: existingInvoice?.id ?? null };
   });
   void notifyRequestFormUpdate(form.item.id, "APPROVED", req.auth!);
@@ -3560,11 +3560,12 @@ requestFormReviewRouter.patch("/:id/return", authorizeCapability("REQUEST_FORM",
   const revisionSnapshot = createRequestFormRevisionSnapshot(
     await readForm(form.id, req.auth!) as unknown as Parameters<typeof createRequestFormRevisionSnapshot>[0],
   );
+  const actionTakenAt = new Date();
   await sequelize.transaction(async (transaction) => {
     await RequestForm.update({ status: "REVISION", revision_snapshot: revisionSnapshot, review_note: req.body.note.trim(), reviewed_by_subject: req.auth!.userId, sla_due_at: null, sla_notified_at: null }, { where: { id: form.id, status: "WAITING" }, transaction });
     await appendRequestAuditTrail(req, { action: "UPDATE", objectType: "REQUEST_FORM", objectId: form.id, before: { status: "WAITING", review_note: form.review_note }, after: { status: "REVISION", review_note: req.body.note.trim() }, processName: "request-form-return-for-revision" }, transaction);
     await InAppNotification.update(
-      { action_taken_at: new Date() },
+      { title: "Request Form Dikembalikan untuk Revisi", action_taken_at: actionTakenAt },
       {
         where: {
           event_key: { [Op.like]: `%:${form.id}:%` },
