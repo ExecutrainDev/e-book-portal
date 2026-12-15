@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { Op } from "sequelize";
 import { ROLES } from "@mis/shared-types";
-import { Account, Quotation, SalesAccountAssignment, SecurityAccessLog, SecurityAccessLogArchive } from "../../database/models";
+import { Account, RequestForm, SalesAccountAssignment, SecurityAccessLog, SecurityAccessLogArchive } from "../../database/models";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { studentPicClient } from "../../integrations/student-api/student-api.client";
@@ -9,11 +9,11 @@ import { studentPicClient } from "../../integrations/student-api/student-api.cli
 export const salesDashboardRouter = Router();
 
 const HOUR = 60 * 60 * 1000;
-const TOKYO_OFFSET = 9 * HOUR;
+const JAKARTA_OFFSET = 7 * HOUR;
 function monthRange(year: number, monthIndex: number) {
   return {
-    start: new Date(Date.UTC(year, monthIndex, 1) - TOKYO_OFFSET),
-    end: new Date(Date.UTC(year, monthIndex + 1, 1) - TOKYO_OFFSET),
+    start: new Date(Date.UTC(year, monthIndex, 1) - JAKARTA_OFFSET),
+    end: new Date(Date.UTC(year, monthIndex + 1, 1) - JAKARTA_OFFSET),
   };
 }
 
@@ -66,27 +66,27 @@ salesDashboardRouter.get(
 
     const now = new Date();
     const { year: currentYear, monthIndex: currentMonthIndex } = currentJakartaMonth(now);
-    const currentRange = monthRange(currentYear, currentMonthIndex);
-    const previousRange = monthRange(currentMonthIndex === 0 ? currentYear - 1 : currentYear, (currentMonthIndex + 11) % 12);
+    const currentRange = monthRange(year, 0);
+    const previousRange = monthRange(year - 1, 0);
     const yearStart = monthRange(year, 0).start;
     const yearEnd = monthRange(year, 11).end;
-    const quoteBaseWhere = { created_by_subject: auth.userId, deleted_at: null };
-    const [quotationMade, previousMonthQuotation, yearlyQuotations] = await Promise.all([
-      Quotation.count({ where: { ...quoteBaseWhere, created_at: { [Op.gte]: currentRange.start, [Op.lt]: currentRange.end } } }),
-      Quotation.count({ where: { ...quoteBaseWhere, created_at: { [Op.gte]: previousRange.start, [Op.lt]: previousRange.end } } }),
-      Quotation.findAll({
-        where: { ...quoteBaseWhere, created_at: { [Op.gte]: yearStart, [Op.lt]: yearEnd } },
+    const formWhere = { created_by_subject: auth.userId, form_type: { [Op.in]: ["REQUEST", "REGISTRATION"] } };
+    const [formMade, previousYearForms, yearlyForms] = await Promise.all([
+      RequestForm.count({ where: { ...formWhere, created_at: { [Op.gte]: yearStart, [Op.lt]: yearEnd } } }),
+      RequestForm.count({ where: { ...formWhere, created_at: { [Op.gte]: previousRange.start, [Op.lt]: currentRange.start } } }),
+      RequestForm.findAll({
+        where: { ...formWhere, created_at: { [Op.gte]: yearStart, [Op.lt]: yearEnd } },
         attributes: ["created_at"],
         raw: true,
       }),
     ]);
-    const monthlyQuotations = Array.from({ length: 12 }, () => 0);
-    for (const quotation of yearlyQuotations) {
-      const date = new Date(quotation.created_at);
+    const monthlyForms = Array.from({ length: 12 }, () => 0);
+    for (const form of yearlyForms) {
+      const date = new Date(form.created_at);
       const jakartaYear = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", year: "numeric" }).format(date));
       if (jakartaYear !== year) continue;
       const month = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", month: "numeric" }).format(date)) - 1;
-      if (month >= 0 && month < 12) monthlyQuotations[month] += 1;
+      if (month >= 0 && month < 12) monthlyForms[month] += 1;
     }
 
     const managedPicSubjects = managedPics.map((pic) => pic.keycloak_subject).filter(Boolean);
@@ -126,10 +126,10 @@ salesDashboardRouter.get(
         managedAccounts: managedAccountIds.size,
         assignedPics: assignedPics.length,
         unassignedPics: unassignedPics.length,
-        quotationMade,
-        quotationChange: quotationMade - previousMonthQuotation,
+        formMade,
+        formChange: formMade - previousYearForms,
       },
-      monthlyQuotations,
+      monthlyForms,
       needsAction,
     });
   }),
