@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StudentPortalShell } from "@/components/student-portal-shell";
 import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
@@ -11,10 +11,18 @@ import { LordIcon } from "@mis/ui/lord-icon";
 import { Modal } from "@mis/ui/modal";
 import { ROLES } from "@mis/shared-types";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
+import { createApiClient } from "@mis/api-client";
+
+const apiRequest = createApiClient(
+  process.env.NEXT_PUBLIC_API_BASE_URL ??
+    (process.env.NODE_ENV === "production" ? "https://api-gateway.executrain.co.id" : "http://api.localhost:4000"),
+);
 
 export default function MyProfilePage() {
   const { keycloak, activeRole } = useStudentPortalAuth();
   const isPic = activeRole === ROLES.PIC;
+  const [profile, setProfile] = useState<{ name: string; email: string; accountName: string | null; companyRole: string | null; active: boolean } | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const rawUserName =
     keycloak.tokenParsed?.name ||
@@ -22,11 +30,26 @@ export default function MyProfilePage() {
     keycloak.tokenParsed?.email;
   const rawUserEmail = keycloak.tokenParsed?.email;
 
-  const userName = rawUserName || (isPic ? "Yudi Prasetya" : "Rizky Ananda");
-  const userEmail =
-    rawUserEmail || (isPic ? "pic@executrain.co.id" : "rizky.ananda@hexindo.co");
-  const userAccount = "PT Hexindo Adiperkasa";
-  const userRole = isPic ? "PIC, Business Analyst" : "Business Analyst";
+  const userName = profile?.name || rawUserName || "Student";
+  const userEmail = profile?.email || rawUserEmail || "";
+  const userAccount = profile?.accountName || "—";
+  const userRole = profile?.companyRole || "—";
+
+  useEffect(() => {
+    let active = true;
+    async function loadProfile() {
+      if (!keycloak.token || activeRole !== ROLES.STUDENT) return;
+      try {
+        await keycloak.updateToken(30);
+        const result = await apiRequest<typeof profile extends infer _T ? { name: string; email: string; accountName: string | null; companyRole: string | null; active: boolean } : never>("/api/v1/internal/student-profile/me", keycloak.token, activeRole);
+        if (active) setProfile(result);
+      } catch (error) {
+        if (active) setProfileError(error instanceof Error ? error.message : "Unable to load student profile");
+      }
+    }
+    void loadProfile();
+    return () => { active = false; };
+  }, [keycloak, activeRole]);
 
   const userInitials = userName
     .split(" ")
@@ -70,17 +93,19 @@ export default function MyProfilePage() {
   };
 
   const handleConfirmSavePassword = async () => {
-    setIsConfirmModalOpen(false);
-    // Success feedback
-    setSuccessMessage(
-      "Password updated successfully! A confirmation notification has been sent to your registered email."
-    );
-    setCurrentPassword("");
-    setNewPassword("");
-    setRepeatPassword("");
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 6000);
+    if (!keycloak.token) return setErrorMessage("Please sign in again before changing your password.");
+    try {
+      await keycloak.updateToken(30);
+      const result = await apiRequest<{ changed: boolean; emailSent: boolean }>("/api/v1/internal/student-profile/me/password", keycloak.token, activeRole, {
+        method: "POST", body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      setIsConfirmModalOpen(false);
+      setSuccessMessage(result.emailSent ? "Password updated. A confirmation email was sent." : "Password updated successfully.");
+      setCurrentPassword(""); setNewPassword(""); setRepeatPassword(""); setErrorMessage(null);
+    } catch (error) {
+      setIsConfirmModalOpen(false);
+      setErrorMessage(error instanceof Error ? error.message : "Unable to change password.");
+    }
   };
 
   return (
@@ -110,6 +135,7 @@ export default function MyProfilePage() {
             </span>
           </div>
         )}
+        {profileError && <div role="alert" className="w-full rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{profileError}</div>}
 
         {/* 2. Main Content: 2 Columns Side by Side */}
         <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
