@@ -4,7 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { DashboardWelcomePanel } from "@mis/ui/dashboard-welcome-panel";
 import { useAuth } from "@/providers/keycloak-provider";
 import { ROLES, type BusinessRole } from "@mis/shared-types";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -65,17 +65,40 @@ function SalesDashboard() {
   const [year, setYear] = useState(jakartaYear);
   const [data, setData] = useState<SalesDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestSequence = useRef(0);
+  const hasLoadedData = useRef(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const requestId = ++requestSequence.current;
+    const isInitialLoad = !hasLoadedData.current;
+    setLoading(isInitialLoad);
+    setRefreshing(!isInitialLoad);
     setError(null);
     try {
-      setData(await api<SalesDashboardData>(`/api/v1/internal/sales-dashboard?year=${year}`));
+      const nextData = await api<SalesDashboardData>(`/api/v1/internal/sales-dashboard?year=${year}`);
+      if (requestId !== requestSequence.current) return;
+      setData((current) => current ? {
+        ...nextData,
+        metrics: {
+          ...nextData.metrics,
+          activeAccounts: current.metrics.activeAccounts,
+          assignedPics: current.metrics.assignedPics,
+          unassignedPics: current.metrics.unassignedPics,
+        },
+        needsAction: current.needsAction,
+      } : nextData);
+      hasLoadedData.current = true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Gagal memuat Sales Dashboard");
+      if (requestId === requestSequence.current) {
+        setError(cause instanceof Error ? cause.message : "Gagal memuat Sales Dashboard");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [api, year]);
 
@@ -88,9 +111,9 @@ function SalesDashboard() {
   }, [data?.monthlyForms]);
 
   const cards: Array<{ label: string; value: number | undefined; note: string; icon: LordIconName }> = [
-    { label: "Active Account", value: data?.metrics.activeAccounts, note: "Total Account aktif", icon: "building" },
-    { label: "Assigned PIC", value: data?.metrics.assignedPics, note: "PIC dengan Account", icon: "avatar-circle" },
-    { label: "Unassigned PIC", value: data?.metrics.unassignedPics, note: "PIC tanpa Account", icon: "avatar-circle" },
+    { label: "Active Account", value: data?.metrics.activeAccounts, note: "Total active accounts", icon: "building" },
+    { label: "Assigned PIC", value: data?.metrics.assignedPics, note: "PICs with an account", icon: "avatar-circle" },
+    { label: "Unassigned PIC", value: data?.metrics.unassignedPics, note: "PICs without an account", icon: "avatar-circle" },
   ];
 
   return (
@@ -109,7 +132,7 @@ function SalesDashboard() {
               <LordIcon src={card.icon} size={16} trigger="hover" colors="primary:#73758c,secondary:#a0a1b0" />
               <span>{card.label}</span>
             </div>
-            <div className="mt-1 text-2xl font-medium leading-7 text-[#ed1644]">{loading || !data ? "—" : card.value}</div>
+            <div className="mt-1 text-2xl font-medium leading-7 text-[#ed1644]">{!data ? "—" : card.value}</div>
             <p className="mt-1 text-[11px] leading-4 text-[#45465F]">{card.note}</p>
           </article>
         ))}
@@ -118,23 +141,26 @@ function SalesDashboard() {
             <LordIcon src="pen-nib" size={16} trigger="hover" colors="primary:#73758c,secondary:#a0a1b0" />
             <span>Form Made</span>
           </div>
-          <div className="mt-1 text-2xl font-medium leading-7 text-[#ed1644]">{loading || !data ? "—" : data.metrics.formMade}</div>
+          <div className="mt-1 text-2xl font-medium leading-7 text-[#ed1644]">{!data ? "—" : data.metrics.formMade}</div>
           <p className="mt-1 text-[11px] leading-4 text-[#45465F]">
-            {loading ? "Memuat data…" : !data ? "Data belum tersedia" : <><span className={data.metrics.formChange > 0 ? "text-green-600" : "text-zinc-500"}>{data.metrics.formChange > 0 ? `+${data.metrics.formChange} More` : data.metrics.formChange < 0 ? `${data.metrics.formChange} Less` : "No Change"}</span> vs Last Year</>}
+            {!data ? "Data belum tersedia" : <><span className={data.metrics.formChange > 0 ? "text-green-600" : "text-zinc-500"}>{data.metrics.formChange > 0 ? `+${data.metrics.formChange} More` : data.metrics.formChange < 0 ? `${data.metrics.formChange} Less` : "No Change"}</span> vs Last Year</>}
           </p>
         </article>
       </section>
 
       <section className="grid min-h-[360px] grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,0.8fr)]">
-        <article className="rounded-3xl border border-rose-50 bg-white p-5">
+        <article aria-busy={refreshing} className={`rounded-3xl border border-rose-50 bg-white p-5 transition-opacity duration-300 ${refreshing ? "opacity-70" : "opacity-100"}`}>
           <div className="mb-5 flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-sm font-medium text-[#272847]">
               <LordIcon src="pen-nib" size={17} trigger="hover" colors="primary:#45465f,secondary:#9b9cb0" />
               Monthly Form Made
             </h2>
-            <select aria-label="Tahun grafik form" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-full bg-gradient-to-r from-[#f21a45] to-[#d9153f] px-3 py-1.5 text-xs font-medium text-white outline-none">
-              {Array.from({ length: 6 }, (_, index) => jakartaYear() - index).map((optionYear) => <option key={optionYear} value={optionYear} className="bg-white text-zinc-800">{optionYear}</option>)}
-            </select>
+            <div className="flex items-center gap-2">
+              {refreshing && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-zinc-500"><span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-rose-200 border-t-rose-600" />Loading {year}…</span>}
+              <select aria-label="Tahun grafik form" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-full bg-gradient-to-r from-[#f21a45] to-[#d9153f] px-3 py-1.5 text-xs font-medium text-white outline-none">
+                {Array.from({ length: 6 }, (_, index) => jakartaYear() - index).map((optionYear) => <option key={optionYear} value={optionYear} className="bg-white text-zinc-800">{optionYear}</option>)}
+              </select>
+            </div>
           </div>
           <div className="flex h-[255px] gap-3">
             <div className="flex w-8 flex-col justify-between pb-7 pt-1 text-right text-[10px] text-zinc-400">
@@ -149,7 +175,7 @@ function SalesDashboard() {
                   const value = data?.monthlyForms[index] ?? 0;
                   const height = value ? Math.max((value / chartScale.max) * 100, 3) : 0;
                   return <div key={month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-                    <div title={`${value} form`} className={`w-full max-w-8 rounded-t-md ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#ff6578] to-[#ed1644]" : "bg-[#ff9caf]"}`} style={{ height: `${height}%` }} />
+                    <div title={`${value} form`} className={`w-full max-w-8 rounded-t-md transition-[height] duration-500 ease-out ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#ff6578] to-[#ed1644]" : "bg-[#ff9caf]"}`} style={{ height: `${height}%` }} />
                   </div>;
                 })}
               </div>
@@ -190,17 +216,35 @@ function AdminDashboard() {
   const [year, setYear] = useState(jakartaYear);
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestSequence = useRef(0);
+  const hasLoadedData = useRef(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const requestId = ++requestSequence.current;
+    const isInitialLoad = !hasLoadedData.current;
+    setLoading(isInitialLoad);
+    setRefreshing(!isInitialLoad);
     setError(null);
     try {
-      setData(await api<AdminDashboardData>(`/api/v1/internal/admin-dashboard?year=${year}`));
+      const nextData = await api<AdminDashboardData>(`/api/v1/internal/admin-dashboard?year=${year}`);
+      if (requestId !== requestSequence.current) return;
+      setData((current) => current ? {
+        ...nextData,
+        needsAction: current.needsAction,
+        runningTrainings: current.runningTrainings,
+      } : nextData);
+      hasLoadedData.current = true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Gagal memuat Admin Dashboard");
+      if (requestId === requestSequence.current) {
+        setError(cause instanceof Error ? cause.message : "Gagal memuat Admin Dashboard");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [api, year]);
 
@@ -213,14 +257,15 @@ function AdminDashboard() {
   }, [data?.monthlyActiveStudents]);
 
   const comparison = (value: number | undefined) => {
-    if (loading || value === undefined) return "Memuat data…";
+    if (!data || value === undefined) return "Memuat data…";
     const label = value > 0 ? `+${value} More` : value < 0 ? `${value} Less` : "No Change";
     return <><span className={value > 0 ? "text-green-600" : "text-zinc-500"}>{label}</span> vs Last Year</>;
   };
 
+  const displayedYear = data?.year ?? year;
   const cards: Array<{ label: string; value: number | undefined; note: ReactNode; icon: LordIconName }> = [
-    { label: "Managed Student", value: data?.metrics.managedStudents, note: <><span className="text-green-600">+ {data?.metrics.newStudentsInYear ?? 0}</span> New in {year}</>, icon: "student-cap" },
-    { label: "Room Booked", value: data?.metrics.roomBooked, note: `Bookings in ${year}`, icon: "calendar-circle" },
+    { label: "Managed Student", value: data?.metrics.managedStudents, note: <><span className="text-green-600">+ {data?.metrics.newStudentsInYear ?? 0}</span> New in {displayedYear}</>, icon: "student-cap" },
+    { label: "Room Booked", value: data?.metrics.roomBooked, note: `Bookings in ${displayedYear}`, icon: "calendar-circle" },
     { label: "Finished Training", value: data?.metrics.finishedTraining, note: comparison(data?.metrics.finishedTrainingChange), icon: "bookmark" },
     { label: "Certificate Generated", value: data?.metrics.certificatesGenerated, note: comparison(data?.metrics.certificatesGeneratedChange), icon: "badge-check" },
   ];
@@ -234,29 +279,32 @@ function AdminDashboard() {
 
       {error && <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-busy={refreshing} className={`grid grid-cols-1 gap-3 transition-opacity duration-300 sm:grid-cols-2 xl:grid-cols-4 ${refreshing ? "opacity-70" : "opacity-100"}`}>
         {cards.map((card) => (
           <article key={card.label} className="rounded-3xl border border-[#ff3157] bg-white px-4 py-3">
             <div className="flex items-center gap-2 text-xs text-[#62637d]">
               <LordIcon src={card.icon} size={16} trigger="hover" colors="primary:#73758c,secondary:#a0a1b0" />
               <span>{card.label}</span>
             </div>
-            <div className="mt-1 text-2xl font-medium leading-7 text-[#ed1644]">{loading || !data ? "—" : card.value}</div>
+            <div className="mt-1 text-2xl font-medium leading-7 text-[#ed1644]">{!data ? "—" : card.value}</div>
             <p className="mt-1 text-[11px] leading-4 text-[#272847]">{card.note}</p>
           </article>
         ))}
       </section>
 
       <section className="grid min-h-[265px] grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,0.8fr)]">
-        <article className="rounded-3xl border border-rose-50 bg-white p-4 sm:p-5">
+        <article aria-busy={refreshing} className={`rounded-3xl border border-rose-50 bg-white p-4 transition-opacity duration-300 sm:p-5 ${refreshing ? "opacity-70" : "opacity-100"}`}>
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-sm font-medium text-[#272847]">
               <LordIcon src="student-cap" size={17} trigger="hover" colors="primary:#45465f,secondary:#9b9cb0" />
               Monthly Active Student
             </h2>
-            <select aria-label="Tahun grafik student aktif" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-full bg-gradient-to-r from-[#f21a45] to-[#d9153f] px-3 py-1.5 text-xs font-medium text-white outline-none">
-              {Array.from({ length: 6 }, (_, index) => jakartaYear() - index).map((optionYear) => <option key={optionYear} value={optionYear} className="bg-white text-zinc-800">{optionYear}</option>)}
-            </select>
+            <div className="flex items-center gap-2">
+              {refreshing && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-zinc-500"><span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-rose-200 border-t-rose-600" />Memuat {year}…</span>}
+              <select aria-label="Tahun grafik student aktif" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-full bg-gradient-to-r from-[#f21a45] to-[#d9153f] px-3 py-1.5 text-xs font-medium text-white outline-none">
+                {Array.from({ length: 6 }, (_, index) => jakartaYear() - index).map((optionYear) => <option key={optionYear} value={optionYear} className="bg-white text-zinc-800">{optionYear}</option>)}
+              </select>
+            </div>
           </div>
           <div className="flex h-[205px] gap-3">
             <div className="flex w-8 flex-col justify-between pb-7 pt-1 text-right text-[10px] text-zinc-400">
@@ -271,7 +319,7 @@ function AdminDashboard() {
                   const value = data?.monthlyActiveStudents[index] ?? 0;
                   const height = value ? Math.max((value / chartScale.max) * 100, 3) : 0;
                   return <div key={month} className="flex h-full min-w-0 flex-1 items-end justify-center">
-                    <div title={`${value} student aktif`} className={`w-full max-w-6 rounded-t-md ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#ff6578] to-[#ed1644]" : "bg-[#ff9caf]"}`} style={{ height: `${height}%` }} />
+                    <div title={`${value} student aktif`} className={`w-full max-w-6 rounded-t-md transition-[height] duration-500 ease-out ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#ff6578] to-[#ed1644]" : "bg-[#ff9caf]"}`} style={{ height: `${height}%` }} />
                   </div>;
                 })}
               </div>
@@ -317,7 +365,7 @@ function AdminDashboard() {
             <thead><tr className="bg-[#f7f6f6] text-xs uppercase text-[#45465F]">{["Code", "Course & Trainer", "Type", "Date Session", "Room", "Status", "Action"].map((label, index) => <th key={label} className={`px-3 py-3 font-medium ${index === 0 ? "rounded-l-xl" : ""} ${index === 6 ? "rounded-r-xl" : ""}`}>{label}</th>)}</tr></thead>
             <tbody>
               {loading && <tr><td colSpan={7} className="px-2 py-8 text-center text-zinc-400">Memuat training…</td></tr>}
-              {!loading && data?.runningTrainings.length === 0 && <tr><td colSpan={7} className="px-2 py-8 text-center text-zinc-400">Tidak ada training yang sedang berjalan.</td></tr>}
+              {!loading && data?.runningTrainings.length === 0 && <tr><td colSpan={7} className="px-2 py-8 text-center text-zinc-400">There are currently no training sessions taking place.</td></tr>}
               {data?.runningTrainings.map((training) => (
                 <tr key={training.id} className="border-b border-rose-50 [&>td]:border-b [&>td]:border-rose-50">
                   <td className="whitespace-nowrap px-3 py-3">{training.code}</td>
