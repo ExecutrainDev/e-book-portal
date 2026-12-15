@@ -33,6 +33,7 @@ type HistoryCourse = {
   courseName: string;
   trainerName: string;
   gradient: string;
+  classType?: string;
   classId?: string;
   ratings?: Record<string, number>;
   recommend?: "Yes" | "No";
@@ -635,7 +636,7 @@ export default function EvaluationFormPage() {
                   </div>
                 </div>
                 <Badge variant="warning" showDot>
-                  Public
+                  {selectedHistory.classType ?? "—"}
                 </Badge>
               </div>
 

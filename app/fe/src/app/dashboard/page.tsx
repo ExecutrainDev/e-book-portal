@@ -193,7 +193,7 @@ function SalesDashboard() {
             Needs Action
           </h2>
           <div className="mt-3 flex flex-col gap-2 overflow-auto">
-            {!loading && data?.needsAction.length === 0 && <p className="py-4 text-center text-xs text-zinc-500">Tidak ada tindak lanjut saat ini.</p>}
+            {!loading && data?.needsAction.length === 0 && <p className="py-4 text-center text-xs text-zinc-500">There are no follow-up actions at this time.</p>}
             {data?.needsAction.map((pic) => (
               <Link key={pic.id} href="/sales/person-in-charge" className="group flex items-start gap-3 rounded-2xl border border-rose-100 bg-[#fffafb] p-3 transition-colors hover:bg-rose-50">
                 <LordIcon src="warning-circle" size={20} trigger="hover" colors="primary:#ff3157,secondary:#ff3157" className="mt-0.5 shrink-0" />
@@ -337,7 +337,7 @@ function AdminDashboard() {
           </h2>
           <div className="mt-2 flex flex-col gap-2 overflow-auto">
             {loading && <p className="py-4 text-center text-xs text-zinc-400">Memuat tindak lanjut…</p>}
-            {!loading && data?.needsAction.trainingRequests.length === 0 && <p className="py-4 text-center text-xs text-zinc-500">Tidak ada tindak lanjut saat ini.</p>}
+            {!loading && data?.needsAction.trainingRequests.length === 0 && <p className="py-4 text-center text-xs text-zinc-500">There are no follow-up actions at this time.</p>}
             {data?.needsAction.trainingRequests.map((item) => (
               <Link key={item.id} href={`/admin/trainings?tab=requested&requestFormId=${encodeURIComponent(item.id)}`} className="group flex items-start gap-2 rounded-2xl border border-rose-100 bg-[#fffafb] p-2.5 transition-colors hover:bg-rose-50">
                 <LordIcon src="bookmark" size={15} trigger="hover" colors="primary:#ff3157,secondary:#ff3157" className="mt-0.5 shrink-0" />

@@ -30,6 +30,13 @@ function isEvaluationOpen(sessions: TrainingSession[], now = new Date()) {
   return now.getTime() >= opensAt;
 }
 
+function evaluationClassType(training: Training | null | undefined) {
+  if (!training) return "PUBLIC";
+  return String(training.training_type).includes("PRIVATE") || training.class_format === "INHOUSE"
+    ? "PRIVATE"
+    : "PUBLIC";
+}
+
 const evaluationBodySchema = Joi.object({
   trainingId: Joi.string().uuid().required(),
   ratings: Joi.object({
@@ -189,6 +196,7 @@ evaluationsRouter.get(
           id: awaitingTraining.id,
           courseName: courseMap.get(awaitingTraining.course_id) ?? awaitingTraining.name,
           trainerName: trainingToTrainerMap.get(awaitingTraining.id) ?? "Bagus Prasetyo",
+          classType: evaluationClassType(awaitingTraining),
           classId: awaitingTraining.class_code ?? "E001",
           gradient: "from-amber-400 to-orange-500",
         }
@@ -211,6 +219,7 @@ evaluationsRouter.get(
         id: ev.id,
         courseName: cName,
         trainerName: trName,
+        classType: evaluationClassType(t),
         gradient: gradients[index % gradients.length],
         classId: t?.class_code ?? "E001",
         score: Number(ev.score ?? 5.0),
