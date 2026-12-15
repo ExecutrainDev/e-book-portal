@@ -1814,6 +1814,21 @@ requestFormsRouter.post(
         );
         if (!updated)
           throw new AppError(409, "The Request Form has already been processed by Admin");
+        const actionTakenAt = new Date();
+        await InAppNotification.update(
+          {
+            title: "Request Form Ditarik oleh Sales",
+            message: `Request Form ${form.request_form_number} ditarik kembali oleh Sales.`,
+            action_taken_at: actionTakenAt,
+          },
+          {
+            where: {
+              event_key: { [Op.like]: `%:${form.id}:%` },
+              action_taken_at: null,
+            },
+            transaction,
+          }
+        );
         await appendRequestAuditTrail(
           req,
           {
