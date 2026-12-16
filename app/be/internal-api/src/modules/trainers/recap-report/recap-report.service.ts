@@ -106,7 +106,8 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
       order: [["full_name", "ASC"]],
     }),
     TrainingTrainerAssignment.findOne({
-      where: { training_id: trainingId },
+      where: { training_id: trainingId, assignment_type: "PRIMARY", ended_at: null },
+      order: [["assigned_at", "DESC"]],
     }),
   ]);
 

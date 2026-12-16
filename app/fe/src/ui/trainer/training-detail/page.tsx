@@ -10,7 +10,7 @@ import { Badge } from "@mis/ui/badge";
 import { Button } from "@mis/ui/button";
 
 type TrainingDetail = {
-  training: { id: string; name: string; courseName: string; trainingType: string; status: string; expectedStudents: number | null };
+  training: { id: string; name: string; courseName: string; trainingType: string; status: string; expectedStudents: number | null; canEdit: boolean };
   sessions: Array<{ id: string; sessionNumber: number; startsAt: string; endsAt: string; agenda: string | null; classLocation: string | null; zoomUrl: string | null; roomBookings: Array<{ roomName: string | null; roomCapacity: number | null; startTime: string; endTime: string }> }>;
 };
 const typeLabel: Record<string, string> = { PUBLIC: "Public", PRIVATE: "Private", INHOUSE: "In-house", ONLINE_PUBLIC: "Online Public", ONLINE_PRIVATE: "Online Private" };
@@ -32,11 +32,22 @@ export default function TrainerTrainingDetailPage() {
   useEffect(() => {
     let active = true;
     api<TrainingDetail>(`/api/v1/internal/trainers/me/trainings/${params.id}/detail`)
-      .then((result) => { if (active) setDetail(result); })
+      .then((result) => {
+        if (!active) return;
+        if (!result.training.canEdit) {
+          if (result.training.status === "ONGOING" || result.training.status === "COMPLETED") {
+            router.replace(`/trainer/monitor-class?trainingId=${result.training.id}`);
+          } else {
+            router.replace("/trainer/my-class-list");
+          }
+          return;
+        }
+        setDetail(result);
+      })
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load the assigned Training."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [api, params.id]);
+  }, [api, params.id, router]);
 
   return <AppShell title="My Class | Session Plan">
     <div className="flex flex-col gap-6">

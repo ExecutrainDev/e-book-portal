@@ -113,7 +113,7 @@ adminDashboardRouter.get(
         include: [
           { model: Course, as: "course", attributes: ["name"], required: false },
           { model: TrainingSession, as: "sessions", attributes: ["id", "starts_at", "ends_at"], required: false, include: [{ model: BookingRoom, as: "roomBookings", attributes: ["room_id"], required: false, include: [{ model: Room, as: "room", attributes: ["name"], required: false }] }] },
-          { model: TrainingTrainerAssignment, as: "trainerAssignments", where: { ended_at: null }, required: false, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["name"], required: false }] },
+          { model: TrainingTrainerAssignment, as: "trainerAssignments", where: { assignment_type: "PRIMARY", ended_at: null }, required: false, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["name"], required: false }] },
         ],
         order: [["class_code", "ASC"]],
       }),

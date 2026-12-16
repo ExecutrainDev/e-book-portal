@@ -126,6 +126,8 @@ type ApprovalOptions = {
     training_type: string;
     expected_students: number;
     trainer_name: string | null;
+    trainer_id: string | null;
+    co_trainer_ids: string[];
     room_id: string | null;
     room_name: string | null;
     room_capacity: number | null;
@@ -174,6 +176,8 @@ type TrainingDetail = {
     merged_into_training_id?: string | null;
     merged_into_training_name?: string | null;
     trainer_id?: string | null;
+    co_trainers?: Array<{ id: string; name: string }>;
+    co_trainer_ids?: string[];
     trainer_options?: Array<{ id: string; name: string; email: string | null; rating: number; is_booked?: boolean }>;
     room_id?: string | null;
     room_options?: Array<{ id: string; room_code: string; name: string; capacity: number; facilities?: string | null; is_booked?: boolean }>;
@@ -404,6 +408,11 @@ export default function RequestFormReviewPage() {
   const [trainerAssignmentBusy, setTrainerAssignmentBusy] = useState(false);
   const [trainerAssignmentError, setTrainerAssignmentError] = useState("");
   const [isChangingTrainer, setIsChangingTrainer] = useState(false);
+  const [keepPreviousAsCoTrainer, setKeepPreviousAsCoTrainer] = useState(true);
+  const [coTrainerSelection, setCoTrainerSelection] = useState<string[]>([]);
+  const [coTrainerBusy, setCoTrainerBusy] = useState(false);
+  const [coTrainerError, setCoTrainerError] = useState("");
+  const [isChangingCoTrainers, setIsChangingCoTrainers] = useState(false);
   const [roomAssignmentId, setRoomAssignmentId] = useState("");
   const [roomAssignmentBusy, setRoomAssignmentBusy] = useState(false);
   const [roomAssignmentError, setRoomAssignmentError] = useState("");
@@ -492,6 +501,7 @@ export default function RequestFormReviewPage() {
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [approvalMode, setApprovalMode] = useState<"NEW" | "EXISTING">("NEW");
   const [selectedTargetTrainingId, setSelectedTargetTrainingId] = useState<string>("");
+  const [existingCoTrainerIds, setExistingCoTrainerIds] = useState<string[]>([]);
   const [declineOpen, setDeclineOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -561,6 +571,11 @@ export default function RequestFormReviewPage() {
       setIsChangingTrainer(false);
       setTrainerAssignmentId("");
       setTrainerAssignmentError("");
+      setKeepPreviousAsCoTrainer(true);
+      setCoTrainerSelection([]);
+      setCoTrainerBusy(false);
+      setCoTrainerError("");
+      setIsChangingCoTrainers(false);
       setIsChangingRoom(false);
       setRoomAssignmentId("");
       setRoomAssignmentError("");
@@ -789,7 +804,7 @@ export default function RequestFormReviewPage() {
     try {
       await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/trainer`, {
         method: "PATCH",
-        body: JSON.stringify({ trainerId: trainerAssignmentId }),
+        body: JSON.stringify({ trainerId: trainerAssignmentId, keepPreviousAsCoTrainer }),
       });
       showToast("Trainer updated successfully.");
       setIsChangingTrainer(false);
@@ -799,6 +814,25 @@ export default function RequestFormReviewPage() {
       setTrainerAssignmentError(message);
     } finally {
       setTrainerAssignmentBusy(false);
+    }
+  }
+
+  async function saveTrainingCoTrainers() {
+    if (!trainingDetail || coTrainerBusy) return;
+    setCoTrainerBusy(true);
+    setCoTrainerError("");
+    try {
+      await api(`/api/v1/internal/request-form-review/trainings/${trainingDetail.training.id}/co-trainers`, {
+        method: "PUT",
+        body: JSON.stringify({ coTrainerIds: coTrainerSelection }),
+      });
+      showToast("Co-trainers updated successfully.");
+      setIsChangingCoTrainers(false);
+      await openTraining(trainingDetail.training.id);
+    } catch (cause) {
+      setCoTrainerError(cause instanceof Error ? cause.message : "Could not update co-trainers");
+    } finally {
+      setCoTrainerBusy(false);
     }
   }
 
@@ -906,6 +940,7 @@ export default function RequestFormReviewPage() {
       setBookId("");
       setApprovalMode("NEW");
       setSelectedTargetTrainingId("");
+      setExistingCoTrainerIds([]);
       setApprovalOpen(true);
     } catch (cause) {
       setDialogError(cause instanceof Error ? cause.message : "Could not load approval options");
@@ -936,6 +971,7 @@ export default function RequestFormReviewPage() {
             body: JSON.stringify({
               mode: "EXISTING",
               targetTrainingId: selectedTargetTrainingId,
+              coTrainerIds: existingCoTrainerIds,
             }),
           }
         );
@@ -1635,6 +1671,7 @@ export default function RequestFormReviewPage() {
                                   setIsChangingTrainer(true);
                                   setTrainerAssignmentId(trainingDetail.training.trainer_id ?? "");
                                   setTrainerAssignmentError("");
+                                  setKeepPreviousAsCoTrainer(true);
                                 }}
                               >
                                 <LordIcon src="pen" size={16} trigger="hover" target="button" colors="primary:#de1641,secondary:#de1641" />
@@ -1681,6 +1718,12 @@ export default function RequestFormReviewPage() {
                               })),
                             ]}
                           />
+                          <Checkbox
+                            label="Keep the previous Trainer as a co-trainer"
+                            checked={keepPreviousAsCoTrainer}
+                            disabled={!trainingDetail.training.trainer_id}
+                            onChange={setKeepPreviousAsCoTrainer}
+                          />
                           {trainerAssignmentError && (
                             <p className="text-xs text-red-600 font-medium">{trainerAssignmentError}</p>
                           )}
@@ -1714,6 +1757,67 @@ export default function RequestFormReviewPage() {
                         </div>
                       )}
                     </div>
+                    <div className="self-stretch h-px bg-zinc-950/10" />
+                    {!isChangingCoTrainers ? (
+                      <div className="self-stretch flex justify-between items-start gap-4 text-sm">
+                        <div className="flex shrink-0 items-center gap-2 text-zinc-950/60 pt-0.5">
+                          <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <span className="font-sans">Co-Trainers</span>
+                        </div>
+                        <div className="flex-1 flex flex-col items-end gap-1 min-w-0">
+                          {trainingDetail.training.co_trainers?.length ? (
+                            trainingDetail.training.co_trainers.map((trainer) => (
+                              <span key={trainer.id} className="text-gray-700 font-medium font-sans text-right">{trainer.name}</span>
+                            ))
+                          ) : <span className="text-gray-500 font-sans">-</span>}
+                          {!isMergedTraining && ["SCHEDULED", "ONGOING"].includes(trainingDetail.training.status) && (
+                            <button
+                              type="button"
+                              className="group inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
+                              onClick={() => {
+                                setCoTrainerSelection(trainingDetail.training.co_trainer_ids ?? []);
+                                setCoTrainerError("");
+                                setIsChangingCoTrainers(true);
+                              }}
+                            >
+                              <LordIcon src="pen" size={16} trigger="hover" target="button" colors="primary:#de1641,secondary:#de1641" />
+                              Edit
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="self-stretch rounded-xl border border-rose-100 bg-rose-50/30 p-2.5 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-medium text-gray-700">Manage Co-Trainers</span>
+                          <button type="button" className="text-xs text-gray-500 hover:text-gray-700" onClick={() => setIsChangingCoTrainers(false)} disabled={coTrainerBusy}>Cancel</button>
+                        </div>
+                        <p className="text-[11px] text-zinc-500">Co-trainers can monitor all sessions but cannot edit class records.</p>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {(trainingDetail.training.trainer_options ?? [])
+                            .filter((trainer) => trainer.id !== trainingDetail.training.trainer_id)
+                            .map((trainer) => {
+                              const isSelected = coTrainerSelection.includes(trainer.id);
+                              return (
+                                <Checkbox
+                                  key={trainer.id}
+                                  label={trainer.name}
+                                  checked={isSelected}
+                                  disabled={Boolean(trainer.is_booked && !isSelected)}
+                                  onChange={(checked) => setCoTrainerSelection((current) => checked ? [...current, trainer.id] : current.filter((id) => id !== trainer.id))}
+                                />
+                              );
+                            })}
+                        </div>
+                        {coTrainerError && <p className="text-xs text-red-600 font-medium">{coTrainerError}</p>}
+                        <div className="flex justify-end gap-2 pt-1">
+                          <Button size="sm" variant="ghost" onClick={() => setIsChangingCoTrainers(false)} disabled={coTrainerBusy}>Cancel</Button>
+                          <Button size="sm" variant="primary" onClick={() => void saveTrainingCoTrainers()} disabled={coTrainerBusy}>
+                            {coTrainerBusy ? "Saving..." : "Save Co-Trainers"}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </section>
                 {trainingDetailTab === "FORM" ? (
@@ -3236,7 +3340,10 @@ export default function RequestFormReviewPage() {
                     <Dropdown
                       label="Select Target Public Training *"
                       value={selectedTargetTrainingId}
-                      onChange={(value) => setSelectedTargetTrainingId(value)}
+                      onChange={(value) => {
+                        setSelectedTargetTrainingId(value);
+                        setExistingCoTrainerIds([]);
+                      }}
                       options={[
                         { value: "", label: "Pick an Existing Public Training" },
                         ...approvalOptions.existingClassCandidates.map((cand) => {
@@ -3328,6 +3435,23 @@ export default function RequestFormReviewPage() {
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
                                 {selectedCand.training_type}
                               </div>
+                            </div>
+                          </div>
+
+                          <div className="rounded-xl border border-rose-100 bg-white p-3 space-y-2">
+                            <div className="text-xs font-medium text-gray-700">Add Co-Trainers (Optional)</div>
+                            <p className="text-[11px] text-zinc-500">Selected co-trainers can monitor this class but cannot edit its records.</p>
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              {approvalOptions.trainers
+                                .filter((trainer) => trainer.id !== selectedCand.trainer_id && !selectedCand.co_trainer_ids.includes(trainer.id))
+                                .map((trainer) => (
+                                  <Checkbox
+                                    key={trainer.id}
+                                    label={trainer.name}
+                                    checked={existingCoTrainerIds.includes(trainer.id)}
+                                    onChange={(checked) => setExistingCoTrainerIds((current) => checked ? [...current, trainer.id] : current.filter((id) => id !== trainer.id))}
+                                  />
+                                ))}
                             </div>
                           </div>
 
@@ -3464,14 +3588,20 @@ export default function RequestFormReviewPage() {
                         <Dropdown
                           label={index === 0 ? "Course Trainer *" : "Additional Course Trainer *"}
                           value={allocation.trainerId}
-                          onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, trainerId: value } : row))}
+                          onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, trainerId: value, coTrainerIds: row.coTrainerIds.filter((id) => id !== value) } : row))}
                           options={trainerOptions}
                         />
                         <div className="rounded-xl border border-rose-50 bg-white p-3">
                           <p className="mb-2 text-xs font-medium text-gray-600">Co-trainer (optional)</p>
                           <div className="grid max-h-32 grid-cols-1 gap-2 overflow-y-auto">
                             {approvalOptions.trainers.filter((trainer) => trainer.id !== allocation.trainerId).map((trainer) => (
-                              <Checkbox key={trainer.id} label={trainer.name} checked={allocation.coTrainerIds.includes(trainer.id)} onChange={(checked) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, coTrainerIds: checked ? [...row.coTrainerIds, trainer.id] : row.coTrainerIds.filter((id) => id !== trainer.id) } : row))} />
+                              <Checkbox
+                                key={trainer.id}
+                                label={trainer.name}
+                                checked={allocation.coTrainerIds.includes(trainer.id)}
+                                disabled={Boolean((trainer.booking_conflicts.length || trainer.unavailable_conflicts.length) && !allocation.coTrainerIds.includes(trainer.id))}
+                                onChange={(checked) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, coTrainerIds: checked ? [...row.coTrainerIds, trainer.id] : row.coTrainerIds.filter((id) => id !== trainer.id) } : row))}
+                              />
                             ))}
                           </div>
                         </div>
@@ -3519,14 +3649,20 @@ export default function RequestFormReviewPage() {
                     <Dropdown
                       label="Course Trainer *"
                       value={allocationSelections[0]?.trainerId ?? ""}
-                      onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, trainerId: value } : row))}
+                      onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, trainerId: value, coTrainerIds: row.coTrainerIds.filter((id) => id !== value) } : row))}
                       options={trainerOptions}
                     />
                     <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3">
                       <p className="mb-2 text-xs font-medium text-gray-600">Co-trainer (optional)</p>
                       <div className="grid max-h-32 grid-cols-1 gap-2 overflow-y-auto">
                         {approvalOptions.trainers.filter((trainer) => trainer.id !== allocationSelections[0]?.trainerId).map((trainer) => (
-                          <Checkbox key={trainer.id} label={trainer.name} checked={allocationSelections[0]?.coTrainerIds.includes(trainer.id) ?? false} onChange={(checked) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, coTrainerIds: checked ? [...row.coTrainerIds, trainer.id] : row.coTrainerIds.filter((id) => id !== trainer.id) } : row))} />
+                          <Checkbox
+                            key={trainer.id}
+                            label={trainer.name}
+                            checked={allocationSelections[0]?.coTrainerIds.includes(trainer.id) ?? false}
+                            disabled={Boolean((trainer.booking_conflicts.length || trainer.unavailable_conflicts.length) && !allocationSelections[0]?.coTrainerIds.includes(trainer.id))}
+                            onChange={(checked) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, coTrainerIds: checked ? [...row.coTrainerIds, trainer.id] : row.coTrainerIds.filter((id) => id !== trainer.id) } : row))}
+                          />
                         ))}
                       </div>
                     </div>

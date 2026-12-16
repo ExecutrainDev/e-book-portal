@@ -113,8 +113,12 @@ async function loadCertifications(trainerIds: string[]) {
 
 async function loadTrainerRatings(trainerIds: string[]) {
   if (!trainerIds.length) return new Map<string, number>();
-  const assignments = await loadTrainerAssignments(trainerIds);
-  const distinctTrainingIds = [...new Set(assignments.flatMap((row) => row.training_id))];
+  const assignments = await TrainingTrainerAssignment.findAll({
+    attributes: ["trainer_profile_id", "training_id"],
+    where: { trainer_profile_id: { [Op.in]: trainerIds }, assignment_type: "PRIMARY", ended_at: null },
+    raw: true,
+  }) as unknown as Array<{ trainer_profile_id: string; training_id: string }>;
+  const distinctTrainingIds = [...new Set(assignments.map((row) => row.training_id))];
   const evaluations = distinctTrainingIds.length ? await Evaluation.findAll({
     attributes: ["training_id", "score"],
     where: { training_id: { [Op.in]: distinctTrainingIds }, score: { [Op.ne]: null } },
@@ -293,8 +297,13 @@ trainersRouter.get("/me/calendar", authorizeActiveRole(ROLES.TRAINER), authorize
     TrainerUnavailableDate.findAll({ where: { trainer_profile_id: profile.id, unavailable_date: { [Op.between]: [startDate, endDate] } }, order: [["unavailable_date", "ASC"]], raw: true }),
   ]);
   const trainingIds = [...new Set(sessionRows.map((session) => session.training_id))];
-  const participantRows = trainingIds.length ? await Participant.findAll({ attributes: ["training_id", [sequelize.fn("COUNT", sequelize.col("id")), "count"]], where: { training_id: { [Op.in]: trainingIds } }, group: ["training_id"], raw: true }) as unknown as Array<{ training_id: string; count: string | number }> : [];
+  const [participantRows, trainerAssignments] = trainingIds.length ? await Promise.all([
+    Participant.findAll({ attributes: ["training_id", [sequelize.fn("COUNT", sequelize.col("id")), "count"]], where: { training_id: { [Op.in]: trainingIds } }, group: ["training_id"], raw: true }) as unknown as Promise<Array<{ training_id: string; count: string | number }>>,
+    TrainingTrainerAssignment.findAll({ where: { training_id: { [Op.in]: trainingIds }, trainer_profile_id: profile.id, ended_at: null }, attributes: ["training_id", "assignment_type"], raw: true }),
+  ]) : [[], []];
   const participantCountByTraining = new Map(participantRows.map((row) => [row.training_id, Number(row.count)]));
+  const primaryTrainingIds = new Set(trainerAssignments.filter((assignment) => assignment.assignment_type === "PRIMARY").map((assignment) => assignment.training_id));
+  const assistantTrainingIds = new Set(trainerAssignments.filter((assignment) => assignment.assignment_type === "ASSISTANT").map((assignment) => assignment.training_id));
   const items = sessionRows.map((session) => {
     const training = session.get("training") as Training;
     const course = training.get("course") as Course;
@@ -309,6 +318,7 @@ trainersRouter.get("/me/calendar", authorizeActiveRole(ROLES.TRAINER), authorize
       endsAt: session.ends_at,
       trainingType: training.training_type,
       status: training.status,
+      canEdit: primaryTrainingIds.has(training.id) || !assistantTrainingIds.has(training.id),
       expectedStudents: training.expected_students,
       participantCount: participantCountByTraining.get(training.id) ?? 0,
       requestFormNumber: requestForm.request_form_number,
@@ -559,6 +569,10 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     ],
   });
   if (!training) throw new AppError(404, "Assigned Training not found.");
+  const primaryAssignment = await TrainingTrainerAssignment.findOne({
+    where: { trainer_profile_id: profile.id, training_id: training.id, assignment_type: "PRIMARY", ended_at: null },
+    attributes: ["id"],
+  });
 
   const course = training.get("course") as Course;
   const account = training.get("account") as Account | null;
@@ -784,6 +798,7 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
       status: training.status,
       expectedStudents: training.expected_students,
       accountName: account?.name ?? null,
+      canEdit: Boolean(primaryAssignment),
     },
     book,
     practiceFile,

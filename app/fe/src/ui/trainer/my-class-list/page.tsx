@@ -265,7 +265,20 @@ export default function TrainerMyClassListPage() {
                   </Badge>
                 </td>
                 <td className="whitespace-nowrap px-3.5 py-3">
-                  {item.status === "Running" ? (
+                  {item.canEdit === false ? (
+                    item.status === "Incoming" ? (
+                      <span className="text-xs text-zinc-500">Monitoring available when class starts</span>
+                    ) : (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon="monitor"
+                        onClick={() => router.push(`/trainer/monitor-class?trainingId=${item.id}`)}
+                      >
+                        Monitor Class
+                      </Button>
+                    )
+                  ) : item.status === "Running" ? (
                     <div className="flex items-center gap-2">
                       <button
                         type="button"

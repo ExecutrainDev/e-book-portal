@@ -58,6 +58,7 @@ import { createRequestFormRevisionSnapshot, renderRequestFormRevisionChanges } f
 import { REQUEST_FORM_SLA_DURATION_MS } from "./request-form-sla";
 import type { MailAttachment } from "../quotations/sales-mailbox.service";
 import { recordExpiredAttendance } from "../trainings/attendance.service";
+import { updateAccumulatedTrainerRating } from "../trainings/trainer-rating.service";
 
 const SENT_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jakarta",
@@ -639,10 +640,12 @@ async function trainerScheduleConflicts(
   dates: string[],
   startTime: string,
   endTime: string,
-  transaction?: Transaction
+  transaction?: Transaction,
+  excludeTrainingId?: string,
 ) {
   const sessions = await sessionsOnDates(dates, transaction);
   const matching = sessions.filter((session) => {
+    if (session.training_id === excludeTrainingId) return false;
     const date = localDateTimeParts(new Date(session.starts_at)).date;
     const time = sessionTimeForDate(session, date);
     const requestStart = new Date(`${date}T${startTime}:00+07:00`).getTime();
@@ -2215,8 +2218,17 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
     const downloadUrl = syllabusDownloadUrl(book.azure_blob_key) || book.file_url;
     return { id: book.id, label, file_url: downloadUrl };
   });
-  const trainerAssignment = (training.get("trainerAssignments") as TrainingTrainerAssignment[])[0];
-  const trainer = trainerAssignment?.get("trainerProfile") as TrainerProfile | undefined;
+  const activeTrainerAssignments = (training.get("trainerAssignments") as TrainingTrainerAssignment[]) ?? [];
+  const primaryTrainerAssignment = activeTrainerAssignments
+    .filter((assignment) => assignment.assignment_type === "PRIMARY")
+    .sort((a, b) => b.assigned_at.getTime() - a.assigned_at.getTime())[0];
+  const trainer = primaryTrainerAssignment?.get("trainerProfile") as TrainerProfile | undefined;
+  const coTrainers = activeTrainerAssignments
+    .filter((assignment) => assignment.assignment_type === "ASSISTANT")
+    .map((assignment) => {
+      const profile = assignment.get("trainerProfile") as TrainerProfile;
+      return { id: profile.id, name: profile.name ?? profile.email };
+    });
   const sessionRows = training.get("sessions") as TrainingSession[];
   const booking = sessionRows.flatMap((session) => session.get("roomBookings") as BookingRoom[]).map((row) => row.get("room") as Room | null).find(Boolean);
   const sessions = sessionRows.sort((a, b) => a.session_number - b.session_number).map(({ id, session_number, starts_at, ends_at, class_location }) => ({ id, session_number, starts_at, ends_at, class_location }));
@@ -2363,6 +2375,8 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
       pic_email: form.item.pic_email,
       trainer_id: trainer?.id ?? null,
       trainer_name: trainer?.name ?? null,
+      co_trainers: coTrainers,
+      co_trainer_ids: coTrainers.map((item) => item.id),
       trainer_options: trainerOptions,
       room_id: booking?.id ?? null,
       room_name: booking?.name ?? null,
@@ -2389,11 +2403,12 @@ requestFormReviewRouter.get("/trainings/:id/detail", authorizeCapability("REQUES
 }));
 requestFormReviewRouter.patch("/trainings/:id/trainer", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const trainerId = req.body?.trainerId;
+  const keepPreviousAsCoTrainer = req.body?.keepPreviousAsCoTrainer !== false;
   if (!isUuid(trainerId)) throw new AppError(400, "Choose a valid Trainer");
   const trainer = await TrainerProfile.findByPk(trainerId, { attributes: ["id", "name", "email", "status"] });
   if (!trainer || trainer.status !== "ACTIVE") throw new AppError(404, "Active Trainer not found");
 
-  await sequelize.transaction(async (transaction) => {
+  const changed = await sequelize.transaction(async (transaction) => {
     const training = await Training.findByPk(req.params.id, { attributes: ["id", "name", "class_code", "status"], transaction, lock: transaction.LOCK.UPDATE });
     if (!training) throw new AppError(404, "Training not found");
     if (!["SCHEDULED", "ONGOING"].includes(training.status)) throw new AppError(409, "Trainer can only be changed while the Training is scheduled or running");
@@ -2442,17 +2457,23 @@ requestFormReviewRouter.patch("/trainings/:id/trainer", authorizeCapability("REQ
       }
     }
 
-    const currentAssignment = await TrainingTrainerAssignment.findOne({
+    const currentAssignments = await TrainingTrainerAssignment.findAll({
       where: { training_id: training.id, ended_at: null },
       transaction,
       lock: transaction.LOCK.UPDATE,
     });
-
-    const beforeTrainerId = currentAssignment?.trainer_profile_id ?? null;
+    const currentPrimary = currentAssignments
+      .filter((assignment) => assignment.assignment_type === "PRIMARY")
+      .sort((a, b) => b.assigned_at.getTime() - a.assigned_at.getTime())[0];
+    const beforeTrainerId = currentPrimary?.trainer_profile_id ?? null;
+    if (beforeTrainerId === trainer.id) return { previousTrainerId: beforeTrainerId };
     const now = new Date();
-    if (currentAssignment) {
-      await currentAssignment.update({ ended_at: now, ended_by_subject: req.auth!.userId }, { transaction });
-    }
+    await TrainingTrainerAssignment.update(
+      { ended_at: now, ended_by_subject: req.auth!.userId },
+      { where: { training_id: training.id, assignment_type: "PRIMARY", ended_at: null }, transaction },
+    );
+    const selectedAssistant = currentAssignments.find((assignment) => assignment.trainer_profile_id === trainer.id && assignment.assignment_type === "ASSISTANT");
+    if (selectedAssistant) await selectedAssistant.update({ ended_at: now, ended_by_subject: req.auth!.userId }, { transaction });
     await TrainingTrainerAssignment.create({
       id: randomUUID(),
       training_id: training.id,
@@ -2463,18 +2484,94 @@ requestFormReviewRouter.patch("/trainings/:id/trainer", authorizeCapability("REQ
       assigned_by_subject: req.auth!.userId,
       ended_by_subject: null,
     }, { transaction });
+    if (keepPreviousAsCoTrainer && beforeTrainerId && beforeTrainerId !== trainer.id && !currentAssignments.some((assignment) => assignment.trainer_profile_id === beforeTrainerId && assignment.assignment_type === "ASSISTANT")) {
+      await TrainingTrainerAssignment.create({
+        id: randomUUID(), training_id: training.id, trainer_profile_id: beforeTrainerId,
+        assignment_type: "ASSISTANT", assigned_at: now, ended_at: null,
+        assigned_by_subject: req.auth!.userId, ended_by_subject: null,
+      }, { transaction });
+    }
+
+    await updateAccumulatedTrainerRating(trainer.id, transaction);
+    if (beforeTrainerId && beforeTrainerId !== trainer.id) await updateAccumulatedTrainerRating(beforeTrainerId, transaction);
 
     await appendRequestAuditTrail(req, {
       action: "UPDATE",
       objectType: "TRAINING",
       objectId: training.id,
       before: { trainer_id: beforeTrainerId },
-      after: { trainer_id: trainer.id },
+      after: {
+        trainer_id: trainer.id,
+        co_trainer_ids: [...new Set([
+          ...currentAssignments
+            .filter((assignment) => assignment.assignment_type === "ASSISTANT" && assignment.trainer_profile_id !== trainer.id)
+            .map((assignment) => assignment.trainer_profile_id),
+          ...(keepPreviousAsCoTrainer && beforeTrainerId && beforeTrainerId !== trainer.id ? [beforeTrainerId] : []),
+        ])],
+      },
       processName: "training-change-trainer",
     }, transaction);
+    return { previousTrainerId: beforeTrainerId };
   });
 
-  return res.json({ item: { trainer_id: trainer.id, trainer_name: trainer.name ?? trainer.email } });
+  return res.json({ item: { trainer_id: trainer.id, trainer_name: trainer.name ?? trainer.email, previous_trainer_id: changed.previousTrainerId } });
+}));
+
+requestFormReviewRouter.put("/trainings/:id/co-trainers", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
+  const coTrainerIds = req.body?.coTrainerIds;
+  if (!Array.isArray(coTrainerIds) || coTrainerIds.some((id: unknown) => !isUuid(id)) || new Set(coTrainerIds).size !== coTrainerIds.length) {
+    throw new AppError(400, "Choose a valid, unique co-trainer list.");
+  }
+
+  const result = await sequelize.transaction(async (transaction) => {
+    const training = await Training.findByPk(req.params.id, { attributes: ["id", "class_code", "status"], transaction, lock: transaction.LOCK.UPDATE });
+    if (!training) throw new AppError(404, "Training not found");
+    if (!["SCHEDULED", "ONGOING"].includes(training.status)) throw new AppError(409, "Co-trainers can only be changed while the Training is scheduled or running");
+
+    const activeAssignments = await TrainingTrainerAssignment.findAll({ where: { training_id: training.id, ended_at: null }, transaction, lock: transaction.LOCK.UPDATE });
+    const primaryIds = activeAssignments.filter((assignment) => assignment.assignment_type === "PRIMARY").map((assignment) => assignment.trainer_profile_id);
+    if (!primaryIds.length) throw new AppError(409, "Assign a primary Trainer before managing co-trainers.");
+    if (coTrainerIds.some((id: string) => primaryIds.includes(id))) throw new AppError(400, "The primary Trainer cannot also be selected as a co-trainer.");
+
+    const profiles = coTrainerIds.length ? await TrainerProfile.findAll({ where: { id: { [Op.in]: coTrainerIds }, status: "ACTIVE" }, attributes: ["id", "name", "email"], transaction, lock: transaction.LOCK.UPDATE }) : [];
+    if (profiles.length !== coTrainerIds.length) throw new AppError(409, "A selected co-trainer is no longer active.");
+    const sessions = await TrainingSession.findAll({ where: { training_id: training.id }, attributes: ["id", "starts_at", "ends_at"], order: [["starts_at", "ASC"]], transaction });
+    if (!sessions.length) throw new AppError(409, "Training has no scheduled sessions.");
+    const dates = [...new Set(sessions.map((session) => localDateTimeParts(new Date(session.starts_at)).date))];
+    const existingCoIds = [...new Set(activeAssignments.filter((assignment) => assignment.assignment_type === "ASSISTANT").map((assignment) => assignment.trainer_profile_id))];
+
+    for (const trainerId of coTrainerIds as string[]) {
+      const unavailable = await trainerUnavailableConflicts(trainerId, dates, transaction);
+      if (unavailable.length) throw new AppError(409, `A selected co-trainer is marked unavailable on ${displayDate(String(unavailable[0].unavailable_date).slice(0, 10))}.`);
+      for (const session of sessions) {
+        const start = localDateTimeParts(new Date(session.starts_at));
+        const end = localDateTimeParts(new Date(session.ends_at));
+        const conflicts = await trainerScheduleConflicts(trainerId, [start.date], start.time, end.time, transaction, training.id);
+        if (conflicts.classes.length || conflicts.bookings.length) throw new AppError(409, `A selected co-trainer has a conflicting class or booking on ${displayDate(start.date)}.`);
+      }
+      const sessionAssignment = await SessionTrainerAssignment.findOne({ where: { trainer_profile_id: trainerId, session_id: { [Op.in]: sessions.map((session) => session.id) }, ended_at: null }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE });
+      if (sessionAssignment && !existingCoIds.includes(trainerId)) throw new AppError(409, "A selected trainer already has a separate session assignment in this Training.");
+    }
+
+    const requested = new Set(coTrainerIds as string[]);
+    const now = new Date();
+    const removed = activeAssignments.filter((assignment) => assignment.assignment_type === "ASSISTANT" && !requested.has(assignment.trainer_profile_id));
+    for (const assignment of removed) await assignment.update({ ended_at: now, ended_by_subject: auth.userId }, { transaction });
+    const toAdd = [...requested].filter((id) => !existingCoIds.includes(id));
+    if (toAdd.length) await TrainingTrainerAssignment.bulkCreate(toAdd.map((trainer_profile_id) => ({
+      id: randomUUID(), training_id: training.id, trainer_profile_id, assignment_type: "ASSISTANT" as const,
+      assigned_at: now, ended_at: null, assigned_by_subject: auth.userId, ended_by_subject: null,
+    })), { transaction });
+
+    if (removed.length || toAdd.length) await appendRequestAuditTrail(req, {
+      action: "UPDATE", objectType: "TRAINING", objectId: training.id,
+      before: { primary_trainer_ids: primaryIds, co_trainer_ids: existingCoIds },
+      after: { primary_trainer_ids: primaryIds, co_trainer_ids: [...requested] },
+      processName: "training-update-co-trainers",
+    }, transaction);
+    return profiles.map((profile) => ({ id: profile.id, name: profile.name ?? profile.email }));
+  });
+  return res.json({ item: { co_trainers: result } });
 }));
 requestFormReviewRouter.patch("/trainings/:id/room", authorizeCapability("REQUEST_FORM", ACCESS_ACTIONS.EDIT), authorizedBusinessHandler({ resourceGroup: "REQUEST_FORM", action: ACCESS_ACTIONS.EDIT, roles: ["admin"] }, async (auth, req, res) => {
   const roomId = req.body?.roomId;
@@ -2933,7 +3030,7 @@ requestFormReviewRouter.get("/trainings", authorizeCapability("REQUEST_FORM", AC
   const ids = trainings.map((training) => training.id);
   const [sessions, assignments, allParticipants] = ids.length ? await Promise.all([
     TrainingSession.findAll({ where: { training_id: { [Op.in]: ids } }, attributes: ["id", "training_id", "starts_at"], include: [{ model: BookingRoom, as: "roomBookings", attributes: ["room_id"], include: [{ model: Room, as: "room", attributes: ["name"], required: false }], required: false }] }),
-    TrainingTrainerAssignment.findAll({ where: { training_id: { [Op.in]: ids }, ended_at: null }, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["name"], required: true }], order: [["assigned_at", "DESC"]] }),
+    TrainingTrainerAssignment.findAll({ where: { training_id: { [Op.in]: ids }, assignment_type: "PRIMARY", ended_at: null }, include: [{ model: TrainerProfile, as: "trainerProfile", attributes: ["name"], required: true }], order: [["assigned_at", "DESC"]] }),
     Participant.findAll({ where: { training_id: { [Op.in]: ids } }, attributes: ["id", "training_id"] }),
   ]) : [[], [], []];
   const allParticipantIds = allParticipants.map((p) => p.id);
@@ -3104,6 +3201,8 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
     training_type: string;
     expected_students: number;
     trainer_name: string | null;
+    trainer_id: string | null;
+    co_trainer_ids: string[];
     room_id: string | null;
     room_name: string | null;
     room_capacity: number | null;
@@ -3145,8 +3244,10 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
     }) : [];
 
     existingClassCandidates = candidateRows.map((cand) => {
-      const trainerAssignment = (cand.get("trainerAssignments") as TrainingTrainerAssignment[])?.[0];
+      const trainerAssignments = (cand.get("trainerAssignments") as TrainingTrainerAssignment[]) ?? [];
+      const trainerAssignment = trainerAssignments.find((assignment) => assignment.assignment_type === "PRIMARY");
       const candTrainer = trainerAssignment?.get("trainerProfile") as TrainerProfile | undefined;
+      const coTrainerIds = trainerAssignments.filter((assignment) => assignment.assignment_type === "ASSISTANT").map((assignment) => assignment.trainer_profile_id);
       const sessionRows = (cand.get("sessions") as TrainingSession[]) ?? [];
       const candBooking = sessionRows.flatMap((s) => s.get("roomBookings") as BookingRoom[]).map((r) => r.get("room") as Room | null).find(Boolean);
       const sessions = sessionRows.sort((a, b) => a.session_number - b.session_number);
@@ -3170,6 +3271,8 @@ requestFormReviewRouter.get("/:id/approval-options", authorizeCapability("REQUES
         training_type: cand.training_type,
         expected_students: currentStudents,
         trainer_name: candTrainer?.name ?? null,
+        trainer_id: candTrainer?.id ?? null,
+        co_trainer_ids: coTrainerIds,
         room_id: candBooking?.id ?? null,
         room_name: candBooking?.name ?? (isOnline ? "Online" : null),
         room_capacity: roomCapacity,
@@ -3207,6 +3310,10 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
 
   if (mode === "EXISTING") {
     if (!isUuid(targetTrainingId)) throw new AppError(400, "Choose a valid Existing Training to join");
+    const requestedCoTrainerIds = req.body?.coTrainerIds ?? [];
+    if (!Array.isArray(requestedCoTrainerIds) || requestedCoTrainerIds.some((id: unknown) => !isUuid(id)) || new Set(requestedCoTrainerIds).size !== requestedCoTrainerIds.length) {
+      throw new AppError(400, "Choose a valid, unique co-trainer list.");
+    }
     const form = await readForm(req.params.id, req.auth!);
     if (form.item.status !== "WAITING") throw new AppError(404, "Waiting Registration Form not found");
     if (form.item.form_type !== "REGISTRATION") throw new AppError(400, "Only Registration Forms can be merged into an existing training");
@@ -3243,6 +3350,40 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
         throw new AppError(409, `Cannot join: Target training class format (${targetTraining.class_format}) does not match Registration Form class format (${classFormat}).`);
       }
 
+      const targetSessions = await TrainingSession.findAll({
+        where: { training_id: targetTraining.id },
+        attributes: ["id", "starts_at", "ends_at"],
+        order: [["starts_at", "ASC"]],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!targetSessions.length) throw new AppError(409, "Target Training has no scheduled sessions.");
+      const activeAssignments = await TrainingTrainerAssignment.findAll({ where: { training_id: targetTraining.id, ended_at: null }, transaction, lock: transaction.LOCK.UPDATE });
+      const primaryIds = activeAssignments.filter((assignment) => assignment.assignment_type === "PRIMARY").map((assignment) => assignment.trainer_profile_id);
+      const currentCoIds = activeAssignments.filter((assignment) => assignment.assignment_type === "ASSISTANT").map((assignment) => assignment.trainer_profile_id);
+      if ((requestedCoTrainerIds as string[]).some((id) => primaryIds.includes(id))) throw new AppError(400, "The primary Trainer cannot also be selected as a co-trainer.");
+      const newCoTrainerIds = (requestedCoTrainerIds as string[]).filter((id) => !currentCoIds.includes(id));
+      const activeCoProfiles = newCoTrainerIds.length
+        ? await TrainerProfile.findAll({ where: { id: { [Op.in]: newCoTrainerIds }, status: "ACTIVE" }, attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE })
+        : [];
+      if (activeCoProfiles.length !== newCoTrainerIds.length) throw new AppError(409, "A selected co-trainer is no longer active.");
+      const targetDates = [...new Set(targetSessions.map((session) => localDateTimeParts(new Date(session.starts_at)).date))];
+      for (const trainerId of newCoTrainerIds) {
+        const unavailable = await trainerUnavailableConflicts(trainerId, targetDates, transaction);
+        if (unavailable.length) throw new AppError(409, "A selected co-trainer is unavailable on the Target Training schedule.");
+        for (const session of targetSessions) {
+          const start = localDateTimeParts(new Date(session.starts_at));
+          const end = localDateTimeParts(new Date(session.ends_at));
+          const conflicts = await trainerScheduleConflicts(trainerId, [start.date], start.time, end.time, transaction, targetTraining.id);
+          if (conflicts.classes.length || conflicts.bookings.length) throw new AppError(409, "A selected co-trainer has a class or booking conflict on the Target Training schedule.");
+        }
+        const sessionAssignment = await SessionTrainerAssignment.findOne({
+          where: { trainer_profile_id: trainerId, session_id: { [Op.in]: targetSessions.map((session) => session.id) }, ended_at: null },
+          attributes: ["id"], transaction, lock: transaction.LOCK.UPDATE,
+        });
+        if (sessionAssignment) throw new AppError(409, "A selected trainer already has a separate session assignment in the Target Training.");
+      }
+
       const requestedStudents = Number(lockedCourse.amount_student);
       const allocatedBefore = Number(lockedCourse.allocated_student ?? 0);
       const remainingBefore = requestedStudents - allocatedBefore;
@@ -3264,6 +3405,10 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
         }
       }
 
+      if (newCoTrainerIds.length) await TrainingTrainerAssignment.bulkCreate(newCoTrainerIds.map((trainer_profile_id) => ({
+        id: randomUUID(), training_id: targetTraining.id, trainer_profile_id, assignment_type: "ASSISTANT" as const,
+        assigned_at: now, ended_at: null, assigned_by_subject: req.auth!.userId, ended_by_subject: null,
+      })), { transaction });
       await targetTraining.update({ expected_students: newTotalStudents }, { transaction });
 
       const rawInstruction = lockedCourse.special_instruction ?? "";
@@ -3342,11 +3487,13 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
           expected_students: currentStudents,
           joined_registration_form_id: null,
           joined_registration_form_number: null,
+          co_trainer_ids: currentCoIds,
         },
         after: {
           expected_students: newTotalStudents,
           joined_registration_form_id: lockedForm.id,
           joined_registration_form_number: lockedForm.request_form_number,
+          co_trainer_ids_added: newCoTrainerIds,
         },
         processName: "training-merge-registration-form",
       }, transaction);
@@ -3358,6 +3505,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
         classCode: targetTraining.class_code,
         expectedStudents: newTotalStudents,
         allocatedThisAction: remainingBefore,
+        coTrainerIds: [...currentCoIds, ...newCoTrainerIds],
       };
     });
 
@@ -3408,6 +3556,8 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
   if (allocations.some((allocation) => needsRoom !== Boolean(allocation.roomId))) throw new AppError(400, needsRoom ? "Choose a Room for every internal Training" : "A Room must not be assigned to an external or online Training");
   if (!needsRoom && allocations.length !== 1) throw new AppError(400, "A non-room Training can only have one allocation");
   if (new Set(allocations.map((allocation) => allocation.trainerId)).size !== allocations.length) throw new AppError(400, "Each simultaneous Training must have a different Trainer");
+  const allSelectedTrainerIds = allocations.flatMap((allocation) => [allocation.trainerId, ...allocation.coTrainerIds]);
+  if (new Set(allSelectedTrainerIds).size !== allSelectedTrainerIds.length) throw new AppError(400, "A Trainer can only be assigned to one Training in the same approval");
   const selectedRoomIds = allocations.map((allocation) => allocation.roomId).filter((id): id is string => Boolean(id));
   if (new Set(selectedRoomIds).size !== selectedRoomIds.length) throw new AppError(400, "Each simultaneous Training must use a different Room");
   const now = new Date();
@@ -3451,7 +3601,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
         for (const date of dates) {
           const unavailable = await trainerUnavailableConflicts(coTrainerId, [date], transaction);
           const conflicts = await trainerScheduleConflicts(coTrainerId, [date], startTime, endTime, transaction);
-          if (unavailable.length || conflicts.classes.length) throw new AppError(409, `Co-trainer ${coTrainer.name} is unavailable on ${displayDate(date)}`);
+        if (unavailable.length || conflicts.classes.length || conflicts.bookings.length) throw new AppError(409, `Co-trainer ${coTrainer.name} is unavailable on ${displayDate(date)}`);
         }
       }
       let expectedStudents = remainingToAllocate;

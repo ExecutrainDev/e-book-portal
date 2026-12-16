@@ -18,6 +18,8 @@ type SessionItem = {
   startsAt: string;
   endsAt: string;
   trainingType: string;
+  status: "SCHEDULED" | "ONGOING" | "COMPLETED";
+  canEdit?: boolean;
   participantCount: number;
 };
 
@@ -397,21 +399,35 @@ export default function TrainerCalendarPage() {
                                 </div>
                               </div>
 
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  router.push("/trainer/my-class-list");
-                                }}
-                                className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#F90237] transition-all"
-                              >
-                                <span>Session Plan</span>
-                                <LordIcon
-                                  src="arrow-right"
-                                  size={14}
-                                  colors="primary:#ffffff,secondary:#ffffff"
-                                />
-                              </button>
+                              {firstSession.canEdit !== false ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    router.push("/trainer/my-class-list");
+                                  }}
+                                  className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#F90237] transition-all"
+                                >
+                                  <span>Session Plan</span>
+                                  <LordIcon
+                                    src="arrow-right"
+                                    size={14}
+                                    colors="primary:#ffffff,secondary:#ffffff"
+                                  />
+                                </button>
+                              ) : firstSession.status === "ONGOING" || firstSession.status === "COMPLETED" ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    router.push(`/trainer/monitor-class?trainingId=${firstSession.trainingId}`);
+                                  }}
+                                  className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#F90237] transition-all"
+                                >
+                                  <span>Monitor Class</span>
+                                  <LordIcon src="arrow-right" size={14} colors="primary:#ffffff,secondary:#ffffff" />
+                                </button>
+                              ) : null}
                             </div>
                           )}
                         </div>

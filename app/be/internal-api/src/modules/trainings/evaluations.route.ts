@@ -7,7 +7,6 @@ import {
   Course,
   Evaluation,
   Participant,
-  SessionTrainerAssignment,
   StudentMasterProfile,
   TrainerProfile,
   Training,
@@ -18,6 +17,7 @@ import { AppError } from "../../errors/app-error";
 import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
+import { updateAccumulatedTrainerRating } from "./trainer-rating.service";
 
 export const evaluationsRouter = Router();
 
@@ -54,64 +54,6 @@ const evaluationBodySchema = Joi.object({
   additionalCourses: Joi.string().allow("").max(2000).optional(),
   additionalComments: Joi.string().allow("").max(2000).optional(),
 }).unknown(false);
-
-/**
- * Helper to recalculate and update accumulated rating for a trainer
- */
-async function updateAccumulatedTrainerRating(trainerProfileId: string) {
-  // Find all trainings assigned to this trainer (direct and session-based)
-  const [direct, session] = await Promise.all([
-    TrainingTrainerAssignment.findAll({
-      attributes: ["training_id"],
-      where: { trainer_profile_id: trainerProfileId },
-      raw: true,
-    }),
-    SessionTrainerAssignment.findAll({
-      attributes: ["trainer_profile_id"],
-      where: { trainer_profile_id: trainerProfileId },
-      include: [
-        {
-          model: TrainingSession,
-          as: "session",
-          attributes: ["training_id"],
-          required: true,
-        },
-      ],
-    }),
-  ]);
-
-  const trainingIds = [
-    ...new Set([
-      ...direct.map((d) => d.training_id),
-      ...session.map((s) => (s.get("session") as TrainingSession).training_id),
-    ]),
-  ];
-
-  if (!trainingIds.length) return 0;
-
-  // Retrieve all evaluations for this trainer's assigned trainings
-  const evaluations = await Evaluation.findAll({
-    where: {
-      training_id: { [Op.in]: trainingIds },
-      score: { [Op.ne]: null },
-    },
-    attributes: ["score"],
-    raw: true,
-  });
-
-  if (!evaluations.length) return 0;
-
-  const sum = evaluations.reduce((acc, curr) => acc + Number(curr.score), 0);
-  const average = Number((sum / evaluations.length).toFixed(2));
-
-  // Update trainer_profile.rating
-  await TrainerProfile.update(
-    { rating: average },
-    { where: { id: trainerProfileId } }
-  );
-
-  return average;
-}
 
 /**
  * GET /api/v1/internal/evaluations/me
@@ -171,8 +113,9 @@ evaluationsRouter.get(
 
     // Load trainers for trainings
     const trainerAssignments = await TrainingTrainerAssignment.findAll({
-      where: { training_id: { [Op.in]: trainingIds } },
+      where: { training_id: { [Op.in]: trainingIds }, assignment_type: "PRIMARY", ended_at: null },
       attributes: ["training_id", "trainer_profile_id"],
+      order: [["assigned_at", "DESC"]],
     });
     const trainerProfileIds = [...new Set(trainerAssignments.map((a) => a.trainer_profile_id))];
     const trainerProfiles = trainerProfileIds.length
@@ -340,34 +283,13 @@ evaluationsRouter.post(
       });
     }
 
-    // Identify assigned trainer(s) for this training
-    const [directAssignments, sessionAssignments] = await Promise.all([
-      TrainingTrainerAssignment.findAll({
-        where: { training_id: body.trainingId },
-        attributes: ["trainer_profile_id"],
-      }),
-      SessionTrainerAssignment.findAll({
-        attributes: ["trainer_profile_id"],
-        include: [
-          {
-            model: TrainingSession,
-            as: "session",
-            where: { training_id: body.trainingId },
-            attributes: [],
-            required: true,
-          },
-        ],
-      }),
-    ]);
-
-    const assignedTrainerIds = [
-      ...new Set([
-        ...directAssignments.map((a) => a.trainer_profile_id),
-        ...sessionAssignments.map((s) => s.trainer_profile_id),
-      ]),
-    ];
-
-    // Accumulate evaluation scores for all assigned trainers
+    // Attribute every evaluation for this Training to its current primary Trainer.
+    const primaryAssignments = await TrainingTrainerAssignment.findAll({
+      where: { training_id: body.trainingId, assignment_type: "PRIMARY", ended_at: null },
+      attributes: ["trainer_profile_id"],
+      order: [["assigned_at", "DESC"]],
+    });
+    const assignedTrainerIds = [...new Set(primaryAssignments.map((assignment) => assignment.trainer_profile_id))];
     const updatedRatings: Record<string, number> = {};
     for (const tId of assignedTrainerIds) {
       const newRating = await updateAccumulatedTrainerRating(tId);

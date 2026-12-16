@@ -140,8 +140,9 @@ coursewareRouter.get(
 
     // Load trainers assigned to trainings
     const trainerAssignments = await TrainingTrainerAssignment.findAll({
-      where: { training_id: { [Op.in]: actualTrainingIds }, ended_at: null },
+      where: { training_id: { [Op.in]: actualTrainingIds }, assignment_type: "PRIMARY", ended_at: null },
       attributes: ["training_id", "trainer_profile_id"],
+      order: [["assigned_at", "DESC"]],
     });
     const trainerProfileIds = [...new Set(trainerAssignments.map((a) => a.trainer_profile_id))];
     const trainerProfiles = trainerProfileIds.length
