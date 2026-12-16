@@ -136,7 +136,7 @@ type ApprovalOptions = {
   }>;
 };
 
-type AllocationSelection = { key: string; trainerId: string; roomId: string };
+type AllocationSelection = { key: string; trainerId: string; roomId: string; coTrainerIds: string[] };
 
 type TrainingItem = {
   id: string;
@@ -896,11 +896,11 @@ export default function RequestFormReviewPage() {
 
       if (canSplit) {
         setAllocationSelections([
-          { key: crypto.randomUUID(), trainerId: "", roomId: "" },
-          { key: crypto.randomUUID(), trainerId: "", roomId: "" },
+          { key: crypto.randomUUID(), trainerId: "", roomId: "", coTrainerIds: [] },
+          { key: crypto.randomUUID(), trainerId: "", roomId: "", coTrainerIds: [] },
         ]);
       } else {
-        setAllocationSelections([{ key: crypto.randomUUID(), trainerId: "", roomId: "" }]);
+        setAllocationSelections([{ key: crypto.randomUUID(), trainerId: "", roomId: "", coTrainerIds: [] }]);
       }
 
       setBookId("");
@@ -967,6 +967,7 @@ export default function RequestFormReviewPage() {
           allocations: allocationSelections.map((selection) => ({
             trainerId: selection.trainerId,
             roomId: approvalOptions.roomRequired ? selection.roomId : null,
+            coTrainerIds: selection.coTrainerIds,
           })),
           bookId: bookId || null,
         }),
@@ -3466,6 +3467,14 @@ export default function RequestFormReviewPage() {
                           onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, trainerId: value } : row))}
                           options={trainerOptions}
                         />
+                        <div className="rounded-xl border border-rose-50 bg-white p-3">
+                          <p className="mb-2 text-xs font-medium text-gray-600">Co-trainer (optional)</p>
+                          <div className="grid max-h-32 grid-cols-1 gap-2 overflow-y-auto">
+                            {approvalOptions.trainers.filter((trainer) => trainer.id !== allocation.trainerId).map((trainer) => (
+                              <Checkbox key={trainer.id} label={trainer.name} checked={allocation.coTrainerIds.includes(trainer.id)} onChange={(checked) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, coTrainerIds: checked ? [...row.coTrainerIds, trainer.id] : row.coTrainerIds.filter((id) => id !== trainer.id) } : row))} />
+                            ))}
+                          </div>
+                        </div>
                         {approvalOptions.roomRequired ? (
                           <Dropdown
                             label={index === 0 ? `Pick a Room (For ${allocation.students} Students) *` : `Additional Room (For ${allocation.students} Students) *`}
@@ -3497,7 +3506,7 @@ export default function RequestFormReviewPage() {
                       <Button
                         variant="ghost"
                         disabled={busy || allocationSelections.some((selection) => !selection.trainerId || !selection.roomId)}
-                        onClick={() => setAllocationSelections((current) => [...current, { key: crypto.randomUUID(), trainerId: "", roomId: "" }])}
+                        onClick={() => setAllocationSelections((current) => [...current, { key: crypto.randomUUID(), trainerId: "", roomId: "", coTrainerIds: [] }])}
                         className="font-sans text-xs"
                       >
                         + Add separated Training
@@ -3513,6 +3522,14 @@ export default function RequestFormReviewPage() {
                       onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, trainerId: value } : row))}
                       options={trainerOptions}
                     />
+                    <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                      <p className="mb-2 text-xs font-medium text-gray-600">Co-trainer (optional)</p>
+                      <div className="grid max-h-32 grid-cols-1 gap-2 overflow-y-auto">
+                        {approvalOptions.trainers.filter((trainer) => trainer.id !== allocationSelections[0]?.trainerId).map((trainer) => (
+                          <Checkbox key={trainer.id} label={trainer.name} checked={allocationSelections[0]?.coTrainerIds.includes(trainer.id) ?? false} onChange={(checked) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, coTrainerIds: checked ? [...row.coTrainerIds, trainer.id] : row.coTrainerIds.filter((id) => id !== trainer.id) } : row))} />
+                        ))}
+                      </div>
+                    </div>
                     {approvalOptions.roomRequired ? (
                       <Dropdown
                         label={`Pick a Room (For ${approvalOptions.remainingStudents} Students) *`}

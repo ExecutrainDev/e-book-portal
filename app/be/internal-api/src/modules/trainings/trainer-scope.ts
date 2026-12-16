@@ -1,4 +1,5 @@
 import { Op } from "sequelize";
+import { AppError } from "../../errors/app-error";
 
 import { SessionTrainerAssignment } from "../../database/models/session-trainer-assignment.model";
 import { SessionTrainerReplacement } from "../../database/models/session-trainer-replacement.model";
@@ -8,6 +9,11 @@ import { Training } from "../../database/models/training.model";
 
 export type TrainerTrainingScopeRow = { id: string; account_id: string; name: string };
 export type TrainerSessionScopeRow = { id: string; training_id: string; session_number: number; starts_at: Date; ends_at: Date };
+
+export async function assertCanEditAssignedTraining(trainerProfileId: string, trainingId: string) {
+  const assistant = await TrainingTrainerAssignment.findOne({ where: { trainer_profile_id: trainerProfileId, training_id: trainingId, assignment_type: "ASSISTANT", ended_at: null }, attributes: ["id"] });
+  if (assistant) throw new AppError(403, "Co-trainers have read-only access to Monitor Class.");
+}
 
 function requireTrainerProfileId(trainerProfileId: string) {
   if (!trainerProfileId.trim()) throw new Error("A Trainer profile ID is required to resolve scope");

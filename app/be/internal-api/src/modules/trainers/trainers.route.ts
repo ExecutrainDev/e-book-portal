@@ -11,7 +11,7 @@ import { authorizeCapability } from "../../middlewares/authorize-capability.midd
 import { AppError } from "../../errors/app-error";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { KeycloakProvisioningError, keycloakAccountProvisioner } from "../accounts/keycloak-account-provisioner";
-import { findSessionsInTrainerScope, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
+import { assertCanEditAssignedTraining, findSessionsInTrainerScope, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
 import Joi from "joi";
 import { getRecapData, getRecapOutlinePdf } from "./recap-report/recap-report.service";
 import { assertPicReportAccess, assertTrainerReportAccess } from "./recap-report/recap-report-access";
@@ -386,6 +386,9 @@ trainersRouter.get("/me/classes", authorizeActiveRole(ROLES.TRAINER), authorized
   ]);
 
   const participantCountMap = new Map(participantRows.map((r) => [r.training_id, Number(r.count)]));
+  const trainerAssignments = await TrainingTrainerAssignment.findAll({ where: { trainer_profile_id: profile.id, training_id: { [Op.in]: trainingIds }, ended_at: null }, attributes: ["training_id", "assignment_type"], raw: true });
+  const primaryTrainingIds = new Set(trainerAssignments.filter((assignment) => assignment.assignment_type === "PRIMARY").map((assignment) => assignment.training_id));
+  const assistantTrainingIds = new Set(trainerAssignments.filter((assignment) => assignment.assignment_type === "ASSISTANT").map((assignment) => assignment.training_id));
 
   const now = new Date();
   const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -467,6 +470,7 @@ trainersRouter.get("/me/classes", authorizeActiveRole(ROLES.TRAINER), authorized
       dateSessionDisplay,
       roomOrPlace,
       status,
+      canEdit: primaryTrainingIds.has(training.id) || !assistantTrainingIds.has(training.id),
     };
   });
 
@@ -799,6 +803,7 @@ trainersRouter.patch("/me/trainings/:trainingId/sessions/:sessionId/participants
     }
   }
   const profile = await currentTrainerProfile(auth.userId, auth.email);
+  await assertCanEditAssignedTraining(profile.id, req.params.trainingId);
   const assignedSessions = await findSessionsInTrainerScope(profile.id);
   if (!assignedSessions.some((session) => session.id === req.params.sessionId && session.training_id === req.params.trainingId)) {
     throw new AppError(404, "Assigned Training session not found.");
@@ -866,6 +871,7 @@ trainersRouter.put("/me/trainings/:id/remote-lab", authorizeActiveRole(ROLES.TRA
   if (!profile && auth.email) profile = await TrainerProfile.findOne({ where: { email: auth.email } });
   if (!profile) throw new AppError(404, "Trainer profile not found");
   if (profile.status !== "ACTIVE") throw new AppError(403, "Active Trainer profile is required");
+  await assertCanEditAssignedTraining(profile.id, req.params.id);
 
   const assignedTrainings = await findTrainingsInTrainerScope(profile.id);
   if (!assignedTrainings.some((t) => t.id === req.params.id)) {
@@ -915,6 +921,7 @@ trainersRouter.put("/me/trainings/:id/trainer-tests", authorizeActiveRole(ROLES.
   if (!profile && auth.email) profile = await TrainerProfile.findOne({ where: { email: auth.email } });
   if (!profile) throw new AppError(404, "Trainer profile not found");
   if (profile.status !== "ACTIVE") throw new AppError(403, "Active Trainer profile is required");
+  await assertCanEditAssignedTraining(profile.id, req.params.id);
 
   const assignedTrainings = await findTrainingsInTrainerScope(profile.id);
   if (!assignedTrainings.some((t) => t.id === req.params.id)) {
@@ -939,6 +946,7 @@ trainersRouter.put("/me/trainings/:id/documentation", authorizeActiveRole(ROLES.
   if (!profile && auth.email) profile = await TrainerProfile.findOne({ where: { email: auth.email } });
   if (!profile) throw new AppError(404, "Trainer profile not found");
   if (profile.status !== "ACTIVE") throw new AppError(403, "Active Trainer profile is required");
+  await assertCanEditAssignedTraining(profile.id, req.params.id);
 
   const assignedTrainings = await findTrainingsInTrainerScope(profile.id);
   if (!assignedTrainings.some((item) => item.id === req.params.id)) throw new AppError(404, "Assigned Training not found");

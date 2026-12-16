@@ -95,6 +95,7 @@ export default function TrainerMonitorClassPage() {
   const [loadingTrainings, setLoadingTrainings] = useState(true);
   const [trainings, setTrainings] = useState<AssignedClass[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string>("");
+  const canEditSelectedClass = trainings.find((training) => training.id === selectedClassId)?.canEdit !== false;
 
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<TrainingDetailResponse | null>(null);
@@ -294,6 +295,7 @@ export default function TrainerMonitorClassPage() {
 
           {/* Action Buttons */}
           <div className="flex items-center gap-3">
+            {canEditSelectedClass && <>
             <div className="relative">
               <Button
                 variant="ghost"
@@ -383,6 +385,7 @@ export default function TrainerMonitorClassPage() {
             >
               Present Code
             </Button>
+            </>}
           </div>
         </section>
 
@@ -650,7 +653,7 @@ export default function TrainerMonitorClassPage() {
                               >
                                 {status}
                               </Badge>
-                              {status === "Absent" && att?.canMarkPresent && (
+                              {canEditSelectedClass && status === "Absent" && att?.canMarkPresent && (
                                 <Button
                                   variant="ghost"
                                   size="sm"

@@ -3385,8 +3385,10 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     if (!row || typeof row !== "object") throw new AppError(400, "Invalid Training allocation");
     const value = row as Record<string, unknown>;
     const roomId = value.roomId === null || value.roomId === "" || value.roomId === undefined ? null : value.roomId;
-    if (!isUuid(value.trainerId) || (roomId !== null && !isUuid(roomId))) throw new AppError(400, "Choose a valid Trainer and Room for each Training");
-    return { trainerId: value.trainerId, roomId } as { trainerId: string; roomId: string | null };
+    const coTrainerIds = value.coTrainerIds === undefined ? [] : value.coTrainerIds;
+    if (!isUuid(value.trainerId) || (roomId !== null && !isUuid(roomId)) || !Array.isArray(coTrainerIds) || coTrainerIds.some((id) => !isUuid(id))) throw new AppError(400, "Choose valid Trainers and Room for each Training");
+    if (new Set(coTrainerIds as string[]).size !== (coTrainerIds as string[]).length || (coTrainerIds as string[]).includes(value.trainerId as string)) throw new AppError(400, "Each co-trainer must be unique and different from the primary Trainer");
+    return { trainerId: value.trainerId, roomId, coTrainerIds: coTrainerIds as string[] };
   });
   const form = await readForm(req.params.id, req.auth!);
   if (form.item.status !== "WAITING") throw new AppError(404, "Waiting Request Form not found");
@@ -3437,12 +3439,21 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
     const remainingBefore = requestedStudents - allocatedBefore;
     if (remainingBefore <= 0) throw new AppError(409, "All requested participants have already been allocated");
 
-    const preparedAllocations: Array<{ trainerId: string; roomId: string | null; expectedStudents: number }> = [];
+    const preparedAllocations: Array<{ trainerId: string; roomId: string | null; coTrainerIds: string[]; expectedStudents: number }> = [];
     let remainingToAllocate = remainingBefore;
     for (const allocation of allocations) {
       if (remainingToAllocate <= 0) break;
       const lockedTrainer = await TrainerProfile.findByPk(allocation.trainerId, { transaction, lock: transaction.LOCK.UPDATE });
       if (!lockedTrainer || lockedTrainer.status !== "ACTIVE") throw new AppError(409, "A selected Trainer is no longer active.");
+      for (const coTrainerId of allocation.coTrainerIds) {
+        const coTrainer = await TrainerProfile.findByPk(coTrainerId, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!coTrainer || coTrainer.status !== "ACTIVE") throw new AppError(409, "A selected co-trainer is no longer active.");
+        for (const date of dates) {
+          const unavailable = await trainerUnavailableConflicts(coTrainerId, [date], transaction);
+          const conflicts = await trainerScheduleConflicts(coTrainerId, [date], startTime, endTime, transaction);
+          if (unavailable.length || conflicts.classes.length) throw new AppError(409, `Co-trainer ${coTrainer.name} is unavailable on ${displayDate(date)}`);
+        }
+      }
       let expectedStudents = remainingToAllocate;
       if (allocation.roomId) {
         const lockedRoom = await Room.findByPk(allocation.roomId, { transaction, lock: transaction.LOCK.UPDATE });
@@ -3494,6 +3505,7 @@ requestFormReviewRouter.patch("/:id/approve", authorizeCapability("REQUEST_FORM"
       await TrainingSession.bulkCreate(sessionRows, { transaction });
       if (roomRows.length) await BookingRoom.bulkCreate(roomRows, { transaction });
       await TrainingTrainerAssignment.create({ id: randomUUID(), training_id: trainingId, trainer_profile_id: allocation.trainerId, assignment_type: "PRIMARY", assigned_at: now, ended_at: null, assigned_by_subject: req.auth!.userId, ended_by_subject: null }, { transaction });
+      if (allocation.coTrainerIds.length) await TrainingTrainerAssignment.bulkCreate(allocation.coTrainerIds.map((trainer_profile_id) => ({ id: randomUUID(), training_id: trainingId, trainer_profile_id, assignment_type: "ASSISTANT" as const, assigned_at: now, ended_at: null, assigned_by_subject: req.auth!.userId, ended_by_subject: null })), { transaction });
       const replacedBookings = await TrainerBooking.findAll({
         where: { trainer_profile_id: allocation.trainerId, booking_date: { [Op.in]: dates }, status: "BOOKED" },
         transaction,

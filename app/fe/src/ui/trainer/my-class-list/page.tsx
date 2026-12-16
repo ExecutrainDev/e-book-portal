@@ -29,6 +29,7 @@ export type AssignedClass = {
   dateSessionDisplay: string;
   roomOrPlace: string;
   status: "Running" | "Incoming" | "Finished";
+  canEdit?: boolean;
 };
 
 export default function TrainerMyClassListPage() {

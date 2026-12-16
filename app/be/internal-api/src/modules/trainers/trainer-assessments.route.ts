@@ -10,7 +10,7 @@ import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
-import { findTrainingsInTrainerScope } from "../trainings/trainer-scope";
+import { assertCanEditAssignedTraining, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
 import { TRAINER_ASSESSMENT_CRITERIA } from "./recap-report/recap-report-readiness";
 
 export const trainerAssessmentsRouter = Router();
@@ -51,6 +51,7 @@ trainerAssessmentsRouter.get("/trainings/:id", authorizeActiveRole(ROLES.TRAINER
 trainerAssessmentsRouter.put("/trainings/:id", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
   const body = validateBody<{ assessments?: Array<{ participantId: string; scores: Record<(typeof criteria)[number], number>; note?: string }>; trainerReportNote?: string; trainerReportSuggestions?: string }>(bodySchema, req.body);
   const profile = await assignedTrainer(auth.userId, auth.email, req.params.id);
+  await assertCanEditAssignedTraining(profile.id, req.params.id);
   const saved = await sequelize.transaction(async transaction => {
     const training = await Training.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!training) throw new AppError(404, "Assigned Training not found");

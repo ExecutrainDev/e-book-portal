@@ -12,7 +12,7 @@ import { authorizeActiveRole } from "../../middlewares/authorize.middleware";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
 import { validateBody } from "../../utils/joi-validation";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
-import { findTrainingsInTrainerScope } from "../trainings/trainer-scope";
+import { assertCanEditAssignedTraining, findTrainingsInTrainerScope } from "../trainings/trainer-scope";
 
 export const trainingMaterialsRouter = Router();
 export const trainingMaterialsServiceRouter = Router();
@@ -69,7 +69,7 @@ function validateFile(fileNameInput: string, contentBase64: string) {
   return { fileName, buffer };
 }
 
-async function trainerTraining(trainingId: string, subject: string, email?: string) {
+async function trainerTraining(trainingId: string, subject: string, email?: string, requireEdit = false) {
   let profile = await TrainerProfile.findOne({ where: { keycloak_subject: subject } });
   if (!profile && email) profile = await TrainerProfile.findOne({ where: { email } });
   if (!profile) {
@@ -79,6 +79,7 @@ async function trainerTraining(trainingId: string, subject: string, email?: stri
   if (!(await findTrainingsInTrainerScope(profile.id)).some((training) => training.id === trainingId)) {
     throw new AppError(404, "Assigned Training not found");
   }
+  if (requireEdit) await assertCanEditAssignedTraining(profile.id, trainingId);
   const training = await Training.findByPk(trainingId);
   if (!training) throw new AppError(404, "Assigned Training not found");
   return training;
@@ -135,7 +136,7 @@ trainingMaterialsRouter.post("/trainings/:trainingId/upload", authorizeActiveRol
     fileName: Joi.string().trim().min(1).max(255).required(),
     contentBase64: Joi.string().max(14_000_000).pattern(/^[A-Za-z0-9+/]+={0,2}$/).required(),
   }).unknown(false), req.body);
-  const training = await trainerTraining(req.params.trainingId, auth.userId, auth.email);
+  const training = await trainerTraining(req.params.trainingId, auth.userId, auth.email, true);
   if (["COMPLETED", "CANCELLED"].includes(training.status)) throw new AppError(409, "Practice Files cannot be uploaded to a finished or cancelled Training");
   const { fileName, buffer } = validateFile(body.fileName, body.contentBase64);
   const publicId = `training-${training.id}-${randomUUID()}`;
@@ -170,7 +171,7 @@ trainingMaterialsRouter.post("/trainings/:trainingId/upload", authorizeActiveRol
 }));
 
 trainingMaterialsRouter.delete("/trainings/:trainingId/:materialId", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
-  await trainerTraining(req.params.trainingId, auth.userId, auth.email);
+  await trainerTraining(req.params.trainingId, auth.userId, auth.email, true);
   const row = await ClassMaterial.findOne({ where: { id: req.params.materialId, training_id: req.params.trainingId, uploaded_by_subject: auth.userId } });
   if (!row) throw new AppError(404, "Trainer-uploaded Practice File not found");
   await sequelize.transaction(async (transaction) => {
@@ -188,7 +189,7 @@ trainingMaterialsRouter.delete("/trainings/:trainingId/:materialId", authorizeAc
 }));
 
 trainingMaterialsRouter.post("/trainings/:trainingId/share", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
-  const training = await trainerTraining(req.params.trainingId, auth.userId, auth.email);
+  const training = await trainerTraining(req.params.trainingId, auth.userId, auth.email, true);
   if (["COMPLETED", "CANCELLED"].includes(training.status)) throw new AppError(409, "Practice Files cannot be shared for a finished or cancelled Training");
   const window = await shareWindow(req.params.trainingId);
   if (!window.available) throw new AppError(409, `Practice Files can be shared starting ${window.hMinusOne} (H-1, Asia/Jakarta)`);

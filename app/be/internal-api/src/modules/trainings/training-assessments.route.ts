@@ -11,7 +11,7 @@ import { authorizedBusinessHandler } from "../../utils/authorized-business-handl
 import { validateBody } from "../../utils/joi-validation";
 import { Course, Participant, StudentMasterProfile, Training, TrainingAssessment, TrainingAssessmentSubmission, TrainingSession } from "../../database/models";
 import { TrainerProfile } from "../../database/models/trainer-profile.model";
-import { findTrainingsInTrainerScope } from "./trainer-scope";
+import { assertCanEditAssignedTraining, findTrainingsInTrainerScope } from "./trainer-scope";
 import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 import { createBlobReadUrl, isAzureBlobKey, storageContainer, uploadBlob } from "../../services/azure-blob-storage";
 import { assessmentSettings, requiresPrePostTest } from "./assessment-requirement";
@@ -40,9 +40,10 @@ function trainerView(item: TrainingAssessment) {
   return { id: item.id, kind: item.kind, title: item.title, status: item.status, opensAt: item.opens_at, closesAt: item.closes_at,
     questions: item.questions.map((question) => ({ ...question, imageUrl: imageUrl(question) })) };
 }
-async function assignedTraining(userId: string, trainingId: string) {
+async function assignedTraining(userId: string, trainingId: string, requireEdit = false) {
   const profile = await TrainerProfile.findOne({ where: { keycloak_subject: userId } });
   if (!profile || !(await findTrainingsInTrainerScope(profile.id)).some(t => t.id === trainingId)) throw new AppError(404, "Assigned Training not found");
+  if (requireEdit) await assertCanEditAssignedTraining(profile.id, trainingId);
   const training = await Training.findByPk(trainingId);
   if (!training) throw new AppError(404, "Assigned Training not found");
   return training;
@@ -61,7 +62,7 @@ trainingAssessmentsRouter.get("/trainings/:id", authorizeActiveRole(ROLES.TRAINE
 trainingAssessmentsRouter.put("/trainings/:id/publish", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
   const scheduleSchema = Joi.object({ title: Joi.string().trim().min(1).max(255).required(), opensAt: Joi.string().isoDate().required(), closesAt: Joi.string().isoDate().required() }).unknown(false);
   const body = validateBody<{ questions: Question[]; pre: ScheduleInput; post: ScheduleInput }>(Joi.object({ questions: questionsSchema, pre: scheduleSchema.required(), post: scheduleSchema.required() }).unknown(false), req.body);
-  const scoped = await assignedTraining(auth.userId, req.params.id);
+  const scoped = await assignedTraining(auth.userId, req.params.id, true);
   const settings = await assessmentSettings(scoped);
   if (!settings.required) throw new AppError(409, "This Request Form does not require pre-test and post-test");
   if (body.questions.some(q => q.correctChoiceIndex === undefined || q.correctChoiceIndex >= q.choices.length || new Set(q.choices.map(choice => choice.trim().toLowerCase())).size !== q.choices.length || Boolean(q.imagePublicId) !== Boolean(q.imageFormat) || (q.imagePublicId && !isTrainingQuestionImage(q.imagePublicId, scoped.id)))) throw new AppError(400, "Every question needs distinct choices, a valid answer key and image reference");
@@ -98,7 +99,7 @@ trainingAssessmentsRouter.put("/trainings/:id/publish", authorizeActiveRole(ROLE
 }));
 
 trainingAssessmentsRouter.post("/trainings/:id/question-image", authorizeActiveRole(ROLES.TRAINER), authorizedBusinessHandler({ roles: ["trainer"] }, async (auth, req, res) => {
-  const training = await assignedTraining(auth.userId, req.params.id);
+  const training = await assignedTraining(auth.userId, req.params.id, true);
   if (!(await requiresPrePostTest(training))) throw new AppError(409, "This Request Form does not require pre-test and post-test");
   const pre = await TrainingAssessment.findOne({ where: { training_id: training.id, kind: "PRE_TEST" } });
   if (pre?.status === "PUBLISHED" && pre.opens_at && pre.opens_at <= new Date()) throw new AppError(409, "Questions are locked because the pre-test has opened");
