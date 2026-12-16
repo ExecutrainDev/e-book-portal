@@ -2466,6 +2466,9 @@ requestFormReviewRouter.patch("/trainings/:id/trainer", authorizeCapability("REQ
       .filter((assignment) => assignment.assignment_type === "PRIMARY")
       .sort((a, b) => b.assigned_at.getTime() - a.assigned_at.getTime())[0];
     const beforeTrainerId = currentPrimary?.trainer_profile_id ?? null;
+    const beforeCoTrainerIds = [...new Set(currentAssignments
+      .filter((assignment) => assignment.assignment_type === "ASSISTANT")
+      .map((assignment) => assignment.trainer_profile_id))];
     if (beforeTrainerId === trainer.id) return { previousTrainerId: beforeTrainerId };
     const now = new Date();
     await TrainingTrainerAssignment.update(
@@ -2499,7 +2502,7 @@ requestFormReviewRouter.patch("/trainings/:id/trainer", authorizeCapability("REQ
       action: "UPDATE",
       objectType: "TRAINING",
       objectId: training.id,
-      before: { trainer_id: beforeTrainerId },
+      before: { trainer_id: beforeTrainerId, co_trainer_ids: beforeCoTrainerIds },
       after: {
         trainer_id: trainer.id,
         co_trainer_ids: [...new Set([
