@@ -4,6 +4,7 @@ import { ROLES } from "@mis/shared-types";
 import { env } from "../../config/env";
 import { Account, StudentMasterProfile } from "../../database/models";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
+import { appendRequestAuditTrail } from "../audit-trail/audit-trail.service";
 
 export const studentProfileRouter = Router();
 const realmUrl = `${env.keycloakUrl.replace(/\/$/, "")}/realms/${encodeURIComponent(env.keycloakRealm)}`;
@@ -100,6 +101,15 @@ studentProfileRouter.post("/me/password", authorizedBusinessHandler({ roles: [RO
     if (update.status === 400) return res.status(400).json({ message: "New password does not meet the Keycloak password policy" });
     throw new Error("Unable to update password in Keycloak");
   }
+
+  await appendRequestAuditTrail(req, {
+    action: "UPDATE",
+    objectType: "STUDENT_CREDENTIAL",
+    objectId: auth.userId,
+    before: { changed: false },
+    after: { changed: true },
+    processName: "student-password-change",
+  });
 
   let emailSent = false;
   try {

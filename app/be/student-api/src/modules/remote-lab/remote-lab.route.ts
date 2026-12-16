@@ -2,11 +2,15 @@ import { Router } from "express";
 import { ROLES } from "@mis/shared-types";
 import { RemoteLab } from "../../database/models/remote-lab.model";
 import { authorizedBusinessHandler } from "../../utils/authorized-business-handler";
+import { requestGatewayService } from "../../integrations/api-gateway/gateway-service.client";
 
 export const remoteLabRouter = Router();
 
-remoteLabRouter.get("/me/remote-labs", authorizedBusinessHandler([ROLES.STUDENT], async (_auth, _req, res) => {
+remoteLabRouter.get("/me/remote-labs", authorizedBusinessHandler([ROLES.STUDENT], async (auth, _req, res) => {
+  const { trainingIds } = await requestGatewayService<{ trainingIds: string[] }>("/api/v1/internal-service/training-materials/me/training-ids", auth);
+  if (!trainingIds.length) return res.json({ activeLab: null, items: [] });
   const labs = await RemoteLab.findAll({
+    where: { training_id: trainingIds },
     order: [["created_at", "DESC"]],
   });
 

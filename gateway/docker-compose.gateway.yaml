@@ -39,6 +39,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
+      ENABLE_HSTS: ${ENABLE_HSTS:-true}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       CORS_ORIGIN: ${CORS_ORIGINS:?Set CORS_ORIGINS for both frontends}
       STUDENT_API_URL: ${STUDENT_API_PRIVATE_URL:?Set Student API private URL on Server A}
       INTERNAL_API_URL: http://internal-api:4002
@@ -99,4 +101,4 @@ networks:
   dokploy-network:
     external: true
     name: ${DOKPLOY_NETWORK_NAME:-dokploy-network}
- 
+

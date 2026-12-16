@@ -186,6 +186,14 @@
   ],
   "users": [
     {
+      "username": "service-account-mis-audit-reader",
+      "enabled": true,
+      "serviceAccountClientId": "mis-audit-reader",
+      "clientRoles": {
+        "realm-management": ["view-events"]
+      }
+    },
+    {
       "username": "service-account-mis-role-reader",
       "enabled": true,
       "serviceAccountClientId": "mis-role-reader",

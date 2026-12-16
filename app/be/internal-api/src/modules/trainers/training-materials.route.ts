@@ -17,6 +17,13 @@ import { assertCanEditAssignedTraining, findTrainingsInTrainerScope } from "../t
 export const trainingMaterialsRouter = Router();
 export const trainingMaterialsServiceRouter = Router();
 
+trainingMaterialsServiceRouter.get("/me/training-ids", authorizedBusinessHandler({ roles: ["student"] }, async (auth, _req, res) => {
+  const profile = await StudentMasterProfile.findOne({ where: { keycloak_subject: auth.userId, portal_enabled: true }, attributes: ["id"] });
+  if (!profile) throw new AppError(404, "Student profile not found");
+  const participants = await Participant.findAll({ where: { student_subject: auth.userId }, attributes: ["training_id"], raw: true });
+  return res.json({ trainingIds: [...new Set(participants.map(item => item.training_id))] });
+}));
+
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = new Set([".pdf", ".ppt", ".pptx", ".doc", ".docx"]);
 

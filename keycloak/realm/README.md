@@ -71,6 +71,6 @@ For an existing realm, startup import does not update event settings or add the 
 1. Enable user events and save the event types listed in `mis-student-portal.json`; retain both user and admin events for at least 400 days so the Internal API can recover after a temporary collection outage.
 2. Enable admin-event logging, keep **Include Representation** off, and ensure event reads are enabled.
 3. Create/enable the confidential service-account client `mis-audit-reader` if it is not already present. Assign only `realm-management.view-events` to its service account (not `realm-admin` and not `manage-users`).
-4. Generate/copy that client secret into `KEYCLOAK_AUDIT_CLIENT_SECRET` in `app/be/internal-api/.env`, set `KEYCLOAK_AUDIT_ENABLED=true`, and keep the secret out of Git.
+4. Rotate the client secret in Keycloak, then set the new value as `KEYCLOAK_AUDIT_CLIENT_SECRET` in the Server B deployment environment. Production Compose enables event collection by default; keep the secret out of Git.
 
 The Internal API polls Keycloak's Admin REST user-event and admin-event endpoints with an overlap window and idempotency keys. It stores a redacted normalized event in `security_access_log`; raw user-event details and admin representations are not copied. Keycloak event storage is a temporary source buffer; the Internal SQL Server audit tables are the MIS audit source. Do not clear Keycloak events until collection is healthy and verified.

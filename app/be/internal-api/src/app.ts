@@ -14,4 +14,4 @@ export const app = express(); app.use(helmet()); app.use(cors()); app.use(pinoHt
   service: "internal-api",
   logger,
   report: createCentralAlertReporter("internal-api", env.apiGatewayUrl, env.gatewaySharedSecret),
-})); app.use(apiErrorFormatter); app.use(express.json({ limit: "500mb" })); app.use(routes); app.use(notFound); app.use(errorHandler);
+})); app.use(apiErrorFormatter); app.use(express.json({ limit: "25mb" })); app.use(routes); app.use(notFound); app.use(errorHandler);

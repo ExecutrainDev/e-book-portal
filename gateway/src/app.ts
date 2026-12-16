@@ -8,7 +8,7 @@ import { API_BOUNDARIES, API_PREFIX } from "@mis/config";
 
 import { corsMiddleware } from "./middlewares/cors.middleware";
 import { requestId } from "./middlewares/request-id.middleware";
-import { apiRateLimit } from "./middlewares/rate-limit.middleware";
+import { apiRateLimit, authenticationRateLimit } from "./middlewares/rate-limit.middleware";
 import { authenticate } from "./middlewares/authenticate.middleware";
 import { authenticateSystemMonitor, authenticateUserProvisioner } from "./middlewares/authenticate-user-provisioner.middleware";
 import { verifyIdentity } from "./middlewares/verify-identity.middleware";
@@ -31,6 +31,8 @@ import { notFound } from "./middlewares/not-found.middleware";
 import { errorHandler } from "./middlewares/error-handler.middleware";
 
 export const app = express();
+// Production Compose trusts the configured Dokploy ingress hop; local development defaults to zero.
+app.set("trust proxy", env.trustProxyHops);
 
 /*
  * Logging / correlation.
@@ -67,7 +69,11 @@ app.get("/", (req, res, next) => {
   next();
 });
 
-app.use("/realms", realmProxy);
+app.use("/realms", (req, res, next) => {
+  const isLoginSubmission = /\/login-actions\/authenticate(?:\/|$)/i.test(req.path)
+    || (/\/protocol\/openid-connect\/token$/i.test(req.path) && req.method === "POST");
+  return isLoginSubmission ? authenticationRateLimit(req, res, next) : next();
+}, realmProxy);
 app.use("/resources", resourcesProxy);
 app.use("/admin", adminProxy);
 

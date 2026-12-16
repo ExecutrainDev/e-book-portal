@@ -9,7 +9,8 @@ const COLOR_PRIMARY = "#111111";
 const COLOR_SECONDARY = "#262626";
 const COLOR_TEXT = "#333333";
 const COLOR_MUTED = "#666666";
-const COLOR_BAR_PRE = "#000000";
+const COLOR_BAR_PRE = "#4472C4";
+const COLOR_BAR_POST = "#A5A5A5";
 
 function findLogoPath(): string | null {
   const candidates = [
@@ -444,109 +445,99 @@ export async function generateRecapPdf(
       .font("Helvetica-Bold")
       .fontSize(14)
       .fillColor(COLOR_PRIMARY)
-      .text(isId ? "HASIL PRE DAN POST TEST" : "PRE AND POST TEST RESULTS", 40, 75);
+      .text(isId ? "Hasil Pre dan Post Test" : "Pre and Post Test Results", 40, 75);
 
-    // Table
-    const tableTop = 100;
-    const colNo = 40;
-    const colName = 80;
-    const colPre = 355;
-    const colPost = 455;
-    const rowHeight = 22;
+    // Table page follows the original black header and alternating gray rows.
+    const tableTop = 105;
+    const tableBottom = 775;
+    const rowHeight = Math.min(19, (tableBottom - tableTop) / (data.participants.length + 1));
+    const tableColumns = [40, 75, 340, 425, 40 + printableWidth];
+    const tableCellPadding = 7;
+    const drawTableRow = (y: number, height: number, values: string[], header = false, shaded = false) => {
+      doc.rect(40, y, printableWidth, height).fill(header ? "#000000" : shaded ? "#D0D0D0" : "#FFFFFF");
+      doc.strokeColor("#000000").lineWidth(0.6).rect(40, y, printableWidth, height).stroke();
+      tableColumns.slice(1, -1).forEach((x) => doc.moveTo(x, y).lineTo(x, y + height).stroke());
+      values.forEach((value, column) => {
+        const left = tableColumns[column];
+        const width = tableColumns[column + 1] - left;
+        doc.font(header || column === 0 ? "Helvetica-Bold" : "Helvetica").fontSize(8).fillColor(header ? "#FFFFFF" : "#000000");
+        doc.text(value, left + tableCellPadding, y + Math.max(3, (height - 9) / 2), {
+          width: width - tableCellPadding * 2,
+          height: height - 4,
+          align: column === 0 || column > 1 ? "center" : "left",
+          lineBreak: false,
+          ellipsis: column === 1,
+        });
+      });
+    };
 
-    // Header Row
-    doc.strokeColor("#000000").lineWidth(0.75).rect(40, tableTop, printableWidth, rowHeight).stroke();
-
-    doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#000000");
-    doc.text("NO", colNo + 5, tableTop + 6, { width: 30, align: "center" });
-    doc.text(isId ? "NAMA PESERTA" : "PARTICIPANT NAME", colName + 5, tableTop + 6, { width: 265 });
-    doc.text("PRE TEST", colPre, tableTop + 6, { width: 90, align: "center" });
-    doc.text("POST TEST", colPost, tableTop + 6, { width: 95, align: "center" });
-
-    let currentY = tableTop + rowHeight;
-    data.participants.forEach((p, idx) => {
-      doc
-        .rect(40, currentY, printableWidth, rowHeight)
-        .fill("#FFFFFF");
-
-      doc.strokeColor("#000000").lineWidth(0.75).rect(40, currentY, printableWidth, rowHeight).stroke();
-
-      doc.font("Helvetica").fontSize(8.5).fillColor("#000000");
-      doc.text(String(idx + 1), colNo + 5, currentY + 6, { width: 30, align: "center" });
-      doc.text(p.name, colName + 5, currentY + 6, { width: 265 });
-      doc.text(p.preTestScore === null ? "-" : String(p.preTestScore), colPre, currentY + 6, { width: 90, align: "center" });
-      doc.text(p.postTestScore === null ? "-" : String(p.postTestScore), colPost, currentY + 6, { width: 95, align: "center" });
-
-      currentY += rowHeight;
+    drawTableRow(tableTop, rowHeight, ["No", isId ? "Nama" : "Name", isId ? "Pre-Test" : "Pre-Test", isId ? "Post-Test" : "Post-Test"], true);
+    data.participants.forEach((participant, idx) => {
+      const y = tableTop + rowHeight * (idx + 1);
+      drawTableRow(y, rowHeight, [
+        String(idx + 1),
+        participant.name,
+        participant.preTestScore === null ? "-" : String(participant.preTestScore),
+        participant.postTestScore === null ? "-" : String(participant.postTestScore),
+      ], false, idx % 2 === 0);
     });
 
-    // Summary Row
-    doc.rect(40, currentY, printableWidth, rowHeight + 2).fill("#FFFFFF");
-    doc.strokeColor("#000000").lineWidth(0.75).rect(40, currentY, printableWidth, rowHeight + 2).stroke();
+    // The chart occupies its own page and uses the original blue and gray series.
+    doc.addPage({ size: "A4", layout: "portrait" });
+    drawPageHeader(doc, `Attachment 1: ${isId ? "Hasil Pre dan Post Test" : "Pre and Post Test Results"}`, logoPath);
 
-    doc.font("Helvetica-Bold").fontSize(9).fillColor("#000000");
-    doc.text(isId ? "RATA - RATA (AVERAGE)" : "AVERAGE", colName + 5, currentY + 6, { width: 265 });
-    doc.text(data.preTestAvg === null ? "-" : String(data.preTestAvg), colPre, currentY + 6, { width: 90, align: "center" });
-    doc.text(data.postTestAvg === null ? "-" : String(data.postTestAvg), colPost, currentY + 6, { width: 95, align: "center" });
+    const chartFrame = { x: 40, y: 90, width: printableWidth, height: 660 };
+    const plotLeft = 185;
+    const plotRight = 520;
+    const plotWidth = plotRight - plotLeft;
+    const plotTop = 145;
+    const plotBottom = 720;
+    const plotHeight = plotBottom - plotTop;
+    const rowGap = plotHeight / Math.max(1, data.participants.length);
+    const barHeight = Math.min(7, Math.max(4, rowGap * 0.32));
 
-    currentY += rowHeight + 25;
+    doc.save();
+    doc.rect(chartFrame.x, chartFrame.y, chartFrame.width, chartFrame.height).strokeColor("#D9D9D9").lineWidth(0.8).stroke();
+    const legendY = chartFrame.y + 14;
+    doc.rect(235, legendY, 8, 8).fill(COLOR_BAR_PRE);
+    doc.font("Helvetica").fontSize(8).fillColor(COLOR_MUTED).text("Pre-Test", 247, legendY - 1, { lineBreak: false });
+    doc.rect(285, legendY, 8, 8).fill(COLOR_BAR_POST);
+    doc.font("Helvetica").fontSize(8).fillColor(COLOR_MUTED).text("Post-Test", 297, legendY - 1, { lineBreak: false });
 
-    // Horizontal Bar Chart
-    const chartBoxTop = currentY - 10;
-    const chartParticipants = data.participants.slice(0, 9);
+    for (let tick = 0; tick <= 100; tick += 20) {
+      const x = plotLeft + (tick / 100) * plotWidth;
+      doc.strokeColor("#E5E5E5").lineWidth(0.5).moveTo(x, plotTop - 8).lineTo(x, plotBottom).stroke();
+      doc.font("Helvetica").fontSize(7.5).fillColor(COLOR_MUTED).text(String(tick), x - 10, plotTop - 24, { width: 20, align: "center", lineBreak: false });
+    }
 
-    doc
-      .font("Helvetica-Bold")
-      .fontSize(11)
-      .fillColor("#000000")
-      .text(isId ? "Grafik Perbandingan Nilai Pre-Test dan Post-Test" : "Pre-Test vs Post-Test Score Comparison Chart", 52, currentY);
+    data.participants.forEach((participant, idx) => {
+      const centerY = plotTop + rowGap * (idx + 0.5);
+      const preY = centerY - barHeight - 1;
+      const postY = centerY + 1;
+      const label = participant.name.length > 24 ? `${participant.name.slice(0, 23)}…` : participant.name;
+      doc.font("Helvetica").fontSize(7.3).fillColor(COLOR_TEXT).text(label, 50, centerY - 4, {
+        width: 128,
+        height: 10,
+        align: "right",
+        lineBreak: false,
+      });
 
-    // Chart Legend
-    doc.rect(350, currentY + 2, 12, 10).fill(COLOR_BAR_PRE);
-    doc.font("Helvetica").fontSize(8).fillColor("#000000").text("Pre-Test", 366, currentY + 3);
-
-    doc.strokeColor("#000000").lineWidth(0.75).rect(430, currentY + 2, 12, 10).fillAndStroke("#FFFFFF", "#000000");
-    doc.font("Helvetica").fontSize(8).fillColor("#000000").text("Post-Test", 446, currentY + 3);
-
-    currentY += 22;
-
-    const maxScore = 100;
-    const barMaxWidth = 220;
-
-    chartParticipants.forEach((p) => {
-      doc
-        .font("Helvetica")
-        .fontSize(8)
-        .fillColor("#000000")
-        .text(p.name, 52, currentY + 4, { width: 120, ellipsis: true });
-
-      // Pre-test bar
-      if (p.preTestScore !== null) {
-        const preWidth = Math.max(8, (p.preTestScore / maxScore) * barMaxWidth);
-        doc.rect(177, currentY + 2, preWidth, 8).fill(COLOR_BAR_PRE);
-        doc.font("Helvetica-Bold").fontSize(7).fillColor("#000000").text(String(p.preTestScore), 182 + preWidth, currentY + 2);
-      } else {
-        doc.font("Helvetica-Bold").fontSize(7).fillColor(COLOR_MUTED).text("-", 182, currentY + 2);
-      }
-
-      // Post-test bar
-      if (p.postTestScore !== null) {
-        const postWidth = Math.max(8, (p.postTestScore / maxScore) * barMaxWidth);
-        doc.strokeColor("#000000").lineWidth(0.75).rect(177, currentY + 12, postWidth, 8).fillAndStroke("#FFFFFF", "#000000");
-        doc.font("Helvetica-Bold").fontSize(7).fillColor("#000000").text(String(p.postTestScore), 182 + postWidth, currentY + 12);
-      } else {
-        doc.font("Helvetica-Bold").fontSize(7).fillColor(COLOR_MUTED).text("-", 182, currentY + 12);
-      }
-
-      currentY += 24;
+      const scores = [
+        { score: participant.preTestScore, y: preY, color: COLOR_BAR_PRE },
+        { score: participant.postTestScore, y: postY, color: COLOR_BAR_POST },
+      ];
+      scores.forEach(({ score, y, color }) => {
+        if (score === null) {
+          doc.font("Helvetica").fontSize(7).fillColor(COLOR_MUTED).text("-", plotLeft + 3, y - 1, { lineBreak: false });
+          return;
+        }
+        const width = Math.max(0, Math.min(100, score)) / 100 * plotWidth;
+        if (width > 0) doc.rect(plotLeft, y, width, barHeight).fill(color);
+        const labelX = Math.min(plotRight + 3, plotLeft + width + 4);
+        doc.font("Helvetica").fontSize(7).fillColor(COLOR_TEXT).text(String(score), labelX, y - 1, { lineBreak: false });
+      });
     });
-
-    const chartBoxHeight = Math.max(50, currentY - chartBoxTop + 8);
-    doc
-      .roundedRect(40, chartBoxTop, printableWidth, chartBoxHeight, 6)
-      .strokeColor("#000000")
-      .lineWidth(0.8)
-      .stroke();
+    doc.restore();
   }
 
     // ==========================================

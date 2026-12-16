@@ -10,6 +10,10 @@ Configure the application domains in Dokploy to route to the exposed service por
 - Server A: Student domain routes to `student-frontend:3000`.
 - Server B: MIS domain routes to `frontend:3000`; API and Auth domains route to `api-gateway:4000`.
 
+The production Gateway enables HSTS and trusts one reverse-proxy hop by default. Set `ENABLE_HSTS=true` and `TRUST_PROXY_HOPS=1` in Server B's Dokploy environment when Dokploy is the single ingress proxy. If another proxy is added or removed, update the hop count to match the real trusted path and ensure the ingress overwrites client-supplied forwarded-IP headers. Do not increase the hop count without verifying the proxy chain.
+
+Keycloak event collection is enabled by default in the production Compose files. Before deploying, set a newly rotated `KEYCLOAK_AUDIT_CLIENT_SECRET` in Server B's Dokploy environment. In Keycloak, enable user and admin events, keep admin-event **Include Representation** off, and grant the `mis-audit-reader` service account only `realm-management.view-events`. Retain events long enough for the collector to recover from outages (the operational target is at least 400 days). The collector writes normalized events into the security access log; verify collection before relying on it for investigations.
+
 Both Dokploy hosts need the configured external Docker network (default name `dokploy-network`) for their public routes. Keep each Dokploy stack name stable so Compose keeps using its existing named database volumes when redeployed.
 
 ## Local two-stack verification
