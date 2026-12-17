@@ -34,6 +34,10 @@ module.exports = {
         if (present.has(productType)) continue;
         await qi.bulkInsert("course_category", [{
           id: `62170000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+          // These legacy columns are still NOT NULL until they are dropped below.
+          // Temporary values only satisfy the old schema during this migration.
+          category_code: `MIG-62170000000${index + 1}`,
+          name: `__PT_${productType}_62170000000${index + 1}__`,
           product_type: productType,
           created_at: new Date(),
           updated_at: new Date(),
