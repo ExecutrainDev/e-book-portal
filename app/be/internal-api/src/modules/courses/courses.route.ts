@@ -18,7 +18,7 @@ export const coursesRouter = Router();
 const LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
 type BookInput = { kind: "URL"; url: string } | { kind: "UPLOAD"; fileName: string; contentBase64: string };
 type PracticeFileInput = { kind: "URL"; url: string } | { kind: "UPLOAD"; fileName: string; contentBase64: string };
-type CourseInput = { courseCode: string; name: string; categoryId: string; durationDays: number; level: typeof LEVELS[number]; status?: "ACTIVE" | "INACTIVE"; book?: BookInput };
+type CourseInput = { courseCode: string; name: string; courseApp: string; categoryId: string; durationDays: number; level: typeof LEVELS[number]; status?: "ACTIVE" | "INACTIVE"; book?: BookInput };
 const escapeLike = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 const parsePage = (value: unknown, fallback: number, max: number) => value === undefined ? fallback : typeof value === "string" && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max ? Number(value) : null;
 
@@ -26,6 +26,7 @@ function parseInput(body: unknown, editing = false): CourseInput {
   const raw = validateBody<Record<string, unknown>>(Joi.object({
     courseCode: Joi.string().trim().min(1).max(50).required(),
     name: Joi.string().trim().min(1).max(150).required(),
+    courseApp: Joi.string().trim().max(255).allow("").optional(),
     categoryId: Joi.string().guid({ version: ["uuidv4", "uuidv5"] }).required(),
     durationDays: Joi.number().integer().min(1).max(365).required(),
     level: Joi.string().valid(...LEVELS).required(),
@@ -52,7 +53,7 @@ function parseInput(body: unknown, editing = false): CourseInput {
     } else throw new AppError(400, "Choose a valid PDF file");
   }
   const status = editing ? raw.status as "ACTIVE" | "INACTIVE" : undefined;
-  return { courseCode: raw.courseCode.trim(), name: raw.name.trim(), categoryId: raw.categoryId, durationDays: Number(raw.durationDays), level: raw.level as typeof LEVELS[number], ...(status ? { status } : {}), book };
+  return { courseCode: raw.courseCode.trim(), name: raw.name.trim(), courseApp: typeof raw.courseApp === "string" ? raw.courseApp.trim() : "", categoryId: raw.categoryId, durationDays: Number(raw.durationDays), level: raw.level as typeof LEVELS[number], ...(status ? { status } : {}), book };
 }
 
 async function uploadBook(buffer: Buffer, publicId: string, fileName: string) {
@@ -207,13 +208,13 @@ coursesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("CO
     ...(pattern ? { [Op.or]: [
       { course_code: { [Op.iLike]: pattern } },
       { name: { [Op.iLike]: pattern } },
-      { "$category.name$": { [Op.iLike]: pattern } },
+      { course_app: { [Op.iLike]: pattern } },
     ] } : {}),
     ...(categoryId && categoryId !== "ALL" ? { category_id: categoryId as string } : {}),
     ...(level && level !== "ALL" ? { level: level as string } : {}),
     ...(status && status !== "ALL" ? { status: status as string } : {}),
   };
-  const include = [{ model: CourseCategory, as: "category", attributes: ["name"], required: false }];
+  const include = [{ model: CourseCategory, as: "category", attributes: ["product_type"], required: false }];
   const [total, records] = await Promise.all([
     Course.count({ where, include }),
     Course.findAll({
@@ -225,8 +226,8 @@ coursesRouter.get("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("CO
     }),
   ]);
   const rows: Array<Record<string, unknown> & { id: string }> = records.map((record) => {
-    const row = record.get({ plain: true }) as Record<string, any> & { id: string; category: { name: string } | null };
-    return { ...row, category_name: row.category?.name ?? null };
+    const row = record.get({ plain: true }) as Record<string, any> & { id: string; category: { product_type: string } | null };
+    return { ...row, category_name: row.category?.product_type ?? null, product_type: row.category?.product_type ?? null };
   });
   const items = withLatestBook(rows, await bookRows(rows.map(row => String(row.id))));
   return res.json({ items, page, pageSize, total });
@@ -339,11 +340,11 @@ coursesRouter.delete("/:id/practice-files/:fileId", authorizeActiveRole(ROLES.AD
 }));
 
 coursesRouter.get("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("COURSE", ACCESS_ACTIONS.VIEW), authorizedBusinessHandler({ resourceGroup: "COURSE", action: ACCESS_ACTIONS.VIEW, roles: ["admin"] }, async (auth, req, res) => {
-  const course = await Course.findByPk(req.params.id, { include: [{ model: CourseCategory, as: "category", attributes: ["name"], required: false }] });
+  const course = await Course.findByPk(req.params.id, { include: [{ model: CourseCategory, as: "category", attributes: ["product_type"], required: false }] });
   if (!course) return res.status(404).json({ message: "Course not found" });
-  const courseRow = course.get({ plain: true }) as Record<string, any> & { category: { name: string } | null };
+  const courseRow = course.get({ plain: true }) as Record<string, any> & { category: { product_type: string } | null };
   const { category, ...courseFields } = courseRow;
-  const row: Record<string, any> = { ...courseFields, category_name: category?.name ?? null };
+  const row: Record<string, any> = { ...courseFields, category_name: category?.product_type ?? null, product_type: category?.product_type ?? null };
   const versions = await Book.findAll({ where: { course_id: req.params.id }, order: [["created_at", "DESC"], ["id", "DESC"]], raw: true }) as unknown as Record<string, unknown>[];
   const books = versions.map(bookDto);
   return res.json({ item: { ...row, duration_days: row.duration_minutes == null ? null : Math.max(1, Math.ceil(Number(row.duration_minutes) / 480)), books, latest_book: books[0] ?? null, book_version_count: books.length, outlines: await courseOutlines(req.params.id), practice_files: await practiceFilesForCourse(req.params.id) } });
@@ -356,9 +357,9 @@ coursesRouter.post("/", authorizeActiveRole(ROLES.ADMIN), authorizeCapability("C
   if (duplicates) throw new AppError(409, "Course code is already in use");
   const transaction = await sequelize.transaction();
   try {
-    const course = await Course.create({ id: randomUUID(), course_code: input.courseCode, category_id: input.categoryId, name: input.name, duration_minutes: input.durationDays * 480, level: input.level, module_url: null, status: "ACTIVE" }, { transaction });
+    const course = await Course.create({ id: randomUUID(), course_code: input.courseCode, category_id: input.categoryId, name: input.name, course_app: input.courseApp || null, duration_minutes: input.durationDays * 480, level: input.level, module_url: null, status: "ACTIVE" }, { transaction });
     const book = input.book ? await persistBook(course.id, input.book, transaction) : null;
-    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE", objectId: course.id, after: { course_code: course.course_code, name: course.name, category_id: course.category_id, duration_days: input.durationDays, level: course.level, status: course.status, book_id: book?.id ?? null }, processName: "course-create" }, transaction);
+    await appendRequestAuditTrail(req, { action: "CREATE", objectType: "COURSE", objectId: course.id, after: { course_code: course.course_code, name: course.name, course_app: course.course_app, category_id: course.category_id, duration_days: input.durationDays, level: course.level, status: course.status, book_id: book?.id ?? null }, processName: "course-create" }, transaction);
     await transaction.commit();
     return res.status(201).json({ item: { ...course.toJSON(), duration_days: input.durationDays, latest_book: book ? bookDto(book.get({ plain: true }) as unknown as Record<string, unknown>) : null } });
   } catch (error) { await transaction.rollback(); if ((error as { name?: string }).name === "SequelizeUniqueConstraintError") throw new AppError(409, "Course code is already in use"); throw error; }
@@ -376,10 +377,10 @@ coursesRouter.put("/:id", authorizeActiveRole(ROLES.ADMIN), authorizeCapability(
     const nextStatus = course.status === "UNASSIGNED" ? "ACTIVE" : input.status!;
     const codeInUse = await Course.findOne({ where: { course_code: input.courseCode }, transaction });
     if (codeInUse && codeInUse.id !== course.id) { await transaction.rollback(); return res.status(409).json({ message: "Course code is already in use" }); }
-    const before: Record<string, unknown> = { course_code: course.course_code, name: course.name, category_id: course.category_id, duration_minutes: course.duration_minutes, level: course.level, status: course.status };
-    await course.update({ course_code: input.courseCode, name: input.name, category_id: input.categoryId, duration_minutes: input.durationDays * 480, level: input.level, status: nextStatus }, { transaction });
+    const before: Record<string, unknown> = { course_code: course.course_code, name: course.name, course_app: course.course_app, category_id: course.category_id, duration_minutes: course.duration_minutes, level: course.level, status: course.status };
+    await course.update({ course_code: input.courseCode, name: input.name, course_app: input.courseApp || null, category_id: input.categoryId, duration_minutes: input.durationDays * 480, level: input.level, status: nextStatus }, { transaction });
     const book = input.book ? await persistBook(course.id, input.book, transaction) : null;
-    const after: Record<string, unknown> = { course_code: course.course_code, name: course.name, category_id: course.category_id, duration_minutes: course.duration_minutes, level: course.level, status: course.status };
+    const after: Record<string, unknown> = { course_code: course.course_code, name: course.name, course_app: course.course_app, category_id: course.category_id, duration_minutes: course.duration_minutes, level: course.level, status: course.status };
     if (book) {
       before.book_added_id = null;
       after.book_added_id = book.id;

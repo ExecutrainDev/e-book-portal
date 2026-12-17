@@ -6,6 +6,8 @@ import { IconButton } from "@mis/ui/icon-button";
 import { LordIcon } from "@mis/ui/lord-icon";
 import type { CourseValue } from "./course-dialog";
 
+const productTypeNames: Record<string, string> = { A: "Business User", B: "Power User", C: "Technical", D: "Blended", E: "Softskill" };
+
 export function CourseDetailsDialog({
   course,
   loading,
@@ -68,8 +70,8 @@ export function CourseDetailsDialog({
                 <div className="h-px w-full bg-zinc-950/20" />
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <dt className="text-zinc-500">Category</dt>
-                    <dd className="font-medium text-gray-700">{course.category_name || "—"}</dd>
+                    <dt className="text-zinc-500">Product Type</dt>
+                    <dd className="font-medium text-gray-700">{course.product_type ? `${course.product_type} - ${productTypeNames[course.product_type] ?? course.product_type}` : "—"}</dd>
                   </div>
                   <div>
                     <dt className="text-zinc-500">Duration</dt>
@@ -82,6 +84,10 @@ export function CourseDetailsDialog({
                     <dd className="font-medium text-gray-700">{course.level || "—"}</dd>
                   </div>
                 </dl>
+                <div>
+                  <dt className="text-sm text-zinc-500">Course App</dt>
+                  <dd className="text-sm font-medium text-gray-700">{course.course_app || "—"}</dd>
+                </div>
               </div>
             </section>
 

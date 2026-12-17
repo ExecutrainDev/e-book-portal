@@ -37,11 +37,11 @@ studentCourseHistoryRouter.get("/me", authorizedBusinessHandler({ roles: [ROLES.
     Certificate.findAll({ where: { participant_id: { [Op.in]: participantIds }, publish_date: { [Op.ne]: null } }, attributes: ["id", "participant_id", "serial_number", "publish_date"] }),
     Evaluation.findAll({ where: { participant_id: { [Op.in]: participantIds } }, attributes: ["participant_id"] }),
   ]);
-  const categories = await CourseCategory.findAll({ where: { id: { [Op.in]: [...new Set(courses.map((course) => course.category_id).filter((id): id is string => Boolean(id)))] } }, attributes: ["id", "name"] });
+  const categories = await CourseCategory.findAll({ where: { id: { [Op.in]: [...new Set(courses.map((course) => course.category_id).filter((id): id is string => Boolean(id)))] } }, attributes: ["id", "product_type"] });
   const trainerIds = [...new Set(assignments.map((assignment) => assignment.trainer_profile_id))];
   const trainers = trainerIds.length ? await TrainerProfile.findAll({ where: { id: { [Op.in]: trainerIds } }, attributes: ["id", "name"] }) : [];
   const courseById = new Map(courses.map((course) => [course.id, course]));
-  const categoryById = new Map(categories.map((category) => [category.id, category.name]));
+  const categoryById = new Map(categories.map((category) => [category.id, category.product_type]));
   const trainerById = new Map(trainers.map((trainer) => [trainer.id, trainer.name]));
   const evaluatedParticipantIds = new Set(evaluations.map((evaluation) => evaluation.participant_id));
   const trainerByTraining = new Map<string, string>();

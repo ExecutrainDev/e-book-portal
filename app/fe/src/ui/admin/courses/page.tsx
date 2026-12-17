@@ -15,7 +15,7 @@ import { useToast } from "@mis/ui/toast";
 import { CourseDialog, fileAsBase64, type CoursePayload, type CourseValue } from "./dialog/course-dialog";
 import { CourseDetailsDialog } from "./dialog/course-details-dialog";
 
-type Category = { id: string; category_code: string; name: string };
+type Category = { id: string; product_type: string; product_type_label: string };
 type CourseList = { items: CourseValue[]; page: number; pageSize: number; total: number };
 const EMPTY: CourseList = { items: [], page: 1, pageSize: 8, total: 0 };
 const categoryLabel = (level: CourseValue["level"]) =>
@@ -215,13 +215,13 @@ export default function CoursesPage() {
             />
             <div className="flex flex-wrap gap-4">
               <Dropdown
-                label="Category"
+                label="Product Type"
                 value={categoryId}
                 onChange={(val) => {
                   setPage(1);
                   setCategoryId(val);
                 }}
-                options={[{ label: "All Category", value: "ALL" }, ...categories.map((item) => ({ label: item.name, value: item.id }))]}
+                options={[{ label: "All Product Types", value: "ALL" }, ...categories.map((item) => ({ label: `${item.product_type} - ${item.product_type_label}`, value: item.id }))]}
                 containerClassName="w-full sm:w-44"
               />
               <Dropdown
@@ -271,12 +271,13 @@ export default function CoursesPage() {
           ) : (
             <>
               <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
-                <table className="table-fixed w-full min-w-[850px] text-left text-sm">
+                <table className="table-fixed w-full min-w-[1000px] text-left text-sm">
                   <thead className="bg-neutral-100 text-sm font-normal text-zinc-950/60 border-b border-[#E9E9E9]">
                     <tr>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Code</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Course Name</th>
-                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Category</th>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Course App</th>
+                      <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Product Type</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Duration</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Level</th>
                       <th className="px-3 py-3 font-normal text-zinc-950/40 uppercase">Book</th>
@@ -296,7 +297,8 @@ export default function CoursesPage() {
                             {row.name}
                           </button>
                         </td>
-                        <td className="px-3 py-3">{row.category_name || "—"}</td>
+                        <td className="px-3 py-3">{row.course_app || "—"}</td>
+                        <td className="px-3 py-3">{row.product_type ? `${row.product_type} - ${categories.find((category) => category.product_type === row.product_type)?.product_type_label ?? row.product_type}` : "—"}</td>
                         <td className="px-3 py-3">
                           {row.duration_minutes == null ? "—" : `${row.duration_days ?? Math.max(1, Math.ceil(row.duration_minutes / 480))} Days`}
                         </td>

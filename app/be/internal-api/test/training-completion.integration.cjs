@@ -15,7 +15,7 @@ test("split RF lifecycle, single invoice, certificate evidence, retry and immuta
     const suffix = randomUUID().slice(0, 8);
     const industry = await m.Industry.create({ industry_code: `T-${suffix}`, name: `ST34 ${suffix}` }, options);
     const account = await m.Account.create({ account_code: `T-${suffix}`, name: "ST34 Test Account", industry_id: industry.id, account_type: "CORPORATE" }, options);
-    const category = await m.CourseCategory.create({ category_code: `T-${suffix}`, name: `ST34 ${suffix}` }, options);
+    const category = await m.CourseCategory.findOne({ where: { product_type: "A" }, ...options });
     const course = await m.Course.create({ name: `ST34 Test Course ${suffix}`, course_code: `T-${suffix}`, category_id: category.id, duration_minutes: 480, level: "BEGINNER" }, options);
     const form = await m.RequestForm.create({ request_form_number: `T-ST34-${suffix}`, account_id: account.id, status: "APPROVED" }, options);
     await m.RequestFormCourse.create({ request_form_id: form.id, course_id: course.id, delivery_type: "PRIVATE", service_type: "STANDARD", amount_student: 4, allocated_student: 4,

@@ -59,6 +59,9 @@ module.exports = {
     // with the seed's natural key when it was created outside this seeder.
     const [technologyIndustries] = await qi.sequelize.query("SELECT id FROM industry WHERE industry_code = 'IND-01' LIMIT 1");
     const technologyIndustryId = technologyIndustries[0]?.id ?? ids.industry;
+    const [businessUserCategories] = await qi.sequelize.query("SELECT id FROM course_category WHERE product_type = 'A' ORDER BY created_at, id LIMIT 1");
+    if (!businessUserCategories.length) throw new Error("Course product type A is missing; apply the product type migration before seeding");
+    const courseCategoryId = businessUserCategories[0].id;
     const seedYear = Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Jakarta" }).format(now));
     const [lastRequestNumberRows] = await qi.sequelize.query(
       "SELECT MAX(NULLIF(SUBSTRING(request_form_number FROM '[0-9]{4}$'), '')::integer) AS last_number FROM request_form WHERE request_form_number LIKE :pattern",
@@ -73,8 +76,7 @@ module.exports = {
     const privateRequestFormNumber = await requestFormNumber(ids.rfPrivate, 2);
     const rows = [
       ...(!technologyIndustries.length ? [["industry", { id: ids.industry, industry_code: "IND-01", name: "Technology", status: "ACTIVE", ...ts }]] : []),
-      ["course_category", { id: ids.category, category_code: "CAT-DEMO-01", name: "Core Skills", ...ts }],
-      ["course", { id: ids.course, course_code: "CRS-DEMO-01", category_id: ids.category, name: "Communication Fundamentals", duration_minutes: 480, level: "BEGINNER", module_url: null, status: "ACTIVE", ...ts }],
+      ["course", { id: ids.course, course_code: "CRS-DEMO-01", category_id: courseCategoryId, name: "Communication Fundamentals", duration_minutes: 480, level: "BEGINNER", module_url: null, status: "ACTIVE", ...ts }],
       ["syllabus", { id: ids.syllabus, course_id: ids.course, file_url: "https://example.invalid/syllabus/communication.pdf", ...ts }],
       ["account", { id: ids.corp, name: "Sample Corporate Account", account_type: "CORPORATE", industry_id: technologyIndustryId, status: "ACTIVE", created_at: now, updated_at: now }],
       ["account", { id: ids.personal, name: "Sample Personal Account", account_type: "PERSONAL", industry_id: personalIndustries[0].id, status: "ACTIVE", created_at: now, updated_at: now }],
@@ -110,7 +112,7 @@ module.exports = {
   },
   async down(qi) {
     if (!["development", "test"].includes(process.env.NODE_ENV || "development")) throw new Error("EN-03 sample data is restricted to development/test.");
-    for (const [table, id] of [["notification_template", ids.notificationTemplate], ["invoice_detail", ids.invoiceDetail], ["invoice", ids.invoice], ["class_material", ids.material], ["booking_room", ids.booking], ["room", ids.room], ["certificate", ids.certificate], ["certificate_template", ids.certificateTemplate], ["evaluation", ids.evaluationPrivate], ["evaluation", ids.evaluationPublic], ["attendance", ids.attendancePrivate], ["attendance", ids.attendancePublic], ["participant", ids.participantPrivate], ["participant", ids.participantPublic], ["training_session", ids.sessionPrivate], ["training_session", ids.sessionPublic], ["training", ids.trainingPrivate], ["training", ids.trainingPublic], ["request_form", ids.rfPrivate], ["request_form", ids.rfPublic], ["quotation_order", ids.quotationOrder], ["quotation", ids.quotation], ["syllabus", ids.syllabus], ["course", ids.course], ["course_category", ids.category], ["account", ids.personal], ["account", ids.corp], ["industry", ids.industry]]) {
+    for (const [table, id] of [["notification_template", ids.notificationTemplate], ["invoice_detail", ids.invoiceDetail], ["invoice", ids.invoice], ["class_material", ids.material], ["booking_room", ids.booking], ["room", ids.room], ["certificate", ids.certificate], ["certificate_template", ids.certificateTemplate], ["evaluation", ids.evaluationPrivate], ["evaluation", ids.evaluationPublic], ["attendance", ids.attendancePrivate], ["attendance", ids.attendancePublic], ["participant", ids.participantPrivate], ["participant", ids.participantPublic], ["training_session", ids.sessionPrivate], ["training_session", ids.sessionPublic], ["training", ids.trainingPrivate], ["training", ids.trainingPublic], ["request_form", ids.rfPrivate], ["request_form", ids.rfPublic], ["quotation_order", ids.quotationOrder], ["quotation", ids.quotation], ["syllabus", ids.syllabus], ["course", ids.course], ["account", ids.personal], ["account", ids.corp], ["industry", ids.industry]]) {
       const [found] = await qi.sequelize.query(`SELECT id FROM ${table} WHERE id = :id`, { replacements: { id } });
       if (found.length) await qi.bulkDelete(table, { id });
     }

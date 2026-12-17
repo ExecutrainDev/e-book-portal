@@ -1959,7 +1959,7 @@ requestFormReviewRouter.get(
                     {
                       model: CourseCategory,
                       as: "category",
-                      attributes: ["id", "name"],
+                      attributes: ["id", "product_type"],
                       required: true,
                     },
                   ],
@@ -2102,7 +2102,7 @@ requestFormReviewRouter.get(
           requestFormNumber: requestForm.request_form_number,
           courseName: course.name,
           categoryId: category.id,
-          categoryName: category.name,
+          categoryName: category.product_type,
           room: room ? { id: room.id, name: room.name, capacity: room.capacity } : null,
           roomStartTime: roomBooking?.start_time ?? null,
           roomEndTime: roomBooking?.end_time ?? null,

@@ -252,7 +252,7 @@ function AdminDashboard() {
 
   const chartScale = useMemo(() => {
     const maxValue = Math.max(0, ...(data?.monthlyActiveStudents ?? []));
-    const step = maxValue <= 5 ? 1 : Math.ceil(maxValue / 4 / 5) * 5;
+    const step = Math.max(1, Math.ceil(maxValue / 4));
     return { max: Math.max(step * 4, 1), ticks: [4, 3, 2, 1, 0].map((index) => step * index) };
   }, [data?.monthlyActiveStudents]);
 
@@ -317,7 +317,7 @@ function AdminDashboard() {
               <div className="relative flex min-h-0 flex-1 items-end justify-around gap-1 px-1">
                 {MONTHS.map((month, index) => {
                   const value = data?.monthlyActiveStudents[index] ?? 0;
-                  const height = value ? Math.max((value / chartScale.max) * 100, 3) : 0;
+                  const height = value ? Math.min(Math.max((value / chartScale.max) * 100, 3), 100) : 0;
                   return <div key={month} className="flex h-full min-w-0 flex-1 items-end justify-center">
                     <div title={`${value} student aktif`} className={`w-full max-w-6 rounded-t-md transition-[height] duration-500 ease-out ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#ff6578] to-[#ed1644]" : "bg-[#ff9caf]"}`} style={{ height: `${height}%` }} />
                   </div>;

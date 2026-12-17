@@ -18,8 +18,10 @@ export type CourseValue = {
   id: string;
   course_code: string | null;
   name: string;
+  course_app: string | null;
   category_id: string | null;
   category_name: string | null;
+  product_type?: string | null;
   duration_minutes: number | null;
   duration_days?: number | null;
   level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | null;
@@ -33,6 +35,7 @@ export type CourseValue = {
 export type CoursePayload = {
   courseCode: string;
   name: string;
+  courseApp: string;
   categoryId: string;
   durationDays: number;
   level: Exclude<CourseValue["level"], null>;
@@ -45,7 +48,7 @@ export type CoursePayload = {
   practiceFilesToAdd?: Array<{ kind: "URL"; url: string } | { kind: "UPLOAD"; file: File }>;
   practiceFileIdsToRemove?: string[];
 };
-type CategoryOption = { id: string; name: string; category_code: string };
+type CategoryOption = { id: string; product_type: string; product_type_label: string };
 type PracticeDraft = { key: string; kind: "UPLOAD"; file: File };
 
 export async function fileAsBase64(file: File) {
@@ -79,6 +82,7 @@ export function CourseDialog({
 }) {
   const [courseCode, setCourseCode] = useState(value?.course_code ?? "");
   const [name, setName] = useState(value?.name ?? "");
+  const [courseApp, setCourseApp] = useState(value?.course_app ?? "");
   const [categoryId, setCategoryId] = useState(value?.category_id ?? "");
   const [durationDays, setDurationDays] = useState(
     value?.duration_minutes == null && value ? "" : String(value?.duration_days ?? Math.max(1, Math.ceil((value?.duration_minutes ?? 480) / 480)))
@@ -136,6 +140,7 @@ export function CourseDialog({
     onSubmit({
       courseCode: courseCode.trim(),
       name: name.trim(),
+      courseApp: courseApp.trim(),
       categoryId,
       durationDays: Number(durationDays),
       level,
@@ -198,15 +203,24 @@ export function CourseDialog({
           containerClassName="mb-4"
           className="border-rose-600"
         />
+        <Input
+          label="Course App"
+          maxLength={255}
+          value={courseApp}
+          onChange={(event) => setCourseApp(event.target.value)}
+          placeholder="Enter Course App"
+          containerClassName="mb-4"
+          className="border-rose-600"
+        />
         <Dropdown
-          label="Category *"
+          label="Product Type *"
           required
           searchable
-          searchPlaceholder="Search Category..."
+          searchPlaceholder="Search Product Type..."
           value={categoryId}
           onChange={setCategoryId}
-          placeholder="Pick a Category"
-          options={categories.map((category) => ({ value: category.id, label: category.name }))}
+          placeholder="Pick a Product Type"
+          options={categories.map((category) => ({ value: category.id, label: `${category.product_type} - ${category.product_type_label}` }))}
           containerClassName="mb-4"
           className="border-rose-600"
         />

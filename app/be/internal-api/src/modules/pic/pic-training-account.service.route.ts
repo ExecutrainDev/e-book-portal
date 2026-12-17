@@ -37,12 +37,12 @@ picTrainingAccountServiceRouter.post("/me", authorizedBusinessHandler({ roles: [
     Certificate.findAll({ where: { participant_id: { [Op.in]: participantIds } }, attributes: ["participant_id", "training_id", "publish_date"] }),
   ]);
   const [categories, bookings] = await Promise.all([
-    CourseCategory.findAll({ where: { id: { [Op.in]: courses.map(course => course.category_id).filter((id): id is string => Boolean(id)) } }, attributes: ["id", "name"] }),
+    CourseCategory.findAll({ where: { id: { [Op.in]: courses.map(course => course.category_id).filter((id): id is string => Boolean(id)) } }, attributes: ["id", "product_type"] }),
     BookingRoom.findAll({ where: { session_id: { [Op.in]: sessions.map(session => session.id) } }, attributes: ["session_id", "room_id"] }),
   ]);
   const rooms = await Room.findAll({ where: { id: { [Op.in]: bookings.map(booking => booking.room_id) } }, attributes: ["id", "name"] });
   const courseById = new Map(courses.map(course => [course.id, course]));
-  const categoryById = new Map(categories.map(category => [category.id, category.name]));
+  const categoryById = new Map(categories.map(category => [category.id, category.product_type]));
   const roomById = new Map(rooms.map(room => [room.id, room.name]));
   const roomBySession = new Map(bookings.map(booking => [booking.session_id, roomById.get(booking.room_id) ?? null]));
   const sessionsByTraining = new Map(visibleIds.map(id => [id, sessions.filter(session => session.training_id === id)]));

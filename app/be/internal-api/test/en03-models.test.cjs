@@ -49,7 +49,7 @@ test("Training models Course and Request Form relations with the allowed Trainin
 test("single-column business keys use explicit named unique indexes", () => {
   for (const [model, name] of [
     [models.Industry, "uq_industry_name"],
-    [models.CourseCategory, "uq_course_category_name"],
+    [models.CourseCategory, "uq_course_category_product_type"],
     [models.Certificate, "uq_certificate_serial_number"],
     [models.Room, "uq_room_name"],
   ]) assert.ok(model.options.indexes.some((index) => index.name === name && index.unique), `missing ${name}`);

@@ -114,7 +114,7 @@ coursewareRouter.get(
     const categories = categoryIds.length
       ? await CourseCategory.findAll({
           where: { id: { [Op.in]: categoryIds } },
-          attributes: ["id", "name"],
+          attributes: ["id", "product_type"],
         })
       : [];
 
@@ -127,7 +127,7 @@ coursewareRouter.get(
       : [];
     const bookById = new Map(books.map((item) => [item.id, item]));
 
-    const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
+    const categoryMap = new Map(categories.map((c) => [c.id, c.product_type]));
     const courseMap = new Map(
       courses.map((c) => [
         c.id,
