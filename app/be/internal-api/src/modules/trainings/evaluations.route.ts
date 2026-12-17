@@ -23,6 +23,17 @@ export const evaluationsRouter = Router();
 
 const EVALUATION_OPEN_HOURS_BEFORE_FINAL_SESSION_END = 3;
 
+function ratingField(label: string, required = true) {
+  const schema = Joi.number().min(1).max(5);
+  const requiredSchema = required ? schema.required() : schema.optional();
+  return requiredSchema.messages({
+    "any.required": `Please choose a rating for ${label}.`,
+    "number.base": `Please choose a rating from 1 to 5 for ${label}.`,
+    "number.min": `Please choose a rating from 1 to 5 for ${label}.`,
+    "number.max": `Please choose a rating from 1 to 5 for ${label}.`,
+  });
+}
+
 function isEvaluationOpen(sessions: TrainingSession[], now = new Date()) {
   const finalSessionEnd = Math.max(...sessions.map((session) => new Date(session.ends_at).getTime()));
   if (!Number.isFinite(finalSessionEnd)) return false;
@@ -37,16 +48,20 @@ function evaluationClassType(training: Training | null | undefined) {
     : "PUBLIC";
 }
 
+function requiresOnlineMethodology(training: Training, participant?: Participant | null) {
+  return training.class_format === "ONLINE" || (training.class_format === "HYBRID" && participant?.delivery_mode === "ONLINE");
+}
+
 const evaluationBodySchema = Joi.object({
   trainingId: Joi.string().uuid().required(),
   ratings: Joi.object({
-    overall: Joi.number().min(1).max(5).optional(),
-    instructor_understanding: Joi.number().min(1).max(5).required(), // Question 3: Understanding of subject
-    instructor_presentation: Joi.number().min(1).max(5).required(), // Question 4: Instructor presentation
-    class_manual: Joi.number().min(1).max(5).optional(),
-    impression_company: Joi.number().min(1).max(5).optional(),
-    customer_services: Joi.number().min(1).max(5).optional(),
-    online_methodology: Joi.number().min(1).max(5).optional(),
+    overall: ratingField("Overall rating of this training"),
+    instructor_understanding: ratingField("Instructor's understanding of the subject"), // Question 3: Understanding of subject
+    instructor_presentation: ratingField("Instructor's presentation"), // Question 4: Instructor presentation
+    class_manual: ratingField("Class Manual"),
+    impression_company: ratingField("Overall impression of ExecuTrain as a company"),
+    customer_services: ratingField("Customer Services and Technical Support"),
+    online_methodology: ratingField("Online learning methodology", false),
   }).required(),
   recommend: Joi.string().valid("Yes", "No").optional(),
   bestThing: Joi.string().allow("").max(2000).optional(),
@@ -73,7 +88,7 @@ evaluationsRouter.get(
 
     const participants = await Participant.findAll({
       where: { student_subject: auth.userId },
-      attributes: ["id", "training_id"],
+      attributes: ["id", "training_id", "delivery_mode"],
     });
 
     if (!participants.length) {
@@ -140,6 +155,7 @@ evaluationsRouter.get(
           courseName: courseMap.get(awaitingTraining.course_id) ?? awaitingTraining.name,
           trainerName: trainingToTrainerMap.get(awaitingTraining.id) ?? "Bagus Prasetyo",
           classType: evaluationClassType(awaitingTraining),
+          onlineMethodologyRequired: requiresOnlineMethodology(awaitingTraining, participants.find((p) => p.training_id === awaitingTraining.id)),
           classId: awaitingTraining.class_code ?? "E001",
           gradient: "from-amber-400 to-orange-500",
         }
@@ -227,9 +243,12 @@ evaluationsRouter.post(
     if (!participant) {
       throw new AppError(404, "Student is not enrolled in the specified Training");
     }
-    const training = await Training.findByPk(body.trainingId, { attributes: ["id", "status"] });
+    const training = await Training.findByPk(body.trainingId, { attributes: ["id", "status", "class_format"] });
     if (!training || ["CANCELLED", "DRAFT"].includes(training.status)) {
       throw new AppError(409, "Evaluation is not available for this Training");
+    }
+    if (requiresOnlineMethodology(training, participant) && !body.ratings.online_methodology) {
+      throw new AppError(400, "Please choose a rating from 1 to 5 for Online learning methodology. This question is required for online classes.");
     }
     const sessions = await TrainingSession.findAll({
       where: { training_id: training.id },

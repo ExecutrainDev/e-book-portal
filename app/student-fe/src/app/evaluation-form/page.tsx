@@ -34,6 +34,7 @@ type HistoryCourse = {
   trainerName: string;
   gradient: string;
   classType?: string;
+  onlineMethodologyRequired?: boolean;
   classId?: string;
   ratings?: Record<string, number>;
   recommend?: "Yes" | "No";
@@ -101,6 +102,7 @@ export default function EvaluationFormPage() {
     courseName: string;
     trainerName: string;
     classType?: string;
+    onlineMethodologyRequired?: boolean;
     classId?: string;
   } | null>(null);
 
@@ -123,6 +125,7 @@ export default function EvaluationFormPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [evaluationError, setEvaluationError] = useState("");
+  const [ratingErrors, setRatingErrors] = useState<Record<string, boolean>>({});
 
   // Modals State
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
@@ -146,8 +149,10 @@ export default function EvaluationFormPage() {
             id: string;
             courseName: string;
             trainerName: string;
+            classType: string;
             classId: string;
             gradient: string;
+            onlineMethodologyRequired: boolean;
           } | null;
           history: HistoryCourse[];
         }>(`/api/v1/internal/evaluations/me${requestedTrainingId ? `?trainingId=${encodeURIComponent(requestedTrainingId)}` : ""}`, keycloak.token, activeRole);
@@ -173,10 +178,22 @@ export default function EvaluationFormPage() {
 
   const handleRatingSelect = (questionId: string, value: number) => {
     setRatings((prev) => ({ ...prev, [questionId]: value }));
+    setRatingErrors((prev) => ({ ...prev, [questionId]: false }));
+    setEvaluationError("");
   };
 
   const handleOpenConfirmModal = (e: React.FormEvent) => {
     e.preventDefault();
+    const missingRatings = RATING_QUESTIONS.filter((question) =>
+      (question.required || (question.id === "online_methodology" && course?.onlineMethodologyRequired)) && !ratings[question.id]
+    );
+    if (missingRatings.length) {
+      setRatingErrors(Object.fromEntries(missingRatings.map((question) => [question.id, true])));
+      setEvaluationError("Please choose a rating from 1 to 5 for each required question.");
+      return;
+    }
+    setRatingErrors({});
+    setEvaluationError("");
     setConfirmModalOpen(true);
   };
 
@@ -200,7 +217,10 @@ export default function EvaluationFormPage() {
             method: "POST",
             body: JSON.stringify({
               trainingId: course.id,
-              ratings,
+              ratings: {
+                ...ratings,
+                ...(ratings.online_methodology ? {} : { online_methodology: undefined }),
+              },
               recommend,
               bestThing,
               changeThing,
@@ -325,8 +345,9 @@ export default function EvaluationFormPage() {
                   </div>
 
                   {/* Rating Questions 2..8 (7 items) */}
-                  {RATING_QUESTIONS.map((q) => {
+                {RATING_QUESTIONS.map((q) => {
                     const currentVal = ratings[q.id] || 0;
+                  const isRequired = q.required || (q.id === "online_methodology" && course.onlineMethodologyRequired);
                     return (
                       <div key={q.id} className="flex flex-col gap-1.5">
                         <div className="text-sm font-normal text-gray-600">
@@ -338,7 +359,7 @@ export default function EvaluationFormPage() {
                               {q.sublabel}
                             </span>
                           )}
-                          {q.required && (
+                          {isRequired && (
                             <span className="text-rose-600"> *</span>
                           )}
                         </div>
@@ -363,6 +384,7 @@ export default function EvaluationFormPage() {
                             );
                           })}
                         </div>
+                        {ratingErrors[q.id] && <p role="alert" className="text-xs text-rose-600">Please select a rating from 1 to 5.</p>}
 
                         {/* Scale Labels */}
                         <div className="flex w-full items-center justify-between text-sm font-normal text-slate-900/40">
