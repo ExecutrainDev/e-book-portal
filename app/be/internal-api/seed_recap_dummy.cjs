@@ -103,7 +103,7 @@ const DUMMY_DATA = [
       "Pemberian materi sebelum kelas agar bisa dibaca terlebih dahulu.",
     additionalCourses: "Assertive Communication for Team Leaders",
     additionalComments:
-      "Fasilitas kelas dan konsumsi yang disediakan ExecuTrain sangat memuaskan.",
+      "Fasilitas kelas dan konsumsi yang disediakan Excelearn sangat memuaskan.",
   },
   {
     participantId: "f1a2c3d4-0009-4000-8000-000000000004", // Eko Prasetyo
@@ -162,7 +162,7 @@ const DUMMY_DATA = [
       "Metode pengajaran yang menyenangkan dan latihan mengatasi hambatan komunikasi antardepartemen.",
     changeThing: "Ruangan sedikit terlalu dingin pada saat sesi siang.",
     additionalCourses: "Effective Business Writing & Email Etiquette",
-    additionalComments: "Tim support ExecuTrain sangat sigap membantu.",
+    additionalComments: "Tim support Excelearn sangat sigap membantu.",
   },
   {
     participantId: "f1a2c3d4-0009-4000-8000-000000000006", // Gunawan Wibowo
@@ -254,7 +254,7 @@ const DUMMY_DATA = [
       "Diskusi interaktif dan wawasan psikologi komunikasi di balik bahasa tubuh serta intonasi.",
     changeThing: "Tidak ada, sudah memuaskan.",
     additionalCourses: "Emotional Intelligence (EQ) for Managers",
-    additionalComments: "Pengalaman belajar yang sangat memuaskan di ExecuTrain.",
+    additionalComments: "Pengalaman belajar yang sangat memuaskan di Excelearn.",
   },
   {
     participantId: "227e225d-f9ea-4866-83f0-72dd67d66b0d", // Rizky Ananda

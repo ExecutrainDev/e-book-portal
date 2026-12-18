@@ -36,11 +36,11 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
   }, [api, trainingId]);
   const eligibleParticipants = detail?.participants.filter(p => p.eligible && !p.certificateId) ?? [];
   const eligible = eligibleParticipants.length;
-  const selectedDesign = detail?.training.productType === "C" ? "MICROSOFT" : "EXECUTRAIN";
+  const selectedDesign = detail?.training.productType === "C" ? "MICROSOFT" : "EXCELEARN";
   const isInHouse = detail?.training.trainingType === "INHOUSE";
   const locationMissing = Boolean(isInHouse && !trainingLocation.trim());
   const selectedTemplate = templates.find(t => t.designKey === selectedDesign);
-  const selectedTemplateName = selectedDesign === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain";
+  const selectedTemplateName = selectedDesign === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "Excelearn";
   const selectedTraining = trainings.find(t => t.id === trainingId);
   const sampleParticipant = eligibleParticipants[0] ?? detail?.participants[0];
   const hybridModesMissing = detail?.training.classFormat === "HYBRID" && detail.participants.some(p => !p.deliveryMode);
@@ -122,7 +122,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
   >
     <div className={showSideModal ? "flex flex-col items-start justify-center gap-4 lg:flex-row" : "w-full"}>
       {/* Main Modal */}
-      <div className={showSideModal ? "flex max-h-[85vh] w-full flex-col gap-5 overflow-y-auto rounded-3xl border border-rose-50 bg-white p-5 shadow-xl lg:w-[480px] shrink-0" : "flex max-h-[85vh] flex-col gap-5 overflow-y-auto"}>
+      <div className={showSideModal ? "flex max-h-[85vh] w-full flex-col gap-5 overflow-y-auto rounded-3xl border border-sky-50 bg-white p-5 shadow-xl lg:w-[480px] shrink-0" : "flex max-h-[85vh] flex-col gap-5 overflow-y-auto"}>
         <header className="flex items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-2xl font-medium text-gray-600">Generate Certificate</h2>
@@ -179,7 +179,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
               {detail.batches.map(b => (
                 <li key={b.id} className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white/90 px-3 py-2 text-xs text-gray-700 outline outline-1 outline-offset-[-1px] outline-amber-200/80">
                   <div className="flex items-center gap-2 min-w-0">
-                    <LordIcon src="bookmark" size={16} colors="primary:#de1641,secondary:#de1641" />
+                    <LordIcon src="bookmark" size={16} colors="primary:#00aeef,secondary:#00aeef" />
                     <span className="font-medium truncate">{b.classCode} / {b.year}</span>
                   </div>
                   <Badge variant={b.status === "COMPLETED" ? "success" : b.status === "ONGOING" ? "warning" : "neutral"} showDot>
@@ -195,7 +195,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
 
       {/* Floating Right Side Modal for Participant Eligibility Details */}
       {showSideModal && (
-        <aside className="flex max-h-[85vh] w-full flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-5 shadow-xl lg:w-[440px] shrink-0">
+        <aside className="flex max-h-[85vh] w-full flex-col gap-4 rounded-3xl border border-sky-50 bg-white p-5 shadow-xl lg:w-[440px] shrink-0">
           <header className="flex items-center justify-between gap-2">
             <h3 className="text-lg font-medium text-gray-600">Participant Eligibility</h3>
             {detail && (
@@ -207,7 +207,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
           {loading ? (
             <p role="status" className="py-8 text-center text-sm text-zinc-500">Checking participant eligibility…</p>
           ) : detail ? (
-            <ul className="max-h-[62vh] divide-y divide-rose-50 overflow-y-auto pr-1 text-sm">
+            <ul className="max-h-[62vh] divide-y divide-sky-50 overflow-y-auto pr-1 text-sm">
               {detail.participants.map(p => (
                 <li key={p.id} className="flex flex-col gap-1.5 py-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -224,7 +224,7 @@ export function BatchIssuanceDialog({ trainings, templates, aliases = [], onClos
                       <span>Attendance {p.attendanceCount}/{p.sessionCount} · Tests {p.submittedCount}/{p.assessmentCount}</span>
                       <span>Student evaluation {p.evaluationSubmitted ? "submitted" : "not submitted"}</span>
                       {p.reasons.map(reason => (
-                        <span key={reason} className="text-rose-600/80">{reason}</span>
+                        <span key={reason} className="text-sky-600/80">{reason}</span>
                       ))}
                     </div>
                   )}

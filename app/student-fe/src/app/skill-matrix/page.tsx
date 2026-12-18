@@ -308,9 +308,9 @@ export default function SkillMatrixPage() {
     <StudentPortalShell title="Skill Matrix">
       <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
         {/* Main Container Card */}
-        <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+        <div className="w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col justify-start items-start gap-6 shadow-xs">
           {/* Top Pill Tab Switcher */}
-          <div className="p-1 bg-neutral-50 rounded-[100px] border border-rose-600 inline-flex items-center gap-2.5">
+          <div className="p-1 bg-neutral-50 rounded-[100px] border border-sky-600 inline-flex items-center gap-2.5">
             <div className="inline-flex items-center gap-3">
               {/* Tab 1: Skill Matrix */}
               <button
@@ -321,14 +321,14 @@ export default function SkillMatrixPage() {
                 }}
                 className={`h-8 px-3 py-2 rounded-[100px] flex items-center gap-2 text-xs font-medium font-sans transition-all cursor-pointer ${
                   activeTab === "skill-matrix"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-xs"
-                    : "text-rose-600 hover:bg-rose-50"
+                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs"
+                    : "text-sky-600 hover:bg-sky-50"
                 }`}
               >
                 <LordIcon
                   src="figures"
                   size={16}
-                  colors={activeTab === "skill-matrix" ? "primary:#ffffff,secondary:#ffffff" : "primary:#de1641,secondary:#de1641"}
+                  colors={activeTab === "skill-matrix" ? "primary:#ffffff,secondary:#ffffff" : "primary:#00aeef,secondary:#00aeef"}
                 />
                 Skill Matrix
               </button>
@@ -342,14 +342,14 @@ export default function SkillMatrixPage() {
                 }}
                 className={`h-8 px-3 py-2 rounded-[100px] flex items-center gap-2 text-xs font-medium font-sans transition-all cursor-pointer ${
                   activeTab === "knowledge-gain"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-xs"
-                    : "text-rose-600 hover:bg-rose-50"
+                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs"
+                    : "text-sky-600 hover:bg-sky-50"
                 }`}
               >
                 <LordIcon
                   src="arrow-trending-up"
                   size={16}
-                  colors={activeTab === "knowledge-gain" ? "primary:#ffffff,secondary:#ffffff" : "primary:#de1641,secondary:#de1641"}
+                  colors={activeTab === "knowledge-gain" ? "primary:#ffffff,secondary:#ffffff" : "primary:#00aeef,secondary:#00aeef"}
                 />
                 Knowledge Gain
               </button>
@@ -422,7 +422,7 @@ export default function SkillMatrixPage() {
               ) : (
                 <div className="min-w-[900px] flex flex-col gap-1">
                   {/* Table Header */}
-                  <div className="grid grid-cols-[1.6fr_1fr_1fr_1fr_1.4fr_1fr] items-center p-3 bg-neutral-100 rounded-xl border border-rose-50 text-gray-600 text-sm font-medium font-sans">
+                  <div className="grid grid-cols-[1.6fr_1fr_1fr_1fr_1.4fr_1fr] items-center p-3 bg-neutral-100 rounded-xl border border-sky-50 text-gray-600 text-sm font-medium font-sans">
                     <div>PARTICIPANT</div>
                     <div>EXCEL</div>
                     <div>POWER BI</div>
@@ -436,7 +436,7 @@ export default function SkillMatrixPage() {
                     {currentSkillList.map((row) => (
                       <div
                         key={row.id}
-                        className="grid grid-cols-[1.6fr_1fr_1fr_1fr_1.4fr_1fr] items-center px-3 py-3 border-b border-rose-50 hover:bg-neutral-50/80 transition-colors"
+                        className="grid grid-cols-[1.6fr_1fr_1fr_1fr_1.4fr_1fr] items-center px-3 py-3 border-b border-sky-50 hover:bg-neutral-50/80 transition-colors"
                       >
                         <div className="text-zinc-950/60 text-sm font-medium font-sans truncate">
                           {row.participantName}
@@ -467,7 +467,7 @@ export default function SkillMatrixPage() {
               ) : (
                 <div className="min-w-[900px] flex flex-col gap-1">
                   {/* Table Header */}
-                  <div className="grid grid-cols-[1.8fr_1fr_1.2fr_2fr_1.4fr] items-center p-3 bg-neutral-100 rounded-xl border border-rose-50 text-gray-600 text-sm font-medium font-sans">
+                  <div className="grid grid-cols-[1.8fr_1fr_1.2fr_2fr_1.4fr] items-center p-3 bg-neutral-100 rounded-xl border border-sky-50 text-gray-600 text-sm font-medium font-sans">
                     <div>PARTICIPANT</div>
                     <div>PRE-TEST</div>
                     <div>POST-TEST</div>
@@ -480,7 +480,7 @@ export default function SkillMatrixPage() {
                     {currentKnowledgeList.map((row) => (
                       <div
                         key={row.id}
-                        className="grid grid-cols-[1.8fr_1fr_1.2fr_2fr_1.4fr] items-center px-3 py-3 border-b border-rose-50 hover:bg-neutral-50/80 transition-colors"
+                        className="grid grid-cols-[1.8fr_1fr_1.2fr_2fr_1.4fr] items-center px-3 py-3 border-b border-sky-50 hover:bg-neutral-50/80 transition-colors"
                       >
                         {/* Participant */}
                         <div className="text-zinc-950/60 text-sm font-medium font-sans truncate">

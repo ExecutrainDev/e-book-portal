@@ -47,7 +47,7 @@ export function EmptyState({
   icon = "bookshelf",
   iconSize,
   iconTrigger = "loop",
-  iconColors = "primary:#ffc738,secondary:#4bb3fd,tertiary:#de1641,quaternary:#3a3347,quinary:#2ca58d",
+  iconColors = "primary:#ffc738,secondary:#4bb3fd,tertiary:#00aeef,quaternary:#3a3347,quinary:#2ca58d",
   description = "No Data Found",
   action,
   onAdd,

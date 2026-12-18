@@ -22,15 +22,15 @@
 }
 
 /* =========================================================
-   MIS ExecuTrain Design Tokens
+   MIS Excelearn Design Tokens
    ========================================================= */
 
 :root {
   /* Brand */
-  --color-primary: #de1641;
-  --color-primary-hover: #d91445;
-  --color-primary-active: #bf123c;
-  --color-primary-soft: #fde8ee;
+  --color-primary: #00aeef;
+  --color-primary-hover: #009bdc;
+  --color-primary-active: #0087c2;
+  --color-primary-soft: #e0f5fd;
 
   /* Background */
   --color-background: #f7f7f8;

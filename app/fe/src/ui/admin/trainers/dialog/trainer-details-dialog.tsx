@@ -92,9 +92,9 @@ export function TrainerDetailsDialog({
           <div className="flex flex-col gap-6">
             <section className="flex flex-col gap-3">
               <h3 className="text-base font-normal text-zinc-950/60">Trainer Information</h3>
-              <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+              <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                 <div className="flex items-center gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-base font-medium text-white shadow-sm">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-base font-medium text-white shadow-sm">
                     {initials(trainer.name)}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -120,11 +120,11 @@ export function TrainerDetailsDialog({
                     <p className="text-sm font-normal text-zinc-950/60">Rating</p>
                   </div>
                   <div className="flex flex-col gap-0.5">
-                    <p className="text-base font-medium text-rose-600">{trainer.yearly_class_count}</p>
+                    <p className="text-base font-medium text-sky-600">{trainer.yearly_class_count}</p>
                     <p className="text-sm font-normal text-zinc-950/60">Yearly Class</p>
                   </div>
                   <div className="flex flex-col gap-0.5">
-                    <p className="text-base font-medium text-rose-600">{trainer.monthly_class_count}</p>
+                    <p className="text-base font-medium text-sky-600">{trainer.monthly_class_count}</p>
                     <p className="text-sm font-normal text-zinc-950/60">Monthly Class</p>
                   </div>
                 </div>
@@ -133,11 +133,11 @@ export function TrainerDetailsDialog({
 
             <section className="flex flex-col gap-3">
               <h3 className="flex items-center gap-2 text-base font-normal text-zinc-950/60">
-                <LordIcon src="badge-check" size={18} colors="primary:#de1641,secondary:#de1641" />
+                <LordIcon src="badge-check" size={18} colors="primary:#00aeef,secondary:#00aeef" />
                 Trainer Certifications
               </h3>
               {trainer.certifications.length ? (
-                <div className="flex flex-wrap gap-2 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                <div className="flex flex-wrap gap-2 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                   {trainer.certifications.map((certificate, index) => {
                     const days = daysUntil(certificate);
                     const expired = days !== null && days < 0;
@@ -163,7 +163,7 @@ export function TrainerDetailsDialog({
                   })}
                 </div>
               ) : (
-                <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-500">
+                <p className="rounded-xl border border-sky-50 bg-neutral-50 p-3 text-sm text-zinc-500">
                   No certification records.
                 </p>
               )}
@@ -178,9 +178,9 @@ export function TrainerDetailsDialog({
                   {trainings.map((training) => (
                     <li
                       key={training.id}
-                      className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                      className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                     >
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm">
                         <LordIcon src="book" size={18} colors="primary:#ffffff,secondary:#ffffff" />
                       </div>
                       <div className="min-w-0 flex-1">

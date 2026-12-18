@@ -55,7 +55,7 @@ export function UnderConstruction({
   icon = "toolbox",
   iconSize = 120,
   iconTrigger = "loop",
-  iconColors = "primary:#ebe6ef,secondary:#de1641,tertiary:#3a3347,quaternary:#b26836,quinary:#ffc738",
+  iconColors = "primary:#ebe6ef,secondary:#00aeef,tertiary:#3a3347,quaternary:#b26836,quinary:#ffc738",
   backLabel = "Back to Dashboard",
   backHref = "/dashboard",
   onBack,
@@ -65,13 +65,13 @@ export function UnderConstruction({
   return (
     <div
       className={[
-        "flex-1 self-stretch w-full min-h-[calc(100vh-var(--navbar-height,68px)-3.5rem)] p-6 sm:p-10 md:p-14 bg-gradient-to-b from-white to-rose-100 rounded-3xl border border-rose-50 flex flex-col justify-center items-center gap-5 sm:gap-6 text-center transition-all",
+        "flex-1 self-stretch w-full min-h-[calc(100vh-var(--navbar-height,68px)-3.5rem)] p-6 sm:p-10 md:p-14 bg-gradient-to-b from-white to-sky-100 rounded-3xl border border-sky-50 flex flex-col justify-center items-center gap-5 sm:gap-6 text-center transition-all",
         className,
       ]
         .filter(Boolean)
         .join(" ")}
     >
-      <div className="p-4 bg-white rounded-2xl border border-rose-50 inline-flex justify-center items-center gap-2.5 shrink-0">
+      <div className="p-4 bg-white rounded-2xl border border-sky-50 inline-flex justify-center items-center gap-2.5 shrink-0">
         <LordIcon
           src={icon}
           size={iconSize}

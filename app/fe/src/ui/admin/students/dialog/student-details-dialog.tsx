@@ -83,9 +83,9 @@ export function StudentDetailsDialog({
           <div className="flex flex-col gap-6">
             <section className="flex flex-col gap-3">
               <h3 className="text-base font-normal text-zinc-950/60">Student Profile</h3>
-              <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+              <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                 <div className="flex items-center gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-base font-medium text-white shadow-sm">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-base font-medium text-white shadow-sm">
                     {initials(student.name)}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -93,10 +93,10 @@ export function StudentDetailsDialog({
                     <p className="truncate text-sm font-medium text-zinc-950/60">{student.email}</p>
                   </div>
                 </div>
-                <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-3">
+                <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-sm font-medium text-rose-600">
-                      <LordIcon src="avatar-circle" size={18} colors="primary:#de1641,secondary:#de1641" />
+                    <span className="flex items-center gap-1.5 text-sm font-medium text-sky-600">
+                      <LordIcon src="avatar-circle" size={18} colors="primary:#00aeef,secondary:#00aeef" />
                       Student Portal Account
                     </span>
                     <Badge variant={portalVariant(student.portal_status)} showDot>
@@ -134,8 +134,8 @@ export function StudentDetailsDialog({
 
             <section className="flex flex-col gap-3">
               <h3 className="text-base font-normal text-zinc-950/60">Student’s Account &amp; Role</h3>
-              <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-                <LordIcon src="building" size={20} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+              <div className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                <LordIcon src="building" size={20} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                 <div className="min-w-0">
                   <p className="truncate font-medium text-gray-600">{student.account_name}</p>
                   <p className="truncate text-sm text-zinc-600">
@@ -156,9 +156,9 @@ export function StudentDetailsDialog({
                     .map((training) => (
                       <div
                         key={training.id}
-                        className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                        className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                       >
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm">
                           <LordIcon src="student-cap" size={18} colors="primary:#ffffff,secondary:#ffffff" />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -169,7 +169,7 @@ export function StudentDetailsDialog({
                     ))}
                 </div>
               ) : (
-                <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-500">
+                <p className="rounded-xl border border-sky-50 bg-neutral-50 p-3 text-sm text-zinc-500">
                   No active training.
                 </p>
               )}

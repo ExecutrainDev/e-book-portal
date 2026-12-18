@@ -244,7 +244,7 @@ export function NotificationEditDialog({
             <button
               key={tag}
               type="button"
-              className="inline-flex rounded-lg border border-rose-100 bg-[#FFFAFB] px-2.5 py-1 font-mono text-xs font-medium text-rose-600 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-200"
+              className="inline-flex rounded-lg border border-sky-100 bg-[#FFFAFB] px-2.5 py-1 font-mono text-xs font-medium text-sky-600 hover:bg-sky-50 focus:outline-none focus:ring-2 focus:ring-sky-200"
               title={`Insert ${tag}`}
               disabled={busy}
               onMouseDown={(event) => event.preventDefault()}

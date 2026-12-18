@@ -134,12 +134,12 @@ export function QuotationDetailsDialog({
           <div className="flex flex-col gap-6">
             <section className="flex flex-col gap-3">
               <h3 className="text-base font-normal text-zinc-950/60">Quotation Details</h3>
-              <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+              <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                 <div className="flex items-center gap-3">
                   <LordIcon
                     src="file-text"
                     size={22}
-                    colors="primary:#de1641,secondary:#de1641"
+                    colors="primary:#00aeef,secondary:#00aeef"
                     className="shrink-0"
                   />
                   <div className="min-w-0 flex-1">
@@ -159,11 +159,11 @@ export function QuotationDetailsDialog({
                   <LordIcon
                     src="hand-dollar"
                     size={18}
-                    colors="primary:#de1641,secondary:#de1641"
+                    colors="primary:#00aeef,secondary:#00aeef"
                     className="shrink-0"
                   />
                   <div className="text-sm font-normal text-zinc-950/60">
-                    Amount: <span className="font-medium text-rose-600">{money(amount)}</span>
+                    Amount: <span className="font-medium text-sky-600">{money(amount)}</span>
                   </div>
                 </div>
               </div>
@@ -171,12 +171,12 @@ export function QuotationDetailsDialog({
 
             <section className="flex flex-col gap-3">
               <h3 className="text-base font-normal text-zinc-950/60">PIC Name</h3>
-              <div className="flex items-center gap-4 overflow-hidden rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+              <div className="flex items-center gap-4 overflow-hidden rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <LordIcon
                     src="avatar-circle"
                     size={20}
-                    colors="primary:#de1641,secondary:#de1641"
+                    colors="primary:#00aeef,secondary:#00aeef"
                     className="shrink-0"
                   />
                   <div className="min-w-0 flex-1">
@@ -197,17 +197,17 @@ export function QuotationDetailsDialog({
                 {quotation.lines.map((line) => (
                   <div
                     key={line.course_id}
-                    className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                    className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                   >
                     <LordIcon
                       src="book"
                       size={20}
-                      colors="primary:#de1641,secondary:#de1641"
+                      colors="primary:#00aeef,secondary:#00aeef"
                       className="shrink-0"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium text-gray-600">{line.course_name}</div>
-                      <div className="mt-1 flex items-center gap-1 text-xs font-medium text-rose-600">
+                      <div className="mt-1 flex items-center gap-1 text-xs font-medium text-sky-600">
                         {isPublic
                           ? `${Math.max(1, Math.ceil(line.duration_minutes / 480))} Day(s)`
                           : `${line.amount_student} Students`}

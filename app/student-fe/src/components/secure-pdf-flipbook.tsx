@@ -17,7 +17,7 @@ export function SecurePdfFlipbook({
   getAccessToken,
   onClose,
   documentTitle = "Courseware Document",
-  watermarkText = "ExecuTrain Student Portal",
+  watermarkText = "Excelearn Student Portal",
 }: Props) {
   if (!open) return null;
 

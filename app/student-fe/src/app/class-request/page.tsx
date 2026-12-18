@@ -79,7 +79,7 @@ export default function ClassRequestPage() {
     <StudentPortalShell title="Class Request">
       <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
         {/* 1. Header Box */}
-        <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-xs">
+        <div className="w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-xs">
           <div className="flex flex-col justify-start items-start gap-1.5">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-gray-600 text-3xl font-medium font-sans">
@@ -116,7 +116,7 @@ export default function ClassRequestPage() {
         )}
 
         {/* 2. Main Content Card */}
-        <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+        <div className="w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col justify-start items-start gap-6 shadow-xs">
           {/* Card Header */}
           <div className="w-full flex items-center gap-2">
             <LordIcon
@@ -240,7 +240,7 @@ export default function ClassRequestPage() {
       <Modal
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        className="w-[480px] max-w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col gap-6 shadow-2xl font-sans"
+        className="w-[480px] max-w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col gap-6 shadow-2xl font-sans"
       >
         <div className="w-full flex flex-col gap-4">
           <div className="w-full flex justify-between items-start">
@@ -255,10 +255,10 @@ export default function ClassRequestPage() {
             />
           </div>
 
-          <div className="border-b border-rose-50 w-full" />
+          <div className="border-b border-sky-50 w-full" />
 
           <p className="text-zinc-950/60 text-sm font-normal font-sans">
-            Are you sure you want to forward this class request to the ExecuTrain sales
+            Are you sure you want to forward this class request to the Excelearn sales
             team for scheduling and follow-up?
           </p>
         </div>

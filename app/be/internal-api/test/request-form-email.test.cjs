@@ -27,7 +27,7 @@ const {
 
 const TEMPLATE = {
   is_active: true,
-  subject_email: "[ExecuTrain MIS] {{form_type}} Baru Perlu Diproses - {{request_form_number}}",
+  subject_email: "[Excelearn MIS] {{form_type}} Baru Perlu Diproses - {{request_form_number}}",
   content: "Form {{request_form_number}} dari {{account_name}} <b>{{training_title}}</b> oleh {{submitted_by}}\n{{request_form_url}}",
   to_recipients: [
     { type: "ROLE", value: "admin" },
@@ -45,7 +45,7 @@ const PAYLOAD = {
   accountName: "PT Global Tech",
   trainingTitle: "Advanced Data Engineering",
   submittedAt: new Date("2026-11-09T10:00:00.000Z"),
-  submittedBy: { name: "Rian Sales", email: "rian@executrain.co.id" },
+  submittedBy: { name: "Rian Sales", email: "rian@excelearn.co.id" },
 };
 
 function mockDirectory(t) {
@@ -56,16 +56,16 @@ function mockDirectory(t) {
   });
   const members = {
     admin: [
-      { userId: "a1", username: "a1", email: "Admin1@executrain.co.id", enabled: true },
+      { userId: "a1", username: "a1", email: "Admin1@excelearn.co.id", enabled: true },
       { userId: "a2", username: "a2", email: null, enabled: true },
     ],
     finance: [
-      { userId: "f1", username: "f1", email: "finance@executrain.co.id", enabled: true },
-      { userId: "f2", username: "f2", email: "admin1@executrain.co.id", enabled: true },
+      { userId: "f1", username: "f1", email: "finance@excelearn.co.id", enabled: true },
+      { userId: "f2", username: "f2", email: "admin1@excelearn.co.id", enabled: true },
     ],
     management: [
-      { userId: "m1", username: "m1", email: "boss@executrain.co.id", enabled: true },
-      { userId: "m2", username: "m2", email: "finance@executrain.co.id", enabled: true },
+      { userId: "m1", username: "m1", email: "boss@excelearn.co.id", enabled: true },
+      { userId: "m2", username: "m2", email: "finance@excelearn.co.id", enabled: true },
     ],
   };
   t.mock.method(keycloakAccountProvisioner, "listRoleMembers", async (role) => members[role] ?? []);
@@ -93,14 +93,14 @@ test("sends to template recipients with management in CC and a detail link", asy
   assert.equal(sent.length, 1);
   const mail = sent[0];
   assert.deepEqual([...mail.to].sort(), [
-    "admin1@executrain.co.id",
-    "finance@executrain.co.id",
+    "admin1@excelearn.co.id",
+    "finance@excelearn.co.id",
     "joni@example.com",
     "trainersda@example.com",
   ]);
-  assert.deepEqual(mail.cc, ["boss@executrain.co.id"]);
+  assert.deepEqual(mail.cc, ["boss@excelearn.co.id"]);
   assert.equal(result.sent, 4);
-  assert.equal(mail.subject, "[ExecuTrain MIS] Request Form Baru Perlu Diproses - RF/2026/001");
+  assert.equal(mail.subject, "[Excelearn MIS] Request Form Baru Perlu Diproses - RF/2026/001");
   const url = "http://localhost:3100/admin/trainings?tab=requested&requestFormId=11111111-2222-3333-4444-555555555555";
   assert.ok(mail.text.includes(url));
   assert.ok(mail.html.includes(`href="${url.replace(/&/g, "&amp;")}"`));
@@ -129,7 +129,7 @@ test("in microsoft mode the email is sent from the submitting sales mailbox, not
   assert.equal(smtp.length, 0);
   assert.equal(graph.length, 1);
   assert.equal(graph[0].userId, "sales-1");
-  assert.deepEqual(graph[0].message.cc, ["boss@executrain.co.id"]);
+  assert.deepEqual(graph[0].message.cc, ["boss@excelearn.co.id"]);
   assert.equal(graph[0].message.to.length, 4);
   assert.ok(graph[0].message.html.includes("requestFormId=11111111"));
   assert.equal(result.sent, 4);

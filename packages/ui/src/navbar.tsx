@@ -22,7 +22,7 @@ export function Navbar({
   variant = "Default",
   backLabel = "Back to Monitor Class",
   onBack,
-  brandSrc = "/brand/ExecuTrain_logo.png",
+  brandSrc = "/brand/Excelearn_logo.png",
   leftActions,
   rightActions,
   children,
@@ -32,7 +32,7 @@ export function Navbar({
     return (
       <header
         data-variant="Form"
-        className={`sticky top-0 z-40 w-full px-8 py-3 bg-white outline outline-1 outline-offset-[-1px] outline-rose-50 inline-flex justify-between items-center overflow-hidden ${className}`}
+        className={`sticky top-0 z-40 w-full px-8 py-3 bg-white outline outline-1 outline-offset-[-1px] outline-sky-50 inline-flex justify-between items-center overflow-hidden ${className}`}
       >
         <Button
           variant="gray"
@@ -48,7 +48,7 @@ export function Navbar({
         <div className="w-40 h-10 relative overflow-hidden flex items-center justify-center">
           <Image
             src={brandSrc}
-            alt="ExecuTrain"
+            alt="Excelearn"
             width={160}
             height={40}
             priority
@@ -75,12 +75,12 @@ export function Navbar({
   return (
     <header
       data-variant="Default"
-      className={`sticky top-0 z-40 flex min-h-[68px] items-center justify-between border-b border-rose-50 bg-white px-4 py-3 md:px-8 ${className}`}
+      className={`sticky top-0 z-40 flex min-h-[68px] items-center justify-between border-b border-sky-50 bg-white px-4 py-3 md:px-8 ${className}`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-4">
         <Image
           src={brandSrc}
-          alt="ExecuTrain"
+          alt="Excelearn"
           width={160}
           height={40}
           priority

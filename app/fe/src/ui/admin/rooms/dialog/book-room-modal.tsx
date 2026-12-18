@@ -63,7 +63,7 @@ export function BookRoomModal({
 
         <div className="h-px bg-zinc-950/20" />
 
-        <section className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+        <section className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
           <span className="flex size-10 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600 text-sm font-medium text-white shadow-sm">
             {room.name.slice(0, 2).toUpperCase()}
           </span>
@@ -78,11 +78,11 @@ export function BookRoomModal({
 
         <div className="grid grid-cols-2 gap-3 rounded-xl bg-neutral-50 p-3 text-sm text-gray-600">
           <p className="flex items-center gap-1.5">
-            <LordIcon src="calendar-dots" size={16} colors="primary:#de1641,secondary:#de1641" />
+            <LordIcon src="calendar-dots" size={16} colors="primary:#00aeef,secondary:#00aeef" />
             {dateLabel}
           </p>
           <p className="flex items-center gap-1.5">
-            <LordIcon src="room" size={16} colors="primary:#de1641,secondary:#de1641" />
+            <LordIcon src="room" size={16} colors="primary:#00aeef,secondary:#00aeef" />
             {startTime} - {endTime}
           </p>
           <p className="col-span-2 text-zinc-500">Duration: {durationLabel(durationMinutes)}</p>
@@ -100,7 +100,7 @@ export function BookRoomModal({
             { value: "WORKSHOP", label: "Workshop" },
             { value: "OTHERS", label: "Others" },
           ]}
-          className="border-rose-600"
+          className="border-sky-600"
         />
 
         {reason === "OTHERS" && (

@@ -210,7 +210,7 @@ export default function CourseHistoryPage() {
     <StudentPortalShell title="Course History">
       <div className="w-full pr-6 py-6 inline-flex flex-col justify-start items-start gap-6 font-sans">
         {/* Header Card */}
-        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 inline-flex justify-between items-center shadow-xs">
+        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-sky-50 inline-flex justify-between items-center shadow-xs">
           <div className="w-[671px] inline-flex flex-col justify-start items-start gap-1.5">
             <h1 className="self-stretch justify-start text-gray-600 text-3xl font-medium font-sans">
               Course History
@@ -223,7 +223,7 @@ export default function CourseHistoryPage() {
         </div>
 
         {/* Main Content Card */}
-        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-sky-50 flex flex-col justify-start items-start gap-6 shadow-xs">
           {/* Filter Bar */}
           <div className="self-stretch flex flex-col md:flex-row md:items-center justify-between gap-4">
             {/* Search Input */}
@@ -268,7 +268,7 @@ export default function CourseHistoryPage() {
           {loading ? (
             <div className="w-full py-12 text-center text-sm text-zinc-950/60">Loading course history...</div>
           ) : loadError ? (
-            <div className="w-full py-12 text-center text-sm text-rose-600" role="alert">{loadError}</div>
+            <div className="w-full py-12 text-center text-sm text-sky-600" role="alert">{loadError}</div>
           ) : filteredCourses.length === 0 ? (
             <div className="w-full py-12 flex justify-center items-center">
               <EmptyState description="No Course History Found" />
@@ -319,10 +319,10 @@ export default function CourseHistoryPage() {
                           <LordIcon
                             src="category"
                             size={14}
-                            colors="primary:#de1641,secondary:#de1641"
+                            colors="primary:#00aeef,secondary:#00aeef"
                             className="shrink-0"
                           />
-                          <span className="text-rose-600 text-xs font-medium">
+                          <span className="text-sky-600 text-xs font-medium">
                             {course.category}
                           </span>
                         </div>
@@ -335,7 +335,7 @@ export default function CourseHistoryPage() {
 
                       {/* Date Session */}
                       <td className="px-3.5 py-3 font-medium text-sm">
-                        <div className="text-rose-600 text-xs font-medium">
+                        <div className="text-sky-600 text-xs font-medium">
                           {course.sessionCount} Sessions
                         </div>
                         <div className="text-zinc-950/60 text-xs font-medium whitespace-pre-line">
@@ -392,7 +392,7 @@ export default function CourseHistoryPage() {
                             variant="ghost"
                             size="sm"
                             leftIcon="certificate"
-                            className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
+                            className="outline outline-1 outline-offset-[-1px] outline-sky-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-sky-300 font-sans cursor-pointer"
                             onClick={() => void handleViewCertificate(course)}
                           >
                             View Certificate
@@ -404,7 +404,7 @@ export default function CourseHistoryPage() {
                             variant="ghost"
                             size="sm"
                             leftIcon="file-check"
-                            className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
+                            className="outline outline-1 outline-offset-[-1px] outline-sky-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-sky-300 font-sans cursor-pointer"
                             onClick={() => router.push(`/evaluation-form?trainingId=${encodeURIComponent(course.id)}`)}
                           >
                             Waiting for Evaluation
@@ -439,14 +439,14 @@ export default function CourseHistoryPage() {
       >
         <div className="flex flex-col gap-6 font-sans">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-rose-50 pb-4">
+          <div className="flex items-center justify-between border-b border-sky-50 pb-4">
             <div className="flex items-center gap-3">
               <LordIcon
                 src="certificate"
                 size={24}
-                colors="primary:#de1641,secondary:#de1641"
+                colors="primary:#00aeef,secondary:#00aeef"
               />
-              <h3 className="text-rose-600 text-lg font-medium font-sans">
+              <h3 className="text-sky-600 text-lg font-medium font-sans">
                 Course Certificate
               </h3>
             </div>
@@ -457,7 +457,7 @@ export default function CourseHistoryPage() {
             />
           </div>
 
-          <div className="rounded-2xl border border-rose-100 bg-neutral-50 p-4">
+          <div className="rounded-2xl border border-sky-100 bg-neutral-50 p-4">
             <div className="mb-3 flex items-center justify-between gap-4 text-sm">
               <div className="flex flex-col">
                 <span className="font-medium text-gray-700">{selectedCertCourse?.courseName}</span>
@@ -466,7 +466,7 @@ export default function CourseHistoryPage() {
               <span className="text-zinc-500">{selectedCertCourse?.certificateDate ? `Issued ${new Date(selectedCertCourse.certificateDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}` : ""}</span>
             </div>
             {certificateLoading && <div className="flex h-[455px] items-center justify-center text-sm text-zinc-500">Loading certificate...</div>}
-            {certificateError && <div className="flex h-[455px] items-center justify-center text-sm text-rose-600" role="alert">{certificateError}</div>}
+            {certificateError && <div className="flex h-[455px] items-center justify-center text-sm text-sky-600" role="alert">{certificateError}</div>}
             {certificateDocument && <iframe title="Course certificate preview" src={certificateDocument.url} className="h-[455px] w-full rounded-lg border border-gray-200 bg-white" />}
           </div>
 

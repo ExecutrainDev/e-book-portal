@@ -10,7 +10,7 @@ const dmSans = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Student Portal | ExecuTrain",
+  title: "Student Portal | Excelearn",
   description: "Student and PIC portal",
 };
 

@@ -54,9 +54,9 @@ export function CourseDetailsDialog({
           <div className="flex flex-col gap-6">
             <section className="flex flex-col gap-3">
               <h3 className="text-base font-normal text-zinc-950/60">Course Information</h3>
-              <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+              <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                 <div className="flex items-center gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm">
                     <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -100,7 +100,7 @@ export function CourseDetailsDialog({
                   {course.books.map((book) => (
                     <li
                       key={book.id}
-                      className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                      className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                     >
                       <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
                         <LordIcon src="file-text" size={18} colors="primary:#2563eb,secondary:#3b82f6" />
@@ -122,7 +122,7 @@ export function CourseDetailsDialog({
                   ))}
                 </ul>
               ) : (
-                <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-500">
+                <p className="rounded-xl border border-sky-50 bg-neutral-50 p-3 text-sm text-zinc-500">
                   No book has been added.
                 </p>
               )}
@@ -133,7 +133,7 @@ export function CourseDetailsDialog({
               {course.outlines?.length ? (
                 <ul className="space-y-2">
                   {course.outlines.map((outline, index) => (
-                    <li key={outline.id} className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                    <li key={outline.id} className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <p className="font-medium text-sm text-gray-700">{outline.version}</p>
@@ -148,7 +148,7 @@ export function CourseDetailsDialog({
                   ))}
                 </ul>
               ) : (
-                <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-500">No Course Outline has been added.</p>
+                <p className="rounded-xl border border-sky-50 bg-neutral-50 p-3 text-sm text-zinc-500">No Course Outline has been added.</p>
               )}
             </section>
 
@@ -159,12 +159,12 @@ export function CourseDetailsDialog({
                   {course.practice_files.map((file) => (
                     <li
                       key={file.id}
-                      className="flex min-w-0 items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                      className="flex min-w-0 items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                     >
                       <LordIcon
                         src="book"
                         size={18}
-                        colors="primary:#de1641,secondary:#de1641"
+                        colors="primary:#00aeef,secondary:#00aeef"
                         className="shrink-0"
                       />
                       <span className="min-w-0 flex-1 truncate text-sm text-gray-700">{file.name}</span>
@@ -181,7 +181,7 @@ export function CourseDetailsDialog({
                   ))}
                 </ul>
               ) : (
-                <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-500">
+                <p className="rounded-xl border border-sky-50 bg-neutral-50 p-3 text-sm text-zinc-500">
                   No Practice File has been added.
                 </p>
               )}

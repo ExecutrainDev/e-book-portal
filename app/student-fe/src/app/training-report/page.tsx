@@ -457,7 +457,7 @@ export default function TrainingReportPage() {
     <StudentPortalShell title="Training Report">
       <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
         {/* 1. Header Box */}
-        <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-xs">
+        <div className="w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-xs">
           <div className="flex flex-col justify-start items-start gap-1.5">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-gray-600 text-3xl font-medium font-sans">
@@ -495,9 +495,9 @@ export default function TrainingReportPage() {
         {/* 2. Main Content: 2-Column Side by Side Layout */}
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Download Report Configuration */}
-          <div className="lg:col-span-6 xl:col-span-6 w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+          <div className="lg:col-span-6 xl:col-span-6 w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col justify-start items-start gap-6 shadow-xs">
             {/* Card Title */}
-            <div className="w-full flex items-center gap-3 pb-1 border-b border-rose-50">
+            <div className="w-full flex items-center gap-3 pb-1 border-b border-sky-50">
               <LordIcon
                 src="file-text"
                 size={20}
@@ -550,7 +550,7 @@ export default function TrainingReportPage() {
                 <button
                   type="button"
                   onClick={handleToggleAll}
-                  className="text-xs text-rose-600 hover:text-rose-700 font-medium font-sans cursor-pointer transition-colors"
+                  className="text-xs text-sky-600 hover:text-sky-700 font-medium font-sans cursor-pointer transition-colors"
                 >
                   {isAllChecked ? "Deselect All" : "Select All"}
                 </button>
@@ -608,7 +608,7 @@ export default function TrainingReportPage() {
             </div>
 
             {/* Divider */}
-            <div className="w-full border-t border-rose-50 pt-2" />
+            <div className="w-full border-t border-sky-50 pt-2" />
 
             {/* Action Button: Download PDF */}
             <div className="w-full flex items-center">
@@ -625,9 +625,9 @@ export default function TrainingReportPage() {
           </div>
 
           {/* Right Column: Download Log */}
-          <div className="lg:col-span-6 xl:col-span-6 w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+          <div className="lg:col-span-6 xl:col-span-6 w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col justify-start items-start gap-6 shadow-xs">
             {/* Card Title */}
-            <div className="w-full flex items-center gap-3 pb-1 border-b border-rose-50">
+            <div className="w-full flex items-center gap-3 pb-1 border-b border-sky-50">
               <LordIcon
                 src="clock"
                 size={20}
@@ -650,7 +650,7 @@ export default function TrainingReportPage() {
               ) : (
                 <div className="min-w-[400px] flex flex-col gap-1">
                   {/* Table Header */}
-                  <div className="grid grid-cols-[1.8fr_1fr_1fr] items-center p-3 bg-neutral-100 rounded-xl border border-rose-50 text-gray-600 text-sm font-medium font-sans">
+                  <div className="grid grid-cols-[1.8fr_1fr_1fr] items-center p-3 bg-neutral-100 rounded-xl border border-sky-50 text-gray-600 text-sm font-medium font-sans">
                     <div>REPORT</div>
                     <div>CREATED</div>
                     <div>FORMAT</div>
@@ -661,7 +661,7 @@ export default function TrainingReportPage() {
                     {logs.map((item) => (
                       <div
                         key={item.id}
-                        className="grid grid-cols-[1.8fr_1fr_1fr] items-center px-3 py-3 border-b border-rose-50 hover:bg-neutral-50/80 transition-colors"
+                        className="grid grid-cols-[1.8fr_1fr_1fr] items-center px-3 py-3 border-b border-sky-50 hover:bg-neutral-50/80 transition-colors"
                       >
                         {/* Report Name */}
                         <div className="text-zinc-950/60 text-sm font-normal font-sans pr-2">
@@ -682,7 +682,7 @@ export default function TrainingReportPage() {
                             icon="download"
                             label={`Download ${item.format}`}
                             size="sm"
-                            className="bg-neutral-50 border border-rose-50 hover:bg-rose-50 hover:text-rose-600 rounded-[100px] size-8 flex items-center justify-center cursor-pointer"
+                            className="bg-neutral-50 border border-sky-50 hover:bg-sky-50 hover:text-sky-600 rounded-[100px] size-8 flex items-center justify-center cursor-pointer"
                             onClick={() => handleDownloadLogItem(item)}
                           />
                         </div>

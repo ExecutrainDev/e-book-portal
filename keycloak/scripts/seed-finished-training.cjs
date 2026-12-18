@@ -18,7 +18,7 @@ async function main() {
     const courseId = "10000000-0000-4000-8000-000000000003"; // Communication Fundamentals
     const accountId = "10000000-0000-4000-8000-000000000005"; // PT Hexindo Adiperkasa
     const requestFormId = "b5974249-decb-4755-a818-fae6aaf11998"; // RF-2026-0005
-    const trainerSJId = "20000000-0000-4000-8000-000000000001"; // Sarah Jenkins (trainer@executrain.com)
+    const trainerSJId = "20000000-0000-4000-8000-000000000001"; // Sarah Jenkins (trainer@excelearn.co.id)
     const trainerTestId = "10000000-0000-4000-8000-000000000099"; // Test Trainer
     const roomId = "10000000-0000-4000-8000-000000000023"; // Demo Room
 

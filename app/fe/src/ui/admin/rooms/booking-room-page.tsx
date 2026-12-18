@@ -202,7 +202,7 @@ export default function BookingRoomPage() {
   return (
     <AppShell title="Master Data | Booking Room">
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-3xl font-medium text-gray-600">Booking Room</h1>
             <p className="mt-1 text-sm text-zinc-600">Check a room’s availability and book a time slot.</p>
@@ -210,8 +210,8 @@ export default function BookingRoomPage() {
         </section>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
-          <section className="min-w-0 rounded-3xl border border-rose-50 bg-white p-5">
-            <h2 className="mb-4 text-xl font-medium text-rose-600">Booked Room</h2>
+          <section className="min-w-0 rounded-3xl border border-sky-50 bg-white p-5">
+            <h2 className="mb-4 text-xl font-medium text-sky-600">Booked Room</h2>
             <div className="mb-6 grid w-full grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(10rem,1fr)_minmax(10rem,1fr)]">
               <Input
                 label="Search Room Name"

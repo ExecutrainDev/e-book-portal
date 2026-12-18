@@ -111,9 +111,9 @@ async function main() {
       }
     }
 
-    // 5. Participants: 12 students including Rizky Ananda (student@executrain.com)
+    // 5. Participants: 12 students including Rizky Ananda (student@excelearn.co.id)
     const students = [
-      ["Rizky Ananda", "student@executrain.com", "Data Analyst", "d76697d3-2db9-4740-8fac-1c374d22f066", "40000000-0000-4000-8000-000000000099", "50000000-0000-4000-8000-d68e185b5f21"],
+      ["Rizky Ananda", "student@excelearn.co.id", "Data Analyst", "d76697d3-2db9-4740-8fac-1c374d22f066", "40000000-0000-4000-8000-000000000099", "50000000-0000-4000-8000-d68e185b5f21"],
       ["Ahmad Syahputra", "ahmad.syahputra@hexindo.co.id", "BI Developer", null, null, null],
       ["Bella Safitri", "bella.safitri@hexindo.co.id", "Business Analyst", null, null, null],
       ["Dimas Prasetyo", "dimas.prasetyo@hexindo.co.id", "Finance Analyst", null, null, null],
@@ -140,7 +140,7 @@ async function main() {
       const subject = fixedSubject || ("subj-" + profileId);
       participantIds.push(partId);
 
-      if (email === "student@executrain.com") {
+      if (email === "student@excelearn.co.id") {
         rizkyParticipantId = partId;
       }
 
@@ -217,8 +217,8 @@ async function main() {
 
     console.log("Successfully seeded Active Training E001 (Power BI Fundamental | 002)!");
     console.log("Class Code: E001");
-    console.log("Trainer: Sarah Jenkins (trainer@executrain.com)");
-    console.log("Student: Rizky Ananda (student@executrain.com)");
+    console.log("Trainer: Sarah Jenkins (trainer@excelearn.co.id)");
+    console.log("Student: Rizky Ananda (student@excelearn.co.id)");
     console.log("Session 3 (Today, 07:30 - 16:30 WIB): Rizky Ananda is waiting to check in!");
   } finally {
     await dbClient.end();

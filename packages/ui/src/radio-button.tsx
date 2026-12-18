@@ -81,11 +81,11 @@ export function RadioButton({
         className="sr-only"
       />
       <div
-        className={`size-3 rounded-full border border-rose-600 bg-white flex items-center justify-center shrink-0 transition-all ${
-          checked ? "border-rose-600" : "group-hover/radio:border-rose-700"
+        className={`size-3 rounded-full border border-sky-600 bg-white flex items-center justify-center shrink-0 transition-all ${
+          checked ? "border-sky-600" : "group-hover/radio:border-sky-700"
         }`}
       >
-        {checked && <div className="size-1.5 rounded-full bg-rose-600" />}
+        {checked && <div className="size-1.5 rounded-full bg-sky-600" />}
       </div>
       {label && (
         <span

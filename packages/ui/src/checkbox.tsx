@@ -94,13 +94,13 @@ export function Checkbox({
         colors={
           disabled
             ? isChecked
-              ? "primary:#de1641,secondary:#de1641"
+              ? "primary:#00aeef,secondary:#00aeef"
               : "primary:#d1d5db,secondary:#d1d5db"
             : isChecked
-              ? "primary:#de1641,secondary:#de1641"
+              ? "primary:#00aeef,secondary:#00aeef"
               : "primary:#a1a1aa,secondary:#a1a1aa"
         }
-        className="shrink-0 transition-colors group-hover/checkbox:[--lord-icon-primary:#de1641] group-hover/checkbox:[--lord-icon-secondary:#de1641] group-active/checkbox:[--lord-icon-primary:#de1641] group-active/checkbox:[--lord-icon-secondary:#de1641]"
+        className="shrink-0 transition-colors group-hover/checkbox:[--lord-icon-primary:#00aeef] group-hover/checkbox:[--lord-icon-secondary:#00aeef] group-active/checkbox:[--lord-icon-primary:#00aeef] group-active/checkbox:[--lord-icon-secondary:#00aeef]"
       />
       {label && (
         <span
@@ -110,8 +110,8 @@ export function Checkbox({
                 ? "text-gray-800 font-medium"
                 : "text-zinc-400"
               : isChecked
-                ? "text-[#de1641] font-medium group-hover/checkbox:text-rose-700 active:text-rose-700"
-                : "text-zinc-950/70 group-hover/checkbox:text-[#de1641] group-active/checkbox:text-[#de1641]"
+                ? "text-[#00aeef] font-medium group-hover/checkbox:text-sky-700 active:text-sky-700"
+                : "text-zinc-950/70 group-hover/checkbox:text-[#00aeef] group-active/checkbox:text-[#00aeef]"
           } ${labelClassName}`}
         >
           {label}

@@ -70,10 +70,10 @@ export function RadioGroup({
             <span
               aria-hidden="true"
               className={[
-                "relative size-3 shrink-0 rounded-full border border-rose-600",
+                "relative size-3 shrink-0 rounded-full border border-sky-600",
                 "after:absolute after:inset-[3px] after:rounded-full after:content-['']",
-                checked ? "after:bg-rose-600" : "after:bg-transparent",
-                "peer-focus-visible:ring-2 peer-focus-visible:ring-rose-300 peer-focus-visible:ring-offset-2",
+                checked ? "after:bg-sky-600" : "after:bg-transparent",
+                "peer-focus-visible:ring-2 peer-focus-visible:ring-sky-300 peer-focus-visible:ring-offset-2",
               ].join(" ")}
             />
             <span className="truncate font-sans">{option.label}</span>

@@ -435,7 +435,7 @@ async function requestFormMailAttachments(detail: Awaited<ReturnType<typeof read
       ? "Online"
       : classFormat === "INHOUSE"
         ? [firstCourse?.location_name, firstCourse?.location_address].filter(Boolean).join(", ")
-        : "ExecuTrain of Jakarta",
+        : "Excelearn",
     classFormat,
     serviceType: firstCourse?.service_type || "STANDARD",
     language: firstCourse?.language || item.language || "",

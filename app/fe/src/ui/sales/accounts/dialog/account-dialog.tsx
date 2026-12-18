@@ -77,7 +77,7 @@ export function AccountDialog({ value, industries, busy, error, onClose, onSubmi
           maxLength={200}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Example: Executrain Indonesia"
+          placeholder="Example: Excelearn Indonesia"
           containerClassName="mb-4"
         />
 

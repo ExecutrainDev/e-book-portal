@@ -28,7 +28,7 @@ function renderInputLabel(label: ReactNode, required?: boolean) {
       return (
         <>
           {starMatch[1]}
-          <span className="text-[#de1641] font-semibold"> *</span>
+          <span className="text-[#00aeef] font-semibold"> *</span>
           {starMatch[2]}
         </>
       );
@@ -37,7 +37,7 @@ function renderInputLabel(label: ReactNode, required?: boolean) {
       return (
         <>
           {label}
-          <span className="text-[#de1641] font-semibold ml-0.5">*</span>
+          <span className="text-[#00aeef] font-semibold ml-0.5">*</span>
         </>
       );
     }
@@ -45,7 +45,7 @@ function renderInputLabel(label: ReactNode, required?: boolean) {
   return (
     <>
       {label}
-      {required && <span className="text-[#de1641] font-semibold ml-0.5">*</span>}
+      {required && <span className="text-[#00aeef] font-semibold ml-0.5">*</span>}
     </>
   );
 }
@@ -147,12 +147,12 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
           trigger="hover"
           target="div,input"
           colors="primary:#6b7280,secondary:#9ca3af"
-          className="shrink-0 transition-colors duration-150 group-hover/input:[--lord-icon-primary:#de1641] group-hover/input:[--lord-icon-secondary:#de1641] group-focus-within/input:[--lord-icon-primary:#de1641] group-focus-within/input:[--lord-icon-secondary:#de1641]"
+          className="shrink-0 transition-colors duration-150 group-hover/input:[--lord-icon-primary:#00aeef] group-hover/input:[--lord-icon-secondary:#00aeef] group-focus-within/input:[--lord-icon-primary:#00aeef] group-focus-within/input:[--lord-icon-secondary:#00aeef]"
         />
       );
     }
     return (
-      <span className="shrink-0 text-zinc-950/60 transition-colors duration-150 group-hover/input:text-rose-600 group-focus-within/input:text-rose-600">
+      <span className="shrink-0 text-zinc-950/60 transition-colors duration-150 group-hover/input:text-sky-600 group-focus-within/input:text-sky-600">
         {icon}
       </span>
     );
@@ -171,8 +171,8 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
           "group/input flex items-center gap-1.5",
           "rounded-full border border-zinc-950/60 bg-neutral-50",
           "transition-colors duration-150",
-          "hover:border-rose-600",
-          "focus-within:border-rose-600 focus-within:ring-2 focus-within:ring-rose-100",
+          "hover:border-sky-600",
+          "focus-within:border-sky-600 focus-within:ring-2 focus-within:ring-sky-100",
           disabled ? "opacity-50 cursor-not-allowed" : "",
           sizeClasses,
           className,
@@ -196,7 +196,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
             const num = parseFloat(e.target.value);
             onValueChange?.(isNaN(num) ? null : num);
           }}
-          className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-zinc-950/40 placeholder:transition-all group-hover/input:placeholder:text-rose-600 disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-zinc-950/40 placeholder:transition-all group-hover/input:placeholder:text-sky-600 disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           {...props}
         />
 
@@ -210,7 +210,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
               e.preventDefault();
               handleStep("up");
             }}
-            className="flex items-center justify-center p-0.5 rounded-full text-zinc-500 hover:text-rose-600 hover:bg-rose-50 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+            className="flex items-center justify-center p-0.5 rounded-full text-zinc-500 hover:text-sky-600 hover:bg-sky-50 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
             title="Increase"
             aria-label="Increase"
           >
@@ -219,7 +219,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
               size={lordButtonSizes}
               trigger="hover"
               colors="primary:#6b7280,secondary:#9ca3af"
-              className="hover:[--lord-icon-primary:#de1641] hover:[--lord-icon-secondary:#de1641]"
+              className="hover:[--lord-icon-primary:#00aeef] hover:[--lord-icon-secondary:#00aeef]"
             />
           </button>
           <button
@@ -230,7 +230,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
               e.preventDefault();
               handleStep("down");
             }}
-            className="flex items-center justify-center p-0.5 rounded-full text-zinc-500 hover:text-rose-600 hover:bg-rose-50 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+            className="flex items-center justify-center p-0.5 rounded-full text-zinc-500 hover:text-sky-600 hover:bg-sky-50 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
             title="Decrease"
             aria-label="Decrease"
           >
@@ -239,7 +239,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
               size={lordButtonSizes}
               trigger="hover"
               colors="primary:#6b7280,secondary:#9ca3af"
-              className="hover:[--lord-icon-primary:#de1641] hover:[--lord-icon-secondary:#de1641]"
+              className="hover:[--lord-icon-primary:#00aeef] hover:[--lord-icon-secondary:#00aeef]"
             />
           </button>
         </div>

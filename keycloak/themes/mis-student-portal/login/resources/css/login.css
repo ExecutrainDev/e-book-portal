@@ -156,7 +156,7 @@ body.mis-login-page {
 
 .promo-pagination button.is-active {
   width: 32px;
-  background: #de1641;
+  background: #00aeef;
   box-shadow: 0 0 14px rgba(222, 22, 65, 0.95), 0 0 4px rgba(222, 22, 65, 1);
   transform: scale(1);
 }
@@ -268,7 +268,7 @@ body.mis-login-page {
 }
 
 .field-group input:focus {
-  border-color: #de1641;
+  border-color: #00aeef;
   box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
 }
 
@@ -353,7 +353,7 @@ body.mis-login-page {
   padding: 10px 16px;
   border: 0;
   border-radius: 999px;
-  background: radial-gradient(circle at center, #FF686B 0%, #DE1641 100%);
+  background: radial-gradient(circle at center, #FF686B 0%, #00aeef 100%);
   color: #fff;
   font: 500 16px "DM Sans", Arial, sans-serif;
   cursor: pointer;
@@ -524,7 +524,7 @@ body.mis-login-page {
   padding: 8px 16px;
   border-radius: 999px;
   background: transparent;
-  color: #de1641;
+  color: #00aeef;
   font: 500 15px/24px "DM Sans", Arial, sans-serif;
   text-decoration: none;
   cursor: pointer;
@@ -533,7 +533,7 @@ body.mis-login-page {
 
 .back-to-login:hover {
   background: rgba(222, 22, 65, 0.1);
-  color: #de1641;
+  color: #00aeef;
 }
 
 .update-password-form-wrap {

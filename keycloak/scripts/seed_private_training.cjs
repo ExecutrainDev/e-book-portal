@@ -149,7 +149,7 @@ async function main() {
        ) VALUES (
          $1, $2, $3, 'PRIVATE', 'STANDARD',
          8, 8, 'Indonesia', true, 'WITH',
-         'INTERNAL', 'ExecuTrain Center - TR-03',
+         'INTERNAL', 'Excelearn Center - TR-03',
          'Training Hours: 09:00 - 17:00\nSpecial Request: Provide hardcopy manuals, certificates, and catering lunch.',
          NOW(), NOW()
        )

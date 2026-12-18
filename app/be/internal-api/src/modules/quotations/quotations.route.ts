@@ -73,7 +73,7 @@ async function sendPdf(to: string, code: string, pdf: Buffer, salesSubject: stri
   if (mailboxMode() === "microsoft") return sendMicrosoftQuotation(salesSubject, to, code, pdf);
   if (!env.mailHost || !env.mailUsername || !env.mailPassword || !env.mailFromAddress) throw new AppError(503, "Quotation email delivery is not configured");
   const transport = nodemailer.createTransport({ host: env.mailHost, port: env.mailPort, secure: env.mailPort === 465, auth: { user: env.mailUsername, pass: env.mailPassword }, requireTLS: env.mailEncryption === "tls" });
-  await transport.sendMail({ from: { name: env.mailFromName, address: env.mailFromAddress }, to, subject: `Quotation ${code} from ExecuTrain`, text: `Dear client,\n\nPlease find attached quotation ${code}.\n\nRegards,\nExecuTrain`, attachments: [{ filename: `${code.replace(/\//g, "-")}.pdf`, content: pdf, contentType: "application/pdf" }] });
+  await transport.sendMail({ from: { name: env.mailFromName, address: env.mailFromAddress }, to, subject: `Quotation ${code} from Excelearn`, text: `Dear client,\n\nPlease find attached quotation ${code}.\n\nRegards,\nExcelearn`, attachments: [{ filename: `${code.replace(/\//g, "-")}.pdf`, content: pdf, contentType: "application/pdf" }] });
 }
 async function pdfData(quote: Quote, lines: LineInput[], actor: ActiveRoleAuthContext) {
   if (!quote.created_by_subject) throw new AppError(409, "Quotation has no creator identity");

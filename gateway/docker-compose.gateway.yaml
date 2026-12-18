@@ -28,7 +28,7 @@ x-internal-api-environment: &internal-api-environment
   MAIL_PASSWORD: ${MAIL_PASSWORD:-}
   MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
-  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-ExecuTrain}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Excelearn}
  
 services:
   api-gateway:

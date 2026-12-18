@@ -26,15 +26,15 @@ certificatesRouter.get("/", authorizedBusinessHandler(permission(ACCESS_ACTIONS.
   ]);
   const templateByDesign = new Map<string, CertificateTemplate>();
   for (const item of templates) {
-    const designKey = item.design_key === "MICROSOFT" ? "MICROSOFT" : "EXECUTRAIN";
+    const designKey = item.design_key === "MICROSOFT" ? "MICROSOFT" : "EXCELEARN";
     if (!templateByDesign.has(designKey)) templateByDesign.set(designKey, item);
   }
-  return res.json({ templates: (["EXECUTRAIN", "MICROSOFT"] as const).flatMap(designKey => {
+  return res.json({ templates: (["EXCELEARN", "MICROSOFT"] as const).flatMap(designKey => {
     const t = templateByDesign.get(designKey);
     if (!t) return [];
     let serialFormat = t.series_format?.trim() || DEFAULT_CERTIFICATE_SERIAL_FORMAT;
     try { formatCertificateSerial(serialFormat, new Date(), "1"); } catch { serialFormat = DEFAULT_CERTIFICATE_SERIAL_FORMAT; }
-    return [{ id: t.id, name: designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain", designKey, serialFormat, signee: t.signature ?? "", signeeRole: t.signee_role ?? "Director", signatureImage: t.signature_image ?? null }];
+    return [{ id: t.id, name: designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "Excelearn", designKey, serialFormat, signee: t.signature ?? "", signeeRole: t.signee_role ?? "Director", signatureImage: t.signature_image ?? null }];
   }), criteria: CERTIFICATE_CRITERIA,
     aliases: aliases.filter(a => a.training_id).map(a => { const training = trainings.find(t => t.id === a.training_id); return { id: a.id, trainingId: a.training_id, courseName: courses.find(c => c.id === training?.course_id)?.name ?? training?.name ?? "", trainingLabel: training ? `${training.class_code} / ${training.class_code_year}` : "", aliasName: a.alias_name, usedSince: a.created_at }; }),
     courses, accounts,
@@ -53,9 +53,9 @@ certificatesRouter.get("/", authorizedBusinessHandler(permission(ACCESS_ACTIONS.
 }));
 
 certificatesRouter.post("/templates", authorizedBusinessHandler(permission(ACCESS_ACTIONS.CREATE), async (_auth, req, res) => {
-  const body = validateBody<{ id: string; designKey: "EXECUTRAIN" | "MICROSOFT"; name: string; serialFormat?: string; signee: string; signeeRole?: string; signatureImage?: string | null }>(Joi.object({
+  const body = validateBody<{ id: string; designKey: "EXCELEARN" | "MICROSOFT"; name: string; serialFormat?: string; signee: string; signeeRole?: string; signatureImage?: string | null }>(Joi.object({
     id: guid(),
-    designKey: Joi.string().valid("EXECUTRAIN", "MICROSOFT").required(),
+    designKey: Joi.string().valid("EXCELEARN", "MICROSOFT").required(),
     name: Joi.string().trim().max(150).required(),
     serialFormat: Joi.string().trim().max(100).allow("").optional(),
     signee: Joi.string().trim().max(200).required(),
@@ -67,7 +67,7 @@ certificatesRouter.post("/templates", authorizedBusinessHandler(permission(ACCES
   const item = await sequelize.transaction(async transaction => {
     const before = await CertificateTemplate.findByPk(body.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!before) throw new AppError(404, "Template not found");
-    const storedDesignKey = before.design_key === "MICROSOFT" ? "MICROSOFT" : "EXECUTRAIN";
+    const storedDesignKey = before.design_key === "MICROSOFT" ? "MICROSOFT" : "EXCELEARN";
     if (storedDesignKey !== body.designKey) throw new AppError(409, "Template design does not match the selected template");
     const values = {
       design_key: body.designKey,
@@ -121,7 +121,7 @@ certificatesRouter.get("/trainings/:id", authorizedBusinessHandler(permission(AC
 
 certificatesRouter.post("/preview", authorizedBusinessHandler(permission(ACCESS_ACTIONS.VIEW), async (_auth, req, res) => {
   const body = validateBody<{
-    designKey: "EXECUTRAIN" | "MICROSOFT";
+    designKey: "EXCELEARN" | "MICROSOFT";
     serialNumber: string;
     participantName: string;
     companyName?: string;
@@ -132,7 +132,7 @@ certificatesRouter.post("/preview", authorizedBusinessHandler(permission(ACCESS_
     signeeRole?: string;
     signatureImage?: string | null;
   }>(Joi.object({
-    designKey: Joi.string().valid("EXECUTRAIN", "MICROSOFT").required(),
+    designKey: Joi.string().valid("EXCELEARN", "MICROSOFT").required(),
     serialNumber: Joi.string().trim().max(255).required(),
     participantName: Joi.string().trim().max(255).required(),
     companyName: Joi.string().trim().max(255).allow("").optional(),
@@ -145,7 +145,7 @@ certificatesRouter.post("/preview", authorizedBusinessHandler(permission(ACCESS_
   }).unknown(false), req.body);
 
   const today = jakartaDate(new Date());
-  const templateName = body.designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain";
+  const templateName = body.designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "Excelearn";
   const snapshot: CertificateSnapshot = {
     version: 1,
     participantName: body.participantName,

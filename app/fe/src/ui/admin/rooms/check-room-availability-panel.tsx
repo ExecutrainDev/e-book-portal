@@ -63,16 +63,16 @@ export function CheckRoomAvailabilityPanel({
   const roomOptions = rooms.map((room) => ({ value: room.id, label: `${room.name} - ${room.capacity} Capacity` }));
 
   return (
-    <aside aria-labelledby="check-room-availability-title" className="h-fit rounded-3xl border border-rose-50 bg-white p-5">
+    <aside aria-labelledby="check-room-availability-title" className="h-fit rounded-3xl border border-sky-50 bg-white p-5">
       <div className="flex flex-col items-center gap-6">
-        <h2 id="check-room-availability-title" className="self-stretch font-sans text-2xl font-medium text-rose-600">
+        <h2 id="check-room-availability-title" className="self-stretch font-sans text-2xl font-medium text-sky-600">
           Check Room Availability
         </h2>
 
         {status === "idle" && (
-          <div className="flex w-full flex-col items-center gap-2.5 rounded-3xl border border-rose-50 bg-neutral-50 p-6">
+          <div className="flex w-full flex-col items-center gap-2.5 rounded-3xl border border-sky-50 bg-neutral-50 p-6">
             <div className="relative flex size-16 items-center justify-center">
-              <LordIcon src="search" size={60} trigger="hover" colors="primary:#de1641,secondary:#de1641" />
+              <LordIcon src="search" size={60} trigger="hover" colors="primary:#00aeef,secondary:#00aeef" />
             </div>
             <div className="flex flex-col gap-0.5 text-center">
               <h3 className="text-base font-medium text-gray-600">Check Room Availability</h3>
@@ -82,7 +82,7 @@ export function CheckRoomAvailabilityPanel({
         )}
 
         {status === "loading" && (
-          <div role="status" className="w-full rounded-3xl border border-rose-50 bg-neutral-50 p-8 text-center text-sm text-zinc-600">
+          <div role="status" className="w-full rounded-3xl border border-sky-50 bg-neutral-50 p-8 text-center text-sm text-zinc-600">
             Checking room availability…
           </div>
         )}
@@ -152,7 +152,7 @@ export function CheckRoomAvailabilityPanel({
             }}
             placeholder="Select a room"
             options={roomOptions}
-            className="border-rose-600"
+            className="border-sky-600"
           />
           <div className="grid grid-cols-2 gap-3">
             <TimePicker
@@ -175,7 +175,7 @@ export function CheckRoomAvailabilityPanel({
                 onSelectionChange();
                 onDurationChange(Number(event.target.value));
               }}
-              className="border-rose-600"
+              className="border-sky-600"
             />
           </div>
           {(durationMinutes < 15 || durationMinutes > 720) && (

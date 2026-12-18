@@ -25,7 +25,7 @@ const realm = env.KEYCLOAK_REALM || "mis-student-portal";
 const adminUsername = env.KEYCLOAK_ADMIN_USERNAME || env.KC_BOOTSTRAP_ADMIN_USERNAME || "admin";
 const adminPassword = env.KEYCLOAK_ADMIN_PASSWORD || env.KC_BOOTSTRAP_ADMIN_PASSWORD || "LocalKeycloakAdmin_2026!";
 
-const TRAINER_EMAIL = "trainer@executrain.com";
+const TRAINER_EMAIL = "trainer@excelearn.co.id";
 const TRAINER_PASSWORD = "Trainer123!";
 const TRAINER_NAME = "Sarah Jenkins";
 const TRAINER_CODE = "TR-SJ01";

@@ -271,7 +271,7 @@ export function DatePicker({
           onClick={handleToggle}
         >
           {label}
-          {required && <span className="text-[#de1641] font-semibold ml-0.5">*</span>}
+          {required && <span className="text-[#00aeef] font-semibold ml-0.5">*</span>}
         </label>
       )}
 
@@ -285,11 +285,11 @@ export function DatePicker({
         onClick={handleToggle}
         className={[
           "group/date-picker flex h-9 w-full items-center justify-between gap-2",
-          "rounded-full border border-rose-600 bg-neutral-50 px-3 text-left text-sm",
+          "rounded-full border border-sky-600 bg-neutral-50 px-3 text-left text-sm",
           "transition-colors duration-150 outline-none",
           isOpen
-            ? "border-rose-600 ring-2 ring-rose-100"
-            : "hover:border-rose-600 focus-visible:ring-2 focus-visible:ring-rose-100",
+            ? "border-sky-600 ring-2 ring-sky-100"
+            : "hover:border-sky-600 focus-visible:ring-2 focus-visible:ring-sky-100",
           disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
           triggerClassName,
         ]
@@ -315,7 +315,7 @@ export function DatePicker({
                 size={14}
                 trigger="hover"
                 colors="primary:#9ca3af,secondary:#9ca3af"
-                className="shrink-0 transition-colors hover:[--lord-icon-primary:#de1641] hover:[--lord-icon-secondary:#de1641]"
+                className="shrink-0 transition-colors hover:[--lord-icon-primary:#00aeef] hover:[--lord-icon-secondary:#00aeef]"
               />
             </span>
           )}
@@ -328,13 +328,13 @@ export function DatePicker({
             target="button"
             colors={
               isOpen
-                ? "primary:#de1641,secondary:#de1641"
+                ? "primary:#00aeef,secondary:#00aeef"
                 : "primary:#6b7280,secondary:#9ca3af"
             }
             className={`shrink-0 transition-colors duration-150 ${
               isOpen
-                ? "[--lord-icon-primary:#de1641] [--lord-icon-secondary:#de1641]"
-                : "group-hover/date-picker:[--lord-icon-primary:#de1641] group-hover/date-picker:[--lord-icon-secondary:#de1641]"
+                ? "[--lord-icon-primary:#00aeef] [--lord-icon-secondary:#00aeef]"
+                : "group-hover/date-picker:[--lord-icon-primary:#00aeef] group-hover/date-picker:[--lord-icon-secondary:#00aeef]"
             }`}
           />
         </span>
@@ -353,7 +353,7 @@ export function DatePicker({
               zIndex: 999999,
             }}
             className={[
-              "w-72 rounded-3xl border border-rose-50 bg-white p-3.5 shadow-xl shadow-rose-950/5 backdrop-blur-sm font-sans",
+              "w-72 rounded-3xl border border-sky-50 bg-white p-3.5 shadow-xl shadow-sky-950/5 backdrop-blur-sm font-sans",
               "flex flex-col gap-2.5 animate-in fade-in zoom-in-95 duration-150",
               popoverClassName,
             ]
@@ -361,11 +361,11 @@ export function DatePicker({
               .join(" ")}
           >
             {/* Calendar Header */}
-            <div className="flex items-center justify-between border-b border-rose-50 pb-2">
+            <div className="flex items-center justify-between border-b border-sky-50 pb-2">
               <button
                 type="button"
                 aria-label="Previous month"
-                className="group/prev rounded-full p-1.5 text-zinc-600 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                className="group/prev rounded-full p-1.5 text-zinc-600 hover:text-sky-600 hover:bg-sky-50 transition-colors"
                 onClick={() => setViewDate(new Date(year, monthIndex - 1, 1))}
               >
                 <LordIcon
@@ -374,7 +374,7 @@ export function DatePicker({
                   trigger="hover"
                   target="button"
                   colors="primary:#4b5563,secondary:#6b7280"
-                  className="shrink-0 transition-colors group-hover/prev:[--lord-icon-primary:#de1641] group-hover/prev:[--lord-icon-secondary:#de1641]"
+                  className="shrink-0 transition-colors group-hover/prev:[--lord-icon-primary:#00aeef] group-hover/prev:[--lord-icon-secondary:#00aeef]"
                 />
               </button>
               <span className="text-sm font-medium text-slate-800 font-sans">
@@ -386,7 +386,7 @@ export function DatePicker({
               <button
                 type="button"
                 aria-label="Next month"
-                className="group/next rounded-full p-1.5 text-zinc-600 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                className="group/next rounded-full p-1.5 text-zinc-600 hover:text-sky-600 hover:bg-sky-50 transition-colors"
                 onClick={() => setViewDate(new Date(year, monthIndex + 1, 1))}
               >
                 <LordIcon
@@ -395,7 +395,7 @@ export function DatePicker({
                   trigger="hover"
                   target="button"
                   colors="primary:#4b5563,secondary:#6b7280"
-                  className="shrink-0 transition-colors group-hover/next:[--lord-icon-primary:#de1641] group-hover/next:[--lord-icon-secondary:#de1641]"
+                  className="shrink-0 transition-colors group-hover/next:[--lord-icon-primary:#00aeef] group-hover/next:[--lord-icon-secondary:#00aeef]"
                 />
               </button>
             </div>
@@ -431,10 +431,10 @@ export function DatePicker({
                       isPastDisabled
                         ? "cursor-not-allowed text-slate-300"
                         : isSelected
-                          ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 font-medium text-white shadow-sm"
+                          ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 font-medium text-white shadow-sm"
                           : isToday
-                            ? "border border-rose-500 font-medium text-rose-600 hover:bg-rose-50"
-                            : "text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+                            ? "border border-sky-500 font-medium text-sky-600 hover:bg-sky-50"
+                            : "text-slate-700 hover:bg-sky-50 hover:text-sky-600"
                     }`}
                   >
                     {day}
@@ -444,7 +444,7 @@ export function DatePicker({
             </div>
 
             {/* Footer Info & Actions */}
-            <div className="flex items-center justify-between border-t border-rose-50 pt-2 text-xs text-zinc-950/60 font-sans">
+            <div className="flex items-center justify-between border-t border-sky-50 pt-2 text-xs text-zinc-950/60 font-sans">
               <span className="truncate pr-2 font-normal">
                 {selectedDates.length
                   ? `${selectedDates.length} date(s) selected`

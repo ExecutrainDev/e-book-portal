@@ -89,7 +89,7 @@ export function AttachDocumentationModal({
             file={photoFile}
             onFileChange={setPhotoFile}
             showFilePreview={true}
-            dropzoneClassName="!border-rose-600 !border !bg-neutral-50 !rounded-xl !p-6"
+            dropzoneClassName="!border-sky-600 !border !bg-neutral-50 !rounded-xl !p-6"
           />
         </div>
 
@@ -112,7 +112,7 @@ export function AttachDocumentationModal({
         <div className="flex items-center justify-end gap-3">
           <Button
             variant="ghost"
-            className="!text-rose-600 hover:!bg-rose-50 font-sans"
+            className="!text-sky-600 hover:!bg-sky-50 font-sans"
             onClick={onClose}
             disabled={saving}
           >

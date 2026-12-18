@@ -36,11 +36,11 @@ export default function CourseCategoryPage() {
   return (
     <AppShell title="Master Data | Course Category">
       <div className="flex flex-col gap-6">
-        <section className="rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="rounded-3xl border border-sky-50 bg-white p-5">
           <h1 className="text-3xl font-medium text-gray-600">Course Category</h1>
           <p className="mt-1 text-sm text-zinc-600">Course categories are identified by Product Type.</p>
         </section>
-        <section className="rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="rounded-3xl border border-sky-50 bg-white p-5">
           {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           {!loading && items.length === 0 ? <EmptyState description="No Product Types Found" /> : (
             <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">

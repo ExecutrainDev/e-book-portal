@@ -34,7 +34,7 @@ export function MultipleList({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-medium text-rose-600">{title}</h3>
+        <h3 className="text-base font-medium text-sky-600">{title}</h3>
 
         <Button size="sm" leftIcon="plus" onClick={onAdd}>
           Add List
@@ -52,7 +52,7 @@ export function MultipleList({
                 value={value}
                 placeholder={placeholder}
                 onChange={(event) => onChange(index, event.target.value)}
-                className="h-9 min-w-0 rounded-[100px] border border-rose-600 bg-neutral-50 px-3 text-sm outline-none placeholder:text-slate-900/40"
+                className="h-9 min-w-0 rounded-[100px] border border-sky-600 bg-neutral-50 px-3 text-sm outline-none placeholder:text-slate-900/40"
               />
             </label>
             {details && onDetailChange && (
@@ -62,7 +62,7 @@ export function MultipleList({
                   value={details[index] ?? ""}
                   placeholder={detailPlaceholder}
                   onChange={(event) => onDetailChange(index, event.target.value)}
-                  className="h-9 min-w-0 rounded-[100px] border border-rose-600 bg-neutral-50 px-3 text-sm outline-none placeholder:text-slate-900/40"
+                  className="h-9 min-w-0 rounded-[100px] border border-sky-600 bg-neutral-50 px-3 text-sm outline-none placeholder:text-slate-900/40"
                 />
               </label>
             )}

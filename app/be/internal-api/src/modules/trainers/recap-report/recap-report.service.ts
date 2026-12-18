@@ -120,7 +120,7 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
   const sessionIds = sessions.map((s) => s.id);
   const participantIds = participants.map((p) => p.id);
 
-  let locationName = "ExecuTrain of Jakarta";
+  let locationName = "Excelearn";
   let locationAddress = "";
   const classFormat = String(training.class_format ?? "OFFLINE").toUpperCase();
 
@@ -137,12 +137,12 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     } else if (classFormat === "ONLINE") {
       locationName = "Online";
     } else {
-      locationName = "ExecuTrain of Jakarta";
+      locationName = "Excelearn";
     }
   } else if (classFormat === "ONLINE") {
     locationName = "Online";
   } else {
-    locationName = "ExecuTrain of Jakarta";
+    locationName = "Excelearn";
   }
 
   const subjects = participants.map((p) => p.student_subject).filter((v): v is string => Boolean(v));
@@ -307,7 +307,7 @@ export async function getRecapData(trainingId: string): Promise<RecapData> {
     { key: "instructor_understanding", label: "Instructor's understanding of subject" },
     { key: "instructor_presentation", label: "Instructor's presentation" },
     { key: "class_manual", label: "Class manual" },
-    { key: "impression_company", label: "Overall impression of ExceLEARN/ExecuTrain as a Company" },
+    { key: "impression_company", label: "Overall impression of ExceLEARN/Excelearn as a Company" },
     { key: "customer_services", label: "Customer Service and Technical Support" },
   ];
 

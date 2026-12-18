@@ -17,7 +17,7 @@ export type TabButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 /**
- * TabButton matching MIS ExecuTrain design system.
+ * TabButton matching MIS Excelearn design system.
  * Keeps the precise pill sizing: h-8, px-3 py-2, text-xs, rounded-[100px].
  * Automatically triggers the LordIcon animation when hovering anywhere on the button.
  */
@@ -51,10 +51,10 @@ export function TabButton({
       onMouseEnter={handleMouseEnter}
       className={[
         "group inline-flex h-8 items-center gap-2 rounded-[100px] px-3 py-2 text-xs font-medium font-sans leading-none",
-        "transition-all duration-200 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500",
+        "transition-all duration-200 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
         active
-          ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm hover:to-[#F90237]"
-          : "bg-transparent text-rose-600 hover:bg-rose-50 hover:text-rose-700",
+          ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm hover:to-[#F90237]"
+          : "bg-transparent text-sky-600 hover:bg-sky-50 hover:text-sky-700",
         className,
       ]
         .filter(Boolean)
@@ -73,7 +73,7 @@ export function TabButton({
               colors={
                 active
                   ? "primary:#ffffff,secondary:#ffffff"
-                  : "primary:#de1641,secondary:#de1641"
+                  : "primary:#00aeef,secondary:#00aeef"
               }
               className="shrink-0 transition-transform duration-150 group-hover:scale-110"
             />
@@ -97,7 +97,7 @@ export function TabList({ children, className = "", ...props }: TabListProps) {
     <div
       role="tablist"
       className={[
-        "inline-flex w-fit items-center gap-2.5 rounded-[100px] border border-rose-600 bg-neutral-50 p-1",
+        "inline-flex w-fit items-center gap-2.5 rounded-[100px] border border-sky-600 bg-neutral-50 p-1",
         className,
       ]
         .filter(Boolean)

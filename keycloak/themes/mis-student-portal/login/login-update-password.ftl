@@ -17,7 +17,7 @@
                         id="promo-lord-icon"
                         src="${url.resourcesPath}/icons/handshake.json"
                         trigger="loop"
-                        colors="secondary:#de1641"
+                        colors="secondary:#00aeef"
                         style="width: 112px; height: 112px;"
                     ></lord-icon>
                 </div>
@@ -35,7 +35,7 @@
 
         <section class="form-panel" aria-labelledby="update-password-title">
             <div class="login-form-wrap update-password-form-wrap">
-                <img class="brand-logo" src="${url.resourcesPath}/img/ExecuTrain_logo.png" alt="ExecuTrain" width="160" height="40">
+                <img class="brand-logo" src="${url.resourcesPath}/img/Excelearn_logo.png" alt="Excelearn" width="160" height="40">
                 <div class="update-password-heading">
                     <h2 id="update-password-title">${msg("updatePasswordTitle")}</h2>
                     <p>Enter and confirm your new password to continue.</p>

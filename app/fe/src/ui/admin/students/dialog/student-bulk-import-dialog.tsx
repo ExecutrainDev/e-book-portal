@@ -120,8 +120,8 @@ export function StudentBulkImportDialog({ api, onClose, onComplete }: { api: Api
     <header className="mb-6 flex items-start justify-between gap-4">
       <div>
         <h2 className="text-2xl font-medium text-gray-600">{isResult ? "Student Import Result" : isPreview ? "Student List Preview" : "Upload Batch Student"}</h2>
-        {isPreview && <p className="mt-2 text-sm text-zinc-600">Upload Batch <span className="text-rose-600">/ Student Preview</span></p>}
-        {isResult && <p className="mt-2 text-sm text-zinc-600">Upload Batch <span className="text-rose-600">/ Import Result</span></p>}
+        {isPreview && <p className="mt-2 text-sm text-zinc-600">Upload Batch <span className="text-sky-600">/ Student Preview</span></p>}
+        {isResult && <p className="mt-2 text-sm text-zinc-600">Upload Batch <span className="text-sky-600">/ Import Result</span></p>}
       </div>
       <IconButton label="Close" icon={<X size={18}/>} disabled={busy} onClick={onClose}/>
     </header>
@@ -145,12 +145,12 @@ export function StudentBulkImportDialog({ api, onClose, onComplete }: { api: Api
         dropzoneClassName="min-h-48"
         dropMessage={
           <span className="text-sm text-gray-600 font-sans">
-            Drag and drop a file here, or <span className="text-rose-600 font-medium">choose a file</span>
+            Drag and drop a file here, or <span className="text-sky-600 font-medium">choose a file</span>
             {selectedFile && <span className="mt-2 block font-medium text-gray-700">{selectedFile.name}</span>}
           </span>
         }
       />
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-600"><span>(Excel .xlsx), maximum file size 10 MB and {MAX_ROWS} Student rows.</span><button type="button" onClick={templateFile} className="inline-flex items-center gap-1 font-medium text-rose-600 hover:underline"><Download size={16}/>Download template</button></div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-600"><span>(Excel .xlsx), maximum file size 10 MB and {MAX_ROWS} Student rows.</span><button type="button" onClick={templateFile} className="inline-flex items-center gap-1 font-medium text-sky-600 hover:underline"><Download size={16}/>Download template</button></div>
     </section>}
 
     {(isPreview || isResult) && <section className="mb-6">
@@ -159,10 +159,10 @@ export function StudentBulkImportDialog({ api, onClose, onComplete }: { api: Api
         <span className="rounded-full bg-red-500/10 px-3 py-1 text-red-600"><AlertCircle size={15} className="mr-1 inline"/>{isResult ? result?.rejectedCount : preview?.rejectedCount} rejected</span>
         <span className="rounded-full bg-neutral-100 px-3 py-1 text-zinc-600">{isResult ? result?.total : preview?.total} total</span>
       </div>
-      <div className="overflow-hidden rounded-xl border border-rose-50">
+      <div className="overflow-hidden rounded-xl border border-sky-50">
         <div className="grid grid-cols-[1.1fr_1fr_1.1fr_1fr_1.3fr] gap-3 bg-neutral-100 p-3 text-xs font-semibold text-gray-600"><span>NAME</span><span>ACCOUNT</span><span>EMAIL</span><span>ROLE</span><span>{isResult ? "RESULT" : "VALIDATION"}</span></div>
         <div className="max-h-[45vh] overflow-y-auto">
-          {displayedItems.map((item) => <div key={`${item.rowNumber}-${item.email}`} className="grid grid-cols-[1.1fr_1fr_1.1fr_1fr_1.3fr] gap-3 border-t border-rose-50 p-3 text-sm text-zinc-700">
+          {displayedItems.map((item) => <div key={`${item.rowNumber}-${item.email}`} className="grid grid-cols-[1.1fr_1fr_1.1fr_1fr_1.3fr] gap-3 border-t border-sky-50 p-3 text-sm text-zinc-700">
             <span className="min-w-0 break-words">{item.name || "—"}<span className="block text-xs text-zinc-400">Row {item.rowNumber}</span></span>
             <span className="min-w-0 break-words">{item.accountName || "—"}</span>
             <span className="min-w-0 break-all">{item.email || "—"}</span>

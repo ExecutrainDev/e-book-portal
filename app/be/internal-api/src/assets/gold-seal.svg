@@ -17,7 +17,7 @@
   <line x1="46" y1="36" x2="46" y2="64" stroke="#e8d294" stroke-width="1" />
   <line x1="54" y1="36" x2="54" y2="64" stroke="#e8d294" stroke-width="1" />
   <text fill="#f4e6be" font-size="8.5" font-family="sans-serif" letter-spacing="0.8">
-    <textPath href="#sealTopArc" startOffset="50%" text-anchor="middle">ExecuTrain</textPath>
+    <textPath href="#sealTopArc" startOffset="50%" text-anchor="middle">Excelearn</textPath>
   </text>
   <text fill="#f4e6be" font-size="7.5" font-family="sans-serif" letter-spacing="1.6">
     <textPath href="#sealBottomArc" startOffset="50%" text-anchor="middle">&#9733; JAKARTA &#9733;</textPath>

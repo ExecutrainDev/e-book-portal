@@ -33,7 +33,7 @@ export default function ForgotPasswordPage() {
               src="mail-key"
               size={112}
               trigger="loop"
-              colors="primary:#de1641"
+              colors="primary:#00aeef"
               className="drop-shadow-lg transition-transform duration-300 hover:scale-105"
             />
           </div>
@@ -53,8 +53,8 @@ export default function ForgotPasswordPage() {
         <div className="w-full max-w-[384px] flex flex-col">
           <div className="mb-6">
             <Image
-              src="/brand/ExecuTrain_logo.png"
-              alt="ExecuTrain"
+              src="/brand/Excelearn_logo.png"
+              alt="Excelearn"
               width={160}
               height={40}
               className="h-10 w-auto object-contain"
@@ -72,9 +72,9 @@ export default function ForgotPasswordPage() {
           </div>
 
           {submitted ? (
-            <div className="flex flex-col gap-4 rounded-2xl border border-rose-100 bg-rose-50/50 p-5 text-center">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-                <LordIcon src="mail" size={24} colors="primary:#de1641,secondary:#de1641" />
+            <div className="flex flex-col gap-4 rounded-2xl border border-sky-100 bg-sky-50/50 p-5 text-center">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-sky-100 text-sky-600">
+                <LordIcon src="mail" size={24} colors="primary:#00aeef,secondary:#00aeef" />
               </div>
               <p className="text-sm text-gray-700 font-sans">
                 If an account exists for <span className="font-semibold text-gray-900">{email}</span>, you will receive password reset instructions shortly.

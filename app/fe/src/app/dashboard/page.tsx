@@ -118,12 +118,12 @@ function SalesDashboard() {
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="rounded-3xl border border-rose-50 bg-white px-5 py-4 sm:px-6">
+      <section className="rounded-3xl border border-sky-50 bg-white px-5 py-4 sm:px-6">
         <h1 className="text-2xl font-medium text-[#45465F] sm:text-3xl">Sales Dashboard</h1>
         <p className="mt-1 text-sm text-zinc-600">Track key metrics and link quotes directly to commitments to simplify your sales process.</p>
       </section>
 
-      {error && <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
+      {error && <div role="alert" className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">{error}</div>}
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
@@ -149,14 +149,14 @@ function SalesDashboard() {
       </section>
 
       <section className="grid min-h-[360px] grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,0.8fr)]">
-        <article aria-busy={refreshing} className={`rounded-3xl border border-rose-50 bg-white p-5 transition-opacity duration-300 ${refreshing ? "opacity-70" : "opacity-100"}`}>
+        <article aria-busy={refreshing} className={`rounded-3xl border border-sky-50 bg-white p-5 transition-opacity duration-300 ${refreshing ? "opacity-70" : "opacity-100"}`}>
           <div className="mb-5 flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-sm font-medium text-[#272847]">
               <LordIcon src="pen-nib" size={17} trigger="hover" colors="primary:#45465f,secondary:#9b9cb0" />
               Monthly Form Made
             </h2>
             <div className="flex items-center gap-2">
-              {refreshing && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-zinc-500"><span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-rose-200 border-t-rose-600" />Loading {year}…</span>}
+              {refreshing && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-zinc-500"><span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-sky-200 border-t-sky-600" />Loading {year}…</span>}
               <select aria-label="Tahun grafik form" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-full bg-gradient-to-r from-[#f21a45] to-[#d9153f] px-3 py-1.5 text-xs font-medium text-white outline-none">
                 {Array.from({ length: 6 }, (_, index) => jakartaYear() - index).map((optionYear) => <option key={optionYear} value={optionYear} className="bg-white text-zinc-800">{optionYear}</option>)}
               </select>
@@ -187,7 +187,7 @@ function SalesDashboard() {
           {loading && <p className="mt-1 text-center text-xs text-zinc-400">Memuat data form…</p>}
         </article>
 
-        <article className="flex flex-col rounded-3xl border border-rose-50 bg-white p-5">
+        <article className="flex flex-col rounded-3xl border border-sky-50 bg-white p-5">
           <h2 className="flex items-center gap-2 border-b border-zinc-200 pb-3 text-sm font-medium text-[#272847]">
             <LordIcon src="warning-circle" size={17} trigger="hover" colors="primary:#45465f,secondary:#9b9cb0" />
             Needs Action
@@ -195,10 +195,10 @@ function SalesDashboard() {
           <div className="mt-3 flex flex-col gap-2 overflow-auto">
             {!loading && data?.needsAction.length === 0 && <p className="py-4 text-center text-xs text-zinc-500">There are no follow-up actions at this time.</p>}
             {data?.needsAction.map((pic) => (
-              <Link key={pic.id} href="/sales/person-in-charge" className="group flex items-start gap-3 rounded-2xl border border-rose-100 bg-[#fffafb] p-3 transition-colors hover:bg-rose-50">
+              <Link key={pic.id} href="/sales/person-in-charge" className="group flex items-start gap-3 rounded-2xl border border-sky-100 bg-[#fffafb] p-3 transition-colors hover:bg-sky-50">
                 <LordIcon src="warning-circle" size={20} trigger="hover" colors="primary:#ff3157,secondary:#ff3157" className="mt-0.5 shrink-0" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-rose-600">PIC has not Login</span>
+                  <span className="block text-sm font-medium text-sky-600">PIC has not Login</span>
                   <span className="mt-0.5 block text-xs leading-5 text-zinc-500">PIC with an account of {pic.accountName || "-"} has never logged in since the account was created.</span>
                 </span>
                 <span aria-hidden className="mt-1 text-lg leading-4 text-zinc-400 transition-transform group-hover:translate-x-0.5">›</span>
@@ -272,12 +272,12 @@ function AdminDashboard() {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="rounded-3xl border border-rose-50 bg-white px-5 py-4 sm:px-6">
+      <section className="rounded-3xl border border-sky-50 bg-white px-5 py-4 sm:px-6">
         <h1 className="text-2xl font-medium text-[#45465F] sm:text-3xl">Admin Dashboard</h1>
         <p className="mt-1 max-w-3xl text-sm text-zinc-600">Get a clear snapshot of key metrics and seamlessly link admin needs with training details for effortless management.</p>
       </section>
 
-      {error && <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
+      {error && <div role="alert" className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">{error}</div>}
 
       <section aria-busy={refreshing} className={`grid grid-cols-1 gap-3 transition-opacity duration-300 sm:grid-cols-2 xl:grid-cols-4 ${refreshing ? "opacity-70" : "opacity-100"}`}>
         {cards.map((card) => (
@@ -293,14 +293,14 @@ function AdminDashboard() {
       </section>
 
       <section className="grid min-h-[265px] grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,0.8fr)]">
-        <article aria-busy={refreshing} className={`rounded-3xl border border-rose-50 bg-white p-4 transition-opacity duration-300 sm:p-5 ${refreshing ? "opacity-70" : "opacity-100"}`}>
+        <article aria-busy={refreshing} className={`rounded-3xl border border-sky-50 bg-white p-4 transition-opacity duration-300 sm:p-5 ${refreshing ? "opacity-70" : "opacity-100"}`}>
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-sm font-medium text-[#272847]">
               <LordIcon src="student-cap" size={17} trigger="hover" colors="primary:#45465f,secondary:#9b9cb0" />
               Monthly Active Student
             </h2>
             <div className="flex items-center gap-2">
-              {refreshing && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-zinc-500"><span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-rose-200 border-t-rose-600" />Memuat {year}…</span>}
+              {refreshing && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-zinc-500"><span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-sky-200 border-t-sky-600" />Memuat {year}…</span>}
               <select aria-label="Tahun grafik student aktif" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-full bg-gradient-to-r from-[#f21a45] to-[#d9153f] px-3 py-1.5 text-xs font-medium text-white outline-none">
                 {Array.from({ length: 6 }, (_, index) => jakartaYear() - index).map((optionYear) => <option key={optionYear} value={optionYear} className="bg-white text-zinc-800">{optionYear}</option>)}
               </select>
@@ -330,7 +330,7 @@ function AdminDashboard() {
           </div>
         </article>
 
-        <article className="flex flex-col rounded-3xl border border-rose-50 bg-white p-4 sm:p-5">
+        <article className="flex flex-col rounded-3xl border border-sky-50 bg-white p-4 sm:p-5">
           <h2 className="flex items-center gap-2 border-b border-zinc-200 pb-3 text-sm font-medium text-[#272847]">
             <LordIcon src="info-circle" size={17} trigger="hover" colors="primary:#45465f,secondary:#9b9cb0" />
             Needs Action
@@ -339,10 +339,10 @@ function AdminDashboard() {
             {loading && <p className="py-4 text-center text-xs text-zinc-400">Memuat tindak lanjut…</p>}
             {!loading && data?.needsAction.trainingRequests.length === 0 && <p className="py-4 text-center text-xs text-zinc-500">There are no follow-up actions at this time.</p>}
             {data?.needsAction.trainingRequests.map((item) => (
-              <Link key={item.id} href={`/admin/trainings?tab=requested&requestFormId=${encodeURIComponent(item.id)}`} className="group flex items-start gap-2 rounded-2xl border border-rose-100 bg-[#fffafb] p-2.5 transition-colors hover:bg-rose-50">
+              <Link key={item.id} href={`/admin/trainings?tab=requested&requestFormId=${encodeURIComponent(item.id)}`} className="group flex items-start gap-2 rounded-2xl border border-sky-100 bg-[#fffafb] p-2.5 transition-colors hover:bg-sky-50">
                 <LordIcon src="bookmark" size={15} trigger="hover" colors="primary:#ff3157,secondary:#ff3157" className="mt-0.5 shrink-0" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[11px] font-medium text-rose-600">Training request not viewed</span>
+                  <span className="block text-[11px] font-medium text-sky-600">Training request not viewed</span>
                   <span className="mt-0.5 block text-[9px] leading-3 text-zinc-500">{item.requestFormNumber} · {item.title} · {item.accountName} needs approval.</span>
                 </span>
                 <span aria-hidden className="mt-0.5 text-lg leading-4 text-zinc-400 group-hover:translate-x-0.5">›</span>
@@ -352,7 +352,7 @@ function AdminDashboard() {
         </article>
       </section>
 
-      <section className="rounded-3xl border border-rose-50 bg-white p-4 sm:p-5">
+      <section className="rounded-3xl border border-sky-50 bg-white p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-sm font-medium text-[#272847]">
             <LordIcon src="bookmark" size={17} trigger="hover" colors="primary:#45465f,secondary:#9b9cb0" />
@@ -367,14 +367,14 @@ function AdminDashboard() {
               {loading && <tr><td colSpan={7} className="px-2 py-8 text-center text-zinc-400">Memuat training…</td></tr>}
               {!loading && data?.runningTrainings.length === 0 && <tr><td colSpan={7} className="px-2 py-8 text-center text-zinc-400">There are currently no training sessions taking place.</td></tr>}
               {data?.runningTrainings.map((training) => (
-                <tr key={training.id} className="border-b border-rose-50 [&>td]:border-b [&>td]:border-rose-50">
+                <tr key={training.id} className="border-b border-sky-50 [&>td]:border-b [&>td]:border-sky-50">
                   <td className="whitespace-nowrap px-3 py-3">{training.code}</td>
-                  <td className="px-3 py-3"><span className="block font-medium text-rose-600">{training.trainerName}</span><span className="mt-0.5 block">{training.courseName}</span><span className="mt-1 flex items-center gap-1 text-xs text-rose-600"><LordIcon src="people" size={14} />{training.participantCount} Participant</span></td>
+                  <td className="px-3 py-3"><span className="block font-medium text-sky-600">{training.trainerName}</span><span className="mt-0.5 block">{training.courseName}</span><span className="mt-1 flex items-center gap-1 text-xs text-sky-600"><LordIcon src="people" size={14} />{training.participantCount} Participant</span></td>
                   <td className="px-3 py-3"><Badge variant={training.type.includes("PUBLIC") ? "warning" : "neutral"}>{training.type.replaceAll("_", " ")}</Badge></td>
-                  <td className="px-3 py-3"><span className="block font-medium text-rose-600">{training.sessionCount} Sessions</span><span className="mt-1 block max-w-36 leading-5">{training.sessionDates.join(", ") || "-"}</span></td>
+                  <td className="px-3 py-3"><span className="block font-medium text-sky-600">{training.sessionCount} Sessions</span><span className="mt-1 block max-w-36 leading-5">{training.sessionDates.join(", ") || "-"}</span></td>
                   <td className="px-3 py-3">{training.roomName}</td>
                   <td className="px-3 py-3"><Badge variant="success" showDot>Running</Badge></td>
-                  <td className="px-3 py-3"><Link href={`/admin/trainings?trainingId=${encodeURIComponent(training.id)}`} className="inline-flex items-center gap-1 rounded-full border border-rose-100 px-3 py-2 text-xs text-[#45465F] hover:bg-rose-50"><LordIcon src="eye" size={14} />Training Detail</Link></td>
+                  <td className="px-3 py-3"><Link href={`/admin/trainings?trainingId=${encodeURIComponent(training.id)}`} className="inline-flex items-center gap-1 rounded-full border border-sky-100 px-3 py-2 text-xs text-[#45465F] hover:bg-sky-50"><LordIcon src="eye" size={14} />Training Detail</Link></td>
                 </tr>
               ))}
             </tbody>
@@ -445,7 +445,7 @@ export default function DashboardPage() {
           Role Anda: {availableRoles.length > 0 ? availableRoles.join(", ") : "-"}
         </p>
         <p className="mt-1 text-sm text-zinc-950/60">
-          Anda sedang menggunakan role: <span className="font-medium text-rose-600">{activeRole ?? "-"}</span>
+          Anda sedang menggunakan role: <span className="font-medium text-sky-600">{activeRole ?? "-"}</span>
         </p>
       </DashboardWelcomePanel>
     </AppShell>

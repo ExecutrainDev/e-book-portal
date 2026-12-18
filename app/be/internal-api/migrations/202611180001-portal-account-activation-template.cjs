@@ -14,7 +14,7 @@ const VARIABLES = [
 const CONTENT = [
   "Halo {{user_name}},",
   "",
-  "Akun portal ExecuTrain Anda telah dibuat dengan role {{portal_role}}.",
+  "Akun portal Excelearn Anda telah dibuat dengan role {{portal_role}}.",
   "Username: {{username}}",
   "",
   "Untuk mengaktifkan akun dan membuat password, buka tautan berikut:",
@@ -26,7 +26,7 @@ const CONTENT = [
   "Jika Anda tidak mengharapkan email ini, silakan abaikan.",
   "",
   "Salam,",
-  "ExecuTrain",
+  "Excelearn",
 ].join("\n");
 
 const IN_APP_TEMPLATES = [
@@ -72,7 +72,7 @@ module.exports = {
         replacements: {
           id: randomUUID(),
           name: "Aktivasi akun portal",
-          subject: "Aktivasi akun portal ExecuTrain {{portal_role}}",
+          subject: "Aktivasi akun portal Excelearn {{portal_role}}",
           content: CONTENT,
           triggerKey: TRIGGER_KEY,
           triggerLabel: "When a portal account is created or activation is resent",

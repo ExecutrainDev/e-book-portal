@@ -114,8 +114,8 @@ studentProfileRouter.post("/me/password", authorizedBusinessHandler({ roles: [RO
   let emailSent = false;
   try {
     await transport.sendMail({ from: { name: env.mailFromName, address: env.mailFromAddress }, to: student.profile.email,
-      subject: "Your ExecuTrain portal password was changed",
-      text: "Your ExecuTrain Student Portal password was changed. If you did not make this change, contact your administrator immediately." });
+      subject: "Your Excelearn portal password was changed",
+      text: "Your Excelearn Student Portal password was changed. If you did not make this change, contact your administrator immediately." });
     emailSent = true;
   } catch (error) {
     console.error("Student password notification email failed", error);

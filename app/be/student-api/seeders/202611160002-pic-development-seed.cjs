@@ -4,7 +4,7 @@ const picProfile = {
   id: "7e71d4e0-0000-4000-8000-000000000001",
   keycloak_subject: "7e71d4e0-2b43-4563-ae20-3d8f5b9d27fb",
   name: "Yudi Prasetya",
-  email: "pic@executrain.co.id",
+  email: "pic@excelearn.co.id",
   status: "ACTIVE",
   position: "PIC",
   phone_number: "+62 812-3456-7890",

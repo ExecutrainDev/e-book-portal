@@ -35,7 +35,7 @@ function renderInputLabel(label: ReactNode, required?: boolean) {
       return (
         <>
           {starMatch[1]}
-          <span className="text-[#de1641] font-semibold"> *</span>
+          <span className="text-[#00aeef] font-semibold"> *</span>
           {starMatch[2]}
         </>
       );
@@ -44,7 +44,7 @@ function renderInputLabel(label: ReactNode, required?: boolean) {
       return (
         <>
           {label}
-          <span className="text-[#de1641] font-semibold ml-0.5">*</span>
+          <span className="text-[#00aeef] font-semibold ml-0.5">*</span>
         </>
       );
     }
@@ -52,7 +52,7 @@ function renderInputLabel(label: ReactNode, required?: boolean) {
   return (
     <>
       {label}
-      {required && <span className="text-[#de1641] font-semibold ml-0.5">*</span>}
+      {required && <span className="text-[#00aeef] font-semibold ml-0.5">*</span>}
     </>
   );
 }
@@ -95,12 +95,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           trigger="hover"
           target="div,input"
           colors="primary:#6b7280,secondary:#9ca3af"
-          className="shrink-0 transition-colors duration-150 group-hover/input:[--lord-icon-primary:#de1641] group-hover/input:[--lord-icon-secondary:#de1641] group-focus-within/input:[--lord-icon-primary:#de1641] group-focus-within/input:[--lord-icon-secondary:#de1641]"
+          className="shrink-0 transition-colors duration-150 group-hover/input:[--lord-icon-primary:#00aeef] group-hover/input:[--lord-icon-secondary:#00aeef] group-focus-within/input:[--lord-icon-primary:#00aeef] group-focus-within/input:[--lord-icon-secondary:#00aeef]"
         />
       );
     }
     return (
-      <span className="shrink-0 text-zinc-950/60 transition-colors duration-150 group-hover/input:text-rose-600 group-focus-within/input:text-rose-600">
+      <span className="shrink-0 text-zinc-950/60 transition-colors duration-150 group-hover/input:text-sky-600 group-focus-within/input:text-sky-600">
         {icon}
       </span>
     );
@@ -115,8 +115,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           "group/input flex items-center gap-2",
           "rounded-full border border-zinc-950/60 bg-neutral-50",
           "transition-colors duration-150",
-          "hover:border-rose-600",
-          "focus-within:border-rose-600 focus-within:ring-2 focus-within:ring-rose-100",
+          "hover:border-sky-600",
+          "focus-within:border-sky-600 focus-within:ring-2 focus-within:ring-sky-100",
           disabled ? "opacity-50 cursor-not-allowed" : "",
           sizeClasses,
           className,
@@ -129,7 +129,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         <input
           ref={ref}
           disabled={disabled}
-          className={`min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-zinc-950/40 placeholder:transition-all group-hover/input:placeholder:text-rose-600 disabled:cursor-not-allowed ${hideNativeDateIcon ? "[&::-webkit-calendar-picker-indicator]:opacity-0" : ""}`}
+          className={`min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-zinc-950/40 placeholder:transition-all group-hover/input:placeholder:text-sky-600 disabled:cursor-not-allowed ${hideNativeDateIcon ? "[&::-webkit-calendar-picker-indicator]:opacity-0" : ""}`}
           {...props}
         />
 
@@ -143,7 +143,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
               onRightIconClick();
             }}
             disabled={disabled}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed"
           >
             {renderIcon(rightIcon, "right")}
           </button>

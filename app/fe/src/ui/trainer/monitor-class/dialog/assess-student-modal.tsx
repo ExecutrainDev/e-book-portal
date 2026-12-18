@@ -182,7 +182,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
 
           {/* Participant List */}
           <div className="flex flex-col gap-3">
-            <span className="text-base font-medium text-rose-600 font-sans">All Participant</span>
+            <span className="text-base font-medium text-sky-600 font-sans">All Participant</span>
 
             {loading ? <div className="py-5 text-center text-sm text-zinc-500">Loading saved assessments...</div> : null}
             {!loading && participants.length === 0 ? <div className="py-5 text-center text-sm text-zinc-500">No participants are registered in this Training.</div> : null}
@@ -230,16 +230,16 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
                             icon.play();
                           }
                         }}
-                        className="group h-8 px-3 py-1.5 bg-neutral-50 rounded-[100px] outline outline-1 outline-offset-[-1px] outline-rose-50 flex items-center gap-1.5 hover:bg-rose-50 hover:text-rose-600 hover:outline-rose-200 transition-colors cursor-pointer"
+                        className="group h-8 px-3 py-1.5 bg-neutral-50 rounded-[100px] outline outline-1 outline-offset-[-1px] outline-sky-50 flex items-center gap-1.5 hover:bg-sky-50 hover:text-sky-600 hover:outline-sky-200 transition-colors cursor-pointer"
                       >
                         <LordIcon
                           src={participant.isAssessed ? "pen" : "star"}
                           size={14}
                           trigger="hover"
                           target="button"
-                          colors={participant.isAssessed ? "primary:#22c55e,secondary:#22c55e" : "primary:#de1641,secondary:#de1641"}
+                          colors={participant.isAssessed ? "primary:#22c55e,secondary:#22c55e" : "primary:#00aeef,secondary:#00aeef"}
                         />
-                        <span className="text-gray-600 group-hover:text-rose-600 text-xs font-medium font-sans transition-colors">
+                        <span className="text-gray-600 group-hover:text-sky-600 text-xs font-medium font-sans transition-colors">
                           {participant.isAssessed ? "Edit Assessment" : "Make Assessment"}
                         </span>
                       </button>
@@ -248,7 +248,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
 
                   {/* Separator line between rows except last */}
                   {index < participants.length - 1 && (
-                    <div className="h-0 outline outline-1 outline-offset-[-0.50px] outline-rose-50" />
+                    <div className="h-0 outline outline-1 outline-offset-[-0.50px] outline-sky-50" />
                   )}
                 </div>
               ))}
@@ -263,7 +263,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
                 maxLength={10000}
                 rows={4}
                 placeholder="Add training comments about this Training"
-                className="w-full resize-y rounded-2xl border border-rose-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-rose-400"
+                className="w-full resize-y rounded-2xl border border-sky-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-sky-400"
               />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-600">
@@ -274,10 +274,10 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
                 maxLength={10000}
                 rows={4}
                 placeholder="Add training suggestions for future trainings"
-                className="w-full resize-y rounded-2xl border border-rose-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-rose-400"
+                className="w-full resize-y rounded-2xl border border-sky-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-sky-400"
               />
           </label>
-          {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+          {error && <p role="alert" className="text-sm text-sky-600">{error}</p>}
 
           {/* Stripped 10px dashed separator line */}
           <div className="flex w-full items-center py-1">
@@ -298,7 +298,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
           <div className="flex items-center justify-end gap-3">
             <Button
               variant="ghost"
-              className="!text-rose-600 hover:!bg-rose-50 font-sans"
+              className="!text-sky-600 hover:!bg-sky-50 font-sans"
               onClick={handleCloseAll}
               disabled={saving}
             >
@@ -323,7 +323,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
             <div className="flex flex-col gap-1">
               <h2 className="text-2xl font-medium text-gray-600 font-sans">Make Assessment:</h2>
               <div className="text-base font-medium font-sans">
-                <span className="text-rose-600">{selectedStudent?.name}, </span>
+                <span className="text-sky-600">{selectedStudent?.name}, </span>
                 <span className="text-zinc-950/60">{selectedStudent?.department}</span>
               </div>
             </div>
@@ -356,8 +356,8 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
                           onClick={() => handleScoreChange(criterion.id, score)}
                           className={`flex-1 h-8 px-3 py-2 rounded-[100px] flex justify-center items-center gap-2 text-xs font-medium font-sans transition-all cursor-pointer ${
                             isSelected
-                              ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-xs"
-                              : "bg-rose-600/10 text-rose-600 hover:bg-rose-600/20"
+                              ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs"
+                              : "bg-sky-600/10 text-sky-600 hover:bg-sky-600/20"
                           }`}
                         >
                           {score}
@@ -378,7 +378,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
               maxLength={5000}
               rows={3}
               placeholder="Add a note for this participant"
-              className="w-full resize-y rounded-2xl border border-rose-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-rose-400"
+              className="w-full resize-y rounded-2xl border border-sky-100 bg-neutral-50 px-3 py-2 text-sm font-normal outline-none focus:border-sky-400"
             />
           </label>
 
@@ -401,7 +401,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
           <div className="flex items-center justify-end gap-3">
             <Button
               variant="ghost"
-              className="!text-rose-600 hover:!bg-rose-50 font-sans"
+              className="!text-sky-600 hover:!bg-sky-50 font-sans"
               onClick={() => setView("list")}
               disabled={saving}
             >

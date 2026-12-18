@@ -226,11 +226,11 @@ export default function AccountCredentialsPage() {
     <AppShell title="Document & System | Account & Credentials">
       <div className="flex flex-col gap-6">
         {/* Top Header Card */}
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 sm:flex-row sm:items-center">
           <div className="max-w-2xl">
             <h1 className="text-3xl font-medium text-gray-600">Account & Credentials</h1>
             <p className="mt-1 text-sm text-zinc-950/60">
-              Manage Executrain employee account and credentials within this page
+              Manage Excelearn employee account and credentials within this page
             </p>
           </div>
           <Button
@@ -243,7 +243,7 @@ export default function AccountCredentialsPage() {
         </section>
 
         {/* Content Card with Filters and Table */}
-        <section className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="flex flex-col gap-6 rounded-3xl border border-sky-50 bg-white p-5">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <Input
               label="Search Username"
@@ -252,7 +252,7 @@ export default function AccountCredentialsPage() {
               value={search}
               onChange={(e) => handleSearchChange(e.target.value)}
               containerClassName="w-full md:w-60"
-              className="border-rose-600"
+              className="border-sky-600"
             />
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <Dropdown
@@ -271,7 +271,7 @@ export default function AccountCredentialsPage() {
                   { label: "Student", value: "student" },
                 ]}
                 containerClassName="w-full sm:w-44"
-                className="border-rose-600"
+                className="border-sky-600"
               />
               <Dropdown
                 label="Status"
@@ -284,7 +284,7 @@ export default function AccountCredentialsPage() {
                   { label: "Inactive", value: "INACTIVE" },
                 ]}
                 containerClassName="w-full sm:w-44"
-                className="border-rose-600"
+                className="border-sky-600"
               />
             </div>
           </div>
@@ -365,12 +365,12 @@ export default function AccountCredentialsPage() {
                                       : "Account does not have an email configured"
                                   )
                                 }
-                                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rose-100 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-gray-600 outline outline-1 outline-offset-[-1px] outline-rose-50 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-sky-100 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-gray-600 outline outline-1 outline-offset-[-1px] outline-sky-50 transition-colors hover:border-sky-200 hover:bg-sky-50 hover:text-sky-600"
                               >
                                 <LordIcon
                                   src="mail-key"
                                   size={16}
-                                  colors="primary:#4b5563,secondary:#de1641"
+                                  colors="primary:#4b5563,secondary:#00aeef"
                                   className="shrink-0"
                                 />
                                 <span>Reset Password</span>
@@ -378,7 +378,7 @@ export default function AccountCredentialsPage() {
                               <button
                                 type="button"
                                 onClick={() => { setSuspendError(null); setSuspendTarget(account); }}
-                                className="inline-flex h-8 items-center rounded-full border border-rose-200 px-3 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                                className="inline-flex h-8 items-center rounded-full border border-sky-200 px-3 text-xs font-medium text-sky-700 hover:bg-sky-50"
                               >
                                 Suspend Sessions
                               </button>

@@ -284,10 +284,10 @@ function QuotationPreviewCard({
   requestedDate: string;
 }) {
   return (
-    <div className="w-full rounded-2xl bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] border border-rose-50 flex flex-col justify-center items-start gap-4 overflow-hidden">
+    <div className="w-full rounded-2xl bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] border border-sky-50 flex flex-col justify-center items-start gap-4 overflow-hidden">
       <div className="self-stretch inline-flex justify-between items-center gap-3">
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-full flex justify-center items-center gap-3 shrink-0">
+          <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-full flex justify-center items-center gap-3 shrink-0">
             <LordIcon src="receipt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
           </div>
           <div className="flex-1 inline-flex flex-col justify-center items-start min-w-0">
@@ -307,7 +307,7 @@ function QuotationPreviewCard({
       <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
         <div className="self-stretch flex justify-between items-start gap-4">
           <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-            <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <LordIcon src="building" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
             <span className="font-sans">Company Address</span>
           </div>
           <div className="flex-1 text-gray-700 font-medium font-sans text-right break-words">
@@ -316,7 +316,7 @@ function QuotationPreviewCard({
         </div>
         <div className="self-stretch flex justify-between items-center gap-4">
           <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-            <LordIcon src="telephone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <LordIcon src="telephone" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
             <span className="font-sans">Fax Number</span>
           </div>
           <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -326,7 +326,7 @@ function QuotationPreviewCard({
         <div className="self-stretch h-px bg-zinc-950/10" />
         <div className="self-stretch flex justify-between items-center gap-4">
           <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-            <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <LordIcon src="avatar-circle" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
             <span className="font-sans">PIC</span>
           </div>
           <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -335,7 +335,7 @@ function QuotationPreviewCard({
         </div>
         <div className="self-stretch flex justify-between items-center gap-4">
           <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-            <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <LordIcon src="mail" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
             <span className="font-sans">PIC Email</span>
           </div>
           <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -344,7 +344,7 @@ function QuotationPreviewCard({
         </div>
         <div className="self-stretch flex justify-between items-center gap-4">
           <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-            <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <LordIcon src="smartphone" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
             <span className="font-sans">PIC Number</span>
           </div>
           <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -354,7 +354,7 @@ function QuotationPreviewCard({
         <div className="self-stretch h-px bg-zinc-950/10" />
         <div className="self-stretch flex justify-between items-center gap-4">
           <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-            <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <LordIcon src="book" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
             <span className="font-sans">Course</span>
           </div>
           <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -363,7 +363,7 @@ function QuotationPreviewCard({
         </div>
         <div className="self-stretch flex justify-between items-center gap-4">
           <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-            <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <LordIcon src="figures" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
             <span className="font-sans">Class Category</span>
           </div>
           <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -372,7 +372,7 @@ function QuotationPreviewCard({
         </div>
         <div className="self-stretch flex justify-between items-center gap-4">
           <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-            <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <LordIcon src="users" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
             <span className="font-sans">Amount Student</span>
           </div>
           <div className="flex-1 text-gray-700 font-medium font-sans text-right">
@@ -381,7 +381,7 @@ function QuotationPreviewCard({
         </div>
         <div className="self-stretch flex justify-between items-center gap-4">
           <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-            <LordIcon src="calendar-dots" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+            <LordIcon src="calendar-dots" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
             <span className="font-sans">Requested Date</span>
           </div>
           <div className="flex-1 text-gray-700 font-medium font-sans text-right">
@@ -1179,9 +1179,9 @@ export default function RequestFormReviewPage() {
   return (
     <AppShell title="Training | List Training">
       <div className="space-y-6">
-        <section className="rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="rounded-3xl border border-sky-50 bg-white p-5">
           <div
-            className="mb-6 flex w-fit gap-1 rounded-full border border-rose-600 bg-neutral-50 p-1"
+            className="mb-6 flex w-fit gap-1 rounded-full border border-sky-600 bg-neutral-50 p-1"
             role="tablist"
             aria-label="Training views"
           >
@@ -1195,8 +1195,8 @@ export default function RequestFormReviewPage() {
                 setActiveTab("TRAININGS");
               }}
               className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeTab === "TRAININGS"
-                ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-                : "text-rose-600 hover:bg-rose-50"
+                ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                : "text-sky-600 hover:bg-sky-50"
                 }`}
             >
               All Training List
@@ -1211,8 +1211,8 @@ export default function RequestFormReviewPage() {
                 setActiveTab("REQUESTED");
               }}
               className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeTab === "REQUESTED"
-                ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-                : "text-rose-600 hover:bg-rose-50"
+                ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                : "text-sky-600 hover:bg-sky-50"
                 }`}
             >
               Requested Training
@@ -1289,7 +1289,7 @@ export default function RequestFormReviewPage() {
                               {training.request_form_number}
                             </td>
                             <td className="px-3 py-3">
-                              <span className="block font-medium text-rose-600">
+                              <span className="block font-medium text-sky-600">
                                 {training.trainer_name ?? "Trainer not assigned"}
                               </span>
                               <span className="block text-xs text-zinc-600">{training.course_name}</span>
@@ -1343,7 +1343,7 @@ export default function RequestFormReviewPage() {
                                   onClick={() => void openTraining(training.id)}
                                 />
                                 {Number(training.low_attendance_count ?? 0) > 0 && (
-                                  <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold leading-none text-white shadow-xs ring-2 ring-white pointer-events-none">
+                                  <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-sky-600 px-1 text-[10px] font-semibold leading-none text-white shadow-xs ring-2 ring-white pointer-events-none">
                                     {Number(training.low_attendance_count) > 99 ? "99+" : training.low_attendance_count}
                                   </span>
                                 )}
@@ -1537,7 +1537,7 @@ export default function RequestFormReviewPage() {
                 </div>
               </div>
               <div
-                className="flex rounded-full border border-rose-600 bg-neutral-50 p-1"
+                className="flex rounded-full border border-sky-600 bg-neutral-50 p-1"
                 role="tablist"
                 aria-label="Training detail sections"
               >
@@ -1546,14 +1546,14 @@ export default function RequestFormReviewPage() {
                   aria-selected={trainingDetailTab === "FORM"}
                   onClick={() => setTrainingDetailTab("FORM")}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "FORM"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-                    : "text-rose-600"
+                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                    : "text-sky-600"
                     }`}
                 >
                   <LordIcon
                     src="file-text"
                     size={20}
-                    colors={trainingDetailTab === "FORM" ? "primary:#ffffff,secondary:#ffffff" : "primary:#de1641,secondary:#de1641"}
+                    colors={trainingDetailTab === "FORM" ? "primary:#ffffff,secondary:#ffffff" : "primary:#00aeef,secondary:#00aeef"}
                   />
                   Form Details
                 </button>
@@ -1562,18 +1562,18 @@ export default function RequestFormReviewPage() {
                   aria-selected={trainingDetailTab === "PARTICIPANT"}
                   onClick={() => setTrainingDetailTab("PARTICIPANT")}
                   className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "PARTICIPANT"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-                    : "text-rose-600"
+                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                    : "text-sky-600"
                     }`}
                 >
                   <LordIcon
                     src="users"
                     size={20}
-                    colors={trainingDetailTab === "PARTICIPANT" ? "primary:#ffffff,secondary:#ffffff" : "primary:#de1641,secondary:#de1641"}
+                    colors={trainingDetailTab === "PARTICIPANT" ? "primary:#ffffff,secondary:#ffffff" : "primary:#00aeef,secondary:#00aeef"}
                   />
                   <span>Participant ({participants.length})</span>
                   {lowAttendanceCount > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold leading-none text-white shadow-xs ring-2 ring-white">
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-sky-600 px-1 text-[10px] font-semibold leading-none text-white shadow-xs ring-2 ring-white">
                       {lowAttendanceCount}
                     </span>
                   )}
@@ -1581,18 +1581,18 @@ export default function RequestFormReviewPage() {
               </div>
               <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
                 <section className="space-y-3">
-                  <h3 className="font-medium text-rose-600">Course Detail</h3>
-                  <div className="space-y-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                  <h3 className="font-medium text-sky-600">Course Detail</h3>
+                  <div className="space-y-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                     <div className="flex items-center gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm">
                         <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-gray-600">
                           {trainingDetail.training.course_name}
                         </p>
-                        <p className="flex items-center gap-1 text-xs font-medium text-rose-600">
-                          <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
+                        <p className="flex items-center gap-1 text-xs font-medium text-sky-600">
+                          <LordIcon src="users" size={14} colors="primary:#00aeef,secondary:#00aeef" />
                           {trainingDetail.training.expected_students ?? 0} Students
                         </p>
                       </div>
@@ -1646,7 +1646,7 @@ export default function RequestFormReviewPage() {
                     <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
                       <div className="self-stretch flex justify-between items-center gap-4">
                         <div className="flex shrink-0 items-center gap-2 text-zinc-950/60">
-                          <LordIcon src="clock" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <LordIcon src="clock" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                           <span className="font-sans">Total Session Hours</span>
                         </div>
                         <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -1656,7 +1656,7 @@ export default function RequestFormReviewPage() {
                       {!isChangingTrainer ? (
                         <div className="self-stretch flex justify-between items-start gap-4">
                           <div className="flex shrink-0 items-center gap-2 text-zinc-950/60 pt-0.5">
-                            <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                            <LordIcon src="avatar-circle" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                             <span className="font-sans">Trainer</span>
                           </div>
                           <div className="flex-1 flex flex-col items-end gap-1 min-w-0">
@@ -1666,7 +1666,7 @@ export default function RequestFormReviewPage() {
                             {!isMergedTraining && ["SCHEDULED", "ONGOING"].includes(trainingDetail.training.status) && (
                               <button
                                 type="button"
-                                className="group inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
+                                className="group inline-flex items-center gap-1 text-xs font-medium text-sky-600 hover:text-sky-700 hover:underline cursor-pointer"
                                 onClick={() => {
                                   setIsChangingTrainer(true);
                                   setTrainerAssignmentId(trainingDetail.training.trainer_id ?? "");
@@ -1674,14 +1674,14 @@ export default function RequestFormReviewPage() {
                                   setKeepPreviousAsCoTrainer(true);
                                 }}
                               >
-                                <LordIcon src="pen" size={16} trigger="hover" target="button" colors="primary:#de1641,secondary:#de1641" />
+                                <LordIcon src="pen" size={16} trigger="hover" target="button" colors="primary:#00aeef,secondary:#00aeef" />
                                 Edit
                               </button>
                             )}
                           </div>
                         </div>
                       ) : (
-                        <div className="self-stretch rounded-xl border border-rose-100 bg-rose-50/30 p-2.5 space-y-2">
+                        <div className="self-stretch rounded-xl border border-sky-100 bg-sky-50/30 p-2.5 space-y-2">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-medium text-gray-700">Change Trainer</span>
                             <button
@@ -1761,7 +1761,7 @@ export default function RequestFormReviewPage() {
                     {!isChangingCoTrainers ? (
                       <div className="self-stretch flex justify-between items-start gap-4 text-sm">
                         <div className="flex shrink-0 items-center gap-2 text-zinc-950/60 pt-0.5">
-                          <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <LordIcon src="users" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                           <span className="font-sans">Co-Trainers</span>
                         </div>
                         <div className="flex-1 flex flex-col items-end gap-1 min-w-0">
@@ -1773,21 +1773,21 @@ export default function RequestFormReviewPage() {
                           {!isMergedTraining && ["SCHEDULED", "ONGOING"].includes(trainingDetail.training.status) && (
                             <button
                               type="button"
-                              className="group inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
+                              className="group inline-flex items-center gap-1 text-xs font-medium text-sky-600 hover:text-sky-700 hover:underline cursor-pointer"
                               onClick={() => {
                                 setCoTrainerSelection(trainingDetail.training.co_trainer_ids ?? []);
                                 setCoTrainerError("");
                                 setIsChangingCoTrainers(true);
                               }}
                             >
-                              <LordIcon src="pen" size={16} trigger="hover" target="button" colors="primary:#de1641,secondary:#de1641" />
+                              <LordIcon src="pen" size={16} trigger="hover" target="button" colors="primary:#00aeef,secondary:#00aeef" />
                               Edit
                             </button>
                           )}
                         </div>
                       </div>
                     ) : (
-                      <div className="self-stretch rounded-xl border border-rose-100 bg-rose-50/30 p-2.5 space-y-2">
+                      <div className="self-stretch rounded-xl border border-sky-100 bg-sky-50/30 p-2.5 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-medium text-gray-700">Manage Co-Trainers</span>
                           <button type="button" className="text-xs text-gray-500 hover:text-gray-700" onClick={() => setIsChangingCoTrainers(false)} disabled={coTrainerBusy}>Cancel</button>
@@ -1824,10 +1824,10 @@ export default function RequestFormReviewPage() {
                   <>
                     {!isPublicTraining && (
                       <section className="space-y-3">
-                        <h3 className="font-medium text-rose-600">Training Account</h3>
-                        <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] flex flex-col gap-3">
+                        <h3 className="font-medium text-sky-600">Training Account</h3>
+                        <div className="rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] flex flex-col gap-3">
                           <div className="flex items-center gap-3">
-                            <LordIcon src="building" size={20} colors="primary:#de1641,secondary:#de1641" />
+                            <LordIcon src="building" size={20} colors="primary:#00aeef,secondary:#00aeef" />
                             <div className="min-w-0 flex-1">
                               <p className="font-medium text-gray-600 truncate">{trainingDetail.training.account_name}</p>
                               <p className="text-sm text-zinc-950/60 truncate">{trainingDetail.training.industry_name ?? "-"}</p>
@@ -1837,7 +1837,7 @@ export default function RequestFormReviewPage() {
                           <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="avatar-circle" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">PIC</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -1846,7 +1846,7 @@ export default function RequestFormReviewPage() {
                             </div>
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="mail" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">PIC Email</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -1858,12 +1858,12 @@ export default function RequestFormReviewPage() {
                       </section>
                     )}
                     <section className="space-y-3">
-                      <h3 className="font-medium text-rose-600">Room</h3>
+                      <h3 className="font-medium text-sky-600">Room</h3>
                       {!isChangingRoom ? (
-                        <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] flex flex-col gap-3">
+                        <div className="rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] flex flex-col gap-3">
                           <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0">
-                              <LordIcon src="room" size={20} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <LordIcon src="room" size={20} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                               <div className="min-w-0">
                                 <p className="font-medium text-gray-600 truncate">{trainingDetail.training.room_name ?? "External / Online"}</p>
                                 <p className="text-sm text-zinc-950/60 truncate">
@@ -1874,14 +1874,14 @@ export default function RequestFormReviewPage() {
                             {!isMergedTraining && ["SCHEDULED", "ONGOING"].includes(trainingDetail.training.status) && (
                               <button
                                 type="button"
-                                className="group inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 hover:underline shrink-0 cursor-pointer"
+                                className="group inline-flex items-center gap-1 text-xs font-medium text-sky-600 hover:text-sky-700 hover:underline shrink-0 cursor-pointer"
                                 onClick={() => {
                                   setIsChangingRoom(true);
                                   setRoomAssignmentId(trainingDetail.training.room_id ?? "");
                                   setRoomAssignmentError("");
                                 }}
                               >
-                                <LordIcon src="pen" size={16} trigger="hover" target="button" colors="primary:#de1641,secondary:#de1641" />
+                                <LordIcon src="pen" size={16} trigger="hover" target="button" colors="primary:#00aeef,secondary:#00aeef" />
                                 Edit
                               </button>
                             )}
@@ -1890,7 +1890,7 @@ export default function RequestFormReviewPage() {
                           <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="users" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">Capacity</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -1903,7 +1903,7 @@ export default function RequestFormReviewPage() {
                             </div>
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="calendar-dots" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="calendar-dots" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">Session</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right" title={resolvedSessionSchedule}>
@@ -1912,7 +1912,7 @@ export default function RequestFormReviewPage() {
                             </div>
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="clock" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="clock" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">Training Hours</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -1922,7 +1922,7 @@ export default function RequestFormReviewPage() {
                           </div>
                         </div>
                       ) : (
-                        <div className="space-y-3 rounded-xl border border-rose-100 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                        <div className="space-y-3 rounded-xl border border-sky-100 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                           <Dropdown
                             label="Select Room"
                             value={roomAssignmentId}
@@ -1998,7 +1998,7 @@ export default function RequestFormReviewPage() {
                           </h3>
                         </div>
                         {allTrainingForms.length > 1 && (
-                          <span className="text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100">
+                          <span className="text-xs font-medium text-sky-600 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-100">
                             {allTrainingForms.length} Forms Merged
                           </span>
                         )}
@@ -2024,10 +2024,10 @@ export default function RequestFormReviewPage() {
                       )}
 
                       {/* Registration / Request Form Detail Card (Icon on left, title and value) */}
-                      <div className="w-full rounded-2xl bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] border border-rose-50 flex flex-col justify-center items-start gap-3 overflow-hidden">
+                      <div className="w-full rounded-2xl bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] border border-sky-50 flex flex-col justify-center items-start gap-3 overflow-hidden">
                         <div className="self-stretch inline-flex justify-between items-center gap-3">
                           <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-full flex justify-center items-center gap-3 shrink-0">
+                            <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-full flex justify-center items-center gap-3 shrink-0">
                               <LordIcon src="receipt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                             </div>
                             <div className="flex-1 inline-flex flex-col justify-center items-start min-w-0">
@@ -2047,7 +2047,7 @@ export default function RequestFormReviewPage() {
                         <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
                           <div className="self-stretch flex justify-between items-center gap-4">
                             <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                              <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <LordIcon src="building" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                               <span className="font-sans">Account</span>
                             </div>
                             <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -2057,7 +2057,7 @@ export default function RequestFormReviewPage() {
                           {Boolean(activeForm?.item.account_address) && (
                             <div className="self-stretch flex justify-between items-start gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="map-pin" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="map-pin" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">Company Address</span>
                               </div>
                               <div className="flex-1 text-gray-700 font-medium font-sans text-right break-words">
@@ -2068,7 +2068,7 @@ export default function RequestFormReviewPage() {
                           {Boolean(activeForm?.industry?.name || activeForm?.item.industry_name) && (
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="briefcase" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="briefcase" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">Industry</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -2078,7 +2078,7 @@ export default function RequestFormReviewPage() {
                           )}
                           <div className="self-stretch flex justify-between items-center gap-4">
                             <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                              <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <LordIcon src="avatar-circle" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                               <span className="font-sans">PIC</span>
                             </div>
                             <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -2087,7 +2087,7 @@ export default function RequestFormReviewPage() {
                           </div>
                           <div className="self-stretch flex justify-between items-center gap-4">
                             <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                              <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <LordIcon src="mail" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                               <span className="font-sans">PIC Email</span>
                             </div>
                             <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -2097,7 +2097,7 @@ export default function RequestFormReviewPage() {
                           {Boolean(activeForm?.item.pic_phone_number || activeForm?.item.field_pic_number) && (
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="smartphone" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">PIC Phone</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -2107,7 +2107,7 @@ export default function RequestFormReviewPage() {
                           )}
                           <div className="self-stretch flex justify-between items-center gap-4">
                             <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                              <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <LordIcon src="book" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                               <span className="font-sans">Course</span>
                             </div>
                             <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -2116,7 +2116,7 @@ export default function RequestFormReviewPage() {
                           </div>
                           <div className="self-stretch flex justify-between items-center gap-4">
                             <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                              <LordIcon src="globe" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <LordIcon src="globe" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                               <span className="font-sans">Language</span>
                             </div>
                             <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -2125,7 +2125,7 @@ export default function RequestFormReviewPage() {
                           </div>
                           <div className="self-stretch flex justify-between items-center gap-4">
                             <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                              <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <LordIcon src="users" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                               <span className="font-sans">Amount Student</span>
                             </div>
                             <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -2134,7 +2134,7 @@ export default function RequestFormReviewPage() {
                           </div>
                           <div className="self-stretch flex justify-between items-center gap-4">
                             <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                              <LordIcon src="receipt" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <LordIcon src="receipt" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                               <span className="font-sans">Quotation</span>
                             </div>
                             <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -2153,15 +2153,15 @@ export default function RequestFormReviewPage() {
                               href={asset.download_url}
                               target="_blank"
                               rel="noreferrer"
-                              className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] transition-colors hover:bg-rose-50/50"
+                              className="flex items-center justify-between gap-2 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] transition-colors hover:bg-sky-50/50"
                             >
                               <span className="min-w-0">
                                 <span className="block truncate text-sm font-medium text-gray-600">{asset.file_name}</span>
-                                <span className="text-xs font-medium text-rose-600">
+                                <span className="text-xs font-medium text-sky-600">
                                   {(asset.file_size / 1024 / 1024).toFixed(1)} MB
                                 </span>
                               </span>
-                              <LordIcon src="arrow-right" size={16} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                              <LordIcon src="arrow-right" size={16} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                             </a>
                           ))
                         ) : (
@@ -2172,7 +2172,7 @@ export default function RequestFormReviewPage() {
                       </div>
                     </section>
                     <section className="space-y-3">
-                      <h3 className="font-medium text-rose-600">Book</h3>
+                      <h3 className="font-medium text-sky-600">Book</h3>
                       {isMergedTraining ? (
                         <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3 text-xs text-zinc-500">
                           This class has been merged into{" "}
@@ -2182,9 +2182,9 @@ export default function RequestFormReviewPage() {
                           . Books and course materials are assigned in the active merged class.
                         </div>
                       ) : (trainingDetail.training.book_id || trainingDetail.training.syllabus_id) && !isChangingBook ? (
-                        <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                        <div className="flex items-center justify-between gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <LordIcon src="book" size={18} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                            <LordIcon src="book" size={18} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                             <span className="truncate text-sm font-medium text-gray-700">
                               {trainingDetail.training.book_label ?? trainingDetail.training.syllabus_label ?? "Book"}
                             </span>
@@ -2197,21 +2197,21 @@ export default function RequestFormReviewPage() {
                                 rel="noreferrer"
                                 title="View Book"
                                 aria-label="View Book"
-                                className="group inline-flex items-center justify-center p-1 rounded-md text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
+                                className="group inline-flex items-center justify-center p-1 rounded-md text-sky-600 hover:bg-sky-50 hover:text-sky-700 transition-colors"
                               >
-                                <LordIcon src="eye" size={16} trigger="hover" target="a" colors="primary:#de1641,secondary:#de1641" />
+                                <LordIcon src="eye" size={16} trigger="hover" target="a" colors="primary:#00aeef,secondary:#00aeef" />
                               </a>
                             )}
                             {!isMergedTraining && ["SCHEDULED", "ONGOING"].includes(trainingDetail.training.status) && (
                               <button
                                 type="button"
-                                className="group inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
+                                className="group inline-flex items-center gap-1 text-xs font-medium text-sky-600 hover:text-sky-700 hover:underline cursor-pointer"
                                 onClick={() => {
                                   setIsChangingBook(true);
                                   setBookAssignmentId(trainingDetail.training.book_id ?? "");
                                 }}
                               >
-                                <LordIcon src="pen" size={16} trigger="hover" target="button" colors="primary:#de1641,secondary:#de1641" />
+                                <LordIcon src="pen" size={16} trigger="hover" target="button" colors="primary:#00aeef,secondary:#00aeef" />
                                 Edit
                               </button>
                             )}
@@ -2236,9 +2236,9 @@ export default function RequestFormReviewPage() {
                                         href={selectedOption.file_url}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 hover:underline"
+                                        className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-600 hover:underline"
                                       >
-                                        <LordIcon src="download" size={14} colors="primary:#de1641,secondary:#de1641" />
+                                        <LordIcon src="download" size={14} colors="primary:#00aeef,secondary:#00aeef" />
                                         Download {selectedOption.label}
                                       </a>
                                     </div>
@@ -2286,8 +2286,8 @@ export default function RequestFormReviewPage() {
                     </section>
                     {activeForm?.item.form_type !== "REGISTRATION" && (
                       <section className="space-y-2">
-                        <h3 className="font-medium text-rose-600">Room Rental</h3>
-                        <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
+                        <h3 className="font-medium text-sky-600">Room Rental</h3>
+                        <div className="rounded-xl border border-sky-50 bg-neutral-50 p-3 text-sm text-zinc-600">
                           {activeForm?.courses[0]?.room_rental
                             ? (activeForm?.courses[0]?.room_pc === "WITH" ? "With PC" : "Without PC")
                             : "No room rental"}
@@ -2296,8 +2296,8 @@ export default function RequestFormReviewPage() {
                     )}
                     {activeForm?.item.form_type !== "REGISTRATION" && (
                       <section className="space-y-2">
-                        <h3 className="font-medium text-rose-600">Special Instructions</h3>
-                        <div className="whitespace-pre-line rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-600">
+                        <h3 className="font-medium text-sky-600">Special Instructions</h3>
+                        <div className="whitespace-pre-line rounded-xl border border-sky-50 bg-neutral-50 p-3 text-sm text-zinc-600">
                           {String(activeForm?.courses[0]?.special_instruction ?? "-")
                             .split("\n")
                             .map(displayRequestChecklistInstruction)
@@ -2310,10 +2310,10 @@ export default function RequestFormReviewPage() {
                   <section className="space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <h3 className="font-medium text-rose-600">All Participant ({participants.length})</h3>
+                        <h3 className="font-medium text-sky-600">All Participant ({participants.length})</h3>
                       </div>
                       <button
-                        className="text-xs font-medium text-rose-600 hover:underline"
+                        className="text-xs font-medium text-sky-600 hover:underline"
                         onClick={() => setTrainingDetailTab("FORM")}
                       >
                         Form Details
@@ -2400,7 +2400,7 @@ export default function RequestFormReviewPage() {
                               key={person.id}
                               className={`rounded-2xl transition-all ${isLow
                                 ? "border-2 border-red-300 bg-red-50/80 p-3 shadow-xs"
-                                : "border border-rose-50 bg-[#FFFAFB] p-3"
+                                : "border border-sky-50 bg-[#FFFAFB] p-3"
                                 }`}
                             >
                               <div className="flex items-center justify-between gap-3">
@@ -2558,7 +2558,7 @@ export default function RequestFormReviewPage() {
               />
               {participantDropdownOpen && (
                 <div className="relative">
-                  <div className="absolute inset-x-0 top-1 z-10 max-h-52 overflow-y-auto rounded-xl border border-rose-100 bg-white p-1 shadow-lg">
+                  <div className="absolute inset-x-0 top-1 z-10 max-h-52 overflow-y-auto rounded-xl border border-sky-100 bg-white p-1 shadow-lg">
                     {participantOptions
                       .filter(
                         (student) =>
@@ -2574,7 +2574,7 @@ export default function RequestFormReviewPage() {
                         <button
                           key={student.id}
                           type="button"
-                          className="w-full rounded-lg px-3 py-2 text-left hover:bg-rose-50"
+                          className="w-full rounded-lg px-3 py-2 text-left hover:bg-sky-50"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => {
                             setParticipantIds((ids) => [...ids, student.id]);
@@ -2765,7 +2765,7 @@ export default function RequestFormReviewPage() {
             </header>
 
             {detail.item.training_id && (
-              <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+              <div className="rounded-xl border border-sky-50 bg-[#FFFAFB] px-3.5 py-2.5 text-sm text-gray-600 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                 Training ID:{" "}
                 <span className="font-medium text-gray-900">{detail.item.training_id}</span>
               </div>
@@ -2788,9 +2788,9 @@ export default function RequestFormReviewPage() {
                   </h3>
                 </div>
 
-                <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                   <div className="flex items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm">
                       <LordIcon src={detail.item.quotation_id ? "receipt" : "building"} size={20} colors="primary:#ffffff,secondary:#ffffff" />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -2812,7 +2812,7 @@ export default function RequestFormReviewPage() {
                     {detail.item.account_address && (
                       <div className="flex justify-between items-start gap-4">
                         <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                          <LordIcon src="building" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <LordIcon src="building" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                           <span>Company Address</span>
                         </div>
                         <span className="flex-1 text-right font-medium text-gray-700 break-words">{detail.item.account_address}</span>
@@ -2822,7 +2822,7 @@ export default function RequestFormReviewPage() {
                     {detail.item.account_fax_number && (
                       <div className="flex justify-between items-center gap-4">
                         <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                          <LordIcon src="telephone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <LordIcon src="telephone" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                           <span>Fax Number</span>
                         </div>
                         <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.account_fax_number}</span>
@@ -2831,7 +2831,7 @@ export default function RequestFormReviewPage() {
 
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <LordIcon src="avatar-circle" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                         <span>PIC</span>
                       </div>
                       <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_name || "-"}</span>
@@ -2839,7 +2839,7 @@ export default function RequestFormReviewPage() {
 
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon src="mail" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <LordIcon src="mail" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                         <span>PIC Email</span>
                       </div>
                       <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_email ?? "-"}</span>
@@ -2848,7 +2848,7 @@ export default function RequestFormReviewPage() {
                     {detail.item.pic_phone_number && (
                       <div className="flex justify-between items-center gap-4">
                         <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                          <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <LordIcon src="smartphone" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                           <span>PIC Number</span>
                         </div>
                         <span className="flex-1 text-right font-medium text-gray-700 truncate">{detail.item.pic_phone_number}</span>
@@ -2872,7 +2872,7 @@ export default function RequestFormReviewPage() {
                           {fieldName ? (
                             <div className="flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="avatar-circle" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span>Field PIC</span>
                               </div>
                               <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldName)}</span>
@@ -2881,7 +2881,7 @@ export default function RequestFormReviewPage() {
                           {fieldNum ? (
                             <div className="flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="smartphone" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="smartphone" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span>Field PIC Number</span>
                               </div>
                               <span className="flex-1 text-right font-medium text-gray-700 truncate">{String(fieldNum)}</span>
@@ -2894,7 +2894,7 @@ export default function RequestFormReviewPage() {
 
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon src="book" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <LordIcon src="book" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                         <span>Course</span>
                       </div>
                       <span className="flex-1 text-right font-medium text-gray-700 truncate">
@@ -2904,7 +2904,7 @@ export default function RequestFormReviewPage() {
 
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon src="figures" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <LordIcon src="figures" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                         <span>Course Type</span>
                       </div>
                       <span className="flex-1 text-right font-medium text-gray-700 truncate">
@@ -2916,7 +2916,7 @@ export default function RequestFormReviewPage() {
 
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon src="monitor" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <LordIcon src="monitor" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                         <span>Class Format</span>
                       </div>
                       <span className="flex-1 text-right font-medium text-gray-700 truncate">
@@ -2926,7 +2926,7 @@ export default function RequestFormReviewPage() {
 
                     <div className="flex justify-between items-center gap-4">
                       <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                        <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                        <LordIcon src="users" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                         <span>Amount Student</span>
                       </div>
                       <span className="flex-1 text-right font-medium text-gray-700">
@@ -2936,7 +2936,7 @@ export default function RequestFormReviewPage() {
                     {detail.courses.length === 1 && (
                       <div className="flex justify-between items-center gap-4">
                         <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                          <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <LordIcon src="users" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                           <span>Allocated / Remaining</span>
                         </div>
                         <span className="flex-1 text-right font-medium text-gray-700">
@@ -2954,7 +2954,7 @@ export default function RequestFormReviewPage() {
                       return (
                         <div className="flex justify-between items-center gap-4">
                           <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                            <LordIcon src="users" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                            <LordIcon src="users" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                             <span>Amount Observer</span>
                           </div>
                           <span className="flex-1 text-right font-medium text-gray-700">
@@ -2980,13 +2980,13 @@ export default function RequestFormReviewPage() {
                     detail.attachments.map((a) => (
                       <div
                         key={a.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                          <LordIcon src="file-text" size={20} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                           <div className="min-w-0">
                             <span className="block truncate font-medium text-gray-600 text-base">{a.file_name}</span>
-                            <small className="block font-medium text-rose-600 text-sm">
+                            <small className="block font-medium text-sky-600 text-sm">
                               {(a.file_size / 1024 / 1024).toFixed(1)} MB
                             </small>
                           </div>
@@ -2995,14 +2995,14 @@ export default function RequestFormReviewPage() {
                           href={a.download_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm hover:opacity-95 transition-opacity"
+                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm hover:opacity-95 transition-opacity"
                         >
                           <LordIcon src="arrow-right" size={18} colors="primary:#ffffff,secondary:#ffffff" />
                         </a>
                       </div>
                     ))
                   ) : (
-                    <p className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-xs text-zinc-500">
+                    <p className="rounded-xl border border-sky-50 bg-neutral-50 p-3 text-xs text-zinc-500">
                       No attachment uploaded
                     </p>
                   )}
@@ -3012,12 +3012,12 @@ export default function RequestFormReviewPage() {
                 {detail.courses.map((requestedCourse) => (
                   <div
                     key={`course-${String(requestedCourse.id)}`}
-                    className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                    className="rounded-xl border border-sky-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate font-medium text-gray-600 text-base">{String(requestedCourse.course_name)}</p>
-                        <p className="text-sm font-medium text-rose-600">{String(requestedCourse.language)}</p>
+                        <p className="text-sm font-medium text-sky-600">{String(requestedCourse.language)}</p>
                       </div>
                       <span className="shrink-0 text-right text-xs font-medium text-zinc-950/60">
                         {dateRange(requestedCourse)}
@@ -3030,8 +3030,8 @@ export default function RequestFormReviewPage() {
                 {
                   detail.item.form_type !== "REGISTRATION" && detail.courses.map((requestedCourse) => (
                     <div key={`room-${String(requestedCourse.id)}`} className="space-y-2">
-                      <h4 className="text-base font-medium text-rose-600">Room Rental</h4>
-                      <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                      <h4 className="text-base font-medium text-sky-600">Room Rental</h4>
+                      <div className="space-y-3 rounded-xl border border-sky-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                         {requestedCourse.room_rental === null ? (
                           <p className="text-sm text-zinc-500">Not specified</p>
                         ) : requestedCourse.room_rental ? (
@@ -3056,12 +3056,12 @@ export default function RequestFormReviewPage() {
                       if (!students.length) return null;
                       return (
                         <div className="space-y-2">
-                          <h4 className="text-base font-medium text-rose-600">Students</h4>
-                          <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                          <h4 className="text-base font-medium text-sky-600">Students</h4>
+                          <div className="rounded-xl border border-sky-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                             <ul className="space-y-2">
                               {students.map((student) => (
                                 <li key={student.number} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-zinc-700">
-                                  <span className="row-span-2 text-xs font-semibold text-rose-600">Student {student.number}</span>
+                                  <span className="row-span-2 text-xs font-semibold text-sky-600">Student {student.number}</span>
                                   <span className="font-medium text-gray-800">{student.name || "-"}</span>
                                   <span className="text-zinc-600">{student.email || "-"}</span>
                                 </li>
@@ -3076,8 +3076,8 @@ export default function RequestFormReviewPage() {
                       if (!hours) return null;
                       return (
                         <div key={`hours-${String(course.id)}`} className="space-y-2">
-                          <h4 className="text-base font-medium text-rose-600">Training Hours</h4>
-                          <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-zinc-700 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                          <h4 className="text-base font-medium text-sky-600">Training Hours</h4>
+                          <div className="rounded-xl border border-sky-50 bg-neutral-50 p-3 text-sm text-zinc-700 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                             {hours}
                           </div>
                         </div>
@@ -3088,8 +3088,8 @@ export default function RequestFormReviewPage() {
 
                 {/* Special Instructions */}
                 {detail.item.form_type !== "REGISTRATION" && <div className="space-y-2">
-                  <h4 className="text-base font-medium text-rose-600">Special Instructions</h4>
-                  <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+                  <h4 className="text-base font-medium text-sky-600">Special Instructions</h4>
+                  <div className="rounded-xl border border-sky-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                     {(() => {
                       const allInstructions = [
                         ...new Set(
@@ -3113,7 +3113,7 @@ export default function RequestFormReviewPage() {
                         <ul className="space-y-1.5">
                           {allInstructions.map((instruction, idx) => (
                             <li key={idx} className="flex items-start gap-2 text-sm text-zinc-700">
-                              <span className="text-rose-600 font-bold select-none">•</span>
+                              <span className="text-sky-600 font-bold select-none">•</span>
                               <span>{displayRequestChecklistInstruction(instruction)}</span>
                             </li>
                           ))}
@@ -3176,7 +3176,7 @@ export default function RequestFormReviewPage() {
             onClose={() => {
               if (!busy) setApprovalOpen(false);
             }}
-            className="max-h-[92vh] w-full max-w-md md:max-w-lg space-y-6 overflow-y-auto font-sans p-6 rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 bg-white"
+            className="max-h-[92vh] w-full max-w-md md:max-w-lg space-y-6 overflow-y-auto font-sans p-6 rounded-3xl outline outline-1 outline-offset-[-1px] outline-sky-50 bg-white"
           >
             {/* Header */}
             <div className="self-stretch inline-flex justify-between items-start">
@@ -3185,7 +3185,7 @@ export default function RequestFormReviewPage() {
             </div>
 
             {/* Course Summary Card */}
-            <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-center items-start gap-3">
+            <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-sky-50 flex flex-col justify-center items-start gap-3">
               <div className="self-stretch inline-flex justify-start items-center gap-3">
                 <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-amber-400 to-orange-500 rounded-full flex justify-center items-center gap-3 shrink-0 shadow-sm">
                   <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
@@ -3195,8 +3195,8 @@ export default function RequestFormReviewPage() {
                     {String(course.course_name ?? course.proposed_course_name ?? "Course")}
                   </div>
                   <div className="self-stretch inline-flex items-center gap-1">
-                    <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
-                    <span className="text-rose-600 text-xs font-medium font-sans">
+                    <LordIcon src="users" size={14} colors="primary:#00aeef,secondary:#00aeef" />
+                    <span className="text-sky-600 text-xs font-medium font-sans">
                       {approvalOptions.remainingStudents} Students
                     </span>
                   </div>
@@ -3223,15 +3223,15 @@ export default function RequestFormReviewPage() {
                   const students = parseRegistrationStudents(course.special_instruction);
                   if (!students.length) return null;
                   return (
-                    <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col gap-2">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-rose-600 font-sans">
-                        <LordIcon src="users" size={15} colors="primary:#de1641,secondary:#de1641" />
+                    <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-sky-50 flex flex-col gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-sky-600 font-sans">
+                        <LordIcon src="users" size={15} colors="primary:#00aeef,secondary:#00aeef" />
                         <span>Students ({students.length})</span>
                       </div>
                       <div className="space-y-2">
                         {students.map((student) => (
-                          <div key={student.number} className="rounded-lg border border-rose-100 bg-white px-3 py-2 text-xs font-sans">
-                            <div className="font-semibold text-rose-600">Student {student.number}</div>
+                          <div key={student.number} className="rounded-lg border border-sky-100 bg-white px-3 py-2 text-xs font-sans">
+                            <div className="font-semibold text-sky-600">Student {student.number}</div>
                             <div className="font-medium text-gray-800">{student.name || "-"}</div>
                             <div className="text-zinc-600">{student.email || "-"}</div>
                           </div>
@@ -3241,8 +3241,8 @@ export default function RequestFormReviewPage() {
                   );
                 })()}
                 {parseTrainingHours(course.special_instruction) && (
-                  <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50">
-                    <div className="text-xs font-medium text-rose-600 font-sans">Training Hours</div>
+                  <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-sky-50">
+                    <div className="text-xs font-medium text-sky-600 font-sans">Training Hours</div>
                     <div className="mt-1 text-sm text-gray-700 font-sans">{parseTrainingHours(course.special_instruction)}</div>
                   </div>
                 )}
@@ -3254,15 +3254,15 @@ export default function RequestFormReviewPage() {
                   .filter(Boolean);
                 if (!studentEmails.length) return null;
                 return (
-                  <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-rose-600 font-sans">
-                      <LordIcon src="mail" size={15} colors="primary:#de1641,secondary:#de1641" />
+                  <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-sky-50 flex flex-col gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-sky-600 font-sans">
+                      <LordIcon src="mail" size={15} colors="primary:#00aeef,secondary:#00aeef" />
                       <span>Student Emails ({studentEmails.length} notes):</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {studentEmails.map((email, idx) => (
-                        <span key={idx} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs text-gray-700 border border-rose-100 shadow-2xs font-sans">
-                          <span className="text-[10px] font-semibold text-rose-500">#{idx + 1}</span>
+                        <span key={idx} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs text-gray-700 border border-sky-100 shadow-2xs font-sans">
+                          <span className="text-[10px] font-semibold text-sky-500">#{idx + 1}</span>
                           <span className="font-medium text-gray-800">{email}</span>
                         </span>
                       ))}
@@ -3273,10 +3273,10 @@ export default function RequestFormReviewPage() {
             )}
 
             {detail?.item.form_type === "REGISTRATION" && (
-              <div className="rounded-2xl border border-rose-100 bg-neutral-50/70 p-4 space-y-3">
+              <div className="rounded-2xl border border-sky-100 bg-neutral-50/70 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <LordIcon src="check-list" size={16} colors="primary:#de1641,secondary:#de1641" />
+                    <LordIcon src="check-list" size={16} colors="primary:#00aeef,secondary:#00aeef" />
                     <span className="text-sm font-medium text-gray-800 font-sans">
                       Approval Option *
                     </span>
@@ -3288,7 +3288,7 @@ export default function RequestFormReviewPage() {
                 <div className="flex items-center gap-6 pt-1">
                   <Checkbox
                     label={
-                      <span className={`text-sm font-sans transition-colors ${approvalMode === "NEW" ? "text-rose-600 font-medium" : "text-zinc-400 font-normal"}`}>
+                      <span className={`text-sm font-sans transition-colors ${approvalMode === "NEW" ? "text-sky-600 font-medium" : "text-zinc-400 font-normal"}`}>
                         New Training
                       </span>
                     }
@@ -3300,7 +3300,7 @@ export default function RequestFormReviewPage() {
                   />
                   <Checkbox
                     label={
-                      <span className={`text-sm font-sans transition-colors ${approvalMode === "EXISTING" ? "text-rose-600 font-medium" : "text-zinc-400 font-normal"}`}>
+                      <span className={`text-sm font-sans transition-colors ${approvalMode === "EXISTING" ? "text-sky-600 font-medium" : "text-zinc-400 font-normal"}`}>
                         Existing Training
                       </span>
                     }
@@ -3381,7 +3381,7 @@ export default function RequestFormReviewPage() {
                       const roomCapacity = selectedCand.room_capacity;
 
                       return (
-                        <div className="rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] flex flex-col gap-3 font-sans">
+                        <div className="rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] flex flex-col gap-3 font-sans">
                           {/* Header: Class Code, Name, and Status Badge */}
                           <div className="flex items-center justify-between gap-3">
                             <div className="min-w-0">
@@ -3399,7 +3399,7 @@ export default function RequestFormReviewPage() {
                           <div className="self-stretch flex flex-col justify-start items-start gap-3 text-sm">
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="avatar-circle" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="avatar-circle" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">Trainer</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -3409,7 +3409,7 @@ export default function RequestFormReviewPage() {
 
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="room" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="room" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">Room</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -3419,7 +3419,7 @@ export default function RequestFormReviewPage() {
 
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="calendar-dots" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="calendar-dots" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">Schedule Dates</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right" title={formatDates(datesFromItem({ requested_dates: selectedCand.training_dates } as Item)) || selectedCand.training_dates || "-"}>
@@ -3429,7 +3429,7 @@ export default function RequestFormReviewPage() {
 
                             <div className="self-stretch flex justify-between items-center gap-4">
                               <div className="w-36 flex shrink-0 items-center gap-2 text-zinc-950/60">
-                                <LordIcon src="receipt" size={17} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="receipt" size={17} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                                 <span className="font-sans">Training Type</span>
                               </div>
                               <div className="flex-1 truncate text-gray-700 font-medium font-sans text-right">
@@ -3438,7 +3438,7 @@ export default function RequestFormReviewPage() {
                             </div>
                           </div>
 
-                          <div className="rounded-xl border border-rose-100 bg-white p-3 space-y-2">
+                          <div className="rounded-xl border border-sky-100 bg-white p-3 space-y-2">
                             <div className="text-xs font-medium text-gray-700">Add Co-Trainers (Optional)</div>
                             <p className="text-[11px] text-zinc-500">Selected co-trainers can monitor this class but cannot edit its records.</p>
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -3576,12 +3576,12 @@ export default function RequestFormReviewPage() {
                 {canSplitFit ? (
                   <div className="space-y-4">
                     {allocationPreview.map((allocation, index) => (
-                      <div key={allocation.key} className="space-y-3 rounded-2xl border border-rose-50 bg-neutral-50/50 p-3.5">
+                      <div key={allocation.key} className="space-y-3 rounded-2xl border border-sky-50 bg-neutral-50/50 p-3.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-medium text-gray-600 font-sans">
                             {index === 0 ? "Course Trainer *" : "Additional Separated Training *"}
                           </span>
-                          <span className="text-xs font-medium text-rose-600 font-sans">
+                          <span className="text-xs font-medium text-sky-600 font-sans">
                             For {allocation.students} Students
                           </span>
                         </div>
@@ -3591,7 +3591,7 @@ export default function RequestFormReviewPage() {
                           onChange={(value) => setAllocationSelections((current) => current.map((row) => row.key === allocation.key ? { ...row, trainerId: value, coTrainerIds: row.coTrainerIds.filter((id) => id !== value) } : row))}
                           options={trainerOptions}
                         />
-                        <div className="rounded-xl border border-rose-50 bg-white p-3">
+                        <div className="rounded-xl border border-sky-50 bg-white p-3">
                           <p className="mb-2 text-xs font-medium text-gray-600">Co-trainer (optional)</p>
                           <div className="grid max-h-32 grid-cols-1 gap-2 overflow-y-auto">
                             {approvalOptions.trainers.filter((trainer) => trainer.id !== allocation.trainerId).map((trainer) => (
@@ -3652,7 +3652,7 @@ export default function RequestFormReviewPage() {
                       onChange={(value) => setAllocationSelections((current) => current.map((row, idx) => idx === 0 ? { ...row, trainerId: value, coTrainerIds: row.coTrainerIds.filter((id) => id !== value) } : row))}
                       options={trainerOptions}
                     />
-                    <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                    <div className="rounded-xl border border-sky-50 bg-neutral-50 p-3">
                       <p className="mb-2 text-xs font-medium text-gray-600">Co-trainer (optional)</p>
                       <div className="grid max-h-32 grid-cols-1 gap-2 overflow-y-auto">
                         {approvalOptions.trainers.filter((trainer) => trainer.id !== allocationSelections[0]?.trainerId).map((trainer) => (
@@ -3700,9 +3700,9 @@ export default function RequestFormReviewPage() {
                               href={selectedBook.file_url}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 hover:underline"
+                              className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-600 hover:underline"
                             >
-                              <LordIcon src="download" size={14} colors="primary:#de1641,secondary:#de1641" />
+                              <LordIcon src="download" size={14} colors="primary:#00aeef,secondary:#00aeef" />
                               Download {selectedBook.version}
                             </a>
                           </div>
@@ -3806,7 +3806,7 @@ export default function RequestFormReviewPage() {
             <label className="block text-sm text-gray-600">
               Give Decline Reason *
               <textarea
-                className="mt-1 min-h-24 w-full rounded-xl border border-rose-600 bg-neutral-50 px-3 py-2.5 outline-none focus:ring-2 focus:ring-rose-100 font-sans text-sm"
+                className="mt-1 min-h-24 w-full rounded-xl border border-sky-600 bg-neutral-50 px-3 py-2.5 outline-none focus:ring-2 focus:ring-sky-100 font-sans text-sm"
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 placeholder="Because…"

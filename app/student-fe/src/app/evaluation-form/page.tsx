@@ -73,7 +73,7 @@ const RATING_QUESTIONS: RatingQuestion[] = [
   {
     id: "impression_company",
     number: 6,
-    label: "Overall impression of ExecuTrain as a Company",
+    label: "Overall impression of Excelearn as a Company",
     required: true,
   },
   {
@@ -246,7 +246,7 @@ export default function EvaluationFormPage() {
         id: Date.now().toString(),
         courseName: course.courseName,
         trainerName: course.trainerName,
-        gradient: "from-red-400 to-rose-600",
+        gradient: "from-red-400 to-sky-600",
         classId: classId || course.classId || "E001",
         ratings: { ...ratings },
         recommend,
@@ -271,7 +271,7 @@ export default function EvaluationFormPage() {
       <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
         {evaluationError && <p role="alert" className="w-full rounded-xl bg-red-50 p-3 text-sm text-red-600">{evaluationError}</p>}
         {/* 1. Header Card */}
-        <div className="flex w-full items-center justify-between rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
+        <div className="flex w-full items-center justify-between rounded-3xl border border-sky-50 bg-white p-5 shadow-xs">
           <div className="flex max-w-2xl flex-col gap-1.5">
             <h1 className="text-3xl font-medium text-gray-600">
               Evaluation Form
@@ -286,7 +286,7 @@ export default function EvaluationFormPage() {
         {/* 2. Main Dual-Card Row */}
         <div className="grid w-full grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Left Card: Recently Finished Course & Evaluation Form */}
-          <div className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5 shadow-xs lg:col-span-7">
+          <div className="flex flex-col gap-6 rounded-3xl border border-sky-50 bg-white p-5 shadow-xs lg:col-span-7">
             {/* Header */}
             <div className="flex items-center gap-2">
               <LordIcon
@@ -305,7 +305,7 @@ export default function EvaluationFormPage() {
             {course ? (
               <form onSubmit={handleOpenConfirmModal} className="flex flex-col gap-6">
                 {/* Course Banner */}
-                <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                <div className="flex items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                   <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-amber-400 to-orange-500">
                     <LordIcon
                       src="book"
@@ -317,7 +317,7 @@ export default function EvaluationFormPage() {
                     <h3 className="truncate text-base font-medium text-gray-600">
                       {course.courseName}
                     </h3>
-                    <span className="truncate text-sm font-normal text-rose-600">
+                    <span className="truncate text-sm font-normal text-sky-600">
                       {course.trainerName}
                     </span>
                   </div>
@@ -331,9 +331,9 @@ export default function EvaluationFormPage() {
                   {/* Question 1: Your ID class * */}
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-normal text-gray-600">
-                      1. Your ID class <span className="text-rose-600">*</span>
+                      1. Your ID class <span className="text-sky-600">*</span>
                     </label>
-                    <div className="group/input flex h-9 w-full items-center rounded-full border border-zinc-950/20 bg-neutral-50 px-4 transition-colors duration-150 hover:border-rose-600 focus-within:border-rose-600 focus-within:ring-2 focus-within:ring-rose-100 focus-within:bg-white">
+                    <div className="group/input flex h-9 w-full items-center rounded-full border border-zinc-950/20 bg-neutral-50 px-4 transition-colors duration-150 hover:border-sky-600 focus-within:border-sky-600 focus-within:ring-2 focus-within:ring-sky-100 focus-within:bg-white">
                       <input
                         type="text"
                         value={classId}
@@ -360,7 +360,7 @@ export default function EvaluationFormPage() {
                             </span>
                           )}
                           {isRequired && (
-                            <span className="text-rose-600"> *</span>
+                            <span className="text-sky-600"> *</span>
                           )}
                         </div>
 
@@ -375,8 +375,8 @@ export default function EvaluationFormPage() {
                                 onClick={() => handleRatingSelect(q.id, val)}
                                 className={`flex h-8 flex-1 items-center justify-center rounded-full text-xs font-medium transition-all ${
                                   isSelected
-                                    ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-xs"
-                                    : "bg-rose-600/10 text-rose-600 hover:bg-rose-600/20"
+                                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs"
+                                    : "bg-sky-600/10 text-sky-600 hover:bg-sky-600/20"
                                 }`}
                               >
                                 {val}
@@ -384,7 +384,7 @@ export default function EvaluationFormPage() {
                             );
                           })}
                         </div>
-                        {ratingErrors[q.id] && <p role="alert" className="text-xs text-rose-600">Please select a rating from 1 to 5.</p>}
+                        {ratingErrors[q.id] && <p role="alert" className="text-xs text-sky-600">Please select a rating from 1 to 5.</p>}
 
                         {/* Scale Labels */}
                         <div className="flex w-full items-center justify-between text-sm font-normal text-slate-900/40">
@@ -496,13 +496,13 @@ export default function EvaluationFormPage() {
                 icon="bookshelf"
                 iconSize={64}
                 description="There is no course awaiting evaluation"
-                className="flex-1 min-h-[380px] rounded-xl border border-rose-50 bg-neutral-50"
+                className="flex-1 min-h-[380px] rounded-xl border border-sky-50 bg-neutral-50"
               />
             )}
           </div>
 
           {/* Right Card: Review & Evaluation History (Sticky on screen, internal scroll only for items) */}
-          <div className="sticky top-[calc(var(--navbar-height,68px)+1.5rem)] flex max-h-[calc(100vh-var(--navbar-height,68px)-3rem)] flex-col self-start rounded-3xl border border-rose-50 bg-white p-5 shadow-xs lg:col-span-5">
+          <div className="sticky top-[calc(var(--navbar-height,68px)+1.5rem)] flex max-h-[calc(100vh-var(--navbar-height,68px)-3rem)] flex-col self-start rounded-3xl border border-sky-50 bg-white p-5 shadow-xs lg:col-span-5">
             {/* Header */}
             <div className="mb-4 flex shrink-0 items-center gap-2">
               <LordIcon
@@ -525,7 +525,7 @@ export default function EvaluationFormPage() {
                   {historyCourses.map((item) => (
                     <div
                       key={item.id}
-                      className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 shadow-2xs"
+                      className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3 shadow-2xs"
                     >
                       {/* Gradient Course Icon */}
                       <div
@@ -544,7 +544,7 @@ export default function EvaluationFormPage() {
                           {item.courseName}
                         </h4>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="truncate text-sm font-normal text-rose-600">
+                          <span className="truncate text-sm font-normal text-sky-600">
                             {item.trainerName}
                           </span>
                           <span className="text-xs text-amber-600 font-medium inline-flex items-center gap-1">
@@ -565,7 +565,7 @@ export default function EvaluationFormPage() {
                         type="button"
                         title="View Evaluation"
                         onClick={() => handleViewEvaluation(item)}
-                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-xs transition-all duration-150 hover:opacity-90 hover:shadow-md active:scale-95"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs transition-all duration-150 hover:opacity-90 hover:shadow-md active:scale-95"
                       >
                         <LordIcon
                           src="eye"
@@ -588,7 +588,7 @@ export default function EvaluationFormPage() {
                 icon="bookshelf"
                 iconSize={64}
                 description="No evaluation history found"
-                className="flex-1 min-h-[380px] rounded-xl border border-rose-50 bg-neutral-50"
+                className="flex-1 min-h-[380px] rounded-xl border border-sky-50 bg-neutral-50"
               />
             )}
           </div>
@@ -608,9 +608,9 @@ export default function EvaluationFormPage() {
               <LordIcon
                 src="file-check"
                 size={22}
-                colors="primary:#de1641,secondary:#de1641"
+                colors="primary:#00aeef,secondary:#00aeef"
               />
-              <h3 className="text-xl font-medium text-rose-600">
+              <h3 className="text-xl font-medium text-sky-600">
                 Your Evaluation
               </h3>
             </div>
@@ -627,7 +627,7 @@ export default function EvaluationFormPage() {
           {selectedHistory && (
             <div className="flex flex-col gap-5">
               {/* Course Info Banner */}
-              <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+              <div className="flex items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                 <div
                   className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] ${selectedHistory.gradient}`}
                 >
@@ -642,7 +642,7 @@ export default function EvaluationFormPage() {
                     {selectedHistory.courseName}
                   </h4>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="truncate text-sm font-normal text-rose-600">
+                    <span className="truncate text-sm font-normal text-sky-600">
                       {selectedHistory.trainerName}
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
@@ -667,7 +667,7 @@ export default function EvaluationFormPage() {
                 {/* Question 1: ID Class */}
                 <div className="flex flex-col gap-1">
                   <label className="text-sm font-normal text-gray-600">
-                    1. Your ID class <span className="text-rose-600">*</span>
+                    1. Your ID class <span className="text-sky-600">*</span>
                   </label>
                   <div className="flex h-9 w-full items-center rounded-full border border-zinc-950/20 bg-neutral-100 px-4 text-sm text-slate-700">
                     {selectedHistory.classId || "ET-2026-PBI-01"}
@@ -692,7 +692,7 @@ export default function EvaluationFormPage() {
                           </span>
                         )}
                         {q.required && (
-                          <span className="text-rose-600"> *</span>
+                          <span className="text-sky-600"> *</span>
                         )}
                       </div>
 

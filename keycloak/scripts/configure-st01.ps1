@@ -83,7 +83,7 @@ try {
 
 $frontendClient.publicClient = $true
 $frontendClient.standardFlowEnabled = $true
-$frontendClient.redirectUris = @($frontendClient.redirectUris + @('https://mis.executrain.co.id/', 'http://localhost:3100/dashboard', 'http://localhost:3100/*', 'http://localhost:3000/dashboard', 'http://localhost:3000/*') | Select-Object -Unique)
+$frontendClient.redirectUris = @($frontendClient.redirectUris + @('https://mis.excelearn.co.id/', 'http://localhost:3100/dashboard', 'http://localhost:3100/*', 'http://localhost:3000/dashboard', 'http://localhost:3000/*') | Select-Object -Unique)
 $frontendClient.webOrigins = @($frontendClient.webOrigins + @('http://localhost:3100', 'http://localhost:3000') | Select-Object -Unique)
 $clientAttributes = $frontendClient.attributes
 if ($null -eq $clientAttributes) {

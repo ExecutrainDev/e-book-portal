@@ -55,15 +55,15 @@ function NavigationLink({ item, active, collapsed, onNavigate }: {
 }) {
   const className = [
     "group flex items-center gap-3 rounded-[100px] px-3 py-2.5 text-base font-medium transition-all duration-150",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2",
     collapsed ? "size-10 justify-center px-0" : "w-full justify-start",
     active
-      ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white hover:to-[#F90237]"
-      : "text-gray-600 hover:bg-rose-100 hover:text-rose-700",
+      ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white hover:to-[#F90237]"
+      : "text-gray-600 hover:bg-sky-100 hover:text-sky-700",
   ].join(" ");
   const iconNode = typeof item.icon === "function" ? item.icon({ active, collapsed }) : item.icon;
   const content = <>
-    <span className={`flex size-5 shrink-0 items-center justify-center leading-none transition-colors duration-150 ${active ? "group-hover:[--lord-icon-primary:#ffffff]" : "group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"}`}>{iconNode}</span>
+    <span className={`flex size-5 shrink-0 items-center justify-center leading-none transition-colors duration-150 ${active ? "group-hover:[--lord-icon-primary:#ffffff]" : "group-hover:[--lord-icon-primary:#00aeef] group-hover:[--lord-icon-secondary:#00aeef]"}`}>{iconNode}</span>
     {!collapsed && <span className="truncate font-sans leading-none">{item.label}</span>}
   </>;
 
@@ -109,7 +109,7 @@ function PortalSidebar({ navigation, activePath, userName, activeRole, collapsed
         {navigation.sections.map((section, index) => renderSection(section.title ?? `section-${index}`, section.items))}
       </div>
       {sidebarFooter && (
-        <div className="mt-auto pt-4 shrink-0 w-full border-t border-rose-50/50">
+        <div className="mt-auto pt-4 shrink-0 w-full border-t border-sky-50/50">
           {typeof sidebarFooter === "function" ? sidebarFooter({ collapsed }) : sidebarFooter}
         </div>
       )}
@@ -120,7 +120,7 @@ function PortalSidebar({ navigation, activePath, userName, activeRole, collapsed
 export function PortalShell({
   children,
   title = "Dashboard",
-  brandSrc = "/brand/ExecuTrain_logo.png",
+  brandSrc = "/brand/Excelearn_logo.png",
   navigation,
   userName,
   activeRole,
@@ -140,10 +140,10 @@ export function PortalShell({
   const closeMobileSidebar = () => setMobileSidebarOpen(false);
 
   return <div className="min-h-screen bg-[#f7f7f8] font-sans">
-    <header className="sticky top-0 z-40 flex min-h-[68px] items-center justify-between border-b border-rose-50 bg-white px-4 py-3 md:px-8">
+    <header className="sticky top-0 z-40 flex min-h-[68px] items-center justify-between border-b border-sky-50 bg-white px-4 py-3 md:px-8">
       <div className="flex min-w-0 flex-1 items-center gap-4">
         <div className="md:hidden"><IconButton label="Open menu" icon={<Menu size={20} strokeWidth={1.7} />} onClick={() => setMobileSidebarOpen(true)} /></div>
-        <Image src={brandSrc} alt="ExecuTrain" width={553} height={140} priority className="h-10 w-40 shrink-0 object-contain" />
+        <Image src={brandSrc} alt="Excelearn" width={553} height={140} priority className="h-10 w-40 shrink-0 object-contain" />
         <div className="hidden h-6 w-px bg-zinc-950/20 md:block" />
         <div className="hidden min-w-0 items-center gap-2 md:flex">
           <IconButton label={sidebarCollapsed ? "Open sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Open sidebar" : "Collapse sidebar"} variant="ghost-red" icon={sidebarCollapsed ? "chevron-right-circle" : "chevron-left-circle"} onClick={() => setSidebarCollapsed((collapsed) => !collapsed)} />
@@ -183,7 +183,7 @@ export function PortalShell({
     <div className="flex min-h-[calc(100vh-var(--navbar-height))] gap-4 p-3">
       <aside
         className={[
-          "sticky top-[calc(var(--navbar-height,68px)+0.75rem)] h-[calc(100vh-var(--navbar-height,68px)-1.5rem)] self-start hidden shrink-0 rounded-3xl border border-rose-50 bg-white transition-[width] duration-200 md:block",
+          "sticky top-[calc(var(--navbar-height,68px)+0.75rem)] h-[calc(100vh-var(--navbar-height,68px)-1.5rem)] self-start hidden shrink-0 rounded-3xl border border-sky-50 bg-white transition-[width] duration-200 md:block",
           sidebarCollapsed ? "w-20" : sidebarWidth,
         ].join(" ")}
       >
@@ -197,7 +197,7 @@ export function PortalShell({
         />
       </aside>
       {mobileSidebarOpen && <button type="button" aria-label="Close sidebar" className="fixed inset-0 z-40 bg-black/30 md:hidden" onClick={closeMobileSidebar} />}
-      <aside className={["fixed bottom-3 left-3 top-3 z-50 rounded-3xl border border-rose-50 bg-white shadow-xl transition-transform duration-300 md:hidden", sidebarWidth, mobileSidebarOpen ? "translate-x-0" : "-translate-x-[120%]"].join(" ")}>
+      <aside className={["fixed bottom-3 left-3 top-3 z-50 rounded-3xl border border-sky-50 bg-white shadow-xl transition-transform duration-300 md:hidden", sidebarWidth, mobileSidebarOpen ? "translate-x-0" : "-translate-x-[120%]"].join(" ")}>
         <div className="absolute right-3 top-3 z-10"><IconButton label="Close menu" icon={<X size={19} />} onClick={closeMobileSidebar} /></div>
         <PortalSidebar navigation={navigation} activePath={pathname} userName={userName} activeRole={activeRole} collapsed={false} onNavigate={closeMobileSidebar} sidebarFooter={sidebarFooter} />
       </aside>

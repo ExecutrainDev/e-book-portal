@@ -120,17 +120,17 @@ export default function ECoursewarePage() {
   return (
     <StudentPortalShell title="E-Courseware">
       <div className="w-full pr-6 py-6 inline-flex flex-col justify-start items-start gap-6 font-sans">
-        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 inline-flex justify-between items-center shadow-xs">
+        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-sky-50 inline-flex justify-between items-center shadow-xs">
           <div className="w-full max-w-3xl inline-flex flex-col justify-start items-start gap-1.5">
             <h1 className="self-stretch text-gray-600 text-3xl font-medium">E-Courseware</h1>
           <p className="self-stretch text-zinc-950/60 text-sm">Open the course book and view practice files shared by your Trainer.</p>
           </div>
         </div>
 
-        {loading && <div className="w-full py-12 flex flex-col items-center justify-center gap-3 text-zinc-500"><LordIcon src="clock" size={32} colors="primary:#de1641,secondary:#de1641" /><p className="text-sm font-medium">Loading courseware and shared files…</p></div>}
+        {loading && <div className="w-full py-12 flex flex-col items-center justify-center gap-3 text-zinc-500"><LordIcon src="clock" size={32} colors="primary:#00aeef,secondary:#00aeef" /><p className="text-sm font-medium">Loading courseware and shared files…</p></div>}
 
         {!loading && courses.length === 0 && (
-          <div className="w-full p-8 bg-white rounded-3xl border border-rose-50 text-center flex flex-col items-center gap-3">
+          <div className="w-full p-8 bg-white rounded-3xl border border-sky-50 text-center flex flex-col items-center gap-3">
             <LordIcon src="book" size={40} colors="primary:#9ca3af,secondary:#9ca3af" />
             <h3 className="text-base font-medium text-gray-700">No Courseware Available</h3>
             <p className="text-xs text-zinc-500 max-w-md">You are not currently enrolled in a course with materials shared by a Trainer.</p>
@@ -140,12 +140,12 @@ export default function ECoursewarePage() {
         {!loading && courses.length > 0 && (
           <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {courses.map((course) => (
-              <article key={course.id} className={`p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] flex flex-col justify-between gap-4 shadow-xs transition-all ${course.isShared ? "outline-rose-50 hover:shadow-md" : "outline-neutral-200/60 bg-neutral-50/50 opacity-90"}`}>
+              <article key={course.id} className={`p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] flex flex-col justify-between gap-4 shadow-xs transition-all ${course.isShared ? "outline-sky-50 hover:shadow-md" : "outline-neutral-200/60 bg-neutral-50/50 opacity-90"}`}>
                 <div className="flex flex-col gap-3">
                   <div className="inline-flex justify-between items-start gap-2">
                     <div className="flex-1 flex flex-col gap-0.5 min-w-0">
                       <h2 className="text-gray-700 text-base font-medium truncate">{course.courseName}</h2>
-                      <span className="text-rose-600 text-xs font-medium">{course.category}</span>
+                      <span className="text-sky-600 text-xs font-medium">{course.category}</span>
                     </div>
                     <Badge variant={course.status === "In Progress" ? "warning" : course.status === "Completed" ? "success" : "neutral"} showDot>{course.status}</Badge>
                   </div>
@@ -158,7 +158,7 @@ export default function ECoursewarePage() {
                     </div>
                     <div className="h-2 relative bg-gray-200 rounded-xl overflow-hidden">
                       <div
-                        className={`h-full rounded-xl transition-all duration-300 ${course.isShared ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600" : "bg-neutral-300"}`}
+                        className={`h-full rounded-xl transition-all duration-300 ${course.isShared ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600" : "bg-neutral-300"}`}
                         style={{ width: `${course.progress}%` }}
                       />
                     </div>
@@ -168,9 +168,9 @@ export default function ECoursewarePage() {
                     <div className="flex flex-col gap-2 mt-1">
                       {/* 1. Course Book is ALWAYS on the top of the list and opens as flip page */}
                       {course.book && (
-                        <div className="flex items-center justify-between gap-2 p-2 bg-rose-50/50 hover:bg-rose-50/80 rounded-xl border border-rose-100/90 text-xs transition-colors">
+                        <div className="flex items-center justify-between gap-2 p-2 bg-sky-50/50 hover:bg-sky-50/80 rounded-xl border border-sky-100/90 text-xs transition-colors">
                           <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <LordIcon src="book" size={18} trigger="hover" colors="primary:#de1641,secondary:#de1641" />
+                            <LordIcon src="book" size={18} trigger="hover" colors="primary:#00aeef,secondary:#00aeef" />
                             <span className="text-zinc-900 font-medium truncate text-xs" title={course.book.fileName || course.courseName}>
                               {course.book.fileName || `${course.courseName} (Book)`}
                             </span>

@@ -190,7 +190,7 @@ export function CourseDialog({
           onChange={(event) => setCourseCode(event.target.value)}
           placeholder="Example: CRS-PY-02"
           containerClassName="mb-4"
-          className="border-rose-600"
+          className="border-sky-600"
         />
         <Input
           label="Course Name *"
@@ -201,7 +201,7 @@ export function CourseDialog({
           onChange={(event) => setName(event.target.value)}
           placeholder="Example: Python for Data Science"
           containerClassName="mb-4"
-          className="border-rose-600"
+          className="border-sky-600"
         />
         <Input
           label="Course App"
@@ -210,7 +210,7 @@ export function CourseDialog({
           onChange={(event) => setCourseApp(event.target.value)}
           placeholder="Enter Course App"
           containerClassName="mb-4"
-          className="border-rose-600"
+          className="border-sky-600"
         />
         <Dropdown
           label="Product Type *"
@@ -222,7 +222,7 @@ export function CourseDialog({
           placeholder="Pick a Product Type"
           options={categories.map((category) => ({ value: category.id, label: `${category.product_type} - ${category.product_type_label}` }))}
           containerClassName="mb-4"
-          className="border-rose-600"
+          className="border-sky-600"
         />
         <NumberInput
           label="Duration (Days) *"
@@ -234,7 +234,7 @@ export function CourseDialog({
           onChange={(event) => setDurationDays(event.target.value)}
           onValueChange={(val) => setDurationDays(val !== null ? String(val) : "")}
           containerClassName="mb-4"
-          className="border-rose-600"
+          className="border-sky-600"
         />
         <Dropdown
           label="Course Level *"
@@ -247,7 +247,7 @@ export function CourseDialog({
             { value: "ADVANCED", label: "Advanced" },
           ]}
           containerClassName="mb-4"
-          className="border-rose-600"
+          className="border-sky-600"
         />
         {value && value.status !== "UNASSIGNED" && (
           <Dropdown
@@ -259,7 +259,7 @@ export function CourseDialog({
               { value: "INACTIVE", label: "Inactive" },
             ]}
             containerClassName="mb-4"
-            className="border-rose-600"
+            className="border-sky-600"
           />
         )}
         <section className="mb-6 rounded-xl bg-white p-3">
@@ -279,7 +279,7 @@ export function CourseDialog({
             showFilePreview={true}
             dropMessage={
               <span className="text-sm text-gray-600 font-sans">
-                Drag / Drop book PDF here or <span className="text-rose-600 font-medium">Choose from Computer</span>
+                Drag / Drop book PDF here or <span className="text-sky-600 font-medium">Choose from Computer</span>
               </span>
             }
           />
@@ -293,7 +293,7 @@ export function CourseDialog({
                   {existingBooks.map((book, index) => (
                     <li
                       key={book.id}
-                      className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-2.5 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
+                      className="flex flex-wrap items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-2.5 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                     >
                       <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
                         <LordIcon src="file-text" size={18} colors="primary:#2563eb,secondary:#3b82f6" />
@@ -331,7 +331,7 @@ export function CourseDialog({
           onChange={setMaterialBookId}
           options={[{ value: "", label: "Keep unassigned for now" }, ...existingBooks.map((book, index) => ({ value: book.id, label: `Book ${book.version || index + 1}` }))]}
           containerClassName="mb-4"
-          className="border-rose-600"
+          className="border-sky-600"
         />}
         <section className="mb-6 rounded-xl bg-white p-3">
           <h3 className="mb-2 text-sm text-gray-600">Course Outline</h3>
@@ -343,12 +343,12 @@ export function CourseDialog({
             onFileChange={setNewOutlineFile}
             accept="application/pdf,.pdf"
             showFilePreview
-            dropMessage={<span className="text-sm text-gray-600 font-sans">Drag / Drop Outline PDF here or <span className="text-rose-600 font-medium">Choose from Computer</span></span>}
+            dropMessage={<span className="text-sm text-gray-600 font-sans">Drag / Drop Outline PDF here or <span className="text-sky-600 font-medium">Choose from Computer</span></span>}
           />
           {value?.outlines?.length ? (
             <ul className="mt-3 space-y-2 font-sans">
               {value.outlines.map((outline, index) => (
-                <li key={outline.id} className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-2.5">
+                <li key={outline.id} className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-2.5">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium text-gray-700">{outline.version}</span>
@@ -356,13 +356,13 @@ export function CourseDialog({
                     </div>
                     <p className="truncate text-[11px] text-zinc-500">{outline.file_name}</p>
                   </div>
-                  {!outline.book_id && existingBooks.length > 0 && <Dropdown label="Assign outline to Book" value={outlineAssignments[outline.id] ?? ""} onChange={(bookId) => setOutlineAssignments((items) => ({ ...items, [outline.id]: bookId }))} options={[{ value: "", label: "Unassigned" }, ...existingBooks.map((book, i) => ({ value: book.id, label: `Book ${book.version || i + 1}` }))]} containerClassName="w-44" className="border-rose-600" />}
+                  {!outline.book_id && existingBooks.length > 0 && <Dropdown label="Assign outline to Book" value={outlineAssignments[outline.id] ?? ""} onChange={(bookId) => setOutlineAssignments((items) => ({ ...items, [outline.id]: bookId }))} options={[{ value: "", label: "Unassigned" }, ...existingBooks.map((book, i) => ({ value: book.id, label: `Book ${book.version || i + 1}` }))]} containerClassName="w-44" className="border-sky-600" />}
                   <a href={outline.download_url ?? undefined} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline">Open</a>
                 </li>
               ))}
             </ul>
           ) : <p className="mt-2 text-xs text-zinc-500">No Course Outline uploaded.</p>}
-          {newOutlineFile && <p className="mt-2 text-xs text-rose-600">Saving this file adds a new Outline version and keeps earlier versions.</p>}
+          {newOutlineFile && <p className="mt-2 text-xs text-sky-600">Saving this file adds a new Outline version and keeps earlier versions.</p>}
         </section>
         <section className="mb-6 rounded-xl bg-white p-3">
           <h3 className="mb-2 text-sm text-gray-600">Practice File</h3>
@@ -374,7 +374,7 @@ export function CourseDialog({
             showFilePreview={false}
             dropMessage={
               <span className="text-sm text-gray-600 font-sans">
-                Drag / Drop files here or <span className="text-rose-600 font-medium">Choose files from Computer</span>
+                Drag / Drop files here or <span className="text-sky-600 font-medium">Choose files from Computer</span>
               </span>
             }
           />
@@ -385,16 +385,16 @@ export function CourseDialog({
                 return (
                   <li
                     key={file.id}
-                    className={`flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-2.5 text-sm ${
+                    className={`flex items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-2.5 text-sm ${
                       removed ? "opacity-50" : ""
                     }`}
                   >
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-                      <LordIcon src="file-text" size={18} colors="primary:#de1641,secondary:#de1641" />
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
+                      <LordIcon src="file-text" size={18} colors="primary:#00aeef,secondary:#00aeef" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <a
-                        className="truncate text-xs font-medium text-gray-700 hover:text-rose-600 hover:underline block font-sans"
+                        className="truncate text-xs font-medium text-gray-700 hover:text-sky-600 hover:underline block font-sans"
                         href={file.download_url ?? file.url}
                         target="_blank"
                         rel="noreferrer"
@@ -405,7 +405,7 @@ export function CourseDialog({
                         {file.source_type === "URL" ? "External Link" : "Stored File"}
                       </span>
                     </div>
-                    {!file.book_id && existingBooks.length > 0 && <Dropdown label="Assign practice file to Book" value={practiceAssignments[file.id] ?? ""} onChange={(bookId) => setPracticeAssignments((items) => ({ ...items, [file.id]: bookId }))} options={[{ value: "", label: "Unassigned" }, ...existingBooks.map((book, i) => ({ value: book.id, label: `Book ${book.version || i + 1}` }))]} containerClassName="w-44" className="border-rose-600" />}
+                    {!file.book_id && existingBooks.length > 0 && <Dropdown label="Assign practice file to Book" value={practiceAssignments[file.id] ?? ""} onChange={(bookId) => setPracticeAssignments((items) => ({ ...items, [file.id]: bookId }))} options={[{ value: "", label: "Unassigned" }, ...existingBooks.map((book, i) => ({ value: book.id, label: `Book ${book.version || i + 1}` }))]} containerClassName="w-44" className="border-sky-600" />}
                     <IconButton
                       label={removed ? "Undo removal" : "Remove file"}
                       icon={removed ? "rotate" : "trash"}
@@ -423,20 +423,20 @@ export function CourseDialog({
               {practiceDrafts.map((item) => (
                 <li
                   key={item.key}
-                  className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-2.5 text-sm font-sans"
+                  className="flex items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-2.5 text-sm font-sans"
                 >
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
                     <LordIcon
                       src="file-text"
                       size={18}
-                      colors="primary:#de1641,secondary:#de1641"
+                      colors="primary:#00aeef,secondary:#00aeef"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="truncate text-xs font-medium text-gray-700 block font-sans">
                       {item.file.name}
                     </span>
-                    <span className="text-[10px] font-medium text-rose-600 font-sans">
+                    <span className="text-[10px] font-medium text-sky-600 font-sans">
                       {formatDropBoxFileSize(item.file.size)}
                     </span>
                   </div>

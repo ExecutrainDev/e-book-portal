@@ -53,17 +53,17 @@ async function main() {
     );
     console.log("2. Sessions updated for 2026-11-26 (Today) & 2026-11-27 (Tomorrow).");
 
-    // 3. Ensure student@executrain.co.id and student@executrain.com are enrolled in E012
+    // 3. Ensure student@excelearn.co.id and student@excelearn.co.id are enrolled in E012
     const studentsToEnroll = [
       {
         fullName: "Budi Santoso",
-        email: "student@executrain.co.id",
+        email: "student@excelearn.co.id",
         studentId: "40000000-0000-4000-8000-000000000099",
         studentSub: "d76697d3-2db9-4740-8fac-1c374d22f066",
       },
       {
         fullName: "Rizky Ananda",
-        email: "student@executrain.com",
+        email: "student@excelearn.co.id",
         studentId: "c1d8f71e-4743-40fe-85cf-afd5154f9f2e",
         studentSub: "24c51488-f1c8-4ee0-8bee-f4d2fa3b3988",
       },

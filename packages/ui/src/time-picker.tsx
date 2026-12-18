@@ -230,7 +230,7 @@ export function TimePicker({
           htmlFor={containerId}
           className="block text-sm font-medium text-gray-600 font-sans"
         >
-          {label} {required && <span className="text-[#de1641] font-semibold ml-0.5">*</span>}
+          {label} {required && <span className="text-[#00aeef] font-semibold ml-0.5">*</span>}
         </label>
       )}
 
@@ -242,11 +242,11 @@ export function TimePicker({
         disabled={disabled}
         onClick={() => (isOpen ? closePicker() : openPicker())}
         className={[
-          "group/time-picker inline-flex h-9 sm:h-10 w-full items-center justify-between gap-2 rounded-full border border-rose-600 bg-white px-3 sm:px-4 py-2 text-left transition-colors font-sans",
-          "focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-700",
+          "group/time-picker inline-flex h-9 sm:h-10 w-full items-center justify-between gap-2 rounded-full border border-sky-600 bg-white px-3 sm:px-4 py-2 text-left transition-colors font-sans",
+          "focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-700",
           disabled
             ? "cursor-not-allowed opacity-50 bg-neutral-100 border-gray-300"
-            : "cursor-pointer hover:border-rose-700",
+            : "cursor-pointer hover:border-sky-700",
           triggerClassName,
         ]
           .filter(Boolean)
@@ -267,13 +267,13 @@ export function TimePicker({
           target="button"
           colors={
             isOpen
-              ? "primary:#de1641,secondary:#de1641"
+              ? "primary:#00aeef,secondary:#00aeef"
               : "primary:#6b7280,secondary:#9ca3af"
           }
           className={`shrink-0 transition-colors duration-150 ${
             isOpen
-              ? "[--lord-icon-primary:#de1641] [--lord-icon-secondary:#de1641]"
-              : "group-hover/time-picker:[--lord-icon-primary:#de1641] group-hover/time-picker:[--lord-icon-secondary:#de1641]"
+              ? "[--lord-icon-primary:#00aeef] [--lord-icon-secondary:#00aeef]"
+              : "group-hover/time-picker:[--lord-icon-primary:#00aeef] group-hover/time-picker:[--lord-icon-secondary:#00aeef]"
           }`}
         />
       </button>
@@ -291,15 +291,15 @@ export function TimePicker({
               zIndex: 999990,
             }}
             className={[
-              "w-[280px] rounded-2xl border border-rose-50 bg-white p-3.5 shadow-xl shadow-rose-950/10 backdrop-blur-sm font-sans flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150",
+              "w-[280px] rounded-2xl border border-sky-50 bg-white p-3.5 shadow-xl shadow-sky-950/10 backdrop-blur-sm font-sans flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150",
               popoverClassName,
             ]
               .filter(Boolean)
               .join(" ")}
           >
             {/* Header: No 'X' button */}
-            <div className="flex items-center gap-2 border-b border-rose-50 pb-2">
-              <LordIcon src="clock" size={16} colors="primary:#de1641,secondary:#de1641" />
+            <div className="flex items-center gap-2 border-b border-sky-50 pb-2">
+              <LordIcon src="clock" size={16} colors="primary:#00aeef,secondary:#00aeef" />
               <span className="text-sm font-medium text-gray-800">
                 {mode === "single" ? (typeof label === "string" ? label : "Pick Time") : "Training Hours"}
               </span>
@@ -339,7 +339,7 @@ export function TimePicker({
             )}
 
             {/* Actions: Cancel & Set */}
-            <div className="flex items-center justify-end gap-2 border-t border-rose-50 pt-2.5">
+            <div className="flex items-center justify-end gap-2 border-t border-sky-50 pt-2.5">
               <Button
                 type="button"
                 variant="ghost"

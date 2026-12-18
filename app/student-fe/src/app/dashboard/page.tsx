@@ -298,10 +298,10 @@ export default function DashboardPage() {
     return (
       <StudentPortalShell title="PIC Dashboard">
         <div className="flex flex-col gap-6 font-sans">
-          <section className="rounded-3xl border border-rose-50 bg-white p-5"><div className="flex items-center gap-3"><h1 className="text-3xl font-medium text-gray-600">PIC Dashboard</h1><Badge variant="info">{picAccount ?? "My Account"}</Badge></div><p className="mt-1 text-sm text-zinc-600">Monitor trainings and track participant progress effortlessly in one place.</p></section>
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">{[["Signed Participant",picRows.length,"Under My Account","people"],["Running Class",running,"Under My Account","bookmark"],["Finished Class",finished,`On ${new Date().getFullYear()}`,"badge-check"],["Average Satisfaction","-","From evaluations","star"]].map(([label,value,note,icon])=><article key={String(label)} className="rounded-3xl border border-rose-500 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><LordIcon src={icon as LordIconName} size={18}/>{label}</div><div className="mt-1 text-3xl text-rose-600">{picLoading?"—":value}</div><p className="text-sm">{note}</p></article>)}</section>
-          <section className="grid gap-4 xl:grid-cols-[1.65fr_.8fr]"><article className="rounded-3xl border border-rose-50 bg-white p-5"><h2 className="mb-4 font-medium">Monthly Training Participant</h2><div className="flex h-64 items-end justify-around border-b border-zinc-100">{months.map((value,index)=><div key={index} className="flex h-full flex-1 flex-col items-center justify-end gap-2"><div className="w-7 rounded-t-md bg-rose-300" style={{height:`${Math.max(value*12,3)}%`}}/><span className="text-xs text-zinc-400">{MONTHS[index]}</span></div>)}</div></article><article className="rounded-3xl border border-rose-50 bg-white p-5"><h2 className="mb-3 border-b pb-3 font-medium">Needs Action</h2>{notEvaluated.length?notEvaluated.slice(0,4).map(row=><div key={row.id} className="mb-2 rounded-2xl border border-rose-100 bg-rose-50/30 p-3"><p className="text-sm text-rose-600">Has not Taken Evaluation</p><p className="text-xs text-zinc-500">{row.participantName} · {row.courseName}</p><Button size="sm" className="mt-2 w-full" onClick={()=>router.push("/training-account")}>View Training Account</Button></div>):<p className="text-sm text-zinc-500">No action needed.</p>}</article></section>
-          <section className="rounded-3xl border border-rose-50 bg-white p-5"><div className="mb-4 flex items-center justify-between"><h2 className="font-medium">Training Under My Account</h2><Button size="sm" onClick={()=>router.push("/training-account")}>View Training Account</Button></div><DataTable columns={columns} rows={picRows.slice(0,8)} getRowKey={row=>row.id} caption="Training under my account" emptyMessage={picLoading?"Loading training…":"No training found."}/></section>
+          <section className="rounded-3xl border border-sky-50 bg-white p-5"><div className="flex items-center gap-3"><h1 className="text-3xl font-medium text-gray-600">PIC Dashboard</h1><Badge variant="info">{picAccount ?? "My Account"}</Badge></div><p className="mt-1 text-sm text-zinc-600">Monitor trainings and track participant progress effortlessly in one place.</p></section>
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">{[["Signed Participant",picRows.length,"Under My Account","people"],["Running Class",running,"Under My Account","bookmark"],["Finished Class",finished,`On ${new Date().getFullYear()}`,"badge-check"],["Average Satisfaction","-","From evaluations","star"]].map(([label,value,note,icon])=><article key={String(label)} className="rounded-3xl border border-sky-500 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-600"><LordIcon src={icon as LordIconName} size={18}/>{label}</div><div className="mt-1 text-3xl text-sky-600">{picLoading?"—":value}</div><p className="text-sm">{note}</p></article>)}</section>
+          <section className="grid gap-4 xl:grid-cols-[1.65fr_.8fr]"><article className="rounded-3xl border border-sky-50 bg-white p-5"><h2 className="mb-4 font-medium">Monthly Training Participant</h2><div className="flex h-64 items-end justify-around border-b border-zinc-100">{months.map((value,index)=><div key={index} className="flex h-full flex-1 flex-col items-center justify-end gap-2"><div className="w-7 rounded-t-md bg-sky-300" style={{height:`${Math.max(value*12,3)}%`}}/><span className="text-xs text-zinc-400">{MONTHS[index]}</span></div>)}</div></article><article className="rounded-3xl border border-sky-50 bg-white p-5"><h2 className="mb-3 border-b pb-3 font-medium">Needs Action</h2>{notEvaluated.length?notEvaluated.slice(0,4).map(row=><div key={row.id} className="mb-2 rounded-2xl border border-sky-100 bg-sky-50/30 p-3"><p className="text-sm text-sky-600">Has not Taken Evaluation</p><p className="text-xs text-zinc-500">{row.participantName} · {row.courseName}</p><Button size="sm" className="mt-2 w-full" onClick={()=>router.push("/training-account")}>View Training Account</Button></div>):<p className="text-sm text-zinc-500">No action needed.</p>}</article></section>
+          <section className="rounded-3xl border border-sky-50 bg-white p-5"><div className="mb-4 flex items-center justify-between"><h2 className="font-medium">Training Under My Account</h2><Button size="sm" onClick={()=>router.push("/training-account")}>View Training Account</Button></div><DataTable columns={columns} rows={picRows.slice(0,8)} getRowKey={row=>row.id} caption="Training under my account" emptyMessage={picLoading?"Loading training…":"No training found."}/></section>
         </div>
       </StudentPortalShell>
     );
@@ -311,7 +311,7 @@ export default function DashboardPage() {
     <StudentPortalShell title="Student Dashboard">
       <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
         {/* 1. Header Card */}
-        <div className="order-1 flex w-full items-center justify-between rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
+        <div className="order-1 flex w-full items-center justify-between rounded-3xl border border-sky-50 bg-white p-5 shadow-xs">
           <div className="flex max-w-2xl flex-col gap-1.5">
             <h1 className="text-3xl font-medium text-gray-600">
               Student Dashboard
@@ -327,7 +327,7 @@ export default function DashboardPage() {
         {/* 2. Top Stats Row (3 Cards) */}
         <div className="order-2 grid w-full grid-cols-1 gap-4 md:grid-cols-3">
           {/* Card 1: Course Finished */}
-          <div className="flex h-28 flex-col items-start justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4">
+          <div className="flex h-28 flex-col items-start justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4">
             <div className="flex w-full items-center gap-1.5">
               <LordIcon
                 src="book"
@@ -338,14 +338,14 @@ export default function DashboardPage() {
                 Course Finished
               </span>
             </div>
-            <div className="text-3xl font-medium text-rose-600">{overview?.finishedCourses ?? "—"}</div>
+            <div className="text-3xl font-medium text-sky-600">{overview?.finishedCourses ?? "—"}</div>
             <div className="text-sm font-medium text-gray-600">
               Completed trainings
             </div>
           </div>
 
           {/* Card 2: Certificate */}
-          <div className="flex h-28 flex-col items-start justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4">
+          <div className="flex h-28 flex-col items-start justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4">
             <div className="flex w-full items-center gap-1.5">
               <LordIcon
                 src="badge-check"
@@ -356,14 +356,14 @@ export default function DashboardPage() {
                 Certificate
               </span>
             </div>
-            <div className="text-3xl font-medium text-rose-600">{overview?.certificates ?? "—"}</div>
+            <div className="text-3xl font-medium text-sky-600">{overview?.certificates ?? "—"}</div>
             <div className="text-sm font-medium text-gray-600">
               Ready to Download
             </div>
           </div>
 
           {/* Card 3: Attendance Average */}
-          <div className="flex h-28 flex-col items-start justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4">
+          <div className="flex h-28 flex-col items-start justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4">
             <div className="flex w-full items-center gap-1.5">
               <LordIcon
                 src="calendar-check"
@@ -374,7 +374,7 @@ export default function DashboardPage() {
                 Attendance Average
               </span>
             </div>
-            <div className="text-3xl font-medium text-rose-600">{overview ? `${attendancePercent}%` : "—"}</div>
+            <div className="text-3xl font-medium text-sky-600">{overview ? `${attendancePercent}%` : "—"}</div>
             <div className="text-sm font-medium text-gray-600">
               {overview ? `${overview.attendedSessions} from ${overview.totalSessions} sessions` : "Attendance unavailable"}
             </div>
@@ -384,7 +384,7 @@ export default function DashboardPage() {
         {/* 3. Middle Row: My Running Course & My Profile */}
         <div className="order-3 grid w-full grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
           {/* Left: My Running Course */}
-          <div className="self-start flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
+          <div className="self-start flex flex-col gap-4 rounded-3xl border border-sky-50 bg-white p-6 shadow-xs">
             <div className="flex items-center gap-2">
               <LordIcon
                 src="book"
@@ -404,7 +404,7 @@ export default function DashboardPage() {
               </div>
             ) : runningCourse ? (
               /* Active Course Layout (retained when class exists) */
-              <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-4">
+              <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-neutral-50 p-4">
                 <div className="flex items-center gap-3">
                   <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600">
                     <LordIcon
@@ -417,7 +417,7 @@ export default function DashboardPage() {
                     <h3 className="truncate text-base font-medium text-gray-600">
                       {runningCourse.courseName}
                     </h3>
-                    <span className="truncate text-sm font-normal text-rose-600">
+                    <span className="truncate text-sm font-normal text-sky-600">
                       {runningCourse.trainerName}
                     </span>
                   </div>
@@ -477,7 +477,7 @@ export default function DashboardPage() {
                 <div className="flex flex-col gap-2">
                   <div className="relative h-2 w-full overflow-hidden rounded-full bg-gray-200">
                     <div
-                      className="h-full rounded-full bg-rose-600"
+                      className="h-full rounded-full bg-sky-600"
                       style={{ width: `${runningCourse.progressPercent}%` }}
                     />
                   </div>
@@ -513,14 +513,14 @@ export default function DashboardPage() {
                 icon="bookshelf"
                 iconSize={64}
                 description="There is no class running"
-                className="flex-1 min-h-[340px] rounded-xl border border-rose-50 bg-neutral-50"
+                className="flex-1 min-h-[340px] rounded-xl border border-sky-50 bg-neutral-50"
               />
             )}
           </div>
 
           {/* Right: certificates ready to download and activity */}
           <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
+            <div className="flex flex-col gap-4 rounded-3xl border border-sky-50 bg-white p-6 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <LordIcon
@@ -548,7 +548,7 @@ export default function DashboardPage() {
               <div className="h-px w-full bg-zinc-950/10" />
 
               {loadingCourse ? (
-                <div className="flex min-h-24 items-center justify-center rounded-xl border border-rose-50 bg-neutral-50 text-sm text-zinc-950/60">
+                <div className="flex min-h-24 items-center justify-center rounded-xl border border-sky-50 bg-neutral-50 text-sm text-zinc-950/60">
                   Loading certificates...
                 </div>
               ) : finishedCourses.length === 0 ? (
@@ -556,14 +556,14 @@ export default function DashboardPage() {
                   icon="certificate"
                   iconSize={40}
                   description="No certificates ready to download"
-                  className="min-h-28 rounded-xl border border-rose-50 bg-neutral-50"
+                  className="min-h-28 rounded-xl border border-sky-50 bg-neutral-50"
                 />
               ) : (
                 <div className="max-h-[300px] space-y-3 overflow-y-auto pr-1">
                   {finishedCourses.map((course) => (
-                    <div key={course.id} className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-                        <LordIcon src="certificate" size={18} colors="primary:#de1641,secondary:#de1641" />
+                    <div key={course.id} className="flex items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-600">
+                        <LordIcon src="certificate" size={18} colors="primary:#00aeef,secondary:#00aeef" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-gray-700">{course.courseName}</p>
@@ -587,7 +587,7 @@ export default function DashboardPage() {
             </div>
 
           {/* My Activity */}
-          <div className="flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs">
+          <div className="flex flex-col gap-4 rounded-3xl border border-sky-50 bg-white p-6 shadow-xs">
             <div className="flex items-center gap-2">
               <LordIcon
                 src="clock"
@@ -614,14 +614,14 @@ export default function DashboardPage() {
                           index === 0
                             ? "h-5 w-0.5 shrink-0"
                             : index === 1
-                              ? "h-5 w-0.5 shrink-0 bg-gradient-to-b from-rose-300 to-zinc-300"
+                              ? "h-5 w-0.5 shrink-0 bg-gradient-to-b from-sky-300 to-zinc-300"
                               : "h-5 w-0.5 shrink-0 bg-zinc-300"
                         }
                       />
                       <div
                         className={
                           isCurrent
-                            ? "size-3 shrink-0 rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600"
+                            ? "size-3 shrink-0 rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600"
                             : "size-3 shrink-0 rounded-full bg-zinc-300"
                         }
                       />
@@ -629,7 +629,7 @@ export default function DashboardPage() {
                         <div
                           className={
                             isCurrent
-                              ? "w-0.5 flex-1 bg-gradient-to-b from-rose-500 to-rose-300"
+                              ? "w-0.5 flex-1 bg-gradient-to-b from-sky-500 to-sky-300"
                               : "w-0.5 flex-1 bg-zinc-300"
                           }
                         />
@@ -641,14 +641,14 @@ export default function DashboardPage() {
                       <div
                         className={
                           isCurrent
-                            ? "flex flex-col gap-0.5 rounded-xl border border-rose-50 bg-neutral-50 p-3"
+                            ? "flex flex-col gap-0.5 rounded-xl border border-sky-50 bg-neutral-50 p-3"
                             : "flex flex-col gap-0.5 rounded-xl border border-zinc-200/70 bg-neutral-50/60 p-3"
                         }
                       >
                         <div
                           className={
                             isCurrent
-                              ? "text-base font-medium text-rose-600"
+                              ? "text-base font-medium text-sky-600"
                               : "text-base font-medium text-zinc-400"
                           }
                         >
@@ -681,14 +681,14 @@ export default function DashboardPage() {
         className="max-w-[720px] p-6"
       >
         <div className="flex flex-col gap-6 font-sans">
-          <div className="flex items-center justify-between border-b border-rose-50 pb-4">
+          <div className="flex items-center justify-between border-b border-sky-50 pb-4">
             <div className="flex items-center gap-3">
               <LordIcon
                 src="certificate"
                 size={24}
-                colors="primary:#de1641,secondary:#de1641"
+                colors="primary:#00aeef,secondary:#00aeef"
               />
-              <h3 className="text-rose-600 text-lg font-medium font-sans">
+              <h3 className="text-sky-600 text-lg font-medium font-sans">
                 Course Certificate
               </h3>
             </div>
@@ -699,7 +699,7 @@ export default function DashboardPage() {
             />
           </div>
 
-          <div className="rounded-2xl border border-rose-100 bg-neutral-50 p-4">
+          <div className="rounded-2xl border border-sky-100 bg-neutral-50 p-4">
             <div className="mb-3 flex items-center justify-between gap-4 text-sm">
               <div className="flex flex-col">
                 <span className="font-medium text-gray-700">{selectedCertCourse?.courseName}</span>
@@ -712,7 +712,7 @@ export default function DashboardPage() {
               </span>
             </div>
             {certificateLoading && <div className="flex h-[455px] items-center justify-center text-sm text-zinc-500">Loading certificate...</div>}
-            {certificateError && <div className="flex h-[455px] items-center justify-center text-sm text-rose-600" role="alert">{certificateError}</div>}
+            {certificateError && <div className="flex h-[455px] items-center justify-center text-sm text-sky-600" role="alert">{certificateError}</div>}
             {certificateDocument && <iframe title="Course certificate preview" src={certificateDocument.url} className="h-[455px] w-full rounded-lg border border-gray-200 bg-white" />}
           </div>
 

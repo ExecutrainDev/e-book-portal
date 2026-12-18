@@ -161,7 +161,7 @@ export default function TrainerCalendarPage() {
     <AppShell title="Trainer | Trainer Calendar">
         <div className="flex flex-col gap-6 w-full">
           {/* Main Calendar Card */}
-            <div className="w-full p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-start items-start gap-6 font-sans">
+            <div className="w-full p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-sky-50 flex flex-col justify-start items-start gap-6 font-sans">
               {/* Top Title & Mark Not Available CTA */}
               <div className="self-stretch flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex-1 flex flex-col justify-start items-start gap-1.5">
@@ -177,7 +177,7 @@ export default function TrainerCalendarPage() {
                   variant="ghost"
                   leftIcon="calendar-circle-plus"
                   onClick={() => setMarkOpen(true)}
-                  className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer whitespace-nowrap self-start sm:self-auto"
+                  className="outline outline-1 outline-offset-[-1px] outline-sky-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-sky-300 font-sans cursor-pointer whitespace-nowrap self-start sm:self-auto"
                 >
                   Mark Not Available
                 </Button>
@@ -189,9 +189,9 @@ export default function TrainerCalendarPage() {
                   <LordIcon
                     src="calendar-dots"
                     size={22}
-                    colors="primary:#de1641,secondary:#de1641"
+                    colors="primary:#00aeef,secondary:#00aeef"
                   />
-                  <span className="text-rose-600 text-base font-medium font-sans">{monthLabel}</span>
+                  <span className="text-sky-600 text-base font-medium font-sans">{monthLabel}</span>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -201,7 +201,7 @@ export default function TrainerCalendarPage() {
                     onClick={() =>
                       setMonth((curr) => new Date(curr.getFullYear(), curr.getMonth() - 1, 1))
                     }
-                    className="!text-rose-600 hover:!bg-rose-50 font-sans cursor-pointer"
+                    className="!text-sky-600 hover:!bg-sky-50 font-sans cursor-pointer"
                   >
                     Previous Month
                   </Button>
@@ -317,7 +317,7 @@ export default function TrainerCalendarPage() {
                           {isUnavailable && unavailable && (
                             <div
                               className={`invisible opacity-0 group-hover/cell:visible group-hover/cell:opacity-100 group-hover/cell:translate-y-0 translate-y-1 transition-all duration-200 absolute z-40 top-2 ${isRightColumn ? "right-full mr-2" : "left-full ml-2"
-                                } w-64 p-3 bg-white rounded-xl shadow-[0px_4px_16px_0px_rgba(0,0,0,0.15)] outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col items-end gap-3 pointer-events-auto`}
+                                } w-64 p-3 bg-white rounded-xl shadow-[0px_4px_16px_0px_rgba(0,0,0,0.15)] outline outline-1 outline-offset-[-1px] outline-sky-50 flex flex-col items-end gap-3 pointer-events-auto`}
                             >
                               <div className="self-stretch flex items-center gap-1.5">
                                 <LordIcon
@@ -342,7 +342,7 @@ export default function TrainerCalendarPage() {
                                   e.stopPropagation();
                                   void handleRemoveUnavailable(unavailable);
                                 }}
-                                className="self-stretch h-8 px-3 py-2 bg-neutral-50 rounded-[100px] outline outline-1 outline-offset-[-1px] outline-rose-50 flex justify-center items-center gap-2 hover:bg-neutral-100 transition-colors text-gray-600 text-xs font-medium font-sans cursor-pointer"
+                                className="self-stretch h-8 px-3 py-2 bg-neutral-50 rounded-[100px] outline outline-1 outline-offset-[-1px] outline-sky-50 flex justify-center items-center gap-2 hover:bg-neutral-100 transition-colors text-gray-600 text-xs font-medium font-sans cursor-pointer"
                               >
                                 <LordIcon
                                   src="trash"
@@ -358,7 +358,7 @@ export default function TrainerCalendarPage() {
                           {hasTraining && firstSession && (
                             <div
                               className={`invisible opacity-0 group-hover/cell:visible group-hover/cell:opacity-100 group-hover/cell:translate-y-0 translate-y-1 transition-all duration-200 absolute z-40 top-2 ${isRightColumn ? "right-full mr-2" : "left-full ml-2"
-                                } w-64 p-3 bg-white rounded-xl shadow-[0px_4px_16px_0px_rgba(0,0,0,0.15)] outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col items-end gap-3 pointer-events-auto`}
+                                } w-64 p-3 bg-white rounded-xl shadow-[0px_4px_16px_0px_rgba(0,0,0,0.15)] outline outline-1 outline-offset-[-1px] outline-sky-50 flex flex-col items-end gap-3 pointer-events-auto`}
                             >
                               <div className="self-stretch flex flex-col justify-start items-start gap-1">
                                 <span className="self-stretch text-gray-600 text-sm font-medium font-sans line-clamp-1">
@@ -374,7 +374,7 @@ export default function TrainerCalendarPage() {
                                 </div>
                               </div>
 
-                              <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex items-center gap-3">
+                              <div className="self-stretch p-3 bg-neutral-50 rounded-xl outline outline-1 outline-offset-[-1px] outline-sky-50 flex items-center gap-3">
                                 <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-amber-400 to-orange-500 rounded-[100px] flex justify-center items-center shrink-0">
                                   <LordIcon
                                     src="book"
@@ -388,11 +388,11 @@ export default function TrainerCalendarPage() {
                                       Type: {firstSession.trainingType}
                                     </span>
                                   </div>
-                                  <div className="flex items-center gap-1 text-rose-600 text-xs font-medium font-sans">
+                                  <div className="flex items-center gap-1 text-sky-600 text-xs font-medium font-sans">
                                     <LordIcon
                                       src="figures"
                                       size={14}
-                                      colors="primary:#de1641,secondary:#de1641"
+                                      colors="primary:#00aeef,secondary:#00aeef"
                                     />
                                     <span>{firstSession.participantCount} Students</span>
                                   </div>
@@ -406,7 +406,7 @@ export default function TrainerCalendarPage() {
                                     e.stopPropagation();
                                     router.push("/trainer/my-class-list");
                                   }}
-                                  className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#F90237] transition-all"
+                                  className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#F90237] transition-all"
                                 >
                                   <span>Session Plan</span>
                                   <LordIcon
@@ -422,7 +422,7 @@ export default function TrainerCalendarPage() {
                                     e.stopPropagation();
                                     router.push(`/trainer/monitor-class?trainingId=${firstSession.trainingId}`);
                                   }}
-                                  className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#F90237] transition-all"
+                                  className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#F90237] transition-all"
                                 >
                                   <span>Monitor Class</span>
                                   <LordIcon src="arrow-right" size={14} colors="primary:#ffffff,secondary:#ffffff" />

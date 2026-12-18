@@ -11,7 +11,7 @@ import { initializeKeycloak } from "@/lib/auth/keycloak";
 const PROMO_SLIDES = [
   {
     icon: "handshake",
-    colors: "secondary:#de1641",
+    colors: "secondary:#00aeef",
     title: "Your Partner In Tech Excellence",
     description:
       "Elevate your workforce with industry-leading expertise, bridging the skills gap to prepare you for the future of technology.",
@@ -25,7 +25,7 @@ const PROMO_SLIDES = [
   },
   {
     icon: "medal-ribbon",
-    colors: "quaternary:#de1641",
+    colors: "quaternary:#00aeef",
     title: "World-Class Corporate Training",
     description:
       "Trusted by leading enterprises worldwide to deliver impactful, measurable, and scalable talent transformation programs.",
@@ -66,7 +66,7 @@ export default function LoginPage() {
         style={{
           backgroundImage: `linear-gradient(rgba(12, 12, 12, 0.22), rgba(12, 12, 12, 0.22)), url('/brand/login-page.png')`,
         }}
-        aria-label="MIS ExecuTrain"
+        aria-label="MIS Excelearn"
       >
         {/* Glassmorphic Card with Smooth Slider */}
         <div className="flex w-full max-w-[430px] flex-col items-center gap-5 rounded-[28px] border border-white/20 bg-white/10 p-8 text-center text-white shadow-2xl backdrop-blur-xl">
@@ -105,7 +105,7 @@ export default function LoginPage() {
                   aria-label={`Slide ${index + 1}: ${slide.title}`}
                   className={`h-2 rounded-full cursor-pointer transition-all duration-500 ${
                     isActive
-                      ? "w-8 bg-[#DE1641] shadow-[0_0_14px_rgba(222,22,65,0.95),0_0_4px_rgba(222,22,65,1)]"
+                      ? "w-8 bg-[#00aeef] shadow-[0_0_14px_rgba(222,22,65,0.95),0_0_4px_rgba(222,22,65,1)]"
                       : "w-2 bg-white/40 hover:bg-white/80 hover:scale-125"
                   }`}
                 />
@@ -120,8 +120,8 @@ export default function LoginPage() {
         <div className="w-full max-w-[384px] flex flex-col">
           <div className="mb-6">
             <Image
-              src="/brand/ExecuTrain_logo.png"
-              alt="ExecuTrain"
+              src="/brand/Excelearn_logo.png"
+              alt="Excelearn"
               width={160}
               height={40}
               className="h-10 w-auto object-contain"
@@ -135,7 +135,7 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} className="flex flex-col gap-4">
             {loginError && (
-              <p role="alert" className="text-sm text-rose-600">
+              <p role="alert" className="text-sm text-sky-600">
                 Login tidak dapat dimulai. Silakan muat ulang halaman dan coba lagi.
               </p>
             )}
@@ -159,7 +159,7 @@ export default function LoginPage() {
                   type="button"
                   tabIndex={-1}
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="flex items-center justify-center p-0.5 text-zinc-400 hover:text-rose-600 transition-colors cursor-pointer"
+                  className="flex items-center justify-center p-0.5 text-zinc-400 hover:text-sky-600 transition-colors cursor-pointer"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   <LordIcon
@@ -169,7 +169,7 @@ export default function LoginPage() {
                     target="button"
                     colors={
                       showPassword
-                        ? "primary:#de1641,secondary:#de1641"
+                        ? "primary:#00aeef,secondary:#00aeef"
                         : "primary:#6b7280,secondary:#9ca3af"
                     }
                   />
@@ -182,7 +182,7 @@ export default function LoginPage() {
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="size-4 rounded border-rose-600 accent-rose-600 cursor-pointer"
+                className="size-4 rounded border-sky-600 accent-sky-600 cursor-pointer"
               />
               <span>Remember me</span>
             </label>
@@ -203,7 +203,7 @@ export default function LoginPage() {
               <span>Forgot your password? </span>
               <Link
                 href="/forgot-password"
-                className="font-medium text-rose-600 hover:text-rose-700 transition-colors"
+                className="font-medium text-sky-600 hover:text-sky-700 transition-colors"
               >
                 Click Here
               </Link>

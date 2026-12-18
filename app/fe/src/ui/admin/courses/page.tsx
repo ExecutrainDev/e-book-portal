@@ -187,7 +187,7 @@ export default function CoursesPage() {
   return (
     <AppShell title="Master Data | Course">
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-3xl font-medium text-gray-600">Course</h1>
             <p className="mt-1 text-sm text-zinc-600">Manage master data for courses and their book versions.</p>
@@ -202,7 +202,7 @@ export default function CoursesPage() {
           </AddButton>
         </section>
 
-        <section className="rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="rounded-3xl border border-sky-50 bg-white p-5">
           <div className="mb-6 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
             <Input
               id="course-search"
@@ -292,7 +292,7 @@ export default function CoursesPage() {
                         <td className="px-3 py-3">
                           <button
                             onClick={() => void openDetails(row)}
-                            className="text-left font-medium text-rose-600 hover:underline"
+                            className="text-left font-medium text-sky-600 hover:underline"
                           >
                             {row.name}
                           </button>

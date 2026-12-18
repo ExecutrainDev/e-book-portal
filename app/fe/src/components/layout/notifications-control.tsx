@@ -68,7 +68,7 @@ export function NotificationsControl() {
             setOpen((prev) => !prev);
             if (!open) void load();
           }}
-          className="group relative inline-flex size-10 items-center justify-center rounded-full text-gray-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+          className="group relative inline-flex size-10 items-center justify-center rounded-full text-gray-600 transition-colors hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
         >
           <LordIcon
             src="bell"
@@ -79,7 +79,7 @@ export function NotificationsControl() {
             className="shrink-0"
           />
           {actionRequiredCount > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold leading-none text-white shadow-xs">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-sky-600 px-1 text-[10px] font-semibold leading-none text-white shadow-xs">
               {actionRequiredCount > 99 ? "99+" : actionRequiredCount}
             </span>
           )}

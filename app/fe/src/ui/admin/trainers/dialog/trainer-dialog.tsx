@@ -162,7 +162,7 @@ export function TrainerDialog({
 
         <section className="mb-6">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-medium text-rose-600">Certification</h3>
+            <h3 className="font-medium text-sky-600">Certification</h3>
             <Button
               type="button"
               variant="ghost"
@@ -175,7 +175,7 @@ export function TrainerDialog({
           {certifications.map((item, index) => (
             <div
               key={index}
-              className="mb-3 grid grid-cols-1 gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 sm:grid-cols-[1fr_150px]"
+              className="mb-3 grid grid-cols-1 gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3 sm:grid-cols-[1fr_150px]"
             >
               <Input
                 label="Certification Name"
@@ -205,7 +205,7 @@ export function TrainerDialog({
               <button
                 type="button"
                 onClick={() => setCertifications((items) => items.filter((_, i) => i !== index))}
-                className="text-left text-xs text-rose-600 underline"
+                className="text-left text-xs text-sky-600 underline"
               >
                 Remove certificate
               </button>

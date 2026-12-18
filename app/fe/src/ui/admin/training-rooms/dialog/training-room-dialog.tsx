@@ -99,7 +99,7 @@ export function TrainingRoomDialog({
           <input
             value={value.room_code ?? "Generated automatically"}
             readOnly
-            className="mt-1 h-9 w-full rounded-full border border-rose-100 bg-neutral-50 px-3 text-sm text-slate-500 outline-none"
+            className="mt-1 h-9 w-full rounded-full border border-sky-100 bg-neutral-50 px-3 text-sm text-slate-500 outline-none"
           />
         </div>
         <Input
@@ -134,14 +134,14 @@ export function TrainingRoomDialog({
         />
         <section className="mb-6">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h3 className="text-base font-medium text-rose-600">Room Facility</h3>
+            <h3 className="text-base font-medium text-sky-600">Room Facility</h3>
             <Button type="button" variant="soft" leftIcon="plus" onClick={addFacility}>
               Add Facility
             </Button>
           </div>
           <div className="flex flex-col gap-3">
             {facilities.map((facility, index) => (
-              <div key={index} className="rounded-2xl border border-rose-50 bg-neutral-50 p-3">
+              <div key={index} className="rounded-2xl border border-sky-50 bg-neutral-50 p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-medium text-zinc-500">Facility #{index + 1}</span>
                   {facilities.length > 1 && (

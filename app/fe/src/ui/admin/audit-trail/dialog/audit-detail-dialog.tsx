@@ -96,12 +96,12 @@ export function AuditDetailDialog({ entry, onClose }: { entry: AuditDetail; onCl
 
           <div className="flex flex-col gap-5">
             {/* Action and Object Banner */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-rose-50 bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+            <div className="flex flex-col gap-3 rounded-2xl border border-sky-50 bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
               <div className="flex items-start gap-3">
                 <LordIcon
                   src="clock"
                   size={24}
-                  colors="primary:#de1641,secondary:#de1641"
+                  colors="primary:#00aeef,secondary:#00aeef"
                   className="mt-0.5 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
@@ -115,13 +115,13 @@ export function AuditDetailDialog({ entry, onClose }: { entry: AuditDetail; onCl
             </div>
 
             {/* Actor Card */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-rose-50 bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+            <div className="flex flex-col gap-3 rounded-2xl border border-sky-50 bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <LordIcon
                     src="avatar-circle"
                     size={22}
-                    colors="primary:#de1641,secondary:#de1641"
+                    colors="primary:#00aeef,secondary:#00aeef"
                     className="shrink-0"
                   />
                   <span className="text-sm font-semibold text-gray-700">Actor / User</span>
@@ -168,7 +168,7 @@ export function AuditDetailDialog({ entry, onClose }: { entry: AuditDetail; onCl
 
             {/* Field Changes */}
             <div>
-              <h3 className="text-base font-medium text-rose-600">Field Snapshot Changes</h3>
+              <h3 className="text-base font-medium text-sky-600">Field Snapshot Changes</h3>
               {fields.length === 0 ? (
                 <p className="mt-2 rounded-xl bg-neutral-50 p-4 text-sm text-zinc-500">
                   No snapshot field changes recorded for this activity.

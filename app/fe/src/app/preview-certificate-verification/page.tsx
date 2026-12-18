@@ -125,12 +125,12 @@ function PreviewCertificateVerificationContent() {
           className="h-44 w-full sm:h-64 md:h-72"
         >
           <path
-            fill="#de1641"
+            fill="#00aeef"
             fillOpacity="0.25"
             d="M0,192L60,181.3C120,171,240,149,360,154.7C480,160,600,192,720,202.7C840,213,960,203,1080,181.3C1200,160,1320,128,1380,112L1440,96L1440,320L1380,320C1320,320,1200,320,1080,320C960,320,840,320,720,320C600,320,480,320,360,320C240,320,120,320,60,320L0,320Z"
           />
           <path
-            fill="#de1641"
+            fill="#00aeef"
             d="M0,256L80,240C160,224,320,192,480,197.3C640,203,800,245,960,250.7C1120,256,1280,224,1360,208L1440,192L1440,320L1360,320C1280,320,1120,320,960,320C800,320,640,320,480,320C320,320,160,320,80,320L0,320Z"
           />
         </svg>
@@ -138,11 +138,11 @@ function PreviewCertificateVerificationContent() {
 
       <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-6">
         {/* Top Brand Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-50 bg-white px-6 py-4 shadow-xs">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-sky-50 bg-white px-6 py-4 shadow-xs">
           <div className="flex items-center gap-4">
             <img
-              src="/brand/ExecuTrain_logo.png"
-              alt="ExecuTrain"
+              src="/brand/Excelearn_logo.png"
+              alt="Excelearn"
               className="h-8 w-auto object-contain"
             />
             <div className="h-6 w-px bg-zinc-200" />
@@ -164,7 +164,7 @@ function PreviewCertificateVerificationContent() {
         </header>
 
         {/* Main Verification Card */}
-        <section className="relative flex flex-col gap-5 rounded-3xl border border-rose-50 bg-white p-6 shadow-xs md:p-8">
+        <section className="relative flex flex-col gap-5 rounded-3xl border border-sky-50 bg-white p-6 shadow-xs md:p-8">
           {/* Floating Verified Pin on the Right */}
           {!error && (
             <img
@@ -180,16 +180,16 @@ function PreviewCertificateVerificationContent() {
               <LordIcon
                 src="certificate"
                 size={24}
-                colors="primary:#de1641,secondary:#de1641"
+                colors="primary:#00aeef,secondary:#00aeef"
               />
-              <h1 className="text-2xl font-medium text-rose-600 md:text-3xl">
+              <h1 className="text-2xl font-medium text-sky-600 md:text-3xl">
                 Certificate Verification
               </h1>
             </div>
             <p className="text-sm leading-relaxed text-zinc-950/70">
               {error
                 ? "We could not find a valid certificate matching the provided serial number."
-                : "The certificate you have checked is valid and has been issued by Executrain of Jakarta, an official Learning Partner of Microsoft Corporation."}
+                : "The certificate you have checked is valid and has been issued by Excelearn of Jakarta, an official Learning Partner of Microsoft Corporation."}
             </p>
           </div>
 
@@ -202,7 +202,7 @@ function PreviewCertificateVerificationContent() {
                 Verifying certificate...
               </div>
             ) : error ? (
-              <div className="py-6 text-center text-sm font-medium text-rose-600" role="alert">
+              <div className="py-6 text-center text-sm font-medium text-sky-600" role="alert">
                 {error}
               </div>
             ) : (
@@ -219,7 +219,7 @@ function PreviewCertificateVerificationContent() {
                         <LordIcon
                           src={item.icon}
                           size={17}
-                          colors="primary:#de1641,secondary:#de1641"
+                          colors="primary:#00aeef,secondary:#00aeef"
                           className="shrink-0"
                         />
                         <span className={`font-sans ${isSingleLine ? "whitespace-nowrap text-xs sm:text-sm" : ""}`}>{item.title}</span>

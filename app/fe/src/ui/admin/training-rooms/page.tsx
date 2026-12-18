@@ -104,7 +104,7 @@ export default function TrainingRoomsPage() {
   return (
     <AppShell title="Master Data | Training Room">
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-3xl font-medium text-gray-600">Training Room</h1>
             <p className="mt-1 text-sm text-zinc-600">Manage training rooms, capacity, facilities, and availability.</p>
@@ -114,7 +114,7 @@ export default function TrainingRoomsPage() {
           </AddButton>
         </section>
 
-        <section className="rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="rounded-3xl border border-sky-50 bg-white p-5">
           <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <Input
               id="training-room-search"

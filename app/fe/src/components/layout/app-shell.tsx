@@ -92,7 +92,7 @@ function asPortalItem(item: NavigationItem): PortalNavigationItem {
         trigger="hover"
         target="a,button"
         colors={active ? "primary:#ffffff,secondary:#ffffff" : "primary:#4b5563,secondary:#9ca3af"}
-        className={active ? "" : "transition-colors duration-150 group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"}
+        className={active ? "" : "transition-colors duration-150 group-hover:[--lord-icon-primary:#00aeef] group-hover:[--lord-icon-secondary:#00aeef]"}
       />
     ),
   };

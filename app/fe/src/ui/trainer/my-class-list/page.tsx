@@ -115,7 +115,7 @@ export default function TrainerMyClassListPage() {
     <AppShell title="Trainer | My Class List">
       <div className="flex flex-col gap-6">
         {/* Header Banner */}
-        <section className="flex flex-col justify-between gap-1.5 rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="flex flex-col justify-between gap-1.5 rounded-3xl border border-sky-50 bg-white p-5">
           <h1 className="text-3xl font-medium text-gray-600 font-sans">My Class List</h1>
           <p className="text-sm font-normal text-zinc-950/60 font-sans">
             This page displays all available class for you, from running &amp; incoming class to manage.
@@ -125,28 +125,28 @@ export default function TrainerMyClassListPage() {
         {/* Metrics Overview Cards */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {/* Sessions Card */}
-          <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4">
+          <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4">
             <div className="flex items-center gap-1.5">
               <LordIcon src="calendar-dots" size={18} colors="primary:#475569,secondary:#64748b" />
               <span className="text-sm font-medium text-slate-900/60 font-sans">Sessions</span>
             </div>
-            <div className="text-3xl font-medium text-rose-600 font-sans">{totalSessions}</div>
+            <div className="text-3xl font-medium text-sky-600 font-sans">{totalSessions}</div>
             <div className="text-sm font-medium text-gray-600 font-sans">Available This Month</div>
           </div>
 
           {/* Incoming Class Card */}
-          <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4">
+          <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4">
             <div className="flex items-center gap-1.5">
               <LordIcon src="bookmark" size={18} colors="primary:#475569,secondary:#64748b" />
               <span className="text-sm font-medium text-slate-900/60 font-sans">Incoming Class</span>
             </div>
-            <div className="text-3xl font-medium text-rose-600 font-sans">{incomingCount}</div>
+            <div className="text-3xl font-medium text-sky-600 font-sans">{incomingCount}</div>
             <div className="text-sm font-medium text-slate-900 font-sans">This Month</div>
           </div>
         </div>
 
         {/* Main Table Card */}
-        <section className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="flex flex-col gap-6 rounded-3xl border border-sky-50 bg-white p-5">
           {/* Card Header & Filters */}
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <h2 className="text-2xl font-medium text-gray-600 font-sans">My Assigned Class</h2>
@@ -222,13 +222,13 @@ export default function TrainerMyClassListPage() {
                     <div className="flex flex-col items-start gap-0.5">
                       <span>
                         <span className="text-zinc-950/60">Public (</span>
-                        <span className="text-rose-600">{item.accountCount ?? 1} Account</span>
+                        <span className="text-sky-600">{item.accountCount ?? 1} Account</span>
                         <span className="text-zinc-950/60">)</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setParticipantsItem(item)}
-                        className="text-left text-xs font-medium text-rose-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                        className="text-left text-xs font-medium text-sky-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                         aria-label={`View ${item.participantCount ?? 0} students in ${item.courseName}`}
                       >
                         {item.participantCount ?? 0} Participant{item.participantCount === 1 ? "" : "s"}
@@ -240,7 +240,7 @@ export default function TrainerMyClassListPage() {
                       <button
                         type="button"
                         onClick={() => setParticipantsItem(item)}
-                        className="text-left text-xs font-medium text-rose-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                        className="text-left text-xs font-medium text-sky-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                         aria-label={`View ${item.participantCount ?? 0} students in ${item.courseName}`}
                       >
                         {item.participantCount ?? 0} Participant{item.participantCount === 1 ? "" : "s"}
@@ -284,14 +284,14 @@ export default function TrainerMyClassListPage() {
                         type="button"
                         onClick={() => setSessionPlanItem(item)}
                         title="Session Plan"
-                        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-50/60 text-rose-600 outline outline-1 outline-offset-[-1px] outline-rose-200 hover:bg-rose-100 hover:text-rose-700 hover:outline-rose-300 transition-colors cursor-pointer"
+                        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sky-50/60 text-sky-600 outline outline-1 outline-offset-[-1px] outline-sky-200 hover:bg-sky-100 hover:text-sky-700 hover:outline-sky-300 transition-colors cursor-pointer"
                         aria-label="Session Plan"
                       >
                         <LordIcon
                           src="clipboard"
                           size={16}
                           trigger="hover"
-                          colors="primary:#de1641,secondary:#de1641"
+                          colors="primary:#00aeef,secondary:#00aeef"
                         />
                       </button>
                       <Button
@@ -308,7 +308,7 @@ export default function TrainerMyClassListPage() {
                       variant="ghost"
                       size="sm"
                       leftIcon="clipboard"
-                      className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300"
+                      className="outline outline-1 outline-offset-[-1px] outline-sky-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-sky-300"
                       onClick={() => setSessionPlanItem(item)}
                     >
                       Session Plan

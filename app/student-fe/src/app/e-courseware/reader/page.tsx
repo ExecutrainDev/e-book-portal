@@ -29,7 +29,7 @@ function ReaderContent() {
   const watermarkText =
     (keycloak?.tokenParsed?.email as string | undefined) ??
     (keycloak?.tokenParsed?.preferred_username as string | undefined) ??
-    "ExecuTrain Student Portal";
+    "Excelearn Student Portal";
 
   const handleClose = () => {
     window.close();
@@ -41,7 +41,7 @@ function ReaderContent() {
   if (!courseId) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-neutral-950 p-6 text-white font-sans text-center">
-        <h2 className="text-base font-medium text-rose-400">Missing Document Parameters</h2>
+        <h2 className="text-base font-medium text-sky-400">Missing Document Parameters</h2>
         <p className="mt-1 text-xs font-normal text-neutral-400">No course or document ID was provided in the URL.</p>
         <button
           type="button"
@@ -72,7 +72,7 @@ export default function DedicatedReaderPage() {
       fallback={
         <div className="flex h-screen w-screen items-center justify-center bg-neutral-950 text-white font-sans">
           <div className="flex flex-col items-center gap-3">
-            <div className="size-8 animate-spin rounded-full border-2 border-rose-500 border-t-transparent" />
+            <div className="size-8 animate-spin rounded-full border-2 border-sky-500 border-t-transparent" />
             <p className="text-xs font-medium text-neutral-400">Opening dedicated reader…</p>
           </div>
         </div>

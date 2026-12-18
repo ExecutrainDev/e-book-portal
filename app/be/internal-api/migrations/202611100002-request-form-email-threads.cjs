@@ -33,7 +33,7 @@ const CONTENT = [
   "{{request_form_url}}",
   "",
   "Salam,",
-  "Sistem MIS ExecuTrain",
+  "Sistem MIS Excelearn",
 ].join("\n");
 
 module.exports = {
@@ -64,7 +64,7 @@ module.exports = {
           replacements: {
             id: randomUUID(),
             name: "Notifikasi pembaruan Request Form",
-            subject: "[ExecuTrain MIS] Update {{form_type}} - {{request_form_number}}",
+            subject: "[Excelearn MIS] Update {{form_type}} - {{request_form_number}}",
             content: CONTENT,
             triggerKey: TRIGGER_KEY,
             triggerLabel: "When a submitted Request Form is updated",

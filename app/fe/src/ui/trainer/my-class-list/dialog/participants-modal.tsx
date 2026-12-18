@@ -65,13 +65,13 @@ export function ParticipantsModal({
           <IconButton label="Close" icon="cross" onClick={onClose} />
         </header>
 
-        <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3 text-sm text-gray-600">
+        <div className="rounded-xl border border-sky-50 bg-neutral-50 p-3 text-sm text-gray-600">
           {loading ? "Loading students..." : `${totalStudents} Student${totalStudents === 1 ? "" : "s"}`}
         </div>
 
         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
         {!loading && !error && totalStudents === 0 && (
-          <p className="rounded-xl border border-rose-50 bg-neutral-50 p-5 text-center text-sm text-zinc-500">
+          <p className="rounded-xl border border-sky-50 bg-neutral-50 p-5 text-center text-sm text-zinc-500">
             No students are assigned to this class yet.
           </p>
         )}
@@ -79,14 +79,14 @@ export function ParticipantsModal({
         {!loading && !error && accounts.length > 0 && (
           <div className="flex flex-col gap-3">
             {accounts.map((account, accountIndex) => (
-              <section key={`${account.name}-${accountIndex}`} className="overflow-hidden rounded-xl border border-rose-50">
+              <section key={`${account.name}-${accountIndex}`} className="overflow-hidden rounded-xl border border-sky-50">
                 <h3 className="bg-neutral-50 px-3 py-2.5 text-sm font-medium text-gray-600">
                   {account.name}
                   <span className="ml-2 text-xs font-normal text-zinc-500">
                     {account.participants.length} Student{account.participants.length === 1 ? "" : "s"}
                   </span>
                 </h3>
-                <ul className="divide-y divide-rose-50 px-3">
+                <ul className="divide-y divide-sky-50 px-3">
                   {account.participants.map((student, studentIndex) => (
                     <li key={`${student.name}-${studentIndex}`} className="py-2.5 text-sm text-gray-700">
                       {student.name}

@@ -24,7 +24,7 @@ export function PageFlipReader({
   documentPath,
   documentTitle,
   getAccessToken,
-  watermarkText = "ExecuTrain Student Portal",
+  watermarkText = "Excelearn Student Portal",
   onClose,
   isStandaloneTab = false,
 }: Props) {
@@ -541,7 +541,7 @@ export function PageFlipReader({
             value={currentPage}
             disabled={loading || totalPages <= 1}
             onChange={(e) => handleJumpToPage(Number(e.target.value))}
-            className="w-20 sm:w-32 md:w-44 accent-rose-500 cursor-pointer disabled:opacity-40"
+            className="w-20 sm:w-32 md:w-44 accent-sky-500 cursor-pointer disabled:opacity-40"
           />
 
           <span className="text-xs font-medium text-neutral-300 tabular-nums whitespace-nowrap min-w-20 sm:min-w-28 text-center">
@@ -597,7 +597,7 @@ export function PageFlipReader({
         {/* Loading Overlay */}
         {loading && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-neutral-950/90 text-neutral-300">
-            <div className="size-10 animate-spin rounded-full border-2 border-rose-500 border-t-transparent" />
+            <div className="size-10 animate-spin rounded-full border-2 border-sky-500 border-t-transparent" />
             <p className="text-sm font-medium">Preparing interactive flipbook…</p>
             {totalPages > 0 && (
               <span className="text-xs font-normal text-neutral-500 tabular-nums">
@@ -609,7 +609,7 @@ export function PageFlipReader({
 
         {/* Error Alert */}
         {error && (
-          <div className="absolute top-6 inset-x-6 z-40 mx-auto max-w-lg rounded-2xl bg-rose-950/90 border border-rose-800 p-4 text-center text-rose-200">
+          <div className="absolute top-6 inset-x-6 z-40 mx-auto max-w-lg rounded-2xl bg-sky-950/90 border border-sky-800 p-4 text-center text-sky-200">
             <p className="text-sm font-medium">{error}</p>
           </div>
         )}
@@ -683,7 +683,7 @@ export function PageFlipReader({
             value={zoom}
             disabled={loading}
             onChange={(e) => setZoom(Number(e.target.value))}
-            className="w-20 sm:w-32 accent-rose-500 cursor-pointer disabled:opacity-40"
+            className="w-20 sm:w-32 accent-sky-500 cursor-pointer disabled:opacity-40"
             title={`Zoom: ${zoom}%`}
           />
 

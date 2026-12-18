@@ -169,7 +169,7 @@ export default function TrainersPage() {
   return (
     <AppShell title="Master Data | Trainer">
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-3xl font-medium text-gray-600">Trainer</h1>
             <p className="mt-1 text-sm text-zinc-600">
@@ -179,7 +179,7 @@ export default function TrainersPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="ghost"
-              className="text-rose-600 hover:bg-[#DE16411A] hover:text-[#DE1641]"
+              className="text-sky-600 hover:bg-[#00aeef1A] hover:text-[#00aeef]"
               leftIcon="calendar"
               onClick={() => setBookingOpen(true)}
             >
@@ -196,7 +196,7 @@ export default function TrainersPage() {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="rounded-3xl border border-sky-50 bg-white p-5">
           <div className="mb-6 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
             <Input
               id="trainer-search"
@@ -270,7 +270,7 @@ export default function TrainersPage() {
                       <tr key={row.id} className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50">
                         <td className="px-3 py-3">
                           <button
-                            className="text-left font-medium text-rose-600 hover:underline"
+                            className="text-left font-medium text-sky-600 hover:underline"
                             onClick={() => void openDetails(row)}
                           >
                             {row.name || "Legacy trainer profile"}

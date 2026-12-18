@@ -62,7 +62,7 @@ export function CertificatePreview({
   trainingLocation,
   issuedDateLabel,
 }: {
-  designKey: "EXECUTRAIN" | "MICROSOFT";
+  designKey: "EXCELEARN" | "MICROSOFT";
   serialFormat: string;
   classPrefix?: "50" | "30";
   productType?: string;
@@ -126,7 +126,7 @@ export function CertificatePreview({
       <div className="relative aspect-[297/210] w-full overflow-hidden bg-white shadow-md">
         {pdfUrl && <iframe title="Certificate PDF preview" src={`${pdfUrl}#toolbar=0&navpanes=0&scrollbar=0`} className="absolute inset-0 h-full w-full border-0" />}
         {loading && <div role="status" className="absolute inset-0 grid place-items-center bg-white text-sm text-zinc-500">Preparing certificate preview...</div>}
-        {error && <div role="alert" className="absolute inset-0 grid place-items-center bg-white p-4 text-center text-sm text-rose-600">{error}</div>}
+        {error && <div role="alert" className="absolute inset-0 grid place-items-center bg-white p-4 text-center text-sm text-sky-600">{error}</div>}
       </div>
     </div>
   );

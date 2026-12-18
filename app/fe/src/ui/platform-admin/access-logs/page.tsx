@@ -105,28 +105,28 @@ export default function AccessLogsPage() {
         </Button>
       </div>
 
-      <form onSubmit={submitFilters} className="mt-6 grid gap-3 rounded-3xl border border-rose-50 bg-white p-5 md:grid-cols-3 xl:grid-cols-6">
+      <form onSubmit={submitFilters} className="mt-6 grid gap-3 rounded-3xl border border-sky-50 bg-white p-5 md:grid-cols-3 xl:grid-cols-6">
         <label className="text-sm text-gray-600">Storage
-          <DropdownSelect value={filters.storage} onChange={(event) => setFilters({ ...filters, storage: event.target.value as Filters["storage"] })} className="mt-1 h-10 w-full rounded-full border border-rose-100 bg-neutral-50 px-3 text-gray-800">
+          <DropdownSelect value={filters.storage} onChange={(event) => setFilters({ ...filters, storage: event.target.value as Filters["storage"] })} className="mt-1 h-10 w-full rounded-full border border-sky-100 bg-neutral-50 px-3 text-gray-800">
             <option value="active">Active (up to 12 months)</option><option value="archive">Archive (over 12 months)</option>
           </DropdownSelect>
         </label>
         <label className="text-sm text-gray-600">Event type
-          <input value={filters.eventType} onChange={(event) => setFilters({ ...filters, eventType: event.target.value })} maxLength={100} className="mt-1 h-10 w-full rounded-full border border-rose-100 bg-neutral-50 px-3 text-gray-800" placeholder="LOGIN, UPDATE..." />
+          <input value={filters.eventType} onChange={(event) => setFilters({ ...filters, eventType: event.target.value })} maxLength={100} className="mt-1 h-10 w-full rounded-full border border-sky-100 bg-neutral-50 px-3 text-gray-800" placeholder="LOGIN, UPDATE..." />
         </label>
         <label className="text-sm text-gray-600">Actor
-          <input value={filters.actorSubject} onChange={(event) => setFilters({ ...filters, actorSubject: event.target.value })} maxLength={255} className="mt-1 h-10 w-full rounded-full border border-rose-100 bg-neutral-50 px-3 text-gray-800" placeholder="Keycloak user ID" />
+          <input value={filters.actorSubject} onChange={(event) => setFilters({ ...filters, actorSubject: event.target.value })} maxLength={255} className="mt-1 h-10 w-full rounded-full border border-sky-100 bg-neutral-50 px-3 text-gray-800" placeholder="Keycloak user ID" />
         </label>
         <label className="text-sm text-gray-600">Outcome
-          <DropdownSelect value={filters.outcome} onChange={(event) => setFilters({ ...filters, outcome: event.target.value })} className="mt-1 h-10 w-full rounded-full border border-rose-100 bg-neutral-50 px-3 text-gray-800">
+          <DropdownSelect value={filters.outcome} onChange={(event) => setFilters({ ...filters, outcome: event.target.value })} className="mt-1 h-10 w-full rounded-full border border-sky-100 bg-neutral-50 px-3 text-gray-800">
             <option value="">All</option><option value="SUCCESS">Success</option><option value="FAILURE">Failure</option><option value="UNKNOWN">Unknown</option>
           </DropdownSelect>
         </label>
         <label className="text-sm text-gray-600">From
-          <input type="datetime-local" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} className="mt-1 h-10 w-full rounded-full border border-rose-100 bg-neutral-50 px-3 text-gray-800" />
+          <input type="datetime-local" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} className="mt-1 h-10 w-full rounded-full border border-sky-100 bg-neutral-50 px-3 text-gray-800" />
         </label>
         <label className="text-sm text-gray-600">To
-          <input type="datetime-local" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} className="mt-1 h-10 w-full rounded-full border border-rose-100 bg-neutral-50 px-3 text-gray-800" />
+          <input type="datetime-local" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} className="mt-1 h-10 w-full rounded-full border border-sky-100 bg-neutral-50 px-3 text-gray-800" />
         </label>
         <div className="flex items-end md:col-span-3 xl:col-span-6">
           <Button type="submit" leftIcon={<Search size={16} />} disabled={loading}>Apply filters</Button>
@@ -134,7 +134,7 @@ export default function AccessLogsPage() {
       </form>
 
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      <section className="mt-5 overflow-x-auto rounded-3xl border border-rose-50 bg-white">
+      <section className="mt-5 overflow-x-auto rounded-3xl border border-sky-50 bg-white">
         <div className="flex items-center justify-between px-5 py-4 text-sm text-zinc-600">
           <span>{loading ? "Loading..." : `${result.total} events`}</span>
           <span>{appliedFilters.storage === "active" ? "Active database" : "Archive table"}</span>
@@ -146,7 +146,7 @@ export default function AccessLogsPage() {
           <tbody>
             {!loading && result.items.length === 0 && <tr><td className="px-4 py-8 text-center text-zinc-500" colSpan={7}>No access logs match these filters.</td></tr>}
             {result.items.map((row) => (
-              <tr key={row.id} className="border-t border-rose-50 text-zinc-700">
+              <tr key={row.id} className="border-t border-sky-50 text-zinc-700">
                 <td className="whitespace-nowrap px-4 py-3">{formatDateTime(row.occurred_at)}</td>
                 <td className="max-w-48 truncate px-4 py-3" title={row.actor_subject ?? "-"}>{row.actor_subject ?? "-"}<span className="block text-xs text-zinc-400">{row.actor_type}{row.active_role ? ` · ${row.active_role}` : ""}</span></td>
                 <td className="px-4 py-3 font-medium">{row.event_type}</td>
@@ -158,7 +158,7 @@ export default function AccessLogsPage() {
             ))}
           </tbody>
         </table>
-        <div className="flex items-center justify-between border-t border-rose-50 px-5 py-4 text-sm">
+        <div className="flex items-center justify-between border-t border-sky-50 px-5 py-4 text-sm">
           <span>{loading ? "Loading..." : `${result.total} events`}</span>
           <div className="flex gap-2">
             <Button variant="ghost" disabled={loading || page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</Button>

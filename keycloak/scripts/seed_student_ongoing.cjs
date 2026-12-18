@@ -11,12 +11,12 @@ const ADMIN_PASS = "LocalKeycloakAdmin_2026!";
 
 const STUDENTS = [
   {
-    email: "student@executrain.com",
+    email: "student@excelearn.co.id",
     name: "Rizky Ananda",
     password: "Student123!",
   },
   {
-    email: "student@executrain.co.id",
+    email: "student@excelearn.co.id",
     name: "Budi Santoso",
     password: "Student123!",
   },
@@ -300,8 +300,8 @@ async function main() {
     console.log("\n========================================================");
     console.log("DUMMY STUDENT & ONGOING TODAY TRAINING READY!");
     console.log("Portal URL: http://localhost:3001");
-    console.log("Student 1:  student@executrain.com  / Password: Student123!");
-    console.log("Student 2:  student@executrain.co.id / Password: Student123!");
+    console.log("Student 1:  student@excelearn.co.id  / Password: Student123!");
+    console.log("Student 2:  student@excelearn.co.id / Password: Student123!");
     console.log("Course:     Power BI Fundamental - Hexindo Batch 2 (ONGOING TODAY)");
     console.log("Modules:    Modul 1 - Power BI Fundamental & Data Modeling.pdf");
     console.log("            Modul 2 - Advanced DAX Calculations & Interactive Dashboard.pdf");

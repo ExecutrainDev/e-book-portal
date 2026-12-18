@@ -74,7 +74,7 @@ test("split RF lifecycle, single invoice, certificate evidence, retry and immuta
     const saved = await m.Certificate.findByPk(issued.created[0].id, options);
     assert.equal(saved.snapshot.courseName, course.name);
     assert.equal(saved.snapshot.printedCourseName, "Certificate Course Name");
-    assert.equal(saved.snapshot.designKey, "EXECUTRAIN");
+    assert.equal(saved.snapshot.designKey, "EXCELEARN");
     assert.equal(saved.snapshot.signee, "Training Director");
     assert.equal(saved.snapshot.accountName, account.name);
     const pdf = await certificatePdf(saved.snapshot);

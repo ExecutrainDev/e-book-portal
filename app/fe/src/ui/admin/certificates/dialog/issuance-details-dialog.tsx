@@ -54,14 +54,14 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
   return <>
     <div className="fixed inset-0 z-40 flex justify-end bg-zinc-950/30 backdrop-blur-[1px]" onMouseDown={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <aside role="dialog" aria-modal="true" aria-label="View Certificate" className="flex h-full w-full max-w-md flex-col gap-6 border-l border-gray-200 bg-white p-6 shadow-xl">
-        <header className="flex items-start gap-3"><IconButton label="Close" icon="cross" onClick={onClose} disabled={busy} /><div><h2 className="text-2xl font-medium text-gray-600">View Certificate</h2><p className="text-sm text-rose-600">{issuance.classCode} / {issuance.year} | {issuance.courseName}</p></div></header>
+        <header className="flex items-start gap-3"><IconButton label="Close" icon="cross" onClick={onClose} disabled={busy} /><div><h2 className="text-2xl font-medium text-gray-600">View Certificate</h2><p className="text-sm text-sky-600">{issuance.classCode} / {issuance.year} | {issuance.courseName}</p></div></header>
         <Dropdown label="Accounts" value={account} onChange={setAccount} options={[{ value: "ALL", label: "All Accounts" }, ...accountOptions]} />
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {!detail && !error && <p role="status">Loading certificates...</p>}
-        <div className="flex-1 overflow-y-auto"><h3 className="mb-3 font-medium text-rose-600">All Participants</h3>
-          {participants.filter(p => account === "ALL" || p.accountId === account).map(p => <div key={p.id} className="flex items-center gap-3 border-b border-rose-50 py-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-              <LordIcon src="avatar" size={18} colors="primary:#de1641,secondary:#de1641" />
+        <div className="flex-1 overflow-y-auto"><h3 className="mb-3 font-medium text-sky-600">All Participants</h3>
+          {participants.filter(p => account === "ALL" || p.accountId === account).map(p => <div key={p.id} className="flex items-center gap-3 border-b border-sky-50 py-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
+              <LordIcon src="avatar" size={18} colors="primary:#00aeef,secondary:#00aeef" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-gray-600 truncate">{p.name}</p>
@@ -77,8 +77,8 @@ export function IssuanceDetailsDialog({ issuance, onClose }: { issuance: IssuedC
     </div>
     {preview && <Modal open onClose={() => setPreview(null)} className="w-full max-w-3xl p-5">
       <div className="flex flex-col gap-5"><header className="flex justify-between"><h2 className="text-2xl font-medium text-gray-600">Preview Certificate</h2><IconButton label="Close Preview" icon="cross" onClick={() => setPreview(null)} /></header>
-        <div className="rounded-xl bg-neutral-50 p-3"><p>{preview.name}</p><p className="text-sm text-rose-600">{issuance.classCode} / {issuance.year} | {issuance.courseName}</p></div>
-        <iframe title={`Certificate for ${preview.name}`} src={preview.url} className="h-[55vh] w-full rounded-xl border border-rose-50" />
+        <div className="rounded-xl bg-neutral-50 p-3"><p>{preview.name}</p><p className="text-sm text-sky-600">{issuance.classCode} / {issuance.year} | {issuance.courseName}</p></div>
+        <iframe title={`Certificate for ${preview.name}`} src={preview.url} className="h-[55vh] w-full rounded-xl border border-sky-50" />
         <footer className="flex justify-end gap-3">
           <Button
             variant="ghost"

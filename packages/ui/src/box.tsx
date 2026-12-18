@@ -45,15 +45,15 @@ export function Box({
   const controlClass = [
     "group/box flex w-full items-center gap-2 border border-zinc-950/60 bg-neutral-50",
     "transition-colors duration-150",
-    "hover:border-rose-600",
-    "focus-within:border-rose-600 focus-within:ring-2 focus-within:ring-rose-100",
+    "hover:border-sky-600",
+    "focus-within:border-sky-600 focus-within:ring-2 focus-within:ring-sky-100",
     multiline ? "min-h-16 items-start rounded-xl p-3" : "h-9 rounded-full px-3",
     disabled ? "opacity-50 cursor-not-allowed" : "",
   ].join(" ");
 
   const fieldClass = [
     "min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none",
-    "placeholder:text-zinc-950 placeholder:opacity-40 placeholder:transition-all group-hover/box:placeholder:text-rose-600 group-hover/box:placeholder:opacity-100 disabled:opacity-50",
+    "placeholder:text-zinc-950 placeholder:opacity-40 placeholder:transition-all group-hover/box:placeholder:text-sky-600 group-hover/box:placeholder:opacity-100 disabled:opacity-50",
     className,
   ].join(" ");
 
@@ -67,12 +67,12 @@ export function Box({
           trigger="hover"
           target="label,div"
           colors="primary:#6b7280,secondary:#9ca3af"
-          className="shrink-0 transition-colors duration-150 group-hover/box:[--lord-icon-primary:#de1641] group-hover/box:[--lord-icon-secondary:#de1641] group-focus-within/box:[--lord-icon-primary:#de1641] group-focus-within/box:[--lord-icon-secondary:#de1641]"
+          className="shrink-0 transition-colors duration-150 group-hover/box:[--lord-icon-primary:#00aeef] group-hover/box:[--lord-icon-secondary:#00aeef] group-focus-within/box:[--lord-icon-primary:#00aeef] group-focus-within/box:[--lord-icon-secondary:#00aeef]"
         />
       );
     }
     return (
-      <span className="shrink-0 text-zinc-950/60 transition-colors duration-150 group-hover/box:text-rose-600 group-focus-within/box:text-rose-600">
+      <span className="shrink-0 text-zinc-950/60 transition-colors duration-150 group-hover/box:text-sky-600 group-focus-within/box:text-sky-600">
         {icon}
       </span>
     );

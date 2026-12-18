@@ -47,12 +47,12 @@ const PREVIEW_VARIABLE_EXAMPLES: Record<string, string> = {
   student_count: "14",
   submitted_by: "Adele Vance",
   submitted_at: "18 Nov 2026, 09:00 WIB",
-  request_form_url: "https://mis.executrain.co.id/sales/request-forms/RF-2026-0001",
+  request_form_url: "https://mis.excelearn.co.id/sales/request-forms/RF-2026-0001",
   user_name: "Megan Bowen",
   portal_role: "Student",
-  activation_url: "https://auth.executrain.co.id/realms/mis-student-portal/login-actions/action-token?key=contoh-token-aktivasi",
+  activation_url: "https://auth.excelearn.co.id/realms/mis-student-portal/login-actions/action-token?key=contoh-token-aktivasi",
   activation_expires_in: "24",
-  portal_url: "https://student-portal.executrain.co.id",
+  portal_url: "https://student-portal.excelearn.co.id",
   update_title: "Perubahan Request Form",
   update_detail: "Jadwal training telah diperbarui.",
   updated_by: "Admin MIS",
@@ -65,10 +65,10 @@ const PREVIEW_VARIABLE_EXAMPLES: Record<string, string> = {
   time_range: "09:00–16:00",
   room_or_link: "Training Room A",
   trainer_name: "Adele Vance",
-  evaluation_link: "https://student-portal.executrain.co.id/evaluation",
+  evaluation_link: "https://student-portal.excelearn.co.id/evaluation",
   certificate_no: "CERT-2026-0001",
   issue_date: "18 Nov 2026",
-  certificate_download_url: "https://student-portal.executrain.co.id/certificates/CERT-2026-0001",
+  certificate_download_url: "https://student-portal.excelearn.co.id/certificates/CERT-2026-0001",
   invoice_number: "INV-2026-0001",
   bill_to_name: "PT Contoh Indonesia",
   company_name: "PT Contoh Indonesia",
@@ -137,13 +137,13 @@ export function NotificationPreviewDialog({
 
           <div className="flex flex-col gap-5">
             {/* Template Header Card */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-rose-50 bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+            <div className="flex flex-col gap-3 rounded-2xl border border-sky-50 bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <LordIcon
                     src="bell"
                     size={22}
-                    colors="primary:#de1641,secondary:#de1641"
+                    colors="primary:#00aeef,secondary:#00aeef"
                     className="shrink-0"
                   />
                   <div>
@@ -234,7 +234,7 @@ export function NotificationPreviewDialog({
                 {template.variables.map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex rounded-lg border border-rose-100 bg-[#FFFAFB] px-2.5 py-1 text-xs font-medium text-rose-600 font-mono"
+                    className="inline-flex rounded-lg border border-sky-100 bg-[#FFFAFB] px-2.5 py-1 text-xs font-medium text-sky-600 font-mono"
                   >
                     {tag}
                   </span>

@@ -59,7 +59,7 @@ const evaluationBodySchema = Joi.object({
     instructor_understanding: ratingField("Instructor's understanding of the subject"), // Question 3: Understanding of subject
     instructor_presentation: ratingField("Instructor's presentation"), // Question 4: Instructor presentation
     class_manual: ratingField("Class Manual"),
-    impression_company: ratingField("Overall impression of ExecuTrain as a company"),
+    impression_company: ratingField("Overall impression of Excelearn as a company"),
     customer_services: ratingField("Customer Services and Technical Support"),
     online_methodology: ratingField("Online learning methodology", false),
   }).required(),
@@ -139,7 +139,7 @@ evaluationsRouter.get(
           attributes: ["id", "name"],
         })
       : [];
-    const trainerNameMap = new Map(trainerProfiles.map((t) => [t.id, t.name || "ExecuTrain Trainer"]));
+    const trainerNameMap = new Map(trainerProfiles.map((t) => [t.id, t.name || "Excelearn Trainer"]));
     const trainingToTrainerMap = new Map(
       trainerAssignments.map((a) => [a.training_id, trainerNameMap.get(a.trainer_profile_id) || "Bagus Prasetyo"]),
     );

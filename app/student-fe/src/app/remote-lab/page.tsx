@@ -47,7 +47,7 @@ const INITIAL_REMOTE_LABS: RemoteLabItem[] = [
     status: "Active",
     startPeriod: "August 14, 09:00",
     endPeriod: "August 19, 18:00",
-    labUrl: "https://lab.executrain.co.id/session/powerbi-fund-01",
+    labUrl: "https://lab.excelearn.co.id/session/powerbi-fund-01",
     vmId: "VM-PBI-2026-081",
     notes: "Trainer Bagus Prasetyo has enabled Remote Lab access for this training.",
   },
@@ -147,7 +147,7 @@ export default function RemoteLabPage() {
   }, [keycloak, activeRole]);
 
   const handleOpenRemoteLab = (labUrl?: string) => {
-    const targetUrl = labUrl || "https://lab.executrain.co.id/session/powerbi-fund-01";
+    const targetUrl = labUrl || "https://lab.excelearn.co.id/session/powerbi-fund-01";
     window.open(targetUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -162,7 +162,7 @@ export default function RemoteLabPage() {
     <StudentPortalShell title="Remote Lab">
       <div className="w-full pr-6 py-6 inline-flex flex-col justify-start items-start gap-6 font-sans">
         {/* Header Card */}
-        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 inline-flex justify-between items-center shadow-xs">
+        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-sky-50 inline-flex justify-between items-center shadow-xs">
           <div className="w-full max-w-3xl inline-flex flex-col justify-start items-start gap-1.5">
             <div className="flex items-center gap-3">
               <h1 className="text-gray-600 text-3xl font-medium font-sans">
@@ -182,21 +182,21 @@ export default function RemoteLabPage() {
         {/* Two Column Layout */}
         <div className="self-stretch flex flex-col xl:flex-row justify-start items-stretch gap-6">
           {/* Left Column: Course Remote Labs */}
-          <div className="w-full xl:w-[620px] shrink-0 p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+          <div className="w-full xl:w-[620px] shrink-0 p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-sky-50 flex flex-col justify-start items-start gap-6 shadow-xs">
             {/* Card Header */}
             <div className="self-stretch inline-flex justify-between items-center">
               <div className="inline-flex items-center gap-3">
                 <LordIcon
                   src="desktop-alt"
                   size={20}
-                  colors="primary:#de1641,secondary:#de1641"
+                  colors="primary:#00aeef,secondary:#00aeef"
                 />
-                <span className="text-rose-600 text-base font-medium font-sans">
+                <span className="text-sky-600 text-base font-medium font-sans">
                   Active & Scheduled Labs
                 </span>
               </div>
               <span className="text-xs text-zinc-400 font-sans">
-                Student: <strong className="text-gray-700">student@executrain.co.id</strong>
+                Student: <strong className="text-gray-700">student@excelearn.co.id</strong>
               </span>
             </div>
 
@@ -228,7 +228,7 @@ export default function RemoteLabPage() {
                     key={lab.id}
                     className={`self-stretch p-4 rounded-xl outline outline-1 outline-offset-[-1px] flex flex-col justify-center items-start gap-3.5 shadow-xs transition-all ${
                       isShared
-                        ? "bg-white outline-rose-100"
+                        ? "bg-white outline-sky-100"
                         : "bg-neutral-50/70 outline-neutral-200/80"
                     }`}
                   >
@@ -255,11 +255,11 @@ export default function RemoteLabPage() {
                           </div>
                           <div className="text-xs font-sans">
                             <span className="text-zinc-950/60 font-normal">Active: </span>
-                            <span className={isShared ? "text-rose-600 font-medium" : "text-neutral-600 font-medium"}>
+                            <span className={isShared ? "text-sky-600 font-medium" : "text-neutral-600 font-medium"}>
                               {lab.startPeriod}
                             </span>
                             <span className="text-zinc-950/60 font-normal"> to </span>
-                            <span className={isShared ? "text-rose-600 font-medium" : "text-neutral-600 font-medium"}>
+                            <span className={isShared ? "text-sky-600 font-medium" : "text-neutral-600 font-medium"}>
                               {lab.endPeriod}
                             </span>
                             <span className="text-zinc-950/60 font-normal"> WIB</span>
@@ -315,7 +315,7 @@ export default function RemoteLabPage() {
                           <Button
                             variant="ghost"
                             rightIcon="file-text"
-                            className="text-rose-600 font-medium hover:bg-rose-50/50 cursor-pointer font-sans"
+                            className="text-sky-600 font-medium hover:bg-sky-50/50 cursor-pointer font-sans"
                             onClick={() => handleOpenGuide(lab)}
                           >
                             Connection Guide
@@ -350,15 +350,15 @@ export default function RemoteLabPage() {
           </div>
 
           {/* Right Column: Lab History */}
-          <div className="flex-1 min-w-[340px] p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+          <div className="flex-1 min-w-[340px] p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-sky-50 flex flex-col justify-start items-start gap-6 shadow-xs">
             {/* Card Header */}
             <div className="self-stretch inline-flex justify-start items-center gap-3">
               <LordIcon
                 src="clock"
                 size={20}
-                colors="primary:#de1641,secondary:#de1641"
+                colors="primary:#00aeef,secondary:#00aeef"
               />
-              <span className="flex-1 justify-start text-rose-600 text-base font-semibold font-sans">
+              <span className="flex-1 justify-start text-sky-600 text-base font-semibold font-sans">
                 Lab History
               </span>
             </div>
@@ -381,7 +381,7 @@ export default function RemoteLabPage() {
               </svg>
             </div>
 
-            {/* Lab History Table matching MIS ExecuTrain design */}
+            {/* Lab History Table matching MIS Excelearn design */}
             <div className="overflow-x-auto rounded-xl border border-[#E9E9E9] w-full">
               <table className="w-full text-left text-sm font-sans">
                 <thead className="border-b border-[#E9E9E9] bg-neutral-100 text-sm font-normal text-zinc-950/60">
@@ -409,7 +409,7 @@ export default function RemoteLabPage() {
                       <td className="px-4 py-3.5 font-medium text-zinc-950/70 whitespace-pre-line">
                         {item.period}
                       </td>
-                      <td className="px-4 py-3.5 font-semibold text-rose-600">
+                      <td className="px-4 py-3.5 font-semibold text-sky-600">
                         {item.duration}
                       </td>
                     </tr>
@@ -425,14 +425,14 @@ export default function RemoteLabPage() {
       <Modal
         open={guideModalOpen}
         onClose={() => setGuideModalOpen(false)}
-        className="max-w-2xl w-full p-6 bg-white rounded-3xl border border-rose-50 shadow-2xl flex flex-col gap-5 font-sans"
+        className="max-w-2xl w-full p-6 bg-white rounded-3xl border border-sky-50 shadow-2xl flex flex-col gap-5 font-sans"
       >
-        <header className="flex items-center justify-between border-b border-rose-50 pb-3">
+        <header className="flex items-center justify-between border-b border-sky-50 pb-3">
           <div className="flex items-center gap-3">
             <LordIcon
               src="desktop-alt"
               size={24}
-              colors="primary:#de1641,secondary:#de1641"
+              colors="primary:#00aeef,secondary:#00aeef"
             />
             <h2 className="text-2xl font-medium text-gray-700 font-sans">
               Remote Lab Connection Guide
@@ -449,11 +449,11 @@ export default function RemoteLabPage() {
         <div className="flex flex-col gap-4 text-sm text-zinc-700 leading-relaxed font-sans">
           {/* Server & Account Badges */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="p-3 bg-neutral-50 rounded-xl border border-rose-50 flex items-center justify-between">
+            <div className="p-3 bg-neutral-50 rounded-xl border border-sky-50 flex items-center justify-between">
               <div className="flex flex-col">
                 <span className="text-xs text-zinc-400 font-sans">Lab Server</span>
                 <span className="text-sm font-semibold text-gray-800 font-sans">
-                  lab.executrain.co.id (Port 443 / SSL)
+                  lab.excelearn.co.id (Port 443 / SSL)
                 </span>
               </div>
               <Badge variant="success" showDot>
@@ -461,21 +461,21 @@ export default function RemoteLabPage() {
               </Badge>
             </div>
 
-            <div className="p-3 bg-neutral-50 rounded-xl border border-rose-50 flex items-center justify-between">
+            <div className="p-3 bg-neutral-50 rounded-xl border border-sky-50 flex items-center justify-between">
               <div className="flex flex-col">
                 <span className="text-xs text-zinc-400 font-sans">Allocated Account</span>
                 <span className="text-sm font-semibold text-gray-800 font-sans">
-                  student@executrain.co.id
+                  student@excelearn.co.id
                 </span>
               </div>
-              <span className="text-xs px-2 py-0.5 rounded bg-rose-50 text-rose-600 font-medium">
+              <span className="text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-600 font-medium">
                 {selectedLab.vmId || "VM-PBI-2026-081"}
               </span>
             </div>
           </div>
 
           <div className="flex flex-col gap-3">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-rose-600">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-sky-600">
               How to Connect:
             </h3>
             <ol className="list-decimal list-inside space-y-2 text-zinc-600 text-xs">
@@ -483,13 +483,13 @@ export default function RemoteLabPage() {
                 Click the <strong>Open Remote Lab</strong> or <strong>Launch Lab</strong> button below to open the secure web-based remote desktop portal.
               </li>
               <li>
-                Your student session authentication (<code className="bg-neutral-100 px-1 py-0.5 rounded text-rose-600">student@executrain.co.id</code>) will automatically authenticate into your pre-provisioned virtual machine (<code className="bg-neutral-100 px-1 py-0.5 rounded text-gray-700">{selectedLab.vmId || "VM-PBI-2026-081"}</code>).
+                Your student session authentication (<code className="bg-neutral-100 px-1 py-0.5 rounded text-sky-600">student@excelearn.co.id</code>) will automatically authenticate into your pre-provisioned virtual machine (<code className="bg-neutral-100 px-1 py-0.5 rounded text-gray-700">{selectedLab.vmId || "VM-PBI-2026-081"}</code>).
               </li>
               <li>
                 All course tools, datasets, and labs for <strong>{selectedLab.courseName}</strong> are preloaded and configured by Trainer {selectedLab.trainerName}.
               </li>
               <li>
-                Always store your finished work and progress files inside <code className="bg-neutral-100 px-1 py-0.5 rounded text-rose-600">C:\Student_Labs</code> before disconnecting.
+                Always store your finished work and progress files inside <code className="bg-neutral-100 px-1 py-0.5 rounded text-sky-600">C:\Student_Labs</code> before disconnecting.
               </li>
             </ol>
           </div>
@@ -502,7 +502,7 @@ export default function RemoteLabPage() {
           </div>
         </div>
 
-        <footer className="flex justify-end items-center gap-3 pt-3 border-t border-rose-50">
+        <footer className="flex justify-end items-center gap-3 pt-3 border-t border-sky-50">
           <Button
             variant="gray"
             onClick={() => setGuideModalOpen(false)}

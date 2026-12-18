@@ -37,7 +37,7 @@ function renderDropBoxLabel(label: ReactNode) {
       return (
         <>
           {starMatch[1]}
-          <span className="text-[#de1641] font-semibold"> *</span>
+          <span className="text-[#00aeef] font-semibold"> *</span>
           {starMatch[2]}
         </>
       );
@@ -77,8 +77,8 @@ export function DropBox({
 
   const defaultBoxClasses = `group/dropbox relative flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border p-6 text-center transition-all duration-200 ${
     dragging
-      ? "border-rose-600 bg-rose-50 ring-2 ring-rose-200"
-      : "border-rose-200/90 bg-neutral-50 hover:border-rose-500 hover:bg-rose-50/50 hover:shadow-xs"
+      ? "border-sky-600 bg-sky-50 ring-2 ring-sky-200"
+      : "border-sky-200/90 bg-neutral-50 hover:border-sky-500 hover:bg-sky-50/50 hover:shadow-xs"
   }`;
 
   return (
@@ -127,7 +127,7 @@ export function DropBox({
             else onFileChange?.(droppedFiles[0] ?? null);
           }}
         >
-          <span className="flex size-10 items-center justify-center rounded-[100px] bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-xs group-hover/dropbox:scale-105 transition-transform duration-200">
+          <span className="flex size-10 items-center justify-center rounded-[100px] bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs group-hover/dropbox:scale-105 transition-transform duration-200">
             {icon ?? (
               <LordIcon
                 src="upload"
@@ -141,19 +141,19 @@ export function DropBox({
           {dropMessage ?? (
             <span className="text-sm text-gray-600 font-sans">
               Drag / Drop files here or{" "}
-              <span className="text-rose-600 font-medium">Choose files from Computer</span>
+              <span className="text-sky-600 font-medium">Choose files from Computer</span>
             </span>
           )}
         </button>
       ) : (
         /* Uploaded State for Single File */
-        <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 font-sans">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-            <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" />
+        <div className="flex items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3 font-sans">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
+            <LordIcon src="file-text" size={20} colors="primary:#00aeef,secondary:#00aeef" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-gray-700 font-sans">{file.name}</p>
-            <p className="text-xs font-medium text-rose-600 font-sans">
+            <p className="text-xs font-medium text-sky-600 font-sans">
               {formatDropBoxFileSize(file.size)}
             </p>
           </div>
@@ -183,14 +183,14 @@ export function DropBox({
           {files.map((item, index) => (
             <li
               key={`${item.name}-${index}`}
-              className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3 font-sans"
+              className="flex items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3 font-sans"
             >
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-                <LordIcon src="file-text" size={20} colors="primary:#de1641,secondary:#de1641" />
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
+                <LordIcon src="file-text" size={20} colors="primary:#00aeef,secondary:#00aeef" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-gray-700 font-sans">{item.name}</p>
-                <p className="text-xs font-medium text-rose-600 font-sans">
+                <p className="text-xs font-medium text-sky-600 font-sans">
                   {formatDropBoxFileSize(item.size)}
                 </p>
               </div>

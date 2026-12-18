@@ -314,7 +314,7 @@ export function ManageTestModal({
           )
         ) : current ? (
           <>
-            <div className="flex w-fit gap-2 rounded-full border border-rose-600 bg-neutral-50 p-1">
+            <div className="flex w-fit gap-2 rounded-full border border-sky-600 bg-neutral-50 p-1">
               {(["PRE_TEST", "POST_TEST"] as const).map(kind => (
                 <Button
                   key={kind}
@@ -357,7 +357,7 @@ export function ManageTestModal({
                 </p>
 
                 {questions.map((question, index) => (
-                  <section key={question.id} className="flex flex-col gap-3 border-b border-rose-50 pb-5">
+                  <section key={question.id} className="flex flex-col gap-3 border-b border-sky-50 pb-5">
                     <div className="flex items-end gap-3">
                       <div className="min-w-0 flex-1">
                         <Input
@@ -454,7 +454,7 @@ export function ManageTestModal({
                             label="Correct"
                             labelClassName={`text-[14px] leading-5 font-medium ${
                               question.correctChoiceIndex === choiceIndex
-                                ? "!text-rose-600 font-semibold"
+                                ? "!text-sky-600 font-semibold"
                                 : "text-gray-600"
                             }`}
                           />
@@ -509,7 +509,7 @@ export function ManageTestModal({
                           choices: [...value.choices, ""],
                         }))
                       }
-                      className="w-fit text-rose-600 hover:bg-rose-50"
+                      className="w-fit text-sky-600 hover:bg-sky-50"
                     >
                       Add Another Answer
                     </Button>

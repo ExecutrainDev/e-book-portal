@@ -156,7 +156,7 @@ export default function TrainingAccountPage() {
     <StudentPortalShell title="Training Account">
       <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
         {/* 1. Header Box */}
-        <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-xs">
+        <div className="w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-xs">
           <div className="flex flex-col justify-start items-start gap-1.5">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-gray-600 text-3xl font-medium font-sans">
@@ -178,7 +178,7 @@ export default function TrainingAccountPage() {
         </div>
 
         {/* 2. Main Content Box */}
-        <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+        <div className="w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col justify-start items-start gap-6 shadow-xs">
           {/* Filters Bar */}
           <div className="w-full flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
             {/* Search Course or Participant Name */}
@@ -257,7 +257,7 @@ export default function TrainingAccountPage() {
             ) : (
               <div className="min-w-[1040px] flex flex-col gap-1">
                 {/* Table Header */}
-                <div className="grid grid-cols-[1.4fr_1.8fr_1fr_1fr_1.3fr_1.1fr_1.2fr_1.4fr_60px] items-center p-3 bg-neutral-100 rounded-xl border border-rose-50 text-gray-600 text-sm font-medium font-sans">
+                <div className="grid grid-cols-[1.4fr_1.8fr_1fr_1fr_1.3fr_1.1fr_1.2fr_1.4fr_60px] items-center p-3 bg-neutral-100 rounded-xl border border-sky-50 text-gray-600 text-sm font-medium font-sans">
                   <div>PARTICIPANT</div>
                   <div>COURSE</div>
                   <div>CLASS TYPE</div>
@@ -274,7 +274,7 @@ export default function TrainingAccountPage() {
                   {currentItems.map((row) => (
                     <div
                       key={row.id}
-                      className="grid grid-cols-[1.4fr_1.8fr_1fr_1fr_1.3fr_1.1fr_1.2fr_1.4fr_60px] items-center px-3 py-3 border-b border-rose-50 hover:bg-neutral-50/80 transition-colors"
+                      className="grid grid-cols-[1.4fr_1.8fr_1fr_1fr_1.3fr_1.1fr_1.2fr_1.4fr_60px] items-center px-3 py-3 border-b border-sky-50 hover:bg-neutral-50/80 transition-colors"
                     >
                       {/* Participant */}
                       <div className="text-zinc-950/60 text-sm font-medium font-sans truncate">
@@ -417,10 +417,10 @@ export default function TrainingAccountPage() {
 
                 {/* Section 1: Course Detail */}
                 <div className="flex flex-col gap-3">
-                  <h3 className="text-rose-600 text-base font-medium font-sans">
+                  <h3 className="text-sky-600 text-base font-medium font-sans">
                     Course Detail
                   </h3>
-                  <div className="p-3 bg-neutral-50 rounded-xl border border-rose-50 flex flex-col gap-3">
+                  <div className="p-3 bg-neutral-50 rounded-xl border border-sky-50 flex flex-col gap-3">
                     {/* Header item */}
                     <div className="flex items-center gap-3">
                       <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-[100px] flex justify-center items-center text-white shrink-0 shadow-xs">
@@ -434,13 +434,13 @@ export default function TrainingAccountPage() {
                         <div className="text-gray-600 text-sm font-medium font-sans truncate">
                           {selectedTraining.courseCode ? `${selectedTraining.courseName} | ${selectedTraining.courseCode}` : selectedTraining.courseName}
                         </div>
-                        <div className="text-rose-600 text-xs font-medium font-sans">
+                        <div className="text-sky-600 text-xs font-medium font-sans">
                           {selectedTraining.courseCategory ?? "—"}
                         </div>
                       </div>
                     </div>
 
-                    <div className="h-px bg-rose-50 w-full" />
+                    <div className="h-px bg-sky-50 w-full" />
 
                     {/* Class Type */}
                     <div className="flex items-center gap-6">
@@ -505,7 +505,7 @@ export default function TrainingAccountPage() {
 
                 {/* Section 2: All Participant */}
                 <div className="flex flex-col gap-3">
-                  <h3 className="text-rose-600 text-base font-medium font-sans">
+                  <h3 className="text-sky-600 text-base font-medium font-sans">
                     All Participant
                   </h3>
                   <div className="flex flex-col gap-2">
@@ -529,7 +529,7 @@ export default function TrainingAccountPage() {
                           </div>
                         </div>
                         {index < drawerParticipants.length - 1 && (
-                          <div className="h-px bg-rose-50 w-full my-1" />
+                          <div className="h-px bg-sky-50 w-full my-1" />
                         )}
                       </div>
                     ))}

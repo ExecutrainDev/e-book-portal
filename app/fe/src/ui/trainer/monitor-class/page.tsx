@@ -238,7 +238,7 @@ export default function TrainerMonitorClassPage() {
       dateSessionDisplay: detail.sessions
         .map((s) => new Date(s.startsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }))
         .join(", "),
-      roomOrPlace: "ExecuTrain Center",
+      roomOrPlace: "Excelearn Center",
       status: detail.training.status === "COMPLETED" ? "Finished" : detail.training.status === "ONGOING" ? "Running" : "Incoming",
     };
   }, [trainings, selectedClassId, detail]);
@@ -273,7 +273,7 @@ export default function TrainerMonitorClassPage() {
     <AppShell title="Trainer | Monitor Class">
       <div className="flex flex-col gap-6">
         {/* Header Banner */}
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 lg:flex-row lg:items-center shadow-sm">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 lg:flex-row lg:items-center shadow-sm">
           <div className="flex flex-wrap items-center gap-6">
             <h1 className="text-3xl font-medium text-gray-600 font-sans">Monitor Class</h1>
 
@@ -301,7 +301,7 @@ export default function TrainerMonitorClassPage() {
                 variant="ghost"
                 size="sm"
                 leftIcon="check-list"
-                className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer"
+                className="outline outline-1 outline-offset-[-1px] outline-sky-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-sky-300 font-sans cursor-pointer"
                 onClick={() => setMoreMenuOpen((prev) => !prev)}
               >
                 More
@@ -311,7 +311,7 @@ export default function TrainerMonitorClassPage() {
               {moreMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-20" onClick={() => setMoreMenuOpen(false)} />
-                  <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-[28px] shadow-[0px_10px_36px_0px_rgba(0,0,0,0.12)] border border-rose-100 p-3 flex flex-col gap-1.5 z-30 animate-in fade-in slide-in-from-top-1 duration-150">
+                  <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-[28px] shadow-[0px_10px_36px_0px_rgba(0,0,0,0.12)] border border-sky-100 p-3 flex flex-col gap-1.5 z-30 animate-in fade-in slide-in-from-top-1 duration-150">
                     {/* Session Plan Shortcut */}
                     <button
                       type="button"
@@ -319,15 +319,15 @@ export default function TrainerMonitorClassPage() {
                         setMoreMenuOpen(false);
                         setSessionPlanOpen(true);
                       }}
-                      className="group self-stretch h-10 px-3.5 py-2 rounded-2xl inline-flex justify-start items-center gap-3 text-gray-600 hover:bg-rose-50 hover:text-rose-600 transition-colors text-xs font-medium font-sans cursor-pointer"
+                      className="group self-stretch h-10 px-3.5 py-2 rounded-2xl inline-flex justify-start items-center gap-3 text-gray-600 hover:bg-sky-50 hover:text-sky-600 transition-colors text-xs font-medium font-sans cursor-pointer"
                     >
                       <LordIcon
                         src="clipboard"
                         size={18}
                         trigger="hover"
                         target="button"
-                        colors="primary:#de1641,secondary:#de1641"
-                        className="transition-colors group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"
+                        colors="primary:#00aeef,secondary:#00aeef"
+                        className="transition-colors group-hover:[--lord-icon-primary:#00aeef] group-hover:[--lord-icon-secondary:#00aeef]"
                       />
                       <span>Session Plan</span>
                     </button>
@@ -338,15 +338,15 @@ export default function TrainerMonitorClassPage() {
                         setMoreMenuOpen(false);
                         setAttachDocOpen(true);
                       }}
-                      className="group self-stretch h-10 px-3.5 py-2 rounded-2xl inline-flex justify-start items-center gap-3 text-gray-600 hover:bg-rose-50 hover:text-rose-600 transition-colors text-xs font-medium font-sans cursor-pointer"
+                      className="group self-stretch h-10 px-3.5 py-2 rounded-2xl inline-flex justify-start items-center gap-3 text-gray-600 hover:bg-sky-50 hover:text-sky-600 transition-colors text-xs font-medium font-sans cursor-pointer"
                     >
                       <LordIcon
                         src="image"
                         size={18}
                         trigger="hover"
                         target="button"
-                        colors="primary:#de1641,secondary:#de1641"
-                        className="transition-colors group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"
+                        colors="primary:#00aeef,secondary:#00aeef"
+                        className="transition-colors group-hover:[--lord-icon-primary:#00aeef] group-hover:[--lord-icon-secondary:#00aeef]"
                       />
                       <span>Attach Documentation</span>
                     </button>
@@ -357,15 +357,15 @@ export default function TrainerMonitorClassPage() {
                         setMoreMenuOpen(false);
                         setAssessStudentOpen(true);
                       }}
-                      className="group self-stretch h-10 px-3.5 py-2 rounded-2xl inline-flex justify-start items-center gap-3 text-gray-600 hover:bg-rose-50 hover:text-rose-600 transition-colors text-xs font-medium font-sans cursor-pointer"
+                      className="group self-stretch h-10 px-3.5 py-2 rounded-2xl inline-flex justify-start items-center gap-3 text-gray-600 hover:bg-sky-50 hover:text-sky-600 transition-colors text-xs font-medium font-sans cursor-pointer"
                     >
                       <LordIcon
                         src="star"
                         size={18}
                         trigger="hover"
                         target="button"
-                        colors="primary:#de1641,secondary:#de1641"
-                        className="transition-colors group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"
+                        colors="primary:#00aeef,secondary:#00aeef"
+                        className="transition-colors group-hover:[--lord-icon-primary:#00aeef] group-hover:[--lord-icon-secondary:#00aeef]"
                       />
                       <span>Assess Student</span>
                     </button>
@@ -393,32 +393,32 @@ export default function TrainerMonitorClassPage() {
         {detailLoading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-28 animate-pulse rounded-3xl border border-rose-100 bg-neutral-50" />
+              <div key={i} className="h-28 animate-pulse rounded-3xl border border-sky-100 bg-neutral-50" />
             ))}
           </div>
         ) : activeTab === "attendance" ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {/* Participants */}
-            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4 shadow-sm">
+            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-1.5">
                 <LordIcon src="avatar" size={18} colors="primary:#475569,secondary:#64748b" />
                 <span className="text-sm font-medium text-slate-900/60 font-sans">Participants</span>
               </div>
-              <div className="text-3xl font-medium text-rose-600 font-sans">{totalParticipants}</div>
+              <div className="text-3xl font-medium text-sky-600 font-sans">{totalParticipants}</div>
               <div className="truncate text-sm font-medium text-gray-600 font-sans">
                 {detail?.training?.accountName || "Corporate Account"}
               </div>
             </div>
 
             {/* Attendance Session (dynamically changes according to session) */}
-            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4 shadow-sm">
+            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-1.5">
                 <LordIcon src="calendar-check" size={18} colors="primary:#475569,secondary:#64748b" />
                 <span className="text-sm font-medium text-slate-900/60 font-sans">
                   Attendance Session {currentSessionNumber}
                 </span>
               </div>
-              <div className="text-3xl font-medium text-rose-600 font-sans">
+              <div className="text-3xl font-medium text-sky-600 font-sans">
                 {presentCount} / {totalParticipants}
               </div>
               <div className="text-sm font-medium font-sans">
@@ -430,22 +430,22 @@ export default function TrainerMonitorClassPage() {
             </div>
 
             {/* Not Check-Out / Absent */}
-            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4 shadow-sm">
+            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-1.5">
                 <LordIcon src="cross-circle" size={18} colors="primary:#475569,secondary:#64748b" />
                 <span className="text-sm font-medium text-slate-900/60 font-sans">Not Check-Out</span>
               </div>
-              <div className="text-3xl font-medium text-rose-600 font-sans">{notCheckOutCount}</div>
+              <div className="text-3xl font-medium text-sky-600 font-sans">{notCheckOutCount}</div>
               <div className="text-sm font-medium text-slate-900 font-sans">Session starts at 09:00</div>
             </div>
 
             {/* Evaluation Filled */}
-            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4 shadow-sm">
+            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-1.5">
                 <LordIcon src="pen" size={18} colors="primary:#475569,secondary:#64748b" />
                 <span className="text-sm font-medium text-slate-900/60 font-sans">Evaluation Filled</span>
               </div>
-              <div className="text-3xl font-medium text-rose-600 font-sans">
+              <div className="text-3xl font-medium text-sky-600 font-sans">
                 {evaluationCount} / {totalParticipants}
               </div>
               <div className="text-sm font-medium text-slate-900 font-sans">Open after session</div>
@@ -454,12 +454,12 @@ export default function TrainerMonitorClassPage() {
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {/* Pre-Test Taken */}
-            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4 shadow-sm">
+            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-1.5">
                 <LordIcon src="pen-nib" size={18} colors="primary:#475569,secondary:#64748b" />
                 <span className="text-sm font-medium text-slate-900/60 font-sans">Pre-Test Taken</span>
               </div>
-              <div className="text-3xl font-medium text-rose-600 font-sans">
+              <div className="text-3xl font-medium text-sky-600 font-sans">
                 {metrics?.preTestCount ?? 0} / {totalParticipants}
               </div>
               <div className="text-sm font-medium text-gray-600 font-sans">
@@ -468,12 +468,12 @@ export default function TrainerMonitorClassPage() {
             </div>
 
             {/* Post-Test Taken */}
-            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4 shadow-sm">
+            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-1.5">
                 <LordIcon src="pen-nib" size={18} colors="primary:#475569,secondary:#64748b" />
                 <span className="text-sm font-medium text-slate-900/60 font-sans">Post-Test Taken</span>
               </div>
-              <div className="text-3xl font-medium text-rose-600 font-sans">
+              <div className="text-3xl font-medium text-sky-600 font-sans">
                 {metrics?.postTestCount ?? 0} / {totalParticipants}
               </div>
               <div className="text-sm font-medium text-slate-900 font-sans">
@@ -482,12 +482,12 @@ export default function TrainerMonitorClassPage() {
             </div>
 
             {/* Knowledge Gain */}
-            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-rose-600 bg-white p-4 shadow-sm">
+            <div className="flex h-28 flex-col justify-start gap-1 rounded-3xl border border-sky-600 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-1.5">
                 <LordIcon src="badge-check" size={18} colors="primary:#475569,secondary:#64748b" />
                 <span className="text-sm font-medium text-slate-900/60 font-sans">Knowledge Gain</span>
               </div>
-              <div className="text-3xl font-medium text-rose-600 font-sans">
+              <div className="text-3xl font-medium text-sky-600 font-sans">
                 {metrics?.averageGain == null ? "-" : `${metrics.averageGain > 0 ? "+" : ""}${metrics.averageGain}`}
               </div>
               <div className="text-sm font-medium text-slate-900 font-sans">
@@ -498,7 +498,7 @@ export default function TrainerMonitorClassPage() {
         )}
 
         {/* Main Content Card */}
-        <section className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5 shadow-sm">
+        <section className="flex flex-col gap-6 rounded-3xl border border-sky-50 bg-white p-5 shadow-sm">
           {/* Card Top Bar with Course info & Tabs */}
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             {/* Course Identity & Class Code */}
@@ -527,15 +527,15 @@ export default function TrainerMonitorClassPage() {
             </div>
 
             {/* Tab Switcher */}
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-rose-600 bg-neutral-50 p-1 self-start xl:self-auto">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-600 bg-neutral-50 p-1 self-start xl:self-auto">
               <button
                 type="button"
                 onClick={() => setActiveTab("attendance")}
                 className={[
                   "flex h-8 items-center gap-2 rounded-full px-3 py-2 text-xs font-medium font-sans transition-all cursor-pointer",
                   activeTab === "attendance"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-                    : "text-rose-600 hover:bg-rose-50",
+                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                    : "text-sky-600 hover:bg-sky-50",
                 ].join(" ")}
               >
                 <LordIcon
@@ -544,7 +544,7 @@ export default function TrainerMonitorClassPage() {
                   colors={
                     activeTab === "attendance"
                       ? "primary:#ffffff,secondary:#ffffff"
-                      : "primary:#de1641,secondary:#de1641"
+                      : "primary:#00aeef,secondary:#00aeef"
                   }
                 />
                 <span>Participant Attendance</span>
@@ -555,8 +555,8 @@ export default function TrainerMonitorClassPage() {
                 className={[
                   "flex h-8 items-center gap-2 rounded-full px-3 py-2 text-xs font-medium font-sans transition-all cursor-pointer",
                   activeTab === "test"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-                    : "text-rose-600 hover:bg-rose-50",
+                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                    : "text-sky-600 hover:bg-sky-50",
                 ].join(" ")}
               >
                 <LordIcon
@@ -565,7 +565,7 @@ export default function TrainerMonitorClassPage() {
                   colors={
                     activeTab === "test"
                       ? "primary:#ffffff,secondary:#ffffff"
-                      : "primary:#de1641,secondary:#de1641"
+                      : "primary:#00aeef,secondary:#00aeef"
                   }
                 />
                 <span>Pre / Post Test</span>
@@ -658,7 +658,7 @@ export default function TrainerMonitorClassPage() {
                                   variant="ghost"
                                   size="sm"
                                   disabled={attendanceActionKey !== null}
-                                  className="!h-7 !px-1.5 !text-[11px] !text-rose-600 hover:!bg-rose-50"
+                                  className="!h-7 !px-1.5 !text-[11px] !text-sky-600 hover:!bg-sky-50"
                                   onClick={() => setPendingAttendanceCorrection({
                                     participantId: row.id,
                                     participantName: row.name,

@@ -5,7 +5,7 @@ const TRIGGER_KEY = "PORTAL_ACCOUNT_ACTIVATION";
 const PREVIOUS_CONTENT = [
   "Halo {{user_name}},",
   "",
-  "Akun portal ExecuTrain Anda telah dibuat dengan role {{portal_role}}.",
+  "Akun portal Excelearn Anda telah dibuat dengan role {{portal_role}}.",
   "Username: {{username}}",
   "",
   "Untuk mengaktifkan akun dan membuat password, buka tautan berikut:",
@@ -17,7 +17,7 @@ const PREVIOUS_CONTENT = [
   "Jika Anda tidak mengharapkan email ini, silakan abaikan.",
   "",
   "Salam,",
-  "ExecuTrain",
+  "Excelearn",
 ].join("\n");
 
 const CONTENT = [

@@ -68,7 +68,7 @@ export default function ManageNotificationsPage() {
     <AppShell title="Document & System | Manage Notifications">
       <div className="flex flex-col gap-6">
         {/* Top Header Card */}
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 sm:flex-row sm:items-center">
           <div className="max-w-2xl">
             <h1 className="text-3xl font-medium text-gray-600">Manage Notification</h1>
             <p className="mt-1 text-sm text-zinc-950/60">
@@ -78,8 +78,8 @@ export default function ManageNotificationsPage() {
         </section>
 
         {/* Content Card with Template List */}
-        <section className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5">
-          <h2 className="text-2xl font-medium text-rose-600">Notification Template List</h2>
+        <section className="flex flex-col gap-6 rounded-3xl border border-sky-50 bg-white p-5">
+          <h2 className="text-2xl font-medium text-sky-600">Notification Template List</h2>
 
           <div className="overflow-x-auto rounded-xl border border-[#E9E9E9]">
             <table className="w-full min-w-[880px] text-left text-sm">

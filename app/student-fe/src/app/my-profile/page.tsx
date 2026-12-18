@@ -15,7 +15,7 @@ import { createApiClient } from "@mis/api-client";
 
 const apiRequest = createApiClient(
   process.env.NEXT_PUBLIC_API_BASE_URL ??
-    (process.env.NODE_ENV === "production" ? "https://api-gateway.executrain.co.id" : "http://api.localhost:4000"),
+    (process.env.NODE_ENV === "production" ? "https://api-gateway.excelearn.co.id" : "http://api.localhost:4000"),
 );
 
 export default function MyProfilePage() {
@@ -115,7 +115,7 @@ export default function MyProfilePage() {
     <StudentPortalShell title="My Profile">
       <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
         {/* 1. Header Box */}
-        <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-between items-start gap-1.5 shadow-xs">
+        <div className="w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col justify-between items-start gap-1.5 shadow-xs">
           <h1 className="text-gray-600 text-3xl font-medium font-sans">
             My Profile
           </h1>
@@ -143,22 +143,22 @@ export default function MyProfilePage() {
         {/* 2. Main Content: 2 Columns Side by Side */}
         <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           {/* Left Column: Profile Card */}
-          <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+          <div className="w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col justify-start items-start gap-6 shadow-xs">
             <div className="w-full flex flex-col justify-start items-start gap-6">
               {/* Card Title */}
-              <div className="w-full flex items-center gap-3 pb-1 border-b border-rose-50">
+              <div className="w-full flex items-center gap-3 pb-1 border-b border-sky-50">
                 <LordIcon
                   src="avatar-circle"
                   size={20}
-                  colors="primary:#de1641,secondary:#de1641"
+                  colors="primary:#00aeef,secondary:#00aeef"
                 />
-                <h2 className="flex-1 text-rose-600 text-base font-medium font-sans">
+                <h2 className="flex-1 text-sky-600 text-base font-medium font-sans">
                   {isPic ? "PIC Profile" : "Profile Details"}
                 </h2>
               </div>
 
               {/* Profile Details Container */}
-              <div className="w-full p-3 bg-neutral-50 rounded-xl border border-rose-50 flex flex-col justify-center items-start gap-4">
+              <div className="w-full p-3 bg-neutral-50 rounded-xl border border-sky-50 flex flex-col justify-center items-start gap-4">
                 {/* User Identity Header */}
                 <div className="w-full flex items-center gap-3">
                   <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-[100px] flex justify-center items-center text-white text-base font-medium font-sans shrink-0 shadow-xs">
@@ -179,7 +179,7 @@ export default function MyProfilePage() {
                   </div>
                 </div>
 
-                <div className="w-full border-t border-rose-50" />
+                <div className="w-full border-t border-sky-50" />
 
                 {/* Account row */}
                 <div className="w-full flex items-start gap-6">
@@ -229,15 +229,15 @@ export default function MyProfilePage() {
           </div>
 
           {/* Right Column: Change Password Card */}
-          <div className="w-full p-5 bg-white rounded-3xl border border-rose-50 flex flex-col justify-start items-start gap-6 shadow-xs">
+          <div className="w-full p-5 bg-white rounded-3xl border border-sky-50 flex flex-col justify-start items-start gap-6 shadow-xs">
             {/* Card Title */}
-            <div className="w-full flex items-center gap-3 pb-1 border-b border-rose-50">
+            <div className="w-full flex items-center gap-3 pb-1 border-b border-sky-50">
               <LordIcon
                 src="shield-check"
                 size={20}
-                colors="primary:#de1641,secondary:#de1641"
+                colors="primary:#00aeef,secondary:#00aeef"
               />
-              <h2 className="flex-1 text-rose-600 text-base font-medium font-sans">
+              <h2 className="flex-1 text-sky-600 text-base font-medium font-sans">
                 Change Password
               </h2>
             </div>
@@ -315,7 +315,7 @@ export default function MyProfilePage() {
       <Modal
         open={isConfirmModalOpen}
         onClose={() => setIsConfirmModalOpen(false)}
-        className="w-full max-w-[360px] p-4 bg-white rounded-3xl border border-rose-50 flex flex-col gap-4 shadow-2xl font-sans"
+        className="w-full max-w-[360px] p-4 bg-white rounded-3xl border border-sky-50 flex flex-col gap-4 shadow-2xl font-sans"
       >
         <div className="w-full flex flex-col gap-3">
           <div className="w-full flex justify-between items-start">
@@ -330,7 +330,7 @@ export default function MyProfilePage() {
             />
           </div>
 
-          <div className="border-b border-rose-50 w-full" />
+          <div className="border-b border-sky-50 w-full" />
 
           <p className="text-zinc-950/60 text-sm font-normal font-sans">
             Are you sure you want to save the new password for your portal account?

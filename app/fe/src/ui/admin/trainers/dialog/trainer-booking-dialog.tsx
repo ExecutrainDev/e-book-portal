@@ -80,7 +80,7 @@ export function TrainerBookingDialog({ api, onClose, onBooked }: { api: ApiReque
         <IconButton label="Close" icon="close" onClick={onClose} disabled={busy}/>
       </header>
       <div className="h-px bg-zinc-950/20" />
-      {selectedTrainer && <section className={`flex items-center gap-3 rounded-xl border p-3 ${selectedTrainer.availability === "AVAILABLE" ? "border-rose-50 bg-neutral-50" : "border-amber-300 bg-amber-50"}`}>
+      {selectedTrainer && <section className={`flex items-center gap-3 rounded-xl border p-3 ${selectedTrainer.availability === "AVAILABLE" ? "border-sky-50 bg-neutral-50" : "border-amber-300 bg-amber-50"}`}>
         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-base font-medium text-white">{selectedTrainer.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</div>
         <div className="min-w-0 flex-1"><p className="truncate text-base font-medium text-gray-600">{selectedTrainer.name}</p><p className="truncate text-sm font-medium text-zinc-600">{selectedTrainer.specialization}</p></div>
         <span className="flex shrink-0 items-center gap-1 text-base font-medium text-orange-400"><LordIcon src="star" size={16} trigger="hover" colors="primary:#fb923c,secondary:#fb923c"/>{Number(selectedTrainer.rating).toFixed(1)}</span>
@@ -98,11 +98,11 @@ export function TrainerBookingDialog({ api, onClose, onBooked }: { api: ApiReque
           disabled={loadingOptions || busy}
           placeholder={loadingOptions ? "Checking Trainer availability…" : "Pick a Trainer"}
           options={trainers.map((trainer) => ({ value: trainer.id, label: `${trainer.name} · ${trainer.specialization}${trainer.availability === "UNAVAILABLE" ? " · Unavailable on selected dates" : ""}`, disabled: trainer.availability !== "AVAILABLE" }))}
-          className="border-rose-600"
+          className="border-sky-600"
         />
         {!loadingOptions && dates.length > 0 && !trainers.some((trainer) => trainer.availability === "AVAILABLE") && !error && <span className="mt-1 block text-xs text-zinc-500">No Trainer is available on every selected date.</span>}
       </div>
-      <Dropdown label="Reason *" required value={reason} onChange={(value) => { setReason(value); if (value !== "OTHERS") setReasonDetail(""); }} placeholder="Pick a Reason" options={[{ value: "MEETING", label: "Meeting" }, { value: "EVENTS", label: "Events" }, { value: "WORKSHOP", label: "Workshop" }, { value: "OTHERS", label: "Others" }]} className="border-rose-600" />
+      <Dropdown label="Reason *" required value={reason} onChange={(value) => { setReason(value); if (value !== "OTHERS") setReasonDetail(""); }} placeholder="Pick a Reason" options={[{ value: "MEETING", label: "Meeting" }, { value: "EVENTS", label: "Events" }, { value: "WORKSHOP", label: "Workshop" }, { value: "OTHERS", label: "Others" }]} className="border-sky-600" />
       {reason === "OTHERS" && <Textarea label="Specify Reason *" required value={reasonDetail} onChange={(event) => setReasonDetail(event.target.value)} maxLength={2000} placeholder="Enter the reason for this booking" />}
       <div>
         <DatePicker label="Dates *" required mode="multiple" disablePast value={dates} onChange={(value) => setDates([...new Set((Array.isArray(value) ? value : value ? [value] : []).filter(Boolean))].sort())} placeholder="Pick one or more dates"/>

@@ -100,7 +100,7 @@ const TYPE_LABELS = Object.fromEntries(TRAINING_TYPES) as Record<string, string>
 const CATEGORY_COLORS = [
   "border-orange-400 text-orange-500",
   "border-blue-500 text-blue-600",
-  "border-rose-600 text-rose-600",
+  "border-sky-600 text-sky-600",
   "border-green-500 text-green-600",
   "border-violet-500 text-violet-600",
 ];
@@ -319,21 +319,21 @@ export default function TrainingCalendarPage() {
             activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""
           }`}
         >
-          <div className="flex flex-col items-end gap-3 rounded-xl border border-rose-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
+          <div className="flex flex-col items-end gap-3 rounded-xl border border-sky-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
             <div className="flex w-full flex-col items-start gap-1">
               <p className="w-full text-sm font-medium text-gray-600">{item.title}</p>
               <span className={`rounded-full border bg-orange-400/10 px-3 py-1 text-xs font-medium ${color}`}>
                 {item.categoryName}
               </span>
             </div>
-            <div className="flex w-full items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+            <div className="flex w-full items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-white">
                 <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
               </span>
               <div className="min-w-0 flex-1">
                 <Badge variant="neutral">Type: {TYPE_LABELS[item.trainingType] ?? item.trainingType}</Badge>
-                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-rose-600">
-                  <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
+                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-sky-600">
+                  <LordIcon src="users" size={14} colors="primary:#00aeef,secondary:#00aeef" />
                   {studentCount} Students
                 </p>
                 <p className="truncate text-[11px] text-zinc-500">
@@ -363,10 +363,10 @@ export default function TrainingCalendarPage() {
           type="button"
           aria-expanded={activePopover === popoverKey}
           onClick={() => setActivePopover((current) => (current === popoverKey ? "" : popoverKey))}
-          className="flex w-full items-center gap-1 truncate rounded-full border border-rose-600 bg-white px-2.5 py-1 text-left text-xs text-rose-600"
+          className="flex w-full items-center gap-1 truncate rounded-full border border-sky-600 bg-white px-2.5 py-1 text-left text-xs text-sky-600"
           title={`Trainer booked: ${item.trainerName}`}
         >
-          <LordIcon src="calendar-dots" size={14} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+          <LordIcon src="calendar-dots" size={14} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
           <span className="truncate">Trainer Booked: {item.trainerName}</span>
         </button>
         <div
@@ -374,8 +374,8 @@ export default function TrainingCalendarPage() {
             activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""
           }`}
         >
-          <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
-            <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+          <div className="flex flex-col gap-3 rounded-xl border border-sky-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
+            <div className="flex items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-sm font-medium text-white">
                 {initials(item.trainerName)}
               </span>
@@ -425,7 +425,7 @@ export default function TrainingCalendarPage() {
             activePopover === popoverKey ? "!visible !translate-y-0 !opacity-100" : ""
           }`}
         >
-          <div className="flex flex-col gap-2 rounded-xl border border-rose-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
+          <div className="flex flex-col gap-2 rounded-xl border border-sky-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
             <p className="flex items-center gap-1 text-xs text-red-500">
               <LordIcon src="alert" size={16} colors="primary:#dc2626,secondary:#dc2626" />
               Trainer marked unavailable
@@ -488,7 +488,7 @@ export default function TrainingCalendarPage() {
 
   return (
     <AppShell title="Training | Training Calendar">
-      <section className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5">
+      <section className="flex flex-col gap-6 rounded-3xl border border-sky-50 bg-white p-5">
         <header className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
           <div className="min-w-0 flex-1">
             <h1 className="text-3xl font-medium text-gray-600">Training Calendar</h1>
@@ -526,9 +526,9 @@ export default function TrainingCalendarPage() {
           </div>
         </header>
 
-        <div className="flex flex-col justify-between gap-3 border-b border-rose-50 pb-4 sm:flex-row sm:items-center">
-          <h2 className="flex items-center gap-2 text-base font-medium text-rose-600">
-            <LordIcon src="calendar-dots" size={20} colors="primary:#de1641,secondary:#de1641" />
+        <div className="flex flex-col justify-between gap-3 border-b border-sky-50 pb-4 sm:flex-row sm:items-center">
+          <h2 className="flex items-center gap-2 text-base font-medium text-sky-600">
+            <LordIcon src="calendar-dots" size={20} colors="primary:#00aeef,secondary:#00aeef" />
             {monthLabel}
           </h2>
           <div className="flex items-center gap-3">
@@ -570,13 +570,13 @@ export default function TrainingCalendarPage() {
                       key={key}
                       className={`relative min-h-32 rounded-[20px] border p-2.5 shadow-[0px_2px_4px_0px_rgba(0,0,0,0.05)] ${
                         isToday
-                          ? "border-rose-600 bg-gradient-to-b from-neutral-50 to-red-100"
+                          ? "border-sky-600 bg-gradient-to-b from-neutral-50 to-red-100"
                           : "border-zinc-950/20 bg-neutral-50"
                       } ${currentMonth ? "" : "opacity-40"}`}
                     >
                       <div className="mb-2 flex h-4 items-center justify-between text-sm font-medium text-neutral-800">
                         <span>{day.getDate()}</span>
-                        {isToday && <span className="text-xs text-rose-600 font-semibold">Today</span>}
+                        {isToday && <span className="text-xs text-sky-600 font-semibold">Today</span>}
                       </div>
                       <div className="flex flex-col gap-1">
                         {classes.map(renderClassEvent)}
@@ -622,7 +622,7 @@ export default function TrainingCalendarPage() {
                 </div>
               </div>
               <div
-                className="flex rounded-full border border-rose-600 bg-neutral-50 p-1"
+                className="flex rounded-full border border-sky-600 bg-neutral-50 p-1"
                 role="tablist"
                 aria-label="Training detail sections"
               >
@@ -658,8 +658,8 @@ export default function TrainingCalendarPage() {
               {trainingDetail && !detailLoading && (
                 <div className="min-h-0 space-y-6 overflow-y-auto pr-1">
                   <section className="space-y-3">
-                    <h3 className="font-medium text-rose-600">Course Detail</h3>
-                    <div className="space-y-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                    <h3 className="font-medium text-sky-600">Course Detail</h3>
+                    <div className="space-y-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                       <div className="flex items-center gap-3">
                         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-white">
                           <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
@@ -668,8 +668,8 @@ export default function TrainingCalendarPage() {
                           <p className="truncate text-sm font-medium text-gray-600">
                             {trainingDetail.training.course_name}
                           </p>
-                          <p className="flex items-center gap-1 text-xs font-medium text-rose-600">
-                            <LordIcon src="users" size={14} colors="primary:#de1641,secondary:#de1641" />
+                          <p className="flex items-center gap-1 text-xs font-medium text-sky-600">
+                            <LordIcon src="users" size={14} colors="primary:#00aeef,secondary:#00aeef" />
                             {trainingDetail.training.expected_students ?? participants.length} Students
                           </p>
                         </div>
@@ -679,23 +679,23 @@ export default function TrainingCalendarPage() {
                       </div>
                       <div className="border-t border-zinc-950/20" />
                       <p className="font-medium text-gray-600">
-                        Class Code: <span className="text-rose-600">{trainingDetail.training.class_code || "-"}</span>
+                        Class Code: <span className="text-sky-600">{trainingDetail.training.class_code || "-"}</span>
                       </p>
                     </div>
                   </section>
                   {detailTab === "FORM" ? (
                     <>
                       <section className="space-y-3">
-                        <h3 className="font-medium text-rose-600">Training Account</h3>
-                        <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                        <h3 className="font-medium text-sky-600">Training Account</h3>
+                        <div className="rounded-xl border border-sky-50 bg-neutral-50 p-3">
                           <div className="flex items-center gap-3">
-                            <LordIcon src="building" size={20} colors="primary:#de1641,secondary:#de1641" />
+                            <LordIcon src="building" size={20} colors="primary:#00aeef,secondary:#00aeef" />
                             <div>
                               <p className="font-medium text-gray-600">{trainingDetail.training.account_name}</p>
                               <p className="text-sm text-zinc-950/60">{trainingDetail.training.industry_name ?? "-"}</p>
                             </div>
                           </div>
-                          <div className="mt-3 space-y-1 border-t border-rose-100 pt-3 text-sm text-zinc-600">
+                          <div className="mt-3 space-y-1 border-t border-sky-100 pt-3 text-sm text-zinc-600">
                             <p>
                               PIC: <span className="font-medium text-gray-700">{trainingDetail.training.pic_name ?? "-"}</span>
                             </p>
@@ -713,10 +713,10 @@ export default function TrainingCalendarPage() {
                         </div>
                       </section>
                       <section className="space-y-3">
-                        <h3 className="font-medium text-rose-600">Room</h3>
-                        <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                        <h3 className="font-medium text-sky-600">Room</h3>
+                        <div className="rounded-xl border border-sky-50 bg-neutral-50 p-3">
                           <div className="flex items-center gap-3">
-                            <LordIcon src="building" size={20} colors="primary:#de1641,secondary:#de1641" />
+                            <LordIcon src="building" size={20} colors="primary:#00aeef,secondary:#00aeef" />
                             <div>
                               <p className="font-medium text-gray-600">
                                 {trainingDetail.training.room_name ?? "External / Online"}
@@ -730,7 +730,7 @@ export default function TrainingCalendarPage() {
                               </p>
                             </div>
                           </div>
-                          <p className="mt-3 border-t border-rose-100 pt-3 text-xs text-blue-600">
+                          <p className="mt-3 border-t border-sky-100 pt-3 text-xs text-blue-600">
                             {trainingDetail.training.training_dates
                               ?.split(",")
                               .map((date) => displayDate(date.trim()))
@@ -751,23 +751,23 @@ export default function TrainingCalendarPage() {
                                 href={asset.download_url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="flex items-center justify-between gap-2 rounded-xl border border-rose-50 bg-neutral-50 p-3 transition-colors hover:bg-rose-50/50"
+                                className="flex items-center justify-between gap-2 rounded-xl border border-sky-50 bg-neutral-50 p-3 transition-colors hover:bg-sky-50/50"
                               >
                                 <span className="min-w-0">
                                   <span className="block truncate text-sm font-medium text-gray-600">
                                     {asset.file_name}
                                   </span>
-                                  <span className="text-xs font-medium text-rose-600">
+                                  <span className="text-xs font-medium text-sky-600">
                                     {(asset.file_size / 1024 / 1024).toFixed(1)} MB
                                   </span>
                                 </span>
-                                <LordIcon src="arrow-right" size={16} colors="primary:#de1641,secondary:#de1641" className="shrink-0" />
+                                <LordIcon src="arrow-right" size={16} colors="primary:#00aeef,secondary:#00aeef" className="shrink-0" />
                               </a>
                             ))
                           ) : (
                             <p className="text-sm text-zinc-500">No Request Form attachment</p>
                           )}
-                          <div className="rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                          <div className="rounded-xl border border-sky-50 bg-neutral-50 p-3">
                             <p className="font-medium text-gray-600">
                               Request Form: {trainingDetail.form.item.request_form_number}
                             </p>
@@ -777,11 +777,11 @@ export default function TrainingCalendarPage() {
                     </>
                   ) : (
                     <section className="space-y-3">
-                      <h3 className="font-medium text-rose-600">All Participant ({participants.length})</h3>
+                      <h3 className="font-medium text-sky-600">All Participant ({participants.length})</h3>
                       <div className="space-y-3">
                         {participants.length ? (
                           participants.map((participant) => (
-                            <div key={participant.id} className="flex items-center gap-3 border-b border-rose-50 pb-3">
+                            <div key={participant.id} className="flex items-center gap-3 border-b border-sky-50 pb-3">
                               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-sm font-medium text-white">
                                 {initials(participant.name)}
                               </span>

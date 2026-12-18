@@ -376,7 +376,7 @@ export default function AttendancePage() {
     <StudentPortalShell title="Attendance">
       <div className="flex w-full flex-col items-start justify-start gap-6 font-sans">
         {/* 1. Header Card */}
-        <div className="flex w-full items-center justify-between rounded-3xl border border-rose-50 bg-white p-5 shadow-xs">
+        <div className="flex w-full items-center justify-between rounded-3xl border border-sky-50 bg-white p-5 shadow-xs">
           <div className="flex max-w-2xl flex-col gap-1.5">
             <h1 className="text-3xl font-medium text-gray-600">Attendance</h1>
             <p className="text-sm font-normal text-zinc-950/60">
@@ -388,7 +388,7 @@ export default function AttendancePage() {
         {/* 2. Main Row: Two Cards Side by Side */}
         <div className="grid w-full grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Left Card: Your Running Course */}
-          <div className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5 shadow-xs lg:col-span-7">
+          <div className="flex flex-col gap-6 rounded-3xl border border-sky-50 bg-white p-5 shadow-xs lg:col-span-7">
             {/* Header */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -418,7 +418,7 @@ export default function AttendancePage() {
             ) : runningCourse ? (
               <>
                 {/* Course Details Box */}
-                <div className="flex flex-col gap-4 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                   {/* Course Title Row */}
                   <div className="flex items-center gap-3">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-amber-400 to-orange-500">
@@ -432,7 +432,7 @@ export default function AttendancePage() {
                       <h3 className="truncate text-base font-medium text-gray-600">
                         {runningCourse.courseName}
                       </h3>
-                      <span className="truncate text-sm font-normal text-rose-600">
+                      <span className="truncate text-sm font-normal text-sky-600">
                         {runningCourse.trainerName}
                       </span>
                     </div>
@@ -458,7 +458,7 @@ export default function AttendancePage() {
                         </span>
                       </div>
                       <div className="flex-1 text-base">
-                        <span className="font-medium text-rose-600">
+                        <span className="font-medium text-sky-600">
                           {runningCourse.todaysSession}
                         </span>
                         <span className="font-medium text-gray-600">
@@ -512,7 +512,7 @@ export default function AttendancePage() {
                   </div>
 
                   {/* Attendance Box with 4 Variant States */}
-                  <div className="flex w-full flex-col items-center justify-center gap-3 rounded-3xl border border-rose-600 bg-neutral-50 p-6 text-center transition-all duration-200 hover:border-rose-600 hover:bg-rose-50/50 hover:shadow-xs">
+                  <div className="flex w-full flex-col items-center justify-center gap-3 rounded-3xl border border-sky-600 bg-neutral-50 p-6 text-center transition-all duration-200 hover:border-sky-600 hover:bg-sky-50/50 hover:shadow-xs">
                     {/* Variant 1: Session is not started yet */}
                     {attendanceState === "not_started" && (
                       <>
@@ -600,13 +600,13 @@ export default function AttendancePage() {
                 icon="bookshelf"
                 iconSize={64}
                 description="There is no class running"
-                className="flex-1 min-h-[380px] rounded-xl border border-rose-50 bg-neutral-50"
+                className="flex-1 min-h-[380px] rounded-xl border border-sky-50 bg-neutral-50"
               />
             )}
           </div>
 
           {/* Right Card: This Course Sessions */}
-          <div className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5 shadow-xs lg:col-span-5">
+          <div className="flex flex-col gap-6 rounded-3xl border border-sky-50 bg-white p-5 shadow-xs lg:col-span-5">
             {/* Header */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -636,7 +636,7 @@ export default function AttendancePage() {
                 {/* Sessions Table */}
                 <div className="flex w-full flex-col gap-1">
                   {/* Table Header */}
-                  <div className="grid w-full grid-cols-12 items-center rounded-xl border border-rose-50 bg-neutral-100 p-3 text-sm font-normal text-zinc-950/40 uppercase">
+                  <div className="grid w-full grid-cols-12 items-center rounded-xl border border-sky-50 bg-neutral-100 p-3 text-sm font-normal text-zinc-950/40 uppercase">
                     <div className="col-span-3">SESSIONS</div>
                     <div className="col-span-5">Date</div>
                     <div className="col-span-4 text-right">CHECK-IN</div>
@@ -647,7 +647,7 @@ export default function AttendancePage() {
                     {sessions.map((item) => (
                       <div
                         key={item.number}
-                        className="grid w-full grid-cols-12 items-center border-b border-rose-50 px-3 py-2 text-sm"
+                        className="grid w-full grid-cols-12 items-center border-b border-sky-50 px-3 py-2 text-sm"
                       >
                         {/* Session # */}
                         <div className="col-span-3 text-sm font-normal text-zinc-950/60">
@@ -698,7 +698,7 @@ export default function AttendancePage() {
                 icon="bookshelf"
                 iconSize={64}
                 description="There are no sessions scheduled"
-                className="flex-1 min-h-[380px] rounded-xl border border-rose-50 bg-neutral-50"
+                className="flex-1 min-h-[380px] rounded-xl border border-sky-50 bg-neutral-50"
               />
             )}
           </div>
@@ -754,7 +754,7 @@ export default function AttendancePage() {
                   onKeyDown={(e) => handleKeyDown(index, e)}
                   onPaste={handlePaste}
                   placeholder={index === 0 ? "E" : "0"}
-                  className="size-12 sm:size-14 rounded-xl border border-gray-200 bg-neutral-100 text-center text-2xl font-medium uppercase text-zinc-950 shadow-xs transition-all focus:border-rose-600 focus:bg-white focus:outline-none"
+                  className="size-12 sm:size-14 rounded-xl border border-gray-200 bg-neutral-100 text-center text-2xl font-medium uppercase text-zinc-950 shadow-xs transition-all focus:border-sky-600 focus:bg-white focus:outline-none"
                 />
               ))}
             </div>

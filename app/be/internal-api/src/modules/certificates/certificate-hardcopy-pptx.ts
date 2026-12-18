@@ -180,7 +180,7 @@ export async function certificateHardcopyPptx(snapshot: CertificateSnapshot) {
     slide = updateShapeText(slide, "Title 1", [snapshot.participantName]);
     slide = updateShapeText(slide, "Rectangle 3", [course, locationAndDate]);
     slide = updateShapeText(slide, "Rectangle 3", [snapshot.serialNumber], 1);
-    // Position comes from the supplied ExecuTrain hardcopy example.
+    // Position comes from the supplied Excelearn hardcopy example.
     slide = positionShape(slide, "Rectangle 3", 4_495_800, 6_200_775, 1);
   }
   slideEntry.data = Buffer.from(slide, "utf8");

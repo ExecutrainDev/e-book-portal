@@ -432,7 +432,7 @@ export default function QuotationPage() {
   if (!mailboxAccessReady) {
     return (
       <div className="min-h-screen bg-neutral-50 p-6 flex items-center justify-center">
-        <section className="w-full max-w-lg rounded-3xl border border-rose-50 bg-white p-6 text-center">
+        <section className="w-full max-w-lg rounded-3xl border border-sky-50 bg-white p-6 text-center">
           <h1 className="text-2xl font-medium text-gray-700">Connect your Outlook account</h1>
           <p className="mt-2 text-sm text-zinc-600">
             {mailboxError ?? (mailboxStatusLoaded ? "Redirecting you to Microsoft sign-in…" : "Checking your mailbox connection…")}
@@ -450,14 +450,14 @@ export default function QuotationPage() {
       <div className="flex flex-col gap-6">
         {mailboxError && <p role="alert" className="text-sm text-red-600">{mailboxError}</p>}
         {mailbox?.mode === "microsoft" && (
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-rose-50 bg-white p-5">
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-sky-50 bg-white p-5">
             <p className="text-sm text-gray-600">{mailbox.mailbox ? `Sending quotations from ${mailbox.mailbox}` : "Connect your Microsoft 365 mailbox before sending quotations."}</p>
             <Button variant="soft" onClick={() => void (mailbox.mailbox ? disconnectSalesMailbox() : connectSalesMailbox())}>
               {mailbox.mailbox ? "Disconnect mailbox" : "Connect Microsoft 365"}
             </Button>
           </section>
         )}
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-3xl font-medium text-gray-600">Quotation</h1>
             <p className="mt-1 max-w-3xl text-sm text-zinc-950/60">
@@ -469,7 +469,7 @@ export default function QuotationPage() {
             Add Quotation
           </AddButton>
         </section>
-        <section className="rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="rounded-3xl border border-sky-50 bg-white p-5">
           <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <Input
               label="Search Quotation"
@@ -544,7 +544,7 @@ export default function QuotationPage() {
                   <tr key={quote.id} className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50">
                     <td className="px-3 py-3">
                       <button
-                        className="font-medium text-rose-600 hover:underline"
+                        className="font-medium text-sky-600 hover:underline"
                         onClick={() => void showDetails(quote)}
                       >
                         {quote.quotation_code}
@@ -705,7 +705,7 @@ export default function QuotationPage() {
             )}
             <div className="h-px w-full bg-zinc-950/20" />
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-medium text-rose-600">Quotation Details</h3>
+              <h3 className="text-base font-medium text-sky-600">Quotation Details</h3>
               <Button
                 size="sm"
                 type="button"
@@ -734,7 +734,7 @@ export default function QuotationPage() {
               <div key={index} className="flex flex-col gap-4">
                 {form.lines.length > 1 && (
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-rose-600">Course {index + 1}</span>
+                    <span className="text-sm font-medium text-sky-600">Course {index + 1}</span>
                     {index > 0 && (
                       <Button
                         size="sm"
@@ -876,7 +876,7 @@ export default function QuotationPage() {
 
               <div className="flex items-center justify-between gap-6 self-stretch">
                 <div className="text-base font-medium text-gray-600">Total Before Tax</div>
-                <div className="flex-1 text-right text-2xl font-medium text-rose-600">
+                <div className="flex-1 text-right text-2xl font-medium text-sky-600">
                   {formatRupiah(totalBeforeTax)}
                 </div>
               </div>
@@ -890,7 +890,7 @@ export default function QuotationPage() {
               <Button
                 variant="ghost"
                 type="button"
-                className="text-rose-600"
+                className="text-sky-600"
                 onClick={() => setEditor(undefined)}
               >
                 Cancel

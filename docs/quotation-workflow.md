@@ -19,7 +19,7 @@ This feature is opt-in. The default `QUOTATION_MAIL_MODE=smtp` keeps the existin
 1. In Microsoft Entra, use a single-tenant app registration with Microsoft Graph **delegated** `Mail.Send` and `User.Read` permissions. Grant consent as required by your tenant. The OAuth flow also requests `openid` and `offline_access`.
 2. Under **Authentication**, add these **Web** redirect URIs, as applicable:
    - Local: `http://localhost:3100/sales/quotation`
-   - Production: `https://mis.executrain.co.id/sales/quotation`
+   - Production: `https://mis.excelearn.co.id/sales/quotation`
 3. Generate an app client secret and a separate random 32-byte encryption key. For example, generate the key locally with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Store both securely; do not commit them or post them in chat.
 4. Configure the internal API environment (`app/be/internal-api/.env` for local; the internal backend stack's environment or secret manager for `app/be/internal-api/docker-compose.internal-be.yaml` in production):
 

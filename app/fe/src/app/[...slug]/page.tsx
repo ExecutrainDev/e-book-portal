@@ -40,7 +40,7 @@ export default function CatchAllUnderConstructionPage() {
         title={`${title} is Under Construction`}
         description="We are currently deploying new features and optimizing our systems. Thank you for your patience while we set things up."
         icon="toolbox"
-        iconColors="primary:#ebe6ef,secondary:#de1641,tertiary:#3a3347,quaternary:#b26836,quinary:#ffc738"
+        iconColors="primary:#ebe6ef,secondary:#00aeef,tertiary:#3a3347,quaternary:#b26836,quinary:#ffc738"
         backLabel="Back to Dashboard"
         backHref="/dashboard"
       />

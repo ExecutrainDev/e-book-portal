@@ -65,14 +65,14 @@ export default function SystemMonitoringPage() {
         <Button onClick={() => void loadAlerts()} leftIcon={<RefreshCw size={16} />} disabled={loading}>Refresh</Button>
       </div>
 
-      <section className="mt-6 rounded-3xl border border-rose-50 bg-white p-5">
+      <section className="mt-6 rounded-3xl border border-sky-50 bg-white p-5">
         <p className="text-sm text-zinc-500">Recorded alerts</p>
         <p className="mt-1 text-3xl font-semibold text-zinc-950">{result.total}</p>
       </section>
 
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-      <section className="mt-5 overflow-x-auto rounded-3xl border border-rose-50 bg-white">
+      <section className="mt-5 overflow-x-auto rounded-3xl border border-sky-50 bg-white">
         <div className="flex items-center justify-between px-5 py-4 text-sm text-zinc-600">
           <span>{loading ? "Loading alerts..." : `${result.items.length} recent alerts`}</span>
           <span>Refreshes automatically every 30 seconds</span>
@@ -84,7 +84,7 @@ export default function SystemMonitoringPage() {
           <tbody>
             {!loading && result.items.length === 0 && <tr><td className="px-4 py-10 text-center text-zinc-500" colSpan={6}>No critical error alerts have been recorded.</td></tr>}
             {result.items.map((alert) => (
-              <tr key={alert.id} className="border-t border-rose-50 align-top text-zinc-700">
+              <tr key={alert.id} className="border-t border-sky-50 align-top text-zinc-700">
                 <td className="whitespace-nowrap px-4 py-3">{displayDate(alert.created_at)}</td>
                 <td className="px-4 py-3 font-medium">{alert.service}</td>
                 <td className="px-4 py-3"><span className="font-medium">HTTP {alert.status_code}</span><span className="block text-xs text-zinc-500">{alert.method} {alert.path}</span></td>

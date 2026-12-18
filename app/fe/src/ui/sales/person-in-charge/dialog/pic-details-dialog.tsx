@@ -66,11 +66,11 @@ export function PicDetailsDialog({
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto pr-1">
           <section className="space-y-3">
             <h3 className="text-base font-normal text-zinc-950/60">PIC Name</h3>
-            <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+            <div className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
               <LordIcon
                 src="avatar-circle"
                 size={20}
-                colors="primary:#de1641,secondary:#de1641"
+                colors="primary:#00aeef,secondary:#00aeef"
                 className="shrink-0"
               />
               <div className="min-w-0 flex-1">
@@ -82,11 +82,11 @@ export function PicDetailsDialog({
           </section>
           <section className="space-y-3">
             <h3 className="text-base font-normal text-zinc-950/60">Contact Information</h3>
-            <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+            <div className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
               <LordIcon
                 src="smartphone"
                 size={20}
-                colors="primary:#de1641,secondary:#de1641"
+                colors="primary:#00aeef,secondary:#00aeef"
                 className="shrink-0"
               />
               <div className="min-w-0 flex-1">
@@ -97,11 +97,11 @@ export function PicDetailsDialog({
           </section>
           <section className="space-y-3">
             <h3 className="text-base font-normal text-zinc-950/60">PIC’s Account</h3>
-            <div className="flex items-center gap-3 rounded-xl border border-rose-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
+            <div className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
               <LordIcon
                 src="building"
                 size={20}
-                colors="primary:#de1641,secondary:#de1641"
+                colors="primary:#00aeef,secondary:#00aeef"
                 className="shrink-0"
               />
               <div className="min-w-0 flex-1">
@@ -125,7 +125,7 @@ export function PicDetailsDialog({
             {loading ? (
               <p className="py-4 text-center text-sm text-zinc-500">Loading students…</p>
             ) : filteredStudents.length ? (
-              <ul className="divide-y divide-rose-50">{visibleStudents.map((student, index) => (
+              <ul className="divide-y divide-sky-50">{visibleStudents.map((student, index) => (
                 <li key={student.subject} className="flex items-center gap-3 py-3">
                   <span className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${["from-cyan-300 to-sky-500", "from-indigo-400 to-indigo-700", "from-green-400 to-green-600", "from-purple-400 to-fuchsia-600", "from-amber-400 to-orange-500"][index % 5]} text-sm font-medium text-white`}>{student.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span>
                   <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-gray-600">{student.name}</p><p className="truncate text-sm text-zinc-600">{student.ongoingTrainings.join(", ") || "No ongoing course"}</p></div>
@@ -138,7 +138,7 @@ export function PicDetailsDialog({
             {filteredStudents.length > 5 && (
               <Button
                 variant="ghost"
-                className="w-full text-rose-600"
+                className="w-full text-sky-600"
                 rightIcon={showAll ? "chevron-up" : "chevron-down"}
                 onClick={() => setShowAll((value) => !value)}
               >
@@ -147,7 +147,7 @@ export function PicDetailsDialog({
             )}
           </section>
         </div>
-        <footer className="mt-5 flex gap-3 border-t border-rose-50 pt-4">
+        <footer className="mt-5 flex gap-3 border-t border-sky-50 pt-4">
           <Button variant="danger" className="min-w-0 flex-1 whitespace-nowrap" leftIcon="trash" onClick={onDelete}>Delete PIC</Button>
           <Button className="min-w-0 flex-1 whitespace-nowrap" leftIcon="pencil-line" onClick={onEdit}>Edit PIC</Button>
         </footer>

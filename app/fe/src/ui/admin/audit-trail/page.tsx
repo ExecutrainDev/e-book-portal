@@ -128,7 +128,7 @@ export default function AuditTrailPage() {
     <AppShell title="Document & System | Audit Trail">
       <div className="flex flex-col gap-6">
         {/* Top Header Card */}
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 sm:flex-row sm:items-center">
           <div className="max-w-2xl">
             <h1 className="text-3xl font-medium text-gray-600">Audit Trail</h1>
             <p className="mt-1 text-sm text-zinc-950/60">
@@ -139,9 +139,9 @@ export default function AuditTrailPage() {
         </section>
 
         {/* Content Card with Table & Filters */}
-        <section className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="flex flex-col gap-6 rounded-3xl border border-sky-50 bg-white p-5">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <h2 className="text-2xl font-medium text-rose-600">Activity Within the System</h2>
+            <h2 className="text-2xl font-medium text-sky-600">Activity Within the System</h2>
             <div className="flex flex-wrap items-center gap-3">
               <Dropdown
                 label="User Role"
@@ -157,7 +157,7 @@ export default function AuditTrailPage() {
                   { label: "Finance", value: "finance" },
                 ]}
                 containerClassName="w-44"
-                className="border-rose-600"
+                className="border-sky-600"
               />
               <DatePicker
                 label="Date / Time"
@@ -229,7 +229,7 @@ export default function AuditTrailPage() {
                         <td className="px-3 py-3 text-sm font-medium text-zinc-950/60">
                           <button
                             type="button"
-                            className="text-left font-medium text-zinc-950/60 transition-colors hover:text-rose-600 hover:underline"
+                            className="text-left font-medium text-zinc-950/60 transition-colors hover:text-sky-600 hover:underline"
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelected(entry);

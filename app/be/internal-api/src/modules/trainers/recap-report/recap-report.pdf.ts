@@ -4,7 +4,7 @@ import PDFDocument from "pdfkit";
 import { PDFDocument as PdfLibDocument } from "pdf-lib";
 import type { RecapData, RecapParticipant } from "./recap-report.types";
 
-const COLOR_BRAND = "#9E1B32"; // Preserve the original color when a logo image cannot be loaded
+const COLOR_BRAND = "#00aeef"; // Preserve the original color when a logo image cannot be loaded
 const COLOR_PRIMARY = "#111111";
 const COLOR_SECONDARY = "#262626";
 const COLOR_TEXT = "#333333";
@@ -14,11 +14,11 @@ const COLOR_BAR_POST = "#A5A5A5";
 
 function findLogoPath(): string | null {
   const candidates = [
-    path.join(__dirname, "../../../../../../fe/public/brand/ExecuTrain_logo.png"),
-    path.join(process.cwd(), "app/fe/public/brand/ExecuTrain_logo.png"),
-    path.join(process.cwd(), "../fe/public/brand/ExecuTrain_logo.png"),
-    "/workspace/app/fe/public/brand/ExecuTrain_logo.png",
-    path.join(__dirname, "ExecuTrain_logo.png"),
+    path.join(__dirname, "../../../../../../fe/public/brand/Excelearn_logo.png"),
+    path.join(process.cwd(), "app/fe/public/brand/Excelearn_logo.png"),
+    path.join(process.cwd(), "../fe/public/brand/Excelearn_logo.png"),
+    "/workspace/app/fe/public/brand/Excelearn_logo.png",
+    path.join(__dirname, "Excelearn_logo.png"),
   ];
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
@@ -49,7 +49,7 @@ function drawPageFooter(
   const oldBottom = doc.page.margins.bottom;
   doc.page.margins.bottom = 0;
   doc.strokeColor("#BDBDBD").lineWidth(0.5).moveTo(left, y).lineTo(right, y).stroke();
-  doc.font("Helvetica").fontSize(8).fillColor(COLOR_MUTED).text("PT ExecuTrain Nusantara Jaya  |  www.executrain.co.id", left, y + 6, { lineBreak: false });
+  doc.font("Helvetica").fontSize(8).fillColor(COLOR_MUTED).text("PT Excelearn Nusantara Jaya  |  www.excelearn.co.id", left, y + 6, { lineBreak: false });
   const pageLabel = lang === "id" ? "Halaman" : "Page";
   doc.font("Helvetica").fontSize(8).fillColor(COLOR_MUTED).text(`${pageLabel} ${pageNum}`, right - 100, y + 6, { width: 100, align: "right", lineBreak: false });
   doc.page.margins.bottom = oldBottom;
@@ -69,7 +69,7 @@ function drawDividerPage(
 
   let y = title === "Class Evaluation" || title === "Evaluasi Kelas" ? 210 : 260;
   if (title === "Class Evaluation" || title === "Evaluasi Kelas") {
-    doc.font("Helvetica-Bold").fontSize(14).fillColor("#111111").text("ExecuTrain of Jakarta", 50, y, { width: 495, align: "center" });
+    doc.font("Helvetica-Bold").fontSize(14).fillColor("#111111").text("Excelearn", 50, y, { width: 495, align: "center" });
     y += 24;
   }
   doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_PRIMARY).text(title, 50, y, { width: 495, align: "center" });
@@ -213,7 +213,7 @@ export async function generateRecapPdf(
       margins: { top: 40, bottom: 40, left: 40, right: 40 },
       info: {
         Title: `Training Report - ${data.courseName}`,
-        Author: "PT ExecuTrain Nusantara Jaya",
+        Author: "PT Excelearn Nusantara Jaya",
         Subject: `Training Recap for ${data.accountName}`,
       },
     });
@@ -261,10 +261,10 @@ export async function generateRecapPdf(
       try {
         doc.image(logoPath, 300, 48, { width: 170 });
       } catch {
-        doc.font("Helvetica-Bold").fontSize(22).fillColor(COLOR_BRAND).text("ExecuTrain", 300, 48);
+        doc.font("Helvetica-Bold").fontSize(22).fillColor(COLOR_BRAND).text("Excelearn", 300, 48);
       }
     } else {
-      doc.font("Helvetica-Bold").fontSize(22).fillColor(COLOR_BRAND).text("ExecuTrain", 300, 48);
+      doc.font("Helvetica-Bold").fontSize(22).fillColor(COLOR_BRAND).text("Excelearn", 300, 48);
     }
 
     // Dark slate curved lower cover section
@@ -323,10 +323,10 @@ export async function generateRecapPdf(
       try {
         doc.image(logoPath, 172, 645, { width: 250 });
       } catch {
-        doc.font("Helvetica-Bold").fontSize(24).fillColor(COLOR_BRAND).text("ExecuTrain", 50, 650, { width: 495, align: "center" });
+        doc.font("Helvetica-Bold").fontSize(24).fillColor(COLOR_BRAND).text("Excelearn", 50, 650, { width: 495, align: "center" });
       }
     } else {
-      doc.font("Helvetica-Bold").fontSize(24).fillColor(COLOR_BRAND).text("ExecuTrain", 50, 650, { width: 495, align: "center" });
+      doc.font("Helvetica-Bold").fontSize(24).fillColor(COLOR_BRAND).text("Excelearn", 50, 650, { width: 495, align: "center" });
     }
 
     doc.font("Helvetica").fontSize(11).fillColor("#111111");
@@ -411,10 +411,10 @@ export async function generateRecapPdf(
     doc.font("Helvetica-Bold").fontSize(10.5).fillColor("#111111").text("Attachments:", 70, 95);
     const attachmentItems = [
       (!sections || sections.prePostResults !== false) ? "Pre-Post Test Results" : null,
-      includeCourseOutline ? "ExecuTrain Course Outline and Agenda" : null,
+      includeCourseOutline ? "Excelearn Course Outline and Agenda" : null,
       (!sections || sections.attendanceList !== false) ? "Participant Attendance List" : null,
       (!sections || sections.individualEvaluation !== false) ? "Participant Training Evaluation (for each participant)" : null,
-      (!sections || sections.classEvaluation !== false) ? "ExecuTrain of Jakarta Class Evaluation" : null,
+      (!sections || sections.classEvaluation !== false) ? "Excelearn Class Evaluation" : null,
     ].filter((item): item is string => Boolean(item));
     attachmentItems.forEach((item, idx) => {
       doc.font("Helvetica-Bold").fontSize(10).fillColor("#111111").text(`${idx + 1}.  ${item}`, 88, 114 + idx * 17);
@@ -789,12 +789,12 @@ export async function generateRecapPdf(
       .font("Helvetica-Bold")
       .fontSize(16)
       .fillColor(COLOR_PRIMARY)
-      .text(isId ? "Evaluasi Kelas ExecuTrain" : "ExecuTrain Class Evaluation", 40, 75);
+      .text(isId ? "Evaluasi Kelas Excelearn" : "Excelearn Class Evaluation", 40, 75);
 
     // Metadata lines
     const evalMeta = [
       { l: isId ? "Judul Training" : "Course Title", v: data.courseName },
-      { l: isId ? "Lembaga Training" : "Training Provider", v: "PT. ExecuTrain Nusantara Jaya" },
+      { l: isId ? "Lembaga Training" : "Training Provider", v: "PT. Excelearn Nusantara Jaya" },
       { l: isId ? "Tanggal" : "Date", v: data.dateDisplay },
       { l: isId ? "Perusahaan" : "Company", v: data.accountName },
       { l: isId ? "Total Partisipan" : "Total Participants", v: String(data.participants.length) },
@@ -844,7 +844,7 @@ export async function generateRecapPdf(
       { key: "instructor_understanding", label: "Instructor’s understanding of subject" },
       { key: "instructor_presentation", label: "Instructor’s presentation" },
       { key: "class_manual", label: "Class manual" },
-      { key: "impression_company", label: "Overall impression of ExecuTrain as a Company" },
+      { key: "impression_company", label: "Overall impression of Excelearn as a Company" },
       { key: "customer_services", label: "Customer Service and Technical Support" },
     ];
 
@@ -1022,7 +1022,7 @@ export async function generateRecapPdf(
 
     // Top row with 2 Pie Charts
     const q5Dist = data.evaluationSummary.questionDistribution["impression_company"]?.counts ?? {};
-    drawPieChart(doc, 160, 225, 55, "Overall impression of ExecuTrain as a Company", q5Dist, totalParticipants);
+    drawPieChart(doc, 160, 225, 55, "Overall impression of Excelearn as a Company", q5Dist, totalParticipants);
 
     const q6Dist = data.evaluationSummary.questionDistribution["customer_services"]?.counts ?? {};
     drawPieChart(doc, 395, 225, 55, "Customer Service and Technical Support", q6Dist, totalParticipants);
@@ -1040,7 +1040,7 @@ export async function generateRecapPdf(
     const mX = [30, 60, 130, 190, 250, 310, 355, 415, 475, 545, 612, 679, 746, 811.89];
     const mHeaders = isId
       ? ["No", "Nama Peserta", "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Rekomendasi untuk rekan kerja?", "Hal terbaik dari pelatihan ini", "Hal yang ingin diubah", "Pelatihan tambahan", "Komentar tambahan"]
-      : ["No", "Your Name", "Overall rating of this training", "Instructor's understanding of subject", "Instructor's presentation", "Class manual", "Overall impression of ExecuTrain", "Customer Service and Technical Support", "Would you recommend this course to other people in your company?", "The best thing about this course was", "If I could change one thing about this course, I would", "What additional courses or trainings would you like in the future?", "Please make any additional comments"];
+      : ["No", "Your Name", "Overall rating of this training", "Instructor's understanding of subject", "Instructor's presentation", "Class manual", "Overall impression of Excelearn", "Customer Service and Technical Support", "Would you recommend this course to other people in your company?", "The best thing about this course was", "If I could change one thing about this course, I would", "What additional courses or trainings would you like in the future?", "Please make any additional comments"];
     const drawRawHeader = (y: number) => {
       doc.rect(30, y, lWidth, headerH).fill("#000000");
       doc.strokeColor("#000000").lineWidth(0.6).rect(30, y, lWidth, headerH).stroke();
@@ -1111,7 +1111,7 @@ export async function generateRecapPdf(
     doc.restore();
 
     let bcY = 175;
-    doc.font("Helvetica-Bold").fontSize(14).fillColor("#4B5563").text("ExecuTrain of Jakarta", 165, bcY);
+    doc.font("Helvetica-Bold").fontSize(14).fillColor("#4B5563").text("Excelearn", 165, bcY);
     bcY += 28;
 
     doc.font("Helvetica-Bold").fontSize(10).fillColor("#4B5563").text("Our Mission", 165, bcY);
@@ -1140,7 +1140,7 @@ export async function generateRecapPdf(
       "Operate with a passion for training excellence, quality, and unrivaled customer service, providing the best learning experience to professional users in partnership with their organizations.",
       "Constantly listen to customers and act as one organization worldwide to design, develop and deliver products and services to meet their needs.",
       "Achieve superior results by leveraging the strengths of our worldwide network of learning centers and the dedication and teamwork of our people.",
-      "Make ExecuTrain the best place to work in our industry, focusing on the growth of employees, and the success of our franchise operators and affiliates.",
+      "Make Excelearn the best place to work in our industry, focusing on the growth of employees, and the success of our franchise operators and affiliates.",
       "Promote respect for individuals, open communications, and the highest level of integrity through our organization.",
     ];
     doc.font("Helvetica").fontSize(9.5).fillColor("#374151");
@@ -1153,10 +1153,10 @@ export async function generateRecapPdf(
       try {
         doc.image(logoPath, 400, 615, { width: 155 });
       } catch {
-        doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_BRAND).text("ExecuTrain", 400, 620);
+        doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_BRAND).text("Excelearn", 400, 620);
       }
     } else {
-      doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_BRAND).text("ExecuTrain", 400, 620);
+      doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR_BRAND).text("Excelearn", 400, 620);
     }
 
     doc.font("Helvetica").fontSize(9).fillColor("#111827");
@@ -1165,7 +1165,7 @@ export async function generateRecapPdf(
     doc.text("Jakarta 12920", 400, 692, { width: 165 });
     doc.text("Phone: 62-21-5210793", 400, 704, { width: 165 });
     doc.text("WA: (0812) 9052-9191", 400, 716, { width: 165 });
-    doc.text("www.executrain.co.id", 400, 728, { width: 165 });
+    doc.text("www.excelearn.co.id", 400, 728, { width: 165 });
 
     // ==========================================
     // ADD PAGE NUMBERS & FOOTERS ACROSS PAGES

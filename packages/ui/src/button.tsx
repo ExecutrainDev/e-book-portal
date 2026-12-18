@@ -58,7 +58,7 @@ export function Button({
           "text-white",
           "bg-radial-[at_50%_0%]",
           "from-red-400",
-          "to-rose-600",
+          "to-sky-600",
           "hover:text-white",
           "hover:to-[#F90237]",
         ].join(" ");
@@ -67,8 +67,8 @@ export function Button({
       return [
         "bg-transparent",
         "text-gray-600",
-        "hover:bg-rose-100",
-        "hover:text-rose-700",
+        "hover:bg-sky-100",
+        "hover:text-sky-700",
       ].join(" ");
     }
 
@@ -77,13 +77,13 @@ export function Button({
         "text-white",
         "bg-radial-[at_50%_0%]",
         "from-red-400",
-        "to-rose-600",
+        "to-sky-600",
         "hover:to-[#F90237]",
       ].join(" ");
     }
 
     if (variant === "soft") {
-      return ["bg-[#DE16411A]", "text-[#DE1641]", "hover:bg-[#DE164126]"].join(" ");
+      return ["bg-[#00aeef1A]", "text-[#00aeef]", "hover:bg-[#00aeef26]"].join(" ");
     }
 
     if (variant === "danger" || variant === "destructive") {
@@ -107,7 +107,7 @@ export function Button({
         ? "group-hover:text-[#FF4343] group-hover:[--lord-icon-primary:#FF4343] group-hover:[--lord-icon-secondary:#FF4343]"
         : isGray
           ? "group-hover:text-gray-900 group-hover:[--lord-icon-primary:#374151] group-hover:[--lord-icon-secondary:#374151]"
-          : "group-hover:text-[#DE1641] group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]";
+          : "group-hover:text-[#00aeef] group-hover:[--lord-icon-primary:#00aeef] group-hover:[--lord-icon-secondary:#00aeef]";
 
   const defaultIconColors =
     variant === "primary"
@@ -116,7 +116,7 @@ export function Button({
         ? "primary:#FF4343,secondary:#FF4343"
         : isGray
           ? "primary:#4b5563,secondary:#4b5563"
-          : "primary:#de1641,secondary:#de1641";
+          : "primary:#00aeef,secondary:#00aeef";
 
   return (
     <button
@@ -137,7 +137,7 @@ export function Button({
 
         "focus-visible:ring-2",
 
-        "focus-visible:ring-[#DE1641]",
+        "focus-visible:ring-[#00aeef]",
 
         "focus-visible:ring-offset-2",
 

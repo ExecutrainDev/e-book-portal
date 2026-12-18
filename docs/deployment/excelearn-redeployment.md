@@ -1,12 +1,12 @@
 # Panduan Redeployment MIS-StudentPortal untuk Excelearn
 
 Dokumen ini menjadi acuan men-deploy-ulang monorepo **MIS-StudentPortal** (milik
-ExecuTrain) di server milik anak perusahaan **Excelearn**. Diasumsikan Anda hanya
-menerima repo ini (tanpa akses infrastruktur ExecuTrain), sehingga seluruh
+Excelearn) di server milik anak perusahaan **Excelearn**. Diasumsikan Anda hanya
+menerima repo ini (tanpa akses infrastruktur Excelearn), sehingga seluruh
 kebutuhan eksternal (storage, SMTP, domain, credential) harus dibuat baru.
 
 > Status repo: dikerjakan dari branch `development`. Jangan push ke remote
-> ExecuTrain. Remote baru untuk Excelearn akan disiapkan terpisah.
+> Excelearn. Remote baru untuk Excelearn akan disiapkan terpisah.
 >
 > Mode hemat resource untuk pitching (satu server, satu database eksternal,
 > tiga schema) dibahas terpisah di
@@ -106,7 +106,7 @@ Kode hanya mendukung Azure Blob (`@azure/storage-blob`); **tidak ada dukungan
 S3/MinIO/GCS**. Kebutuhan:
 
 - 1 Azure Storage Account **baru milik Excelearn** (jangan pakai account
-  ExecuTrain `storagewebsitetoj`).
+  Excelearn `storagewebsitetoj`).
 - 3 container privat: `image`, `video`, `documents` (auto-create saat upload,
   tapi pastikan public access disabled).
 - Connection string (`AZURE_STORAGE_CONNECTION_STRING`) disimpan sebagai secret.
@@ -152,7 +152,7 @@ bisa diaktifkan (perlu App Registration Entra — bisa ditunda, default `smtp`).
 
 ### 2.8 Aset branding Excelearn (untuk rebranding)
 
-- Logo perusahaan (PNG, menggantikan `ExecuTrain_logo.png` di kedua frontend).
+- Logo perusahaan (PNG, menggantikan `Excelearn_logo.png` di kedua frontend).
 - Nama PT badan hukum + website untuk footer PDF (recap report).
 - **Nomor rekening bank Excelearn** (mengganti "Bank Permata - 205129.014" di
   quotation) — wajib, ini data keuangan.
@@ -168,36 +168,36 @@ bisa diaktifkan (perlu App Registration Entra — bisa ditunda, default `smtp`).
 
 ---
 
-## 3. Perubahan kode wajib sebelum deploy (rebranding ExecuTrain → Excelearn)
+## 3. Perubahan kode wajib sebelum deploy (rebranding Excelearn → Excelearn)
 
 Karena database dibangun fresh, teks yang masuk lewat migration/seeder akan
-menempel permanen. Kumpulan titik yang mengandung "ExecuTrain" / domain lama:
+menempel permanen. Kumpulan titik yang mengandung "Excelearn" / domain lama:
 
 ### 3.1 Domain & redirect (WAJIB — jika salah, login gagal)
 
 | File | Perubahan |
 | --- | --- |
-| `keycloak/realm/mis-student-portal.json` | Ganti semua `https://mis.executrain.co.id` → domain MIS Excelearn di `redirectUris` & `webOrigins` client `mis-student-portal-frontend`; **tambahkan** domain production student (`https://student.excelearn.co.id/*`, `/dashboard`) di client `student-portal-frontend`; rotasi 3 field `secret`. Realm import hanya berlaku saat DB Keycloak masih kosong — pastikan benar sebelum first start. |
-| `app/fe/src/ui/trainer/monitor-class/present-code/page.tsx` | `STUDENT_ATTENDANCE_URL` hardcoded `https://student-portal.executrain.co.id/attendance` → domain student Excelearn (QR presensi kelas). |
+| `keycloak/realm/mis-student-portal.json` | Ganti semua `https://mis.excelearn.co.id` → domain MIS Excelearn di `redirectUris` & `webOrigins` client `mis-student-portal-frontend`; **tambahkan** domain production student (`https://student.excelearn.co.id/*`, `/dashboard`) di client `student-portal-frontend`; rotasi 3 field `secret`. Realm import hanya berlaku saat DB Keycloak masih kosong — pastikan benar sebelum first start. |
+| `app/fe/src/ui/trainer/monitor-class/present-code/page.tsx` | `STUDENT_ATTENDANCE_URL` hardcoded `https://student-portal.excelearn.co.id/attendance` → domain student Excelearn (QR presensi kelas). |
 | `.env.example` (root) | Default `CORS_ORIGINS` (cosmetic, tapi rapikan). |
-| `app/be/internal-api/src/config/env.ts` | Default `MAIL_FROM_NAME` "ExecuTrain" → "Excelearn" (fallback saja, env menimpa). |
-| `app/be/internal-api/src/modules/certificates/certificates.service.ts` | Fallback `https://mis.executrain.co.id` untuk QR verifikasi sertifikat (aman jika `CERTIFICATE_VERIFICATION_URL` selalu diisi, tapi sebaiknya diubah juga). |
+| `app/be/internal-api/src/config/env.ts` | Default `MAIL_FROM_NAME` "Excelearn" → "Excelearn" (fallback saja, env menimpa). |
+| `app/be/internal-api/src/modules/certificates/certificates.service.ts` | Fallback `https://mis.excelearn.co.id` untuk QR verifikasi sertifikat (aman jika `CERTIFICATE_VERIFICATION_URL` selalu diisi, tapi sebaiknya diubah juga). |
 | `app/fe/src/ui/admin/manage-notifications/dialog/notification-preview-dialog.tsx` | URL contoh preview notifikasi (cosmetic). |
-| `app/be/internal-api/src/modules/trainers/trainers.route.ts`, `app/fe/src/ui/trainer/my-class-list/dialog/session-plan-modal.tsx`, `app/student-fe/src/app/remote-lab/page.tsx` | Fallback `lab.executrain.co.id` → host remote lab Excelearn (atau hapus fallback). |
+| `app/be/internal-api/src/modules/trainers/trainers.route.ts`, `app/fe/src/ui/trainer/my-class-list/dialog/session-plan-modal.tsx`, `app/student-fe/src/app/remote-lab/page.tsx` | Fallback `lab.excelearn.co.id` → host remote lab Excelearn (atau hapus fallback). |
 
 ### 3.2 Branding & dokumen bisnis (WAJIB untuk go-live)
 
 | File | Perubahan |
 | --- | --- |
-| `app/fe/public/brand/ExecuTrain_logo.png`, `app/fe/public/brand/mis-executain.png`, `app/student-fe/public/brand/ExecuTrain_logo.png` | Ganti logo (nama file boleh sama agar minim perubahan kode). |
-| `app/fe/src/app/login/page.tsx`, `app/fe/src/app/forgot-password/page.tsx`, `app/fe/src/app/preview-certificate-verification/page.tsx` | Referensi logo & label "MIS ExecuTrain". |
-| `app/be/internal-api/src/modules/certificates/certificates.service.ts` | Teks "ExecuTrain" pada PDF sertifikat (header/footer) + `ExecuTrain_logo.png`. |
-| `app/be/internal-api/src/modules/certificates/certificates.route.ts`, `app/fe/src/ui/admin/certificates/page.tsx`, `app/fe/src/ui/admin/certificates/dialog/batch-issuance-dialog.tsx` | Nama template sertifikat "ExecuTrain" → "Excelearn". |
-| `app/be/internal-api/src/modules/quotations/quotations.route.ts` | Subject/body email quotation "from ExecuTrain". |
+| `app/fe/public/brand/Excelearn_logo.png`, `app/fe/public/brand/mis-executain.png`, `app/student-fe/public/brand/Excelearn_logo.png` | Ganti logo (nama file boleh sama agar minim perubahan kode). |
+| `app/fe/src/app/login/page.tsx`, `app/fe/src/app/forgot-password/page.tsx`, `app/fe/src/app/preview-certificate-verification/page.tsx` | Referensi logo & label "MIS Excelearn". |
+| `app/be/internal-api/src/modules/certificates/certificates.service.ts` | Teks "Excelearn" pada PDF sertifikat (header/footer) + `Excelearn_logo.png`. |
+| `app/be/internal-api/src/modules/certificates/certificates.route.ts`, `app/fe/src/ui/admin/certificates/page.tsx`, `app/fe/src/ui/admin/certificates/dialog/batch-issuance-dialog.tsx` | Nama template sertifikat "Excelearn" → "Excelearn". |
+| `app/be/internal-api/src/modules/quotations/quotations.route.ts` | Subject/body email quotation "from Excelearn". |
 | `app/be/internal-api/src/modules/quotations/quotation-document.ts` | `BANK_TRANSFER_DETAILS` (rekening Bank Permata) → rekening Excelearn; cek `VAT_RATE`. |
-| `app/be/internal-api/src/modules/trainers/recap-report/recap-report.pdf.ts` | "PT ExecuTrain Nusantara Jaya \| www.executrain.co.id" → identitas Excelearn. |
-| `app/fe/src/ui/trainer/courseware/page-flip-reader.tsx` | Watermark "ExecuTrain Student Portal". |
-| 6 migration notifikasi (`202611100001`, `202611100002`, `202611180001`, `202611180002-keycloak-style-activation-email`, `202611180002-request-form-submission-email-template`, `202611180003`) | Subjek/teks "[ExecuTrain MIS]" & "Sistem MIS ExecuTrain" — **edit sebelum DB internal fresh dimigrasi** karena template tersimpan permanen. |
+| `app/be/internal-api/src/modules/trainers/recap-report/recap-report.pdf.ts` | "PT Excelearn Nusantara Jaya \| www.excelearn.co.id" → identitas Excelearn. |
+| `app/fe/src/ui/trainer/courseware/page-flip-reader.tsx` | Watermark "Excelearn Student Portal". |
+| 6 migration notifikasi (`202611100001`, `202611100002`, `202611180001`, `202611180002-keycloak-style-activation-email`, `202611180002-request-form-submission-email-template`, `202611180003`) | Subjek/teks "[Excelearn MIS]" & "Sistem MIS Excelearn" — **edit sebelum DB internal fresh dimigrasi** karena template tersimpan permanen. |
 
 ### 3.3 Data seed (keputusan bisnis)
 
@@ -205,7 +205,7 @@ menempel permanen. Kumpulan titik yang mengandung "ExecuTrain" / domain lama:
   Industry (16 kategori). **Disarankan jalan** (tidak mengandung data sensitif).
   Tidak di-guard `NODE_ENV=production`, harus dijalankan manual.
 - `app/be/internal-api/seeders/202612140002-seed-account-master.cjs` — **ratusan
-  data client ExecuTrain** (Astra, Pertamina, bank, dsb.). Ini data bisnis induk;
+  data client Excelearn** (Astra, Pertamina, bank, dsb.). Ini data bisnis induk;
   keputusan Excelearn: jalankan atau mulai kosong. Jangan asal jalan tanpa
   persetujuan.
 - Seeder lain (`en03-development-seed`, `seed-course`, remote-lab, pic-dev)
@@ -230,7 +230,7 @@ menempel permanen. Kumpulan titik yang mengandung "ExecuTrain" / domain lama:
 
 1. Buat repo Git remote baru khusus Excelearn (GitHub/GitLab perusahaan anak).
 2. Push branch `development` (atau `main`) ke remote baru **setelah** remote siap.
-   Sampai itu, jangan push ke remote ExecuTrain.
+   Sampai itu, jangan push ke remote Excelearn.
 3. Simpan semua secret di password manager/secret manager — tidak ada di repo.
 
 ### Fase 2 — Rebranding & penyesuaian domain
@@ -380,8 +380,8 @@ Setelah stack B healthy (realm terimport di first start):
       alert masuk ke `DEVELOPER_SUPPORT_EMAIL`.
 - [ ] Brute force: 10× password salah → akun terkunci 5 menit.
 - [ ] Cetak/unduh recap report trainer — branding Excelearn, tidak ada sisa
-      "ExecuTrain".
-- [ ] Tidak ada referensi domain `executrain.co.id` yang reachable dari UI,
+      "Excelearn".
+- [ ] Tidak ada referensi domain `excelearn.co.id` yang reachable dari UI,
       email, atau PDF.
 
 ### Fase 9 — Operasional & handover
@@ -389,7 +389,7 @@ Setelah stack B healthy (realm terimport di first start):
 1. **Backup**: `docker run --rm -v <project>_internal-db-data:/data -v $(pwd):/backup alpine tar czf backup.tgz /data` terjadwal (atau pg_dump per DB) + backup volume `keycloak-db-data` & `student-db-data`; retensi disepakati.
 2. **Rotasi secret** berkala + pencatatan di secret manager.
 3. Update `DEVELOPER_SUPPORT_EMAIL` ke tim Excelearn.
-4. Sinkronisasi upstream: jika ExecuTrain terus mengembangkan repo induk,
+4. Sinkronisasi upstream: jika Excelearn terus mengembangkan repo induk,
    tentukan strategi merge (cherry-pick per fitur vs fork permanen).
 5. Monitoring: log container (`docker compose logs`), alert system-monitor,
    health endpoint.

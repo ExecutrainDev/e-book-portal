@@ -90,7 +90,7 @@ export function AccountDetailsDialog({
               <LordIcon
                 src="building"
                 size={20}
-                colors="primary:#de1641,secondary:#de1641"
+                colors="primary:#00aeef,secondary:#00aeef"
                 className="shrink-0"
               />
               <div className="min-w-0 flex-1">
@@ -110,7 +110,7 @@ export function AccountDetailsDialog({
                 <LordIcon
                   src="compass"
                   size={20}
-                  colors="primary:#de1641,secondary:#de1641"
+                  colors="primary:#00aeef,secondary:#00aeef"
                   className="shrink-0 mt-0.5"
                 />
                 <div className="min-w-0 flex-1">
@@ -122,7 +122,7 @@ export function AccountDetailsDialog({
                 <LordIcon
                   src="telephone"
                   size={20}
-                  colors="primary:#de1641,secondary:#de1641"
+                  colors="primary:#00aeef,secondary:#00aeef"
                   className="shrink-0 mt-0.5"
                 />
                 <div className="min-w-0 flex-1">
@@ -145,17 +145,17 @@ export function AccountDetailsDialog({
                       `/sales/person-in-charge?openPic=${encodeURIComponent(pic.email || pic.name)}`
                     );
                   }}
-                  className="group flex w-full items-center gap-4 overflow-hidden rounded-xl bg-[#FFFAFB] p-3 text-left outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] transition-colors hover:bg-rose-50/50 cursor-pointer"
+                  className="group flex w-full items-center gap-4 overflow-hidden rounded-xl bg-[#FFFAFB] p-3 text-left outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] transition-colors hover:bg-sky-50/50 cursor-pointer"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <LordIcon
                       src="avatar-circle"
                       size={20}
-                      colors="primary:#de1641,secondary:#de1641"
+                      colors="primary:#00aeef,secondary:#00aeef"
                       className="shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-medium text-gray-600 group-hover:text-rose-600 transition-colors">
+                      <p className="truncate text-base font-medium text-gray-600 group-hover:text-sky-600 transition-colors">
                         {pic.name}
                       </p>
                       <p className="truncate text-sm font-medium text-zinc-600">{pic.email ?? ""}</p>
@@ -175,7 +175,7 @@ export function AccountDetailsDialog({
                     src="chevron-right"
                     size={20}
                     colors="primary:#52525b,secondary:#71717a"
-                    className="shrink-0 transition-colors group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"
+                    className="shrink-0 transition-colors group-hover:[--lord-icon-primary:#00aeef] group-hover:[--lord-icon-secondary:#00aeef]"
                   />
                 </button>
               ))
@@ -184,7 +184,7 @@ export function AccountDetailsDialog({
                 <LordIcon
                   src="avatar-circle"
                   size={20}
-                  colors="primary:#de1641,secondary:#de1641"
+                  colors="primary:#00aeef,secondary:#00aeef"
                   className="shrink-0"
                 />
                 <p className="flex-1 text-sm font-normal text-zinc-950/60">No PIC assigned.</p>
@@ -206,7 +206,7 @@ export function AccountDetailsDialog({
             {loadingStudents ? (
               <p className="py-3 text-center text-sm text-zinc-500">Loading students...</p>
             ) : visibleStudents.length ? (
-              <div className="flex min-h-0 flex-col divide-y divide-rose-50">
+              <div className="flex min-h-0 flex-col divide-y divide-sky-50">
                 {displayedStudents.map((student, index) => (
                   <div key={student.subject} className="flex items-center gap-3 py-3">
                     <div
@@ -235,7 +235,7 @@ export function AccountDetailsDialog({
               <Button
                 variant="ghost"
                 onClick={() => setViewAllStudents((current) => !current)}
-                className="w-full text-rose-600"
+                className="w-full text-sky-600"
                 rightIcon={viewAllStudents ? "chevron-up" : "chevron-down"}
               >
                 {viewAllStudents ? "Show Less" : "View All Student"}

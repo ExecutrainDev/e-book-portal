@@ -1,6 +1,6 @@
 /**
  * Client-side Training Report Generator (PDF and Excel/CSV)
- * Generates authentic, formatted ExecuTrain training reports matching the Trainer Recap Report specification.
+ * Generates authentic, formatted Excelearn training reports matching the Trainer Recap Report specification.
  */
 
 export type ReportSections = {
@@ -194,7 +194,7 @@ function createPdfDocument(pageStreams: string[]): Blob {
 
   objects.sort((a, b) => a.num - b.num);
 
-  let pdfString = "%PDF-1.4\n%ExecuTrain\n";
+  let pdfString = "%PDF-1.4\n%Excelearn\n";
   const offsets: number[] = [0];
 
   for (const obj of objects) {
@@ -269,7 +269,7 @@ export function generateTrainingReportPdf(
 q 0.62 0.11 0.20 rg 0 831.89 595.28 10 re f Q
 q 0.62 0.11 0.20 rg 40 760 200 4 re f Q
 BT
-/F2 20 Tf 40 780 Td (ExecuTrain) Tj
+/F2 20 Tf 40 780 Td (Excelearn) Tj
 /F2 16 Tf 40 735 Td (TRAINING REPORT) Tj
 /F1 11 Tf 40 715 Td (${escapePdf(courseName)}) Tj
 ET
@@ -314,7 +314,7 @@ ET`;
 
   p1 += `
 BT
-/F1 8 Tf 40 40 Td (PT ExecuTrain Nusantara Jaya  |  Training Report) Tj
+/F1 8 Tf 40 40 Td (PT Excelearn Nusantara Jaya  |  Training Report) Tj
 ET
 q 0.62 0.11 0.20 rg 0 0 595.28 10 re f Q`;
   pages.push(p1);
@@ -326,7 +326,7 @@ q 0.62 0.11 0.20 rg 0 0 595.28 10 re f Q`;
     let p2 = `
 q 0.62 0.11 0.20 rg 0 831.89 595.28 10 re f Q
 BT
-/F2 14 Tf 40 780 Td (ExecuTrain - Performance & Attendance Report) Tj
+/F2 14 Tf 40 780 Td (Excelearn - Performance & Attendance Report) Tj
 /F1 9 Tf 40 765 Td (${escapePdf(courseName)}  |  ${escapePdf(dateSession)}) Tj
 ET`;
 
@@ -407,7 +407,7 @@ ET`;
 
     p2 += `
 BT
-/F1 8 Tf 40 40 Td (PT ExecuTrain Nusantara Jaya  |  Page ${pages.length + 1}) Tj
+/F1 8 Tf 40 40 Td (PT Excelearn Nusantara Jaya  |  Page ${pages.length + 1}) Tj
 ET
 q 0.62 0.11 0.20 rg 0 0 595.28 10 re f Q`;
     pages.push(p2);
@@ -420,7 +420,7 @@ q 0.62 0.11 0.20 rg 0 0 595.28 10 re f Q`;
     let p3 = `
 q 0.62 0.11 0.20 rg 0 831.89 595.28 10 re f Q
 BT
-/F2 14 Tf 40 780 Td (ExecuTrain - Evaluation & Course Outline) Tj
+/F2 14 Tf 40 780 Td (Excelearn - Evaluation & Course Outline) Tj
 /F1 9 Tf 40 765 Td (${escapePdf(courseName)}) Tj
 ET`;
 
@@ -495,7 +495,7 @@ ET`;
 
     p3 += `
 BT
-/F1 8 Tf 40 40 Td (PT ExecuTrain Nusantara Jaya  |  Page ${pages.length + 1}) Tj
+/F1 8 Tf 40 40 Td (PT Excelearn Nusantara Jaya  |  Page ${pages.length + 1}) Tj
 ET
 q 0.62 0.11 0.20 rg 0 0 595.28 10 re f Q`;
     pages.push(p3);

@@ -10,7 +10,7 @@ async function main() {
     body: new URLSearchParams({
       grant_type: "password",
       client_id: "student-portal-frontend",
-      username: "student@executrain.co.id",
+      username: "student@excelearn.co.id",
       password: "Student123!",
     }).toString(),
   });
@@ -20,7 +20,7 @@ async function main() {
   }
   const tokenData = await tokenRes.json();
   const token = tokenData.access_token;
-  console.log("1. Authenticated as student@executrain.co.id successfully.");
+  console.log("1. Authenticated as student@excelearn.co.id successfully.");
 
   // 2. Fetch /api/v1/internal/courseware/me
   const coursewareRes = await fetch("http://localhost:4000/api/v1/internal/courseware/me", {

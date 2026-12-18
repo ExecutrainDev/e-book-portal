@@ -4,7 +4,7 @@ const { sendRequestFormSubmissionEmail } = require("../dist/modules/request-form
 const { env } = require("../dist/config/env");
 
 async function main() {
-  console.log("=== MIS ExecuTrain Admin Email Notification Tester ===");
+  console.log("=== MIS Excelearn Admin Email Notification Tester ===");
   console.log("Checking SMTP configuration:");
   console.log("- Host:", env.mailHost || "(not set)");
   console.log("- Port:", env.mailPort);
@@ -31,7 +31,7 @@ async function main() {
       submittedAt: new Date(),
       submittedBy: {
         name: "Sales Tester",
-        email: "sales.tester@executrain.co.id",
+        email: "sales.tester@excelearn.co.id",
       },
     });
 

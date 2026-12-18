@@ -179,7 +179,7 @@ export default function SalesMonitoringClassPage() {
   return (
     <AppShell title="Sales | Monitoring Class">
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 shadow-sm lg:flex-row lg:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 shadow-sm lg:flex-row lg:items-center">
           <div className="flex flex-wrap items-center gap-4">
             <div>
               <h1 className="text-3xl font-medium text-gray-600 font-sans">Monitoring Class</h1>
@@ -206,18 +206,18 @@ export default function SalesMonitoringClassPage() {
 
         {error && <section role="alert" className="rounded-3xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-800">{error}</section>}
         {loading ? (
-          <section className="h-64 animate-pulse rounded-3xl border border-rose-50 bg-white" />
+          <section className="h-64 animate-pulse rounded-3xl border border-sky-50 bg-white" />
         ) : !items?.length ? (
-          <section className="rounded-3xl border border-rose-50 bg-white p-8">
+          <section className="rounded-3xl border border-sky-50 bg-white p-8">
             <EmptyState description={requestFormId ? "No Training is connected to this approved form yet." : "No approved Training is available to monitor yet."} />
           </section>
         ) : (
           <div className="flex flex-col gap-6">
             {visibleTrainings.map((selectedTraining) => (
               <div key={selectedTraining.key} className="flex flex-col gap-6">
-                <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 shadow-sm">
+                <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 shadow-sm">
                   <div className="flex items-center gap-3">
-                    <span className="flex size-10 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white">
+                    <span className="flex size-10 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white">
                       <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                     </span>
                     <div>
@@ -230,7 +230,7 @@ export default function SalesMonitoringClassPage() {
                   </Badge>
                 </section>
 
-                <section className="flex flex-col gap-4 rounded-3xl border border-rose-50 bg-white p-5 shadow-sm">
+                <section className="flex flex-col gap-4 rounded-3xl border border-sky-50 bg-white p-5 shadow-sm">
                   <div>
                     <h3 className="text-lg font-medium text-gray-600">Student Progress</h3>
                     <p className="text-sm text-zinc-500">Attendance, evaluation, and test progress for students assigned through your form.</p>

@@ -19,7 +19,7 @@ export function certificateVerificationBaseUrl() {
     process.env.CERTIFICATE_VERIFICATION_URL?.trim() ||
     process.env.INTERNAL_FRONTEND_URL?.trim() ||
     process.env.FRONTEND_BASE_URL?.trim() ||
-    "https://mis.executrain.co.id"
+    "https://mis.excelearn.co.id"
   ).replace(/\/+$/, "");
 }
 function formatTrainingDateRange(values: string[]) {
@@ -133,7 +133,7 @@ export async function certificateTrainingDetail(trainingId: string, transaction:
 
 export type CertificateSnapshot = {
   version: 1; participantName: string; accountName: string | null; accountId: string | null;
-  courseName: string; printedCourseName?: string; classCode: string; year: number; requestFormNumber: string; designKey?: "EXECUTRAIN" | "MICROSOFT";
+  courseName: string; printedCourseName?: string; classCode: string; year: number; requestFormNumber: string; designKey?: "EXCELEARN" | "MICROSOFT";
   sessionDates: string[]; trainingDateLabel?: string; trainingLocation?: string; templateName: string; signee: string; signeeRole?: string | null; signatureImage?: string | null; serialNumber: string; issuedOn: string;
 };
 
@@ -159,10 +159,10 @@ export async function issueCertificates(trainingId: string, trainingLocationInpu
     ? (detail.training.trainingType === "INHOUSE" ? "" : "Jakarta")
     : trainingLocationInput.trim();
   if (detail.training.trainingType === "INHOUSE" && !trainingLocation) throw new AppError(400, "Training location is required for In-House training");
-  const designKey = detail.training.productType === "C" ? "MICROSOFT" : "EXECUTRAIN";
+  const designKey = detail.training.productType === "C" ? "MICROSOFT" : "EXCELEARN";
   const template = await CertificateTemplate.findOne({ where: { design_key: designKey }, order: [["created_at", "ASC"], ["id", "ASC"]], transaction, lock: transaction.LOCK.UPDATE });
   if (!template || !template.signature) throw new AppError(409, "Configure a certificate template and signee first");
-  const templateName = designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "ExecuTrain";
+  const templateName = designKey === "MICROSOFT" ? "Microsoft Certificate of Achievement" : "Excelearn";
   const serialFormat = template.series_format?.trim() || DEFAULT_CERTIFICATE_SERIAL_FORMAT;
   formatCertificateSerial(serialFormat, now, "1", { classPrefix: detail.training.classPrefix, productType: detail.training.productType });
   const alias = await CertificateCourseAlias.findOne({ where: { training_id: trainingId }, transaction });
@@ -227,7 +227,7 @@ function findCertificateAsset(fileName: string) {
   ];
   return candidates.find(existsSync) ?? null;
 }
-const LOGO_PATH = findCertificateAsset("ExecuTrain_logo.png");
+const LOGO_PATH = findCertificateAsset("Excelearn_logo.png");
 const LOGO_BUFFER = LOGO_PATH ? readFileSync(LOGO_PATH) : null;
 const SEAL_PATH = findCertificateAsset("gold-seal.png");
 const SEAL_BUFFER = SEAL_PATH ? readFileSync(SEAL_PATH) : null;
@@ -336,8 +336,8 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
     const outerY = pageH * 0.032;
     const innerX = pageW * 0.042;
     const innerY = pageH * 0.042;
-    doc.lineWidth(1.5).strokeColor("#7D2923").rect(outerX, outerY, pageW - outerX * 2, pageH - outerY * 2).stroke();
-    doc.lineWidth(0.9).strokeColor("#7D2923").rect(innerX, innerY, pageW - innerX * 2, pageH - innerY * 2).stroke();
+    doc.lineWidth(1.5).strokeColor("#0087c2").rect(outerX, outerY, pageW - outerX * 2, pageH - outerY * 2).stroke();
+    doc.lineWidth(0.9).strokeColor("#0087c2").rect(innerX, innerY, pageW - innerX * 2, pageH - innerY * 2).stroke();
 
     // Top-left real scannable QR code -> portal certificate verification page (left 6.8%, top 7%, width 10.5%)
     const verificationBaseUrl = certificateVerificationBaseUrl();
@@ -358,8 +358,8 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
       }
     }
 
-    // Header: ExecuTrain (top 8.5%, scaled to match 600px preview ratio)
-    doc.fillColor("#2B2B2B").font("Helvetica").fontSize(25).text("ExecuTrain", pageW * 0.08, pageH * 0.085, { width: centerW, align: "center" });
+    // Header: Excelearn (top 8.5%, scaled to match 600px preview ratio)
+    doc.fillColor("#2B2B2B").font("Helvetica").fontSize(25).text("Excelearn", pageW * 0.08, pageH * 0.085, { width: centerW, align: "center" });
 
     // Center Body text (larger font sizes, vertically centered between header and footer)
     doc.fillColor("#333333").font("Times-Italic").fontSize(18).text("certifies that", pageW * 0.08, pageH * 0.255, { width: centerW, align: "center" });
@@ -386,7 +386,7 @@ export async function certificatePdf(snapshot: CertificateSnapshot): Promise<Buf
     if (LOGO_BUFFER) {
       doc.image(LOGO_BUFFER, marginX, bottomBaseline - 62, { fit: [logoWidth, 62], valign: "bottom" });
     } else {
-      doc.fillColor("#8B2E24").font("Helvetica").fontSize(22).text("ExecuTrain", marginX, bottomBaseline - 40);
+      doc.fillColor("#0079a8").font("Helvetica").fontSize(22).text("Excelearn", marginX, bottomBaseline - 40);
       doc.fillColor("#555555").font("Helvetica-Oblique").fontSize(9).text("performance is the bottom line", marginX, bottomBaseline - 14);
     }
 

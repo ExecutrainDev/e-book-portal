@@ -110,7 +110,7 @@ export default function PersonInChargePage() {
   return (
     <AppShell title="Manage | PIC List">
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-rose-50 bg-white p-5 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-3xl font-medium text-gray-600">Person In Charge</h1>
             <p className="mt-1 text-sm text-zinc-600">PIC monitors training for employees in an Account without attending the classes.</p>
@@ -118,7 +118,7 @@ export default function PersonInChargePage() {
           <AddButton onClick={() => { setDialogError(null); setEditor(null); }}>Add PIC</AddButton>
         </section>
 
-        <section className="rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="rounded-3xl border border-sky-50 bg-white p-5">
           <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <Input
               id="pic-search"
@@ -187,7 +187,7 @@ export default function PersonInChargePage() {
                 {result.items.map((row) => (
                   <tr key={row.id ?? row.email} className="border-t border-[#E9E9E9] text-zinc-700 transition-colors hover:bg-neutral-50/50">
                     <td className="px-3 py-3">
-                      <button className="text-left font-medium text-slate-900 hover:text-rose-600 hover:underline" onClick={() => void openDetails(row)}>
+                      <button className="text-left font-medium text-slate-900 hover:text-sky-600 hover:underline" onClick={() => void openDetails(row)}>
                         {row.name}
                       </button>
                     </td>

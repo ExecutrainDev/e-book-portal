@@ -447,7 +447,7 @@ trainersRouter.get("/me/classes", authorizeActiveRole(ROLES.TRAINER), authorized
       .map((rb) => (rb.get("room") as Room | undefined)?.name)
       .find(Boolean);
     const isOnline = String(training.training_type).startsWith("ONLINE");
-    const roomOrPlace = firstRoom || (isOnline ? "Online (Zoom)" : "ExecuTrain Center");
+    const roomOrPlace = firstRoom || (isOnline ? "Online (Zoom)" : "Excelearn Center");
 
     const isPublic =
       training.training_type === "PUBLIC" ||
@@ -806,7 +806,7 @@ trainersRouter.get("/me/trainings/:id/detail", authorizeActiveRole(ROLES.TRAINER
     sessions,
     participantRows,
     summaryMetrics,
-    remoteLabUrl: training.remote_lab_url || "https://lab.executrain.co.id/session/powerbi-fund-01",
+    remoteLabUrl: training.remote_lab_url || "https://lab.excelearn.co.id/session/powerbi-fund-01",
     trainerTestsEnabled: Boolean(training.trainer_tests_enabled),
   });
 }));

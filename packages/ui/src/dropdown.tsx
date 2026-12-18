@@ -139,7 +139,7 @@ function renderDropdownLabel(label: ReactNode, required?: boolean) {
       return (
         <>
           {starMatch[1]}
-          <span className="text-[#de1641] font-semibold"> *</span>
+          <span className="text-[#00aeef] font-semibold"> *</span>
           {starMatch[2]}
         </>
       );
@@ -148,7 +148,7 @@ function renderDropdownLabel(label: ReactNode, required?: boolean) {
       return (
         <>
           {label}
-          <span className="text-[#de1641] font-semibold ml-0.5">*</span>
+          <span className="text-[#00aeef] font-semibold ml-0.5">*</span>
         </>
       );
     }
@@ -156,7 +156,7 @@ function renderDropdownLabel(label: ReactNode, required?: boolean) {
   return (
     <>
       {label}
-      {required && <span className="text-[#de1641] font-semibold ml-0.5">*</span>}
+      {required && <span className="text-[#00aeef] font-semibold ml-0.5">*</span>}
     </>
   );
 }
@@ -421,12 +421,12 @@ export function Dropdown<T = string>({
           trigger="hover"
           target="div,button"
           colors="primary:#6b7280,secondary:#9ca3af"
-          className="shrink-0 transition-colors duration-150 group-hover/dropdown:[--lord-icon-primary:#de1641] group-hover/dropdown:[--lord-icon-secondary:#de1641]"
+          className="shrink-0 transition-colors duration-150 group-hover/dropdown:[--lord-icon-primary:#00aeef] group-hover/dropdown:[--lord-icon-secondary:#00aeef]"
         />
       );
     }
     return (
-      <span className="shrink-0 text-zinc-950/60 transition-colors duration-150 group-hover/dropdown:text-rose-600">
+      <span className="shrink-0 text-zinc-950/60 transition-colors duration-150 group-hover/dropdown:text-sky-600">
         {icon}
       </span>
     );
@@ -476,12 +476,12 @@ export function Dropdown<T = string>({
         onClick={() => setOpen(!isOpen)}
         className={[
           "group/dropdown flex h-9 w-full items-center justify-between gap-2",
-          "rounded-full border border-rose-600 bg-neutral-50 px-3 text-left text-sm",
+          "rounded-full border border-sky-600 bg-neutral-50 px-3 text-left text-sm",
           "transition-colors duration-150",
-          "hover:border-rose-600",
+          "hover:border-sky-600",
           isOpen
-            ? "border-rose-600 ring-2 ring-rose-100"
-            : "focus-visible:border-rose-600 focus-visible:ring-2 focus-visible:ring-rose-100",
+            ? "border-sky-600 ring-2 ring-sky-100"
+            : "focus-visible:border-sky-600 focus-visible:ring-2 focus-visible:ring-sky-100",
           disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
           className,
         ]
@@ -498,7 +498,7 @@ export function Dropdown<T = string>({
               className={`block truncate text-sm font-normal transition-colors duration-150 ${
                 selectedOption
                   ? "text-slate-900"
-                  : "text-zinc-950/40 group-hover/dropdown:text-rose-600"
+                  : "text-zinc-950/40 group-hover/dropdown:text-sky-600"
               }`}
             >
               {selectedOption ? selectedOption.label : placeholder}
@@ -547,13 +547,13 @@ export function Dropdown<T = string>({
               target="button"
               colors={
                 isOpen
-                  ? "primary:#de1641,secondary:#de1641"
+                  ? "primary:#00aeef,secondary:#00aeef"
                   : "primary:#6b7280,secondary:#9ca3af"
               }
               className={`shrink-0 transition-colors duration-150 ${
                 isOpen
-                  ? "[--lord-icon-primary:#de1641] [--lord-icon-secondary:#de1641]"
-                  : "group-hover/dropdown:[--lord-icon-primary:#de1641] group-hover/dropdown:[--lord-icon-secondary:#de1641]"
+                  ? "[--lord-icon-primary:#00aeef] [--lord-icon-secondary:#00aeef]"
+                  : "group-hover/dropdown:[--lord-icon-primary:#00aeef] group-hover/dropdown:[--lord-icon-secondary:#00aeef]"
               }`}
             />
           </span>
@@ -580,7 +580,7 @@ export function Dropdown<T = string>({
               zIndex: 999999,
             }}
             className={[
-              "flex flex-col rounded-3xl border border-rose-50 bg-white p-1.5 shadow-xl shadow-rose-950/5",
+              "flex flex-col rounded-3xl border border-sky-50 bg-white p-1.5 shadow-xl shadow-sky-950/5",
               "backdrop-blur-sm animate-in fade-in zoom-in-95 duration-150",
               widthClass,
               menuClassName,
@@ -591,7 +591,7 @@ export function Dropdown<T = string>({
             {/* Optional Search bar in opened state with LordIcon search */}
             {searchable && (
               <div className="mb-1.5 px-1 pt-1 shrink-0">
-                <div className="flex h-8 items-center gap-2 rounded-full border border-zinc-950/60 bg-neutral-50 px-3 transition-colors focus-within:border-rose-600 focus-within:ring-1 focus-within:ring-rose-200 hover:border-rose-600">
+                <div className="flex h-8 items-center gap-2 rounded-full border border-zinc-950/60 bg-neutral-50 px-3 transition-colors focus-within:border-sky-600 focus-within:ring-1 focus-within:ring-sky-200 hover:border-sky-600">
                   <LordIcon
                     src="search"
                     size={20}
@@ -623,7 +623,7 @@ export function Dropdown<T = string>({
 
             {/* Optional Adjustable Header Content Slot */}
             {headerContent && (
-              <div className="shrink-0 border-b border-rose-50/80 px-2 py-1.5">
+              <div className="shrink-0 border-b border-sky-50/80 px-2 py-1.5">
                 {headerContent}
               </div>
             )}
@@ -674,10 +674,10 @@ export function Dropdown<T = string>({
                         "group/opt flex w-full items-center justify-between gap-2.5 rounded-full px-3 py-1.5 text-left text-sm font-normal",
                         "transition-colors duration-150",
                         isSelected
-                          ? "bg-rose-50/80 text-rose-600"
+                          ? "bg-sky-50/80 text-sky-600"
                           : isFocused
-                          ? "bg-rose-50 text-rose-600"
-                          : "text-gray-700 hover:bg-rose-50 hover:text-rose-600",
+                          ? "bg-sky-50 text-sky-600"
+                          : "text-gray-700 hover:bg-sky-50 hover:text-sky-600",
                         opt.disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer",
                       ]
                         .filter(Boolean)
@@ -693,7 +693,7 @@ export function Dropdown<T = string>({
                                 trigger="hover"
                                 colors={
                                   isSelected || isFocused
-                                    ? "primary:#de1641,secondary:#de1641"
+                                    ? "primary:#00aeef,secondary:#00aeef"
                                     : "primary:#6b7280,secondary:#9ca3af"
                                 }
                               />
@@ -714,7 +714,7 @@ export function Dropdown<T = string>({
 
                       {/* Selected checkmark indicator - animated 20px LordIcon */}
                       {isSelected && (
-                        <span className="shrink-0 text-rose-600">
+                        <span className="shrink-0 text-sky-600">
                           <DropdownCheckIcon />
                         </span>
                       )}
@@ -726,7 +726,7 @@ export function Dropdown<T = string>({
 
             {/* Optional Adjustable Footer Content Slot */}
             {footerContent && (
-              <div className="shrink-0 mt-1 border-t border-rose-50/80 px-2 pt-1.5">
+              <div className="shrink-0 mt-1 border-t border-sky-50/80 px-2 pt-1.5">
                 {footerContent}
               </div>
             )}
@@ -754,8 +754,8 @@ function DropdownCheckIcon() {
       size={20}
       trigger="hover"
       target="button"
-      colors="primary:#de1641,secondary:#de1641"
-      className="shrink-0 transition-colors duration-150 [--lord-icon-primary:#de1641] [--lord-icon-secondary:#de1641]"
+      colors="primary:#00aeef,secondary:#00aeef"
+      className="shrink-0 transition-colors duration-150 [--lord-icon-primary:#00aeef] [--lord-icon-secondary:#00aeef]"
     />
   );
 }

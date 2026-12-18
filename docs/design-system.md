@@ -26,10 +26,10 @@ These are the values currently declared in `app/fe/src/app/globals.css`:
 
 | Token | Value | Intended use |
 | --- | --- | --- |
-| `--color-primary` | `#de1641` | Primary brand actions and emphasis |
-| `--color-primary-hover` | `#d91445` | Hover state for primary actions |
-| `--color-primary-active` | `#bf123c` | Pressed state for primary actions |
-| `--color-primary-soft` | `#fde8ee` | Soft brand background |
+| `--color-primary` | `#00aeef` | Primary brand actions and emphasis |
+| `--color-primary-hover` | `#009bdc` | Hover state for primary actions |
+| `--color-primary-active` | `#0087c2` | Pressed state for primary actions |
+| `--color-primary-soft` | `#e0f5fd` | Soft brand background |
 | `--color-background` | `#f7f7f8` | Application page background |
 | `--color-surface` | `#ffffff` | Cards and surfaces |
 | `--color-text-primary` | `#171717` | Primary text |

@@ -197,7 +197,7 @@ export default function TrainerFinishedClassPage() {
     <AppShell title="Trainer | Finished Class">
       <div className="flex flex-col gap-6">
         {/* Header Banner */}
-        <section className="flex flex-col justify-between gap-1.5 rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="flex flex-col justify-between gap-1.5 rounded-3xl border border-sky-50 bg-white p-5">
           <h1 className="text-3xl font-medium text-gray-600 font-sans">Finished Class</h1>
           <p className="text-sm font-normal text-zinc-950/60 font-sans">
             This page displays all finished class for you to recap.
@@ -205,7 +205,7 @@ export default function TrainerFinishedClassPage() {
         </section>
 
         {/* Main Card */}
-        <section className="flex flex-col gap-6 rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="flex flex-col gap-6 rounded-3xl border border-sky-50 bg-white p-5">
           {/* Filters Row */}
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             {/* Search Course Name */}
@@ -288,13 +288,13 @@ export default function TrainerFinishedClassPage() {
                         {item.accountType === "PUBLIC" ? (
                           <span>
                             <span className="text-zinc-950/60">Public (</span>
-                            <span className="text-rose-600">{item.accountCount ?? 1} Account</span>
+                            <span className="text-sky-600">{item.accountCount ?? 1} Account</span>
                             <span className="text-zinc-950/60">)</span>
                           </span>
                         ) : (
                           <div className="flex flex-col gap-0.5">
                             <span className="text-zinc-950/60">{item.accountName}</span>
-                            <span className="text-xs font-medium text-rose-600">
+                            <span className="text-xs font-medium text-sky-600">
                               {item.participantCount} Participant
                             </span>
                           </div>
@@ -322,7 +322,7 @@ export default function TrainerFinishedClassPage() {
                           size="sm"
                           leftIcon="download"
                           disabled={downloadingId === item.id}
-                          className="outline outline-1 outline-offset-[-1px] outline-rose-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-rose-300 font-sans cursor-pointer disabled:opacity-50"
+                          className="outline outline-1 outline-offset-[-1px] outline-sky-50 !bg-neutral-50 !text-gray-600 hover:!bg-neutral-100 hover:outline-sky-300 font-sans cursor-pointer disabled:opacity-50"
                           onClick={() => void handleDownloadRecap(item, "en")}
                         >
                           {downloadingId === item.id ? "Generating..." : "Download Recap"}

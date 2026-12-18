@@ -241,7 +241,7 @@ Daftar akun yang dibuat:
 | Nestor Wilke | `NestorW@M365x90527621.OnMicrosoft.com` | `student` |
 | Patti Fernandez | `PattiF@M365x90527621.OnMicrosoft.com` | `pic` |
 | Pradeep Gupta | `PradeepG@M365x90527621.OnMicrosoft.com` | `pic` |
-| Yudi Prasetya (PIC ExecuTrain) | `pic@executrain.co.id` | `pic` |
+| Yudi Prasetya (PIC Excelearn) | `pic@excelearn.co.id` | `pic` |
 
 Semua akun pada tabel menggunakan password default `123` jika
 `SEED_USER_PASSWORD` tidak diatur. Ganti password tersebut sebelum login atau

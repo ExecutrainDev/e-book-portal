@@ -15,10 +15,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
       <textarea
         ref={ref}
         className={[
-          "min-h-16 w-full resize-y rounded-xl border border-rose-600 bg-neutral-50 px-3 py-2.5",
+          "min-h-16 w-full resize-y rounded-xl border border-sky-600 bg-neutral-50 px-3 py-2.5",
           "text-sm text-slate-900 outline-none placeholder:text-slate-900/40",
           "focus:ring-2",
-          "focus:ring-rose-100",
+          "focus:ring-sky-100",
           className,
         ].join(" ")}
         {...props}

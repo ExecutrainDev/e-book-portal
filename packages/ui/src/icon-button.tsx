@@ -23,7 +23,7 @@ export function IconButton({
   };
 
   const variants = {
-    default: "group bg-transparent text-gray-600 hover:bg-neutral-100 hover:text-rose-600",
+    default: "group bg-transparent text-gray-600 hover:bg-neutral-100 hover:text-sky-600",
 
     primary: "bg-[var(--color-primary)] text-white",
 
@@ -35,7 +35,7 @@ export function IconButton({
 
     profile: "bg-radial-[at_50%_0%] from-cyan-300 to-sky-500 text-white",
 
-    "ghost-red": "group bg-transparent text-rose-600 hover:bg-rose-50 hover:text-rose-700",
+    "ghost-red": "group bg-transparent text-sky-600 hover:bg-sky-50 hover:text-sky-700",
   };
 
   const renderIcon = () => {
@@ -72,7 +72,7 @@ export function IconButton({
             size={iconSize}
             trigger="hover"
             target="button"
-            colors="primary:#de1641,secondary:#de1641"
+            colors="primary:#00aeef,secondary:#00aeef"
             className="shrink-0"
           />
         );
@@ -84,7 +84,7 @@ export function IconButton({
           trigger="hover"
           target="button"
           colors="primary:#6b7280,secondary:#9ca3af"
-          className="shrink-0 transition-colors duration-150 group-hover:[--lord-icon-primary:#de1641] group-hover:[--lord-icon-secondary:#de1641]"
+          className="shrink-0 transition-colors duration-150 group-hover:[--lord-icon-primary:#00aeef] group-hover:[--lord-icon-secondary:#00aeef]"
         />
       );
     }
@@ -100,7 +100,7 @@ export function IconButton({
       className={[
         "inline-flex shrink-0 items-center justify-center",
         "rounded-[100px]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DE1641] focus-visible:ring-offset-2",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00aeef] focus-visible:ring-offset-2",
         "transition-colors",
         sizes[size],
         variants[variant],

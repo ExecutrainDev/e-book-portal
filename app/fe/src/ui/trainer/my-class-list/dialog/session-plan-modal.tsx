@@ -127,7 +127,7 @@ export function SessionPlanModal({
       .then((res) => {
         if (!isCancelled) {
           setDetail(res);
-          setRemoteLabUrl((res as { remoteLabUrl?: string }).remoteLabUrl ?? "https://lab.executrain.co.id/session/powerbi-fund-01");
+          setRemoteLabUrl((res as { remoteLabUrl?: string }).remoteLabUrl ?? "https://lab.excelearn.co.id/session/powerbi-fund-01");
           if (res.accounts && res.accounts.length > 0) {
             setExpandedAccount(res.accounts[0].name);
           }
@@ -417,15 +417,15 @@ export function SessionPlanModal({
           </div>
 
           {/* Tab Switcher */}
-          <div className="flex items-center gap-1.5 rounded-full border border-rose-600 bg-neutral-50 p-1">
+          <div className="flex items-center gap-1.5 rounded-full border border-sky-600 bg-neutral-50 p-1">
             <button
               type="button"
               onClick={() => setActiveTab("module")}
               className={[
                 "flex h-8 flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-xs font-medium font-sans transition-all",
                 activeTab === "module"
-                  ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-                  : "text-rose-600 hover:bg-rose-50",
+                  ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                  : "text-sky-600 hover:bg-sky-50",
               ].join(" ")}
             >
               <LordIcon
@@ -434,7 +434,7 @@ export function SessionPlanModal({
                 colors={
                   activeTab === "module"
                     ? "primary:#ffffff,secondary:#ffffff"
-                    : "primary:#de1641,secondary:#de1641"
+                    : "primary:#00aeef,secondary:#00aeef"
                 }
               />
               <span>Module &amp; Agenda</span>
@@ -445,8 +445,8 @@ export function SessionPlanModal({
               className={[
                 "flex h-8 flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-xs font-medium font-sans transition-all",
                 activeTab === "resource"
-                  ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-white shadow-sm"
-                  : "text-rose-600 hover:bg-rose-50",
+                  ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                  : "text-sky-600 hover:bg-sky-50",
               ].join(" ")}
             >
               <LordIcon
@@ -455,7 +455,7 @@ export function SessionPlanModal({
                 colors={
                   activeTab === "resource"
                     ? "primary:#ffffff,secondary:#ffffff"
-                    : "primary:#de1641,secondary:#de1641"
+                    : "primary:#00aeef,secondary:#00aeef"
                 }
               />
               <span>Class Resource</span>
@@ -464,7 +464,7 @@ export function SessionPlanModal({
 
           {loading ? (
             <div className="flex flex-col items-center justify-center py-16 gap-3">
-              <div className="size-8 animate-spin rounded-full border-2 border-rose-600 border-t-transparent" />
+              <div className="size-8 animate-spin rounded-full border-2 border-sky-600 border-t-transparent" />
               <p className="text-sm text-zinc-500 font-sans">Loading session details...</p>
             </div>
           ) : (
@@ -474,8 +474,8 @@ export function SessionPlanModal({
                 <div className="flex flex-col gap-6">
                   {/* Course Detail Section */}
                   <div className="flex flex-col gap-3">
-                    <span className="text-base font-medium text-rose-600 font-sans">Course Detail</span>
-                    <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                    <span className="text-base font-medium text-sky-600 font-sans">Course Detail</span>
+                    <div className="flex flex-col gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                       {/* Course Identity */}
                       <div className="flex items-center gap-3">
                         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600 text-white shadow-sm">
@@ -488,7 +488,7 @@ export function SessionPlanModal({
                               <span className="text-zinc-400 font-normal"> | {detail?.training.courseCode || item?.courseCode}</span>
                             )}
                           </p>
-                          <p className="text-xs font-medium text-rose-600 font-sans">
+                          <p className="text-xs font-medium text-sky-600 font-sans">
                             {item?.participantCount ?? detail?.training.expectedStudents ?? 0} Students
                           </p>
                         </div>
@@ -505,7 +505,7 @@ export function SessionPlanModal({
                         <div className="flex-1 text-sm font-sans">
                           {isPublic ? (
                             <span className="text-gray-600">
-                              Public (<span className="font-normal text-rose-600">{accounts.length || item?.accountCount || 1} Account</span>)
+                              Public (<span className="font-normal text-sky-600">{accounts.length || item?.accountCount || 1} Account</span>)
                             </span>
                           ) : (
                             <span className="font-medium text-gray-600">{item?.classType ?? "Private"}</span>
@@ -531,7 +531,7 @@ export function SessionPlanModal({
                           <span>Room or Place</span>
                         </div>
                         <div className="flex-1 text-sm font-medium text-gray-600 font-sans">
-                          {item?.roomOrPlace || "ExecuTrain Center"}
+                          {item?.roomOrPlace || "Excelearn Center"}
                         </div>
                       </div>
 
@@ -585,7 +585,7 @@ export function SessionPlanModal({
                   {/* Training Account Section */}
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-base font-medium text-rose-600 font-sans">
+                      <span className="text-base font-medium text-sky-600 font-sans">
                         Training Account {isPublic ? "(Public)" : "(Private)"}
                       </span>
                       <span className="text-xs text-zinc-400 font-sans">
@@ -594,7 +594,7 @@ export function SessionPlanModal({
                     </div>
 
                     {accounts.length === 0 ? (
-                      <div className="rounded-xl border border-rose-50 bg-neutral-50 p-4 text-center text-xs text-zinc-400 font-sans">
+                      <div className="rounded-xl border border-sky-50 bg-neutral-50 p-4 text-center text-xs text-zinc-400 font-sans">
                         No enrolled participants yet.
                       </div>
                     ) : (
@@ -604,12 +604,12 @@ export function SessionPlanModal({
                           return (
                             <div
                               key={acc.name}
-                              className="flex flex-col rounded-xl border border-rose-50 bg-neutral-50 p-3 transition-all"
+                              className="flex flex-col rounded-xl border border-sky-50 bg-neutral-50 p-3 transition-all"
                             >
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-                                    <LordIcon src="building" size={16} colors="primary:#de1641,secondary:#de1641" />
+                                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
+                                    <LordIcon src="building" size={16} colors="primary:#00aeef,secondary:#00aeef" />
                                   </span>
                                   <span className="text-sm font-medium text-gray-600 font-sans">
                                     {acc.name}
@@ -620,7 +620,7 @@ export function SessionPlanModal({
                                 <button
                                   type="button"
                                   onClick={() => toggleAccountExpand(acc.name)}
-                                  className="flex items-center gap-1.5 rounded-full bg-rose-50/60 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-100 transition-colors"
+                                  className="flex items-center gap-1.5 rounded-full bg-sky-50/60 px-2.5 py-1 text-xs font-medium text-sky-600 hover:bg-sky-100 transition-colors"
                                   title="Click to view participant list"
                                 >
                                   <span>
@@ -630,14 +630,14 @@ export function SessionPlanModal({
                                   <LordIcon
                                     src={isExpanded ? "chevron-up" : "chevron-down"}
                                     size={14}
-                                    colors="primary:#de1641,secondary:#de1641"
+                                    colors="primary:#00aeef,secondary:#00aeef"
                                   />
                                 </button>
                               </div>
 
                               {/* Expandable student list */}
                               {isExpanded && (
-                                <div className="mt-3 flex flex-col gap-2 border-t border-rose-100 pt-2.5 animate-in fade-in duration-200">
+                                <div className="mt-3 flex flex-col gap-2 border-t border-sky-100 pt-2.5 animate-in fade-in duration-200">
                                   <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 font-sans">
                                     Enrolled Students
                                   </span>
@@ -645,10 +645,10 @@ export function SessionPlanModal({
                                     {acc.participants.map((student, idx) => (
                                       <div
                                         key={idx}
-                                        className="flex items-center justify-between rounded-lg border border-rose-50 bg-white p-2.5"
+                                        className="flex items-center justify-between rounded-lg border border-sky-50 bg-white p-2.5"
                                       >
                                         <div className="flex items-center gap-2.5 min-w-0">
-                                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-rose-600 text-xs font-medium text-white">
+                                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-xs font-medium text-white">
                                             {student.name
                                               .split(" ")
                                               .map((n) => n[0])
@@ -687,12 +687,12 @@ export function SessionPlanModal({
                   {/* Practice File Section (Assigned by Admin - Read-Only / Download Only) */}
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-base font-medium text-rose-600 font-sans">Practice File</span>
+                      <span className="text-base font-medium text-sky-600 font-sans">Practice File</span>
                       <Badge variant={assignedCourseMaterial?.sharedAt ? "success" : "neutral"}>
                         {assignedCourseMaterial?.sharedAt ? "Shared with Students" : "Assigned by Admin"}
                       </Badge>
                     </div>
-                    <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                    <div className="flex flex-col gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                       {detail?.practiceFile ? (
                         <div className="flex items-center justify-between gap-3">
                           <span
@@ -719,7 +719,7 @@ export function SessionPlanModal({
 
                   {/* Upload Additional Resource using DropBox Component */}
                   <div className="flex flex-col gap-3">
-                    <span className="text-base font-medium text-rose-600 font-sans">
+                    <span className="text-base font-medium text-sky-600 font-sans">
                       Upload Additional Resource
                     </span>
 
@@ -728,12 +728,12 @@ export function SessionPlanModal({
                       multiple
                       showFilePreview={false}
                       accept=".pdf,.ppt,.pptx,.doc,.docx"
-                      dropzoneClassName="!border-dashed !border-2 !border-rose-200 !bg-neutral-50 hover:!bg-neutral-100 !rounded-2xl !p-6"
+                      dropzoneClassName="!border-dashed !border-2 !border-sky-200 !bg-neutral-50 hover:!bg-neutral-100 !rounded-2xl !p-6"
                       onFilesChange={handleFilesAdded}
                       dropMessage={
                         <div className="text-center font-sans">
                           <p className="text-xs font-medium text-gray-600">
-                            Drag &amp; Drop or <span className="text-rose-600 underline">Choose File</span> to upload
+                            Drag &amp; Drop or <span className="text-sky-600 underline">Choose File</span> to upload
                           </p>
                           <p className="text-[10px] text-zinc-400">PDF, PPT, PPTX, DOC, DOCX up to 10 MB per file</p>
                         </div>
@@ -741,7 +741,7 @@ export function SessionPlanModal({
                     />
 
                     {/* Uploaded Resources List */}
-                    <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                    <div className="flex flex-col gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                       {resourcesError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-600">{resourcesError}</p>}
                       {resourcesLoading ? (
                         <p role="status" className="py-1 text-center text-xs text-zinc-500">Loading Practice Files...</p>
@@ -752,7 +752,7 @@ export function SessionPlanModal({
                       ) : (
                         <div className="flex flex-col gap-2">
                           {trainerUploadedResources.map((res) => (
-                            <div key={res.id} className="flex items-center justify-between gap-3 border-b border-rose-100/50 pb-2 last:border-b-0 last:pb-0">
+                            <div key={res.id} className="flex items-center justify-between gap-3 border-b border-sky-100/50 pb-2 last:border-b-0 last:pb-0">
                               <div className="flex min-w-0 flex-col">
                                 <span className="truncate text-sm font-medium text-zinc-950/70 font-sans" title={res.name}>
                                   {res.name}
@@ -794,7 +794,7 @@ export function SessionPlanModal({
                       </Button>
 
                       {!canShareResource && (
-                        <p className="text-center text-xs font-medium text-rose-600 font-sans">
+                        <p className="text-center text-xs font-medium text-sky-600 font-sans">
                           {shareAvailable
                             ? "Upload an unshared file to enable sharing."
                             : shareAvailableDate
@@ -827,8 +827,8 @@ export function SessionPlanModal({
 
                   {/* Remote Lab Section */}
                   <div className="flex flex-col gap-3">
-                    <span className="text-base font-medium text-rose-600 font-sans">Remote Lab</span>
-                    <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                    <span className="text-base font-medium text-sky-600 font-sans">Remote Lab</span>
+                    <div className="flex flex-col gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                       <Input
                         label="Remote Lab URL"
                         leftIcon="link"
@@ -842,14 +842,14 @@ export function SessionPlanModal({
                   {/* Pre & Post Test Section */}
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-base font-medium text-rose-600 font-sans">Pre &amp; Post Test</span>
+                      <span className="text-base font-medium text-sky-600 font-sans">Pre &amp; Post Test</span>
                       {trainerTestsEnabled && (
                         <Badge variant="success" showDot>
                           {testReady ? "Questions Are Set" : "Questions Needed"}
                         </Badge>
                       )}
                     </div>
-                    <div className="flex flex-col gap-3 rounded-xl border border-rose-50 bg-neutral-50 p-3">
+                    <div className="flex flex-col gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                       <Checkbox
                         checked={trainerTestsEnabled}
                         disabled={testRequired || testToggleBusy}
@@ -868,7 +868,7 @@ export function SessionPlanModal({
 
                       {/* If it's being checked, show the div to manage those 2 tests */}
                       {trainerTestsEnabled && (
-                        <div className="pt-2 border-t border-rose-100 flex flex-col gap-2">
+                        <div className="pt-2 border-t border-sky-100 flex flex-col gap-2">
                           <Button
                             variant="primary"
                             size="sm"

@@ -40,7 +40,7 @@ export function Modal({ open, onClose, children, className = "" }: ModalProps) {
           "relative z-10",
           "w-full",
           hasCustomMaxWidth ? "" : "max-w-[480px]",
-          "rounded-3xl border border-rose-50",
+          "rounded-3xl border border-sky-50",
           "bg-white",
           "p-5",
           className,

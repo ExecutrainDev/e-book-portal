@@ -94,7 +94,7 @@ export function NotificationsModal({
         className={[
           "absolute right-0 top-[calc(100%+12px)] z-50",
           "w-[380px] sm:w-[440px] max-w-[calc(100vw-2rem)]",
-          "rounded-3xl border border-rose-100 bg-white p-5",
+          "rounded-3xl border border-sky-100 bg-white p-5",
           "shadow-2xl shadow-slate-900/15",
           className,
         ]
@@ -110,7 +110,7 @@ export function NotificationsModal({
                   src="bell"
                   size={22}
                   trigger="hover"
-                  colors="primary:#de1641,secondary:#de1641"
+                  colors="primary:#00aeef,secondary:#00aeef"
                   className="shrink-0"
                 />
                   <h2
@@ -191,7 +191,7 @@ export function NotificationsModal({
                     className={[
                       "group flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all",
                       isUnread
-                        ? "border-rose-200 bg-rose-50/40 hover:bg-rose-50/80"
+                        ? "border-sky-200 bg-sky-50/40 hover:bg-sky-50/80"
                         : "border-slate-100 bg-neutral-50/80 hover:bg-slate-100/70",
                       "disabled:cursor-default",
                     ].join(" ")}

@@ -18,7 +18,7 @@
                         id="promo-lord-icon"
                         src="${url.resourcesPath}/icons/handshake.json"
                         trigger="loop"
-                        colors="secondary:#de1641"
+                        colors="secondary:#00aeef"
                         style="width: 112px; height: 112px;"
                     ></lord-icon>
                 </div>
@@ -36,7 +36,7 @@
 
         <section class="form-panel" aria-labelledby="login-title">
             <div class="login-form-wrap">
-                <img class="brand-logo" src="${url.resourcesPath}/img/ExecuTrain_logo.png" alt="ExecuTrain" width="160" height="40">
+                <img class="brand-logo" src="${url.resourcesPath}/img/Excelearn_logo.png" alt="Excelearn" width="160" height="40">
                 <h2 id="login-title">Login To The System</h2>
 
                 <#if message?has_content && !messagesPerField.existsError('username','password')>

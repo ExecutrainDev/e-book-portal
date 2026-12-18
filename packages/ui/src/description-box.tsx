@@ -24,7 +24,7 @@ function renderDescriptionBoxLabel(label: ReactNode, required?: boolean) {
       return (
         <>
           {starMatch[1]}
-          <span className="text-[#de1641] font-semibold"> *</span>
+          <span className="text-[#00aeef] font-semibold"> *</span>
           {starMatch[2]}
         </>
       );
@@ -33,7 +33,7 @@ function renderDescriptionBoxLabel(label: ReactNode, required?: boolean) {
       return (
         <>
           {label}
-          <span className="text-[#de1641] font-semibold ml-0.5">*</span>
+          <span className="text-[#00aeef] font-semibold ml-0.5">*</span>
         </>
       );
     }
@@ -42,7 +42,7 @@ function renderDescriptionBoxLabel(label: ReactNode, required?: boolean) {
     <>
       {label}
       {required && (
-        <span className="text-[#de1641] font-semibold ml-0.5">*</span>
+        <span className="text-[#00aeef] font-semibold ml-0.5">*</span>
       )}
     </>
   );
@@ -76,8 +76,8 @@ export const DescriptionBox = forwardRef<
           "group/desc flex flex-col justify-start items-start",
           "rounded-xl border border-zinc-950/20 bg-neutral-50 px-3 py-2.5",
           "transition-colors duration-150",
-          "hover:border-rose-600",
-          "focus-within:border-rose-600 focus-within:ring-2 focus-within:ring-rose-100 focus-within:bg-white",
+          "hover:border-sky-600",
+          "focus-within:border-sky-600 focus-within:ring-2 focus-within:ring-sky-100 focus-within:bg-white",
           disabled ? "opacity-50 cursor-not-allowed bg-neutral-100" : "",
           className,
         ]
@@ -90,7 +90,7 @@ export const DescriptionBox = forwardRef<
           required={required}
           className={[
             "w-full resize-y bg-transparent text-sm text-slate-900 outline-none",
-            "placeholder:text-zinc-950/40 placeholder:transition-colors group-hover/desc:placeholder:text-rose-600/70",
+            "placeholder:text-zinc-950/40 placeholder:transition-colors group-hover/desc:placeholder:text-sky-600/70",
             "disabled:cursor-not-allowed font-sans",
             minHeightClassName,
           ]

@@ -144,7 +144,7 @@ export async function sendMicrosoftQuotation(userId: string, to: string, code: s
   const accessToken = await refreshedAccessToken(userId, settings, "quotations");
   const response = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
     method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
-    body: JSON.stringify({ message: { subject: `Quotation ${code} from ExecuTrain`, body: { contentType: "Text", content: "Dear client,\n\nPlease find attached your quotation.\n\nRegards,\nExecuTrain" },
+    body: JSON.stringify({ message: { subject: `Quotation ${code} from Excelearn`, body: { contentType: "Text", content: "Dear client,\n\nPlease find attached your quotation.\n\nRegards,\nExcelearn" },
       toRecipients: [{ emailAddress: { address: to } }], attachments: [{ "@odata.type": "#microsoft.graph.fileAttachment", name: `${code.replace(/\//g, "-")}.pdf`, contentType: "application/pdf", contentBytes: pdf.toString("base64") }] }, saveToSentItems: true }),
     signal: AbortSignal.timeout(30000),
   });

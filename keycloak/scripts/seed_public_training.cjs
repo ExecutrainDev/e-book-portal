@@ -77,7 +77,7 @@ async function main() {
        ) VALUES (
          $1, $2, $3, 'PUBLIC', 'STANDARD',
          5, 5, 'Indonesia', false,
-         'INTERNAL', 'ExecuTrain Jakarta Training Center', 'Public training batch for multi-company professionals.', NOW(), NOW()
+         'INTERNAL', 'Excelearn Jakarta Training Center', 'Public training batch for multi-company professionals.', NOW(), NOW()
        )
        ON CONFLICT (id) DO UPDATE SET
          delivery_type = 'PUBLIC',

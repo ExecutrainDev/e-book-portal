@@ -52,22 +52,22 @@ export default function TrainerTrainingDetailPage() {
   return <AppShell title="My Class | Session Plan">
     <div className="flex flex-col gap-6">
       <Button variant="ghost" leftIcon={<ArrowLeft size={18}/>} onClick={() => router.push("/trainer/calendar")} className="w-fit">Back to Trainer Calendar</Button>
-      {loading && <p role="status" className="rounded-3xl border border-rose-50 bg-white p-8 text-center text-sm text-zinc-500">Loading Session Plan...</p>}
+      {loading && <p role="status" className="rounded-3xl border border-sky-50 bg-white p-8 text-center text-sm text-zinc-500">Loading Session Plan...</p>}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {detail && <>
-        <section className="rounded-3xl border border-rose-50 bg-white p-5">
+        <section className="rounded-3xl border border-sky-50 bg-white p-5">
           <p className="text-sm text-zinc-500">Assigned Training</p>
           <h1 className="mt-1 text-3xl font-medium text-gray-600">{detail.training.name}</h1>
-          <p className="mt-1 text-base font-medium text-rose-600">{detail.training.courseName}</p>
-          <div className="mt-4 flex flex-wrap items-center gap-2"><Badge variant="neutral">Type: {typeLabel[detail.training.trainingType] ?? detail.training.trainingType}</Badge><Badge variant={detail.training.status === "ONGOING" ? "warning" : "success"} showDot>{detail.training.status === "ONGOING" ? "Running" : detail.training.status}</Badge><span className="flex items-center gap-1 text-sm text-rose-600"><Users size={16}/>{detail.training.expectedStudents ?? "-"} Students</span></div>
+          <p className="mt-1 text-base font-medium text-sky-600">{detail.training.courseName}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2"><Badge variant="neutral">Type: {typeLabel[detail.training.trainingType] ?? detail.training.trainingType}</Badge><Badge variant={detail.training.status === "ONGOING" ? "warning" : "success"} showDot>{detail.training.status === "ONGOING" ? "Running" : detail.training.status}</Badge><span className="flex items-center gap-1 text-sm text-sky-600"><Users size={16}/>{detail.training.expectedStudents ?? "-"} Students</span></div>
         </section>
-        <section className="rounded-3xl border border-rose-50 bg-white p-5"><h2 className="mb-4 text-xl font-medium text-rose-600">Session Plan</h2>
-          <div className="space-y-3">{detail.sessions.map((session) => <article key={session.id} className="rounded-xl border border-rose-50 bg-neutral-50 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-medium text-gray-600">Session #{session.sessionNumber}</h3><p className="mt-1 flex items-center gap-2 text-sm text-zinc-600"><CalendarDays size={16} className="text-rose-600"/>{formatDate(dateInJakarta(session.startsAt))}</p></div><p className="flex items-center gap-2 text-sm text-zinc-600"><Clock3 size={16} className="text-rose-600"/>{timeInJakarta(session.startsAt)}–{timeInJakarta(session.endsAt)}</p></div>
-            {session.agenda && <p className="mt-3 flex items-start gap-2 text-sm text-gray-600"><FileText size={16} className="mt-0.5 shrink-0 text-rose-600"/>{session.agenda}</p>}
-            {session.roomBookings.map((booking, index) => <p key={index} className="mt-3 flex items-center gap-2 text-sm text-gray-600"><Building2 size={16} className="text-rose-600"/>{booking.roomName ?? "Training location"}{booking.roomCapacity ? ` · ${booking.roomCapacity} Capacity` : ""} · {booking.startTime.slice(0, 5)}–{booking.endTime.slice(0, 5)}</p>)}
-            {session.classLocation === "ONLINE" && session.zoomUrl && <a href={session.zoomUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-rose-600"><Video size={16}/>Join session</a>}
-            {session.classLocation && session.classLocation !== "ONLINE" && <p className="mt-3 flex items-center gap-2 text-sm text-gray-600"><Building2 size={16} className="text-rose-600"/>{session.classLocation === "HYBRID" ? "Hybrid" : "In person"}</p>}
+        <section className="rounded-3xl border border-sky-50 bg-white p-5"><h2 className="mb-4 text-xl font-medium text-sky-600">Session Plan</h2>
+          <div className="space-y-3">{detail.sessions.map((session) => <article key={session.id} className="rounded-xl border border-sky-50 bg-neutral-50 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-medium text-gray-600">Session #{session.sessionNumber}</h3><p className="mt-1 flex items-center gap-2 text-sm text-zinc-600"><CalendarDays size={16} className="text-sky-600"/>{formatDate(dateInJakarta(session.startsAt))}</p></div><p className="flex items-center gap-2 text-sm text-zinc-600"><Clock3 size={16} className="text-sky-600"/>{timeInJakarta(session.startsAt)}–{timeInJakarta(session.endsAt)}</p></div>
+            {session.agenda && <p className="mt-3 flex items-start gap-2 text-sm text-gray-600"><FileText size={16} className="mt-0.5 shrink-0 text-sky-600"/>{session.agenda}</p>}
+            {session.roomBookings.map((booking, index) => <p key={index} className="mt-3 flex items-center gap-2 text-sm text-gray-600"><Building2 size={16} className="text-sky-600"/>{booking.roomName ?? "Training location"}{booking.roomCapacity ? ` · ${booking.roomCapacity} Capacity` : ""} · {booking.startTime.slice(0, 5)}–{booking.endTime.slice(0, 5)}</p>)}
+            {session.classLocation === "ONLINE" && session.zoomUrl && <a href={session.zoomUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-sky-600"><Video size={16}/>Join session</a>}
+            {session.classLocation && session.classLocation !== "ONLINE" && <p className="mt-3 flex items-center gap-2 text-sm text-gray-600"><Building2 size={16} className="text-sky-600"/>{session.classLocation === "HYBRID" ? "Hybrid" : "In person"}</p>}
           </article>)}{!detail.sessions.length && <p className="py-8 text-center text-sm text-zinc-500">No sessions are assigned to this Training.</p>}</div>
         </section>
       </>}

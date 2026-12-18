@@ -163,7 +163,7 @@ export default function LearningPathPage() {
     <StudentPortalShell title="Learning Path">
       <div className="w-full pr-6 py-6 inline-flex flex-col justify-start items-start gap-6 font-sans">
         {/* Header Card */}
-        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 inline-flex justify-between items-center shadow-xs">
+        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-sky-50 inline-flex justify-between items-center shadow-xs">
           <div className="w-full md:w-[671px] inline-flex flex-col justify-start items-start gap-1.5">
             <h1 className="self-stretch justify-start text-gray-600 text-3xl font-medium font-sans">
               Learning Path
@@ -175,7 +175,7 @@ export default function LearningPathPage() {
         </div>
 
         {/* Main Card */}
-        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-rose-50 flex flex-col justify-start items-start gap-5 shadow-xs">
+        <div className="self-stretch p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] outline-sky-50 flex flex-col justify-start items-start gap-5 shadow-xs">
           {/* Path Selector Row */}
           <div className="self-stretch flex flex-col justify-center items-start gap-3">
             <div className="inline-flex justify-start items-center gap-3 relative" ref={dropdownRef}>
@@ -190,7 +190,7 @@ export default function LearningPathPage() {
               <button
                 type="button"
                 onClick={() => setDropdownOpen(!dropdownOpen)}
-                className="h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-rose-600 hover:opacity-95 rounded-[100px] flex justify-center items-center gap-2 cursor-pointer shadow-xs transition-opacity"
+                className="h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-sky-600 hover:opacity-95 rounded-[100px] flex justify-center items-center gap-2 cursor-pointer shadow-xs transition-opacity"
               >
                 <span className="justify-start text-white text-xs font-medium font-sans">
                   {currentPath.name}
@@ -204,7 +204,7 @@ export default function LearningPathPage() {
 
               {/* Dropdown Menu */}
               {dropdownOpen && (
-                <div className="absolute top-10 left-36 z-50 w-64 bg-white rounded-2xl shadow-xl outline outline-1 outline-rose-100 p-2 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-150">
+                <div className="absolute top-10 left-36 z-50 w-64 bg-white rounded-2xl shadow-xl outline outline-1 outline-sky-100 p-2 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-150">
                   <span className="text-[11px] font-semibold text-zinc-400 px-3 py-1 uppercase tracking-wider font-sans">
                     Select Learning Path
                   </span>
@@ -218,13 +218,13 @@ export default function LearningPathPage() {
                       }}
                       className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium font-sans flex items-center justify-between transition-colors ${
                         path.id === selectedPathId
-                          ? "bg-rose-50 text-rose-600 font-semibold"
+                          ? "bg-sky-50 text-sky-600 font-semibold"
                           : "text-zinc-700 hover:bg-neutral-50"
                       }`}
                     >
                       <span>{path.name}</span>
                       {path.id === selectedPathId && (
-                        <span className="size-1.5 rounded-full bg-rose-600"></span>
+                        <span className="size-1.5 rounded-full bg-sky-600"></span>
                       )}
                     </button>
                   ))}
@@ -247,11 +247,11 @@ export default function LearningPathPage() {
               const isInterested = !!interestedCourseIds[course.id];
 
               // Background styling for the course card matching Figma:
-              // Finished & Running use neutral-50 with outline-rose-50
+              // Finished & Running use neutral-50 with outline-sky-50
               // Available & Locked use neutral-100 with outline-gray-200
               const cardBgStyle =
                 isFinished || isRunning
-                  ? "bg-neutral-50 outline-rose-50"
+                  ? "bg-neutral-50 outline-sky-50"
                   : "bg-neutral-100 outline-gray-200";
 
               return (
@@ -264,10 +264,10 @@ export default function LearningPathPage() {
                     {/* Timeline Node (Dot) positioned at top-[26px] matching Figma */}
                     <div className="mt-[26px] shrink-0">
                       {isFinished && (
-                        <div className="size-3 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-full shadow-xs" />
+                        <div className="size-3 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-full shadow-xs" />
                       )}
                       {isRunning && (
-                        <div className="size-3 bg-radial-[at_50%_0%] from-red-400 to-rose-600 rounded-full outline outline-1 outline-red-500 shadow-xs" />
+                        <div className="size-3 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-full outline outline-1 outline-red-500 shadow-xs" />
                       )}
                       {(isAvailable || isLocked) && (
                         <div className="size-3 bg-zinc-950/20 rounded-full border border-gray-200" />
@@ -279,7 +279,7 @@ export default function LearningPathPage() {
                       <div
                         className={`w-1 flex-1 my-1 rounded-[100px] ${
                           isFinished
-                            ? "bg-radial-[at_50%_0%] from-red-400 to-rose-600"
+                            ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600"
                             : "bg-zinc-950/20 border border-gray-200"
                         }`}
                       />
@@ -338,7 +338,7 @@ export default function LearningPathPage() {
                           className={`h-8 px-3 py-2 rounded-[100px] flex justify-center items-center gap-2 cursor-pointer shadow-xs transition-all ${
                             isInterested
                               ? "bg-green-600 hover:bg-green-700 text-white"
-                              : "bg-radial-[at_50%_0%] from-red-400 to-rose-600 hover:opacity-95 text-white"
+                              : "bg-radial-[at_50%_0%] from-red-400 to-sky-600 hover:opacity-95 text-white"
                           }`}
                         >
                           <span className="justify-start text-xs font-medium font-sans">
@@ -394,8 +394,8 @@ export default function LearningPathPage() {
       {/* Confirmation Modal when student expresses interest */}
       {showInterestModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl outline outline-1 outline-rose-100 flex flex-col items-center text-center gap-4">
-            <div className="size-14 rounded-full bg-rose-50 flex items-center justify-center">
+          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl outline outline-1 outline-sky-100 flex flex-col items-center text-center gap-4">
+            <div className="size-14 rounded-full bg-sky-50 flex items-center justify-center">
               <LordIcon src="send" size={32} colors="primary:#e11d48,secondary:#e11d48" />
             </div>
             <div className="flex flex-col gap-1">
@@ -403,13 +403,13 @@ export default function LearningPathPage() {
                 Interest Notified!
               </h3>
               <p className="text-sm text-zinc-600 font-sans">
-                Your interest for <span className="font-semibold text-rose-600">{showInterestModal}</span> has been forwarded to your PIC / HR training coordinator.
+                Your interest for <span className="font-semibold text-sky-600">{showInterestModal}</span> has been forwarded to your PIC / HR training coordinator.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowInterestModal(null)}
-              className="mt-2 w-full py-2.5 bg-radial-[at_50%_0%] from-red-400 to-rose-600 hover:opacity-95 text-white font-medium text-sm rounded-[100px] shadow-xs cursor-pointer"
+              className="mt-2 w-full py-2.5 bg-radial-[at_50%_0%] from-red-400 to-sky-600 hover:opacity-95 text-white font-medium text-sm rounded-[100px] shadow-xs cursor-pointer"
             >
               Got it
             </button>

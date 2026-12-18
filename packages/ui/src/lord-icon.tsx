@@ -324,10 +324,10 @@ export interface LordIconProps extends Omit<React.HTMLAttributes<HTMLElement>, "
   /** Trigger behavior. Default: "hover" */
   trigger?: LordIconTrigger;
 
-  /** Primary color (e.g. "#de1641", "#ebe6ef", "#ffffff") */
+  /** Primary color (e.g. "#00aeef", "#ebe6ef", "#ffffff") */
   primaryColor?: string;
 
-  /** Secondary color (e.g. "#de1641", "#6b7280", "#ffffff") */
+  /** Secondary color (e.g. "#00aeef", "#6b7280", "#ffffff") */
   secondaryColor?: string;
 
   /** Tertiary color (e.g. "#3a3347") - used in multi-color flat icons */
@@ -340,7 +340,7 @@ export interface LordIconProps extends Omit<React.HTMLAttributes<HTMLElement>, "
   quinaryColor?: string;
 
   /**
-   * Raw colors string in Lordicon format (e.g. "primary:#ebe6ef,secondary:#de1641,tertiary:#3a3347,quaternary:#b26836,quinary:#ffc738").
+   * Raw colors string in Lordicon format (e.g. "primary:#ebe6ef,secondary:#00aeef,tertiary:#3a3347,quaternary:#b26836,quinary:#ffc738").
    * Overrides individual color props if provided.
    */
   colors?: string;

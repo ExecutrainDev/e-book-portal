@@ -52,7 +52,7 @@ module.exports = {
   async down(queryInterface) {
     await queryInterface.sequelize.query(
       `UPDATE notification_template
-       SET subject_email = '[ExecuTrain MIS] {{form_type}} Baru Perlu Diproses - {{request_form_number}}',
+       SET subject_email = '[Excelearn MIS] {{form_type}} Baru Perlu Diproses - {{request_form_number}}',
            content = :content,
            variables = CAST(:variables AS jsonb),
            updated_at = CURRENT_TIMESTAMP
@@ -75,7 +75,7 @@ module.exports = {
             "{{request_form_url}}",
             "",
             "Salam,",
-            "Sistem MIS ExecuTrain",
+            "Sistem MIS Excelearn",
           ].join("\n"),
           variables: JSON.stringify(VARIABLES.filter((variable) => !["{{email_subject}}", "{{training_dates}}", "{{student_count}}"].includes(variable))),
         },

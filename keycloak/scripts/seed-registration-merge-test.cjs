@@ -219,7 +219,7 @@ async function main() {
        ) VALUES (
          $1, $2, $3, 'PUBLIC', 'STANDARD',
          3, 0, 'Indonesia', false,
-         'INTERNAL', 'ExecuTrain Training Center', $4, NOW(), NOW()
+         'INTERNAL', 'Excelearn Training Center', $4, NOW(), NOW()
        )`,
       [TEST_REG_COURSE_ID, TEST_REG_FORM_ID, COURSE_ID, specialInstruction]
     );

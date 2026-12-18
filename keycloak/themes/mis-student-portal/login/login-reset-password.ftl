@@ -16,7 +16,7 @@
                     <lord-icon
                         src="${url.resourcesPath}/icons/mail-key.json"
                         trigger="loop"
-                        colors="primary:#de1641"
+                        colors="primary:#00aeef"
                         style="width: 112px; height: 112px;"
                     ></lord-icon>
                 </div>
@@ -29,7 +29,7 @@
 
         <section class="form-panel" aria-labelledby="reset-title">
             <div class="login-form-wrap reset-form-wrap">
-                <img class="brand-logo" src="${url.resourcesPath}/img/ExecuTrain_logo.png" alt="ExecuTrain" width="160" height="40">
+                <img class="brand-logo" src="${url.resourcesPath}/img/Excelearn_logo.png" alt="Excelearn" width="160" height="40">
                 <div class="reset-heading">
                     <h2 id="reset-title">Forgot your password</h2>
                     <p>Please enter the email address you'd like your password reset information sent to</p>

@@ -1,7 +1,7 @@
 const PROMO_VARIANTS = [
   {
     icon: "handshake.json",
-    colors: "secondary:#de1641",
+    colors: "secondary:#00aeef",
     title: "Your Partner In Tech Excellence",
     desc: "Elevate your workforce with industry-leading expertise, bridging the skills gap to prepare you for the future of technology."
   },
@@ -13,7 +13,7 @@ const PROMO_VARIANTS = [
   },
   {
     icon: "medal-ribbon.json",
-    colors: "quaternary:#de1641",
+    colors: "quaternary:#00aeef",
     title: "World-Class Corporate Training",
     desc: "Trusted by leading enterprises worldwide to deliver impactful, measurable, and scalable talent transformation programs."
   }
@@ -100,7 +100,7 @@ const initializeLoginPage = () => {
       if (icon) {
         icon.setAttribute(
           "colors",
-          visible ? "primary:#de1641,secondary:#de1641" : "primary:#6b7280,secondary:#9ca3af"
+          visible ? "primary:#00aeef,secondary:#00aeef" : "primary:#6b7280,secondary:#9ca3af"
         );
       }
     });

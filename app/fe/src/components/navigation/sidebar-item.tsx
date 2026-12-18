@@ -46,15 +46,15 @@ export function SidebarItem({
         active
           ? [
               "text-white",
-              "bg-[radial-gradient(circle_at_center,_#FF686B_0%,_#DE1641_100%)]",
+              "bg-[radial-gradient(circle_at_center,_#FF686B_0%,_#00aeef_100%)]",
               "hover:text-white",
               "hover:bg-[radial-gradient(circle_at_center,_#FF686B_0%,_#F90237_100%)]",
             ].join(" ")
           : [
               "bg-transparent",
               "text-[#45465F]",
-              "hover:bg-[#DE16411A]",
-              "hover:text-[#DE1641]",
+              "hover:bg-[#00aeef1A]",
+              "hover:text-[#00aeef]",
             ].join(" "),
       ].join(" ")}
     >

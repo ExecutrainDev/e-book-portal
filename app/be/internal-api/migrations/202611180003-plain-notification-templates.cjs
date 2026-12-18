@@ -8,9 +8,9 @@ module.exports = {
             regexp_replace(
               regexp_replace(
                 regexp_replace(subject_email, '<[^>]*>', '', 'gi'),
-                '\\[ExecuTrain[[:space:]]+MIS\\][[:space:]]*', '', 'gi'
+                '\\[Excelearn[[:space:]]+MIS\\][[:space:]]*', '', 'gi'
               ),
-              'ExecuTrain([[:space:]]+MIS)?', '', 'gi'
+              'Excelearn([[:space:]]+MIS)?', '', 'gi'
             )
           ),
           content = btrim(
@@ -24,16 +24,16 @@ module.exports = {
                     ),
                     '<[^>]*>', '', 'gi'
                   ),
-                  'Sistem[[:space:]]+MIS[[:space:]]+ExecuTrain', '', 'gi'
+                  'Sistem[[:space:]]+MIS[[:space:]]+Excelearn', '', 'gi'
                 ),
-                '\\[ExecuTrain[[:space:]]+MIS\\][[:space:]]*', '', 'gi'
+                '\\[Excelearn[[:space:]]+MIS\\][[:space:]]*', '', 'gi'
               ),
-              'ExecuTrain([[:space:]]+MIS)?', '', 'gi'
+              'Excelearn([[:space:]]+MIS)?', '', 'gi'
             )
           ),
           updated_at = CURRENT_TIMESTAMP
       WHERE channel IN ('EMAIL', 'IN_APP')
-        AND (subject_email ~* 'ExecuTrain|<[^>]*>' OR content ~* 'ExecuTrain|<[^>]*>');
+        AND (subject_email ~* 'Excelearn|<[^>]*>' OR content ~* 'Excelearn|<[^>]*>');
     `);
   },
 

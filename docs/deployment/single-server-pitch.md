@@ -75,7 +75,7 @@ fresh-DB yang benar:
 3. `npm run migrate:personal-students` — buat akun "Personal" (idempotent;
    no-op bila sudah ada).
 
-Seeder `202612140002-seed-account-master.cjs` (daftar akun klien ExecuTrain)
+Seeder `202612140002-seed-account-master.cjs` (daftar akun klien Excelearn)
 **tidak** dijalankan otomatis — jalankan manual bila diperlukan.
 
 ## 4. Langkah deploy di server
@@ -85,7 +85,7 @@ Seeder `202612140002-seed-account-master.cjs` (daftar akun klien ExecuTrain)
 docker network create dokploy-network
 
 # 1) clone repo deploy + checkout branch
-git clone https://github.com/ExecutrainDev/e-book-portal.git
+git clone https://github.com/ExcelearnDev/e-book-portal.git
 cd e-book-portal && git checkout development   # atau main
 
 # 2) env file (nilai riil: domain pitch, password DB, shared secret, dsb.)
@@ -131,7 +131,7 @@ panduan redeployment).
 
 Layanan upload/download file (internal-api) mendukung dua backend:
 
-- **Azure Blob Storage** (default, perilaku asli ExecuTrain) — aktif saat
+- **Azure Blob Storage** (default, perilaku asli Excelearn) — aktif saat
   `AZURE_STORAGE_CONNECTION_STRING` terisi.
 - **S3-compatible / MinIO** — aktif saat `S3_ENDPOINT`, `S3_ACCESS_KEY`, dan
   `S3_SECRET_KEY` terisi; **mendahului** Azure bila keduanya terisi.
