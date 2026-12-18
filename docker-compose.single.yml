@@ -42,6 +42,9 @@ services:
     command: ["start", "--import-realm"]
     volumes:
       - ./keycloak/realm:/opt/keycloak/data/import:ro
+    # Same-host database deployments may set DB_HOST=host.docker.internal.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - service-net
     restart: unless-stopped
@@ -68,6 +71,8 @@ services:
       SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
       API_GATEWAY_URL: http://api-gateway:4000
     command: ["npm", "run", "migrate"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - service-net
     restart: "no"
@@ -132,6 +137,8 @@ services:
         npx sequelize-cli db:migrate --config config/database.cjs &&
         npx sequelize-cli db:seed --seed 202612140001-seed-industry-master.cjs --config config/database.cjs &&
         npm run migrate:personal-students
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - service-net
     restart: "no"
@@ -145,6 +152,8 @@ services:
     environment: *student-api-environment
     expose:
       - "4001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - service-net
     restart: unless-stopped
@@ -158,6 +167,8 @@ services:
     environment: *internal-api-environment
     expose:
       - "4002"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       keycloak:
         condition: service_started

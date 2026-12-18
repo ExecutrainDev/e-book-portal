@@ -89,6 +89,8 @@ git clone https://github.com/ExecutrainDev/e-book-portal.git
 cd e-book-portal && git checkout development   # atau main
 
 # 2) env file (nilai riil: domain pitch, password DB, shared secret, dsb.)
+#    DB_HOST bisa diisi IP publik server atau host.docker.internal
+#    (single-host; extra_hosts sudah disiapkan di compose).
 cp .env.server-single.example .env.server-single
 vi .env.server-single
 
