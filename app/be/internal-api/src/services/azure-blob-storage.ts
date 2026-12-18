@@ -6,6 +6,14 @@ import {
 } from "@azure/storage-blob";
 import { env } from "../config/env";
 import { AppError } from "../errors/app-error";
+import {
+  presignedGetObjectUrl,
+  s3DeleteBlob,
+  s3DownloadBlob,
+  s3UploadBlob,
+  S3RequestError,
+} from "./s3-minio-storage";
+import type { S3StorageConfig } from "./s3-minio-storage";
 
 export type BlobContainerKind = "image" | "video" | "documents";
 export type StoredBlob = { blobKey: string; url: string; etag: string | null; container: BlobContainerKind };
@@ -24,6 +32,21 @@ function storage() {
     accountName,
   };
   return cached;
+}
+
+/**
+ * S3-compatible object storage (e.g. MinIO) takes precedence over Azure Blob
+ * Storage when configured via S3_* environment variables. Bucket names reuse
+ * the AZURE_STORAGE_*_CONTAINER variables so blob keys stay backend-agnostic.
+ */
+function s3Storage(): S3StorageConfig | null {
+  if (!env.s3Endpoint || !env.s3AccessKey || !env.s3SecretKey) return null;
+  return {
+    endpoint: env.s3Endpoint.replace(/\/+$/, ""),
+    region: env.s3Region,
+    accessKey: env.s3AccessKey,
+    secretKey: env.s3SecretKey,
+  };
 }
 
 export function storageContainer(kind: BlobContainerKind): string {
@@ -51,6 +74,23 @@ export async function uploadBlob(input: {
   contentType: string;
   downloadName?: string;
 }): Promise<StoredBlob> {
+  const s3 = s3Storage();
+  if (s3) {
+    const containerName = storageContainer(input.container);
+    const blobName = input.blobName.replace(/^\/+/, "");
+    let etag: string | null;
+    try {
+      ({ etag } = await s3UploadBlob(s3, containerName, blobName, input.buffer, input.contentType, input.downloadName));
+    } catch (error) {
+      if (error instanceof S3RequestError && error.status === 412) {
+        throw new AppError(409, "Stored file already exists");
+      }
+      throw error;
+    }
+    const blobKey = `${containerName}/${blobName}`;
+    // Persist a stable URL for lookup only. Generate short-lived presigned URLs at read time.
+    return { blobKey, url: `${s3.endpoint}/${blobKey}`, etag, container: input.container };
+  }
   const { service } = storage();
   const containerName = storageContainer(input.container);
   const container = service.getContainerClient(containerName);
@@ -74,6 +114,8 @@ export async function uploadBlob(input: {
 export function createBlobReadUrl(blobKey: string, expiresInSeconds = 300): string {
   if (!isAzureBlobKey(blobKey)) throw new AppError(404, "Stored file is not in a configured Azure container");
   const { container, blobName } = parseBlobKey(blobKey);
+  const s3 = s3Storage();
+  if (s3) return presignedGetObjectUrl(s3, container, blobName, Math.max(60, expiresInSeconds));
   const { service, credential } = storage();
   const startsOn = new Date(Date.now() - 60_000);
   const expiresOn = new Date(Date.now() + Math.max(60, expiresInSeconds) * 1000);
@@ -89,6 +131,18 @@ export function createBlobReadUrl(blobKey: string, expiresInSeconds = 300): stri
 }
 
 export async function downloadBlob(blobKey: string): Promise<Buffer> {
+  const s3 = s3Storage();
+  if (s3) {
+    const { container, blobName } = parseBlobKey(blobKey);
+    try {
+      return await s3DownloadBlob(s3, container, blobName);
+    } catch (error) {
+      if (error instanceof S3RequestError && error.status === 404) {
+        throw new AppError(404, "Stored file was not found in object storage");
+      }
+      throw error;
+    }
+  }
   const { service } = storage();
   const { container, blobName } = parseBlobKey(blobKey);
   try {
@@ -101,6 +155,12 @@ export async function downloadBlob(blobKey: string): Promise<Buffer> {
 }
 
 export async function deleteBlob(blobKey: string): Promise<void> {
+  const s3 = s3Storage();
+  if (s3) {
+    const { container, blobName } = parseBlobKey(blobKey);
+    await s3DeleteBlob(s3, container, blobName);
+    return;
+  }
   const { service } = storage();
   const { container, blobName } = parseBlobKey(blobKey);
   await service.getContainerClient(container).getBlobClient(blobName).deleteIfExists();

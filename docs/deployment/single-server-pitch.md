@@ -127,6 +127,42 @@ Client secret di realm JSON adalah secret yang ter-commit di repo — wajib
 dirotasi sebelum instance dipakai bukan sekadar pitching (lihat §3.1–3.2
 panduan redeployment).
 
+## 5a. Penyimpanan file: MinIO (S3) sebagai pengganti Azure Blob
+
+Layanan upload/download file (internal-api) mendukung dua backend:
+
+- **Azure Blob Storage** (default, perilaku asli ExecuTrain) — aktif saat
+  `AZURE_STORAGE_CONNECTION_STRING` terisi.
+- **S3-compatible / MinIO** — aktif saat `S3_ENDPOINT`, `S3_ACCESS_KEY`, dan
+  `S3_SECRET_KEY` terisi; **mendahului** Azure bila keduanya terisi.
+
+Yang perlu diketahui:
+
+- Endpoint S3 **wajib bisa diakses publik via HTTPS** (mis.
+  `https://s3.notu.dev`) karena URL presigned dibaca langsung oleh browser
+  pengguna; endpoint `http://` akan diblokir browser sebagai mixed-content.
+- Nama bucket memakai variabel yang sama dengan Azure
+  (`AZURE_STORAGE_IMAGE_CONTAINER` dst., default `image`/`video`/`documents`)
+  dan dibuat otomatis saat upload pertama.
+- Format `blobKey` di database (`container/nama-file`) tidak berubah, jadi
+  data lama Azure tetap valid bila suatu saat kembali ke Azure.
+- Klien S3 adalah modul ringan tanpa dependensi npm baru
+  (`app/be/internal-api/src/services/s3-minio-storage.ts`), jadi image Docker
+  tidak perlu di-build ulang dengan package tambahan.
+- Upload memakai conditional write (`If-None-Match`): menimpa file bernama
+  sama akan ditolak (409), sama seperti perilaku Azure.
+
+Contoh nilai env (instance pitching Excelearn saat ini memakai MinIO di
+Dokploy yang diekspos lewat `https://s3.notu.dev`):
+
+```env
+AZURE_STORAGE_CONNECTION_STRING=
+S3_ENDPOINT=https://s3.notu.dev
+S3_REGION=us-east-1
+S3_ACCESS_KEY=<akun layanan MinIO>
+S3_SECRET_KEY=<secret akun layanan MinIO>
+```
+
 ## 6. Status database pitching saat ini (catatan)
 
 Database `mis_db` di `43.157.243.172:5434` sudah dibootstrap (role + schema +
