@@ -106,9 +106,11 @@ docker compose -p mis-single --env-file .env.server-single \
 ```
 
 Dengan Dokploy: arahkan deployment ke repo ini, gunakan compose file
-`docker-compose.single.yml` + env dari langkah 2, lalu route domain ke
-`api-gateway:4000`, `frontend:3000`, `student-frontend:3000` via
-`dokploy-network`.
+`docker-compose.single.yml` + env dari langkah 2, aktifkan routing domain dengan
+mengisi `TRAEFIK_ENABLE=true` plus empat variabel `TRAEFIK_*_HOST`
+(internal / student-portal / api / auth). Router `auth` dan `api` dua-duanya
+menunjuk gateway yang sama — gateway mem-proxy path Keycloak
+(`/realms`, `/resources`, `/admin`) dengan host kanonik `AUTH_DOMAIN`.
 
 ## 5. Realm Keycloak & redirect URI
 

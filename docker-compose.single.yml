@@ -234,11 +234,19 @@ services:
       # Loopback-only host access; Dokploy routes through dokploy-network.
       - "127.0.0.1:${GATEWAY_LOCAL_PORT:-4100}:4000"
     # Dokploy/Traefik routing (enabled only when TRAEFIK_ENABLE=true).
+    # Two hosts share this gateway: api.<domain> for /api/v1 and
+    # auth.<domain> for the Keycloak paths (/realms, /resources, /admin)
+    # which are proxied with the canonical AUTH_DOMAIN forwarded host.
     labels:
       - traefik.enable=${TRAEFIK_ENABLE:-false}
       - traefik.http.routers.mis-single-gateway.rule=Host(`${TRAEFIK_GATEWAY_HOST:-disabled.invalid}`)
       - traefik.http.routers.mis-single-gateway.entrypoints=websecure
       - traefik.http.routers.mis-single-gateway.tls.certresolver=letsencrypt
+      - traefik.http.routers.mis-single-gateway.service=mis-single-gateway
+      - traefik.http.routers.mis-single-auth.rule=Host(`${TRAEFIK_AUTH_HOST:-disabled.invalid}`)
+      - traefik.http.routers.mis-single-auth.entrypoints=websecure
+      - traefik.http.routers.mis-single-auth.tls.certresolver=letsencrypt
+      - traefik.http.routers.mis-single-auth.service=mis-single-gateway
       - traefik.http.services.mis-single-gateway.loadbalancer.server.port=4000
     depends_on:
       keycloak:

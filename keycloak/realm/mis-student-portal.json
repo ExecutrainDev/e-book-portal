@@ -90,9 +90,12 @@
         "https://mis.executrain.co.id/api/auth/callback/keycloak",
         "https://mis.executrain.co.id/dashboard",
         "http://localhost:3100/api/auth/callback/keycloak",
-        "http://localhost:3100/dashboard"
+        "http://localhost:3100/dashboard",
+        "https://internal.excelearn.co.id/",
+        "https://internal.excelearn.co.id/api/auth/callback/keycloak",
+        "https://internal.excelearn.co.id/dashboard"
       ],
-      "webOrigins": ["https://mis.executrain.co.id", "http://localhost:3100"],
+      "webOrigins": ["https://mis.executrain.co.id", "http://localhost:3100", "https://internal.excelearn.co.id"],
       "fullScopeAllowed": true,
       "protocolMappers": [
         {
@@ -123,9 +126,11 @@
         "http://localhost:3001/dashboard",
         "http://localhost:3001/*",
         "http://localhost:3101/dashboard",
-        "http://localhost:3101/*"
+        "http://localhost:3101/*",
+        "https://student-portal.excelearn.co.id/dashboard",
+        "https://student-portal.excelearn.co.id/*"
       ],
-      "webOrigins": ["http://localhost:3001", "http://localhost:3101"],
+      "webOrigins": ["http://localhost:3001", "http://localhost:3101", "https://student-portal.excelearn.co.id"],
       "fullScopeAllowed": true,
       "protocolMappers": [
         {
