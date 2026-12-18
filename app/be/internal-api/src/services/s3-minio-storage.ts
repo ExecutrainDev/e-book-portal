@@ -101,10 +101,15 @@ async function signedS3Request(
     `SignedHeaders=${signedNames.join(";")}, Signature=${signature}`;
 
   // GET/HEAD must not carry a body, even an empty one (undici rejects it).
-  const response = options.body
-    ? await fetch(`${config.endpoint}${path}`, { method, headers, body: options.body })
-    : await fetch(`${config.endpoint}${path}`, { method, headers });
-  return response;
+  // Cast: Node's Buffer types as ArrayBufferView<ArrayBufferLike> while this
+  // build's BodyInit expects ArrayBuffer-backed views; they are compatible at
+  // runtime, so bridge the stricter typing via the fetch signature itself.
+  const fetchInit = {
+    method,
+    headers,
+    ...(options.body ? { body: options.body } : {}),
+  } as unknown as Parameters<typeof fetch>[1];
+  return fetch(`${config.endpoint}${path}`, fetchInit);
 }
 
 async function requestOrThrow(
