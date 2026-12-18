@@ -34,19 +34,31 @@ async function getOrCreatePersonalAccount() {
 }
 
 async function run() {
-  const tables = await sequelize.getQueryInterface().showAllTables();
-  const tableNames = new Set(tables.map((table) => typeof table === "string" ? table : String((table as { tableName?: string }).tableName ?? "")));
+  // Sequelize 6 queryInterface.showAllTables()/describeTable() always inspect
+  // the "public" schema, which breaks single-DB multi-schema deployments where
+  // the role search_path points elsewhere. Query information_schema directly
+  // using the effective schema (DB_SCHEMA; "public" on standard deployments).
+  const schema = process.env.DB_SCHEMA || "public";
+  const tables = await sequelize.query<{ table_name: string }>(
+    "SELECT table_name FROM information_schema.tables WHERE table_schema = $1 AND table_type LIKE '%TABLE'",
+    { bind: [schema], type: QueryTypes.SELECT },
+  );
+  const tableNames = new Set(tables.map((table) => table.table_name));
   if (!tableNames.has("account")) {
     console.log("The internal schema is not initialized; Personal Student migration will run after the schema migrations.");
     return;
   }
 
-  const columns = await sequelize.getQueryInterface().describeTable("account");
-  if (!["account_code", "account_type", "industry_id", "status"].every((column) => Boolean(columns[column]))) {
+  const accountColumns = await sequelize.query<{ column_name: string }>(
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'account'",
+    { bind: [schema], type: QueryTypes.SELECT },
+  );
+  const accountColumnNames = new Set(accountColumns.map((column) => column.column_name));
+  if (!["account_code", "account_type", "industry_id", "status"].every((column) => accountColumnNames.has(column))) {
     console.log("The Account management schema is not initialized; Personal Student migration will run after the schema migrations.");
     return;
   }
-  const hasLegacyLinks = Boolean(columns.personal_student_subject);
+  const hasLegacyLinks = accountColumnNames.has("personal_student_subject");
 
   const [legacyLinkCount] = hasLegacyLinks
     ? await sequelize.query<{ count: string | number }>(
