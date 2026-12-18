@@ -105,7 +105,7 @@ export default function LoginPage() {
                   aria-label={`Slide ${index + 1}: ${slide.title}`}
                   className={`h-2 rounded-full cursor-pointer transition-all duration-500 ${
                     isActive
-                      ? "w-8 bg-[#00aeef] shadow-[0_0_14px_rgba(222,22,65,0.95),0_0_4px_rgba(222,22,65,1)]"
+                      ? "w-8 bg-[#00aeef] shadow-[0_0_14px_rgba(0,174,239,0.95),0_0_4px_rgba(0,174,239,1)]"
                       : "w-2 bg-white/40 hover:bg-white/80 hover:scale-125"
                   }`}
                 />
