@@ -231,6 +231,13 @@ services:
     ports:
       # Loopback-only host access; Dokploy routes through dokploy-network.
       - "127.0.0.1:${GATEWAY_LOCAL_PORT:-4100}:4000"
+    # Dokploy/Traefik routing (enabled only when TRAEFIK_ENABLE=true).
+    labels:
+      - traefik.enable=${TRAEFIK_ENABLE:-false}
+      - traefik.http.routers.mis-single-gateway.rule=Host(`${TRAEFIK_GATEWAY_HOST:-disabled.invalid}`)
+      - traefik.http.routers.mis-single-gateway.entrypoints=websecure
+      - traefik.http.routers.mis-single-gateway.tls.certresolver=letsencrypt
+      - traefik.http.services.mis-single-gateway.loadbalancer.server.port=4000
     depends_on:
       keycloak:
         condition: service_started
@@ -262,6 +269,13 @@ services:
       - "3000"
     ports:
       - "127.0.0.1:${INTERNAL_FRONTEND_LOCAL_PORT:-3100}:3000"
+    # Dokploy/Traefik routing (enabled only when TRAEFIK_ENABLE=true).
+    labels:
+      - traefik.enable=${TRAEFIK_ENABLE:-false}
+      - traefik.http.routers.mis-single-frontend.rule=Host(`${TRAEFIK_INTERNAL_FRONTEND_HOST:-disabled.invalid}`)
+      - traefik.http.routers.mis-single-frontend.entrypoints=websecure
+      - traefik.http.routers.mis-single-frontend.tls.certresolver=letsencrypt
+      - traefik.http.services.mis-single-frontend.loadbalancer.server.port=3000
     depends_on:
       - api-gateway
     networks:
@@ -284,6 +298,13 @@ services:
       - "3000"
     ports:
       - "127.0.0.1:${STUDENT_FRONTEND_LOCAL_PORT:-3101}:3000"
+    # Dokploy/Traefik routing (enabled only when TRAEFIK_ENABLE=true).
+    labels:
+      - traefik.enable=${TRAEFIK_ENABLE:-false}
+      - traefik.http.routers.mis-single-student-frontend.rule=Host(`${TRAEFIK_STUDENT_FRONTEND_HOST:-disabled.invalid}`)
+      - traefik.http.routers.mis-single-student-frontend.entrypoints=websecure
+      - traefik.http.routers.mis-single-student-frontend.tls.certresolver=letsencrypt
+      - traefik.http.services.mis-single-student-frontend.loadbalancer.server.port=3000
     networks:
       - dokploy-network
     restart: unless-stopped
