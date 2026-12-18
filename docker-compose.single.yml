@@ -1,0 +1,286 @@
+# Single-server production stack with ONE external PostgreSQL database.
+#
+# The database is NOT run by Compose. Every service connects to the external
+# PostgreSQL instance configured with DB_HOST/DB_PORT/DB_NAME. The single
+# database uses three schemas (student, internal, keycloak); bootstrap them
+# with infrastructure/database-bootstrap/01-single-db-schemas.sql before the
+# first deployment. Keycloak additionally receives KC_DB_SCHEMA at runtime.
+#
+# Designed for Dokploy: create the external network (default dokploy-network)
+# and route the domains to the exposed container ports:
+#   APP_DOMAIN              -> frontend:3000
+#   STUDENT_APP_DOMAIN      -> student-frontend:3000
+#   API_DOMAIN, AUTH_DOMAIN -> api-gateway:4000
+#
+# Database migrations are opt-in services under the "migration" profile:
+#   docker compose --env-file .env.server-single -f docker-compose.single.yml \
+#     --profile migration run --build --rm migrate-student
+#   docker compose --env-file .env.server-single -f docker-compose.single.yml \
+#     --profile migration run --build --rm migrate-internal
+
+services:
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-mis-single-keycloak-st01:26.7.3}
+    build:
+      context: .
+      dockerfile: keycloak/Dockerfile
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: ${DB_HOST:?Set DB_HOST}
+      KC_DB_URL_PORT: ${DB_PORT:?Set DB_PORT}
+      KC_DB_URL_DATABASE: ${DB_NAME:?Set DB_NAME}
+      KC_DB_SCHEMA: ${KEYCLOAK_DB_SCHEMA:-keycloak}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER:?Set KEYCLOAK_DB_USER}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}
+      KC_HOSTNAME_ADMIN: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME:?Set Keycloak bootstrap admin username}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD:?Set Keycloak bootstrap admin password}
+    command: ["start", "--import-realm"]
+    volumes:
+      - ./keycloak/realm:/opt/keycloak/data/import:ro
+    networks:
+      - service-net
+    restart: unless-stopped
+
+  # =========================================================
+  # MIGRATION (one-off, opt-in profile)
+  # =========================================================
+  migrate-student:
+    image: ${STUDENT_API_IMAGE:-mis-single-student-api:prod}
+    build: &student-api-build
+      context: .
+      dockerfile: app/be/student-api/Dockerfile
+    profiles: ["migration"]
+    environment: &student-api-environment
+      NODE_ENV: production
+      PORT: 4001
+      DB_HOST: ${DB_HOST:?Set DB_HOST}
+      DB_PORT: ${DB_PORT:?Set DB_PORT}
+      DB_NAME: ${DB_NAME:?Set DB_NAME}
+      DB_SCHEMA: ${STUDENT_DB_SCHEMA:-student}
+      DB_USER: ${STUDENT_DB_USER:?Set STUDENT_DB_USER}
+      DB_PASSWORD: ${STUDENT_DB_PASSWORD:?Set STUDENT_DB_PASSWORD}
+      GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
+      SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
+      API_GATEWAY_URL: http://api-gateway:4000
+    command: ["npm", "run", "migrate"]
+    networks:
+      - service-net
+    restart: "no"
+
+  migrate-internal:
+    image: ${INTERNAL_API_IMAGE:-mis-single-internal-api:prod}
+    build: &internal-api-build
+      context: .
+      dockerfile: app/be/internal-api/Dockerfile
+    profiles: ["migration"]
+    environment: &internal-api-environment
+      NODE_ENV: production
+      PORT: 4002
+      DB_HOST: ${DB_HOST:?Set DB_HOST}
+      DB_PORT: ${DB_PORT:?Set DB_PORT}
+      DB_NAME: ${DB_NAME:?Set DB_NAME}
+      DB_SCHEMA: ${INTERNAL_DB_SCHEMA:-internal}
+      DB_USER: ${INTERNAL_DB_USER:?Set INTERNAL_DB_USER}
+      DB_PASSWORD: ${INTERNAL_DB_PASSWORD:?Set INTERNAL_DB_PASSWORD}
+      GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
+      SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
+      API_GATEWAY_URL: http://api-gateway:4000
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_PUBLIC_URL: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}
+      KEYCLOAK_REALM: mis-student-portal
+      KEYCLOAK_PROVISIONER_CLIENT_ID: ${KEYCLOAK_PROVISIONER_CLIENT_ID:-mis-account-provisioner}
+      KEYCLOAK_PROVISIONER_CLIENT_SECRET: ${KEYCLOAK_PROVISIONER_CLIENT_SECRET:-}
+      KEYCLOAK_PIC_ACTIVATION_CLIENT_ID: student-portal-frontend
+      KEYCLOAK_PIC_ACTIVATION_REDIRECT_URI: ${PUBLIC_SCHEME:-https}://${STUDENT_APP_DOMAIN:?Set STUDENT_APP_DOMAIN}/dashboard
+      KEYCLOAK_TRAINER_ACTIVATION_CLIENT_ID: mis-student-portal-frontend
+      KEYCLOAK_TRAINER_ACTIVATION_REDIRECT_URI: ${PUBLIC_SCHEME:-https}://${APP_DOMAIN:?Set APP_DOMAIN}/dashboard
+      KEYCLOAK_AUDIT_ENABLED: ${KEYCLOAK_AUDIT_ENABLED:-true}
+      KEYCLOAK_AUDIT_CLIENT_ID: ${KEYCLOAK_AUDIT_CLIENT_ID:-mis-audit-reader}
+      KEYCLOAK_AUDIT_CLIENT_SECRET: ${KEYCLOAK_AUDIT_CLIENT_SECRET:-}
+      KEYCLOAK_AUDIT_POLL_INTERVAL_MS: ${KEYCLOAK_AUDIT_POLL_INTERVAL_MS:-60000}
+      DEVELOPER_SUPPORT_EMAIL: ${DEVELOPER_SUPPORT_EMAIL:-}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-ExecuTrain}
+      CERTIFICATE_VERIFICATION_URL: ${PUBLIC_SCHEME:-https}://${APP_DOMAIN:?Set APP_DOMAIN}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+      AZURE_STORAGE_IMAGE_CONTAINER: ${AZURE_STORAGE_IMAGE_CONTAINER:-image}
+      AZURE_STORAGE_VIDEO_CONTAINER: ${AZURE_STORAGE_VIDEO_CONTAINER:-video}
+      AZURE_STORAGE_DOCUMENTS_CONTAINER: ${AZURE_STORAGE_DOCUMENTS_CONTAINER:-documents}
+      QUOTATION_MAIL_MODE: ${QUOTATION_MAIL_MODE:-smtp}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_REDIRECT_URI: ${PUBLIC_SCHEME:-https}://${APP_DOMAIN:?Set APP_DOMAIN}/sales/quotation
+      MICROSOFT_TOKEN_ENCRYPTION_KEY: ${MICROSOFT_TOKEN_ENCRYPTION_KEY:-}
+    command:
+      - sh
+      - -c
+      - |
+        # Fresh-database bootstrap order: create tables first, then master
+        # data (Personal industry), then the personal-student profile step
+        # (safe to re-run; it no-ops once the Personal account exists).
+        npx sequelize-cli db:migrate --config config/database.cjs &&
+        npx sequelize-cli db:seed --seed 202612140001-seed-industry-master.cjs --config config/database.cjs &&
+        npm run migrate:personal-students
+    networks:
+      - service-net
+    restart: "no"
+
+  # =========================================================
+  # STUDENT API (student, pic)
+  # =========================================================
+  student-api:
+    image: ${STUDENT_API_IMAGE:-mis-single-student-api:prod}
+    build: *student-api-build
+    environment: *student-api-environment
+    expose:
+      - "4001"
+    networks:
+      - service-net
+    restart: unless-stopped
+
+  # =========================================================
+  # INTERNAL API (trainer, sales, admin, finance, management)
+  # =========================================================
+  internal-api:
+    image: ${INTERNAL_API_IMAGE:-mis-single-internal-api:prod}
+    build: *internal-api-build
+    environment: *internal-api-environment
+    expose:
+      - "4002"
+    depends_on:
+      keycloak:
+        condition: service_started
+    networks:
+      - service-net
+    restart: unless-stopped
+
+  # =========================================================
+  # SYSTEM HEALTH MONITOR
+  # =========================================================
+  system-monitor:
+    image: ${INTERNAL_API_IMAGE:-mis-single-internal-api:prod}
+    environment:
+      <<: *internal-api-environment
+      MONITOR_GATEWAY_HEALTH_URL: http://api-gateway:4000/health
+      MONITOR_INTERNAL_HEALTH_URL: http://internal-api:4002/health
+      MONITOR_STUDENT_HEALTH_URL: http://student-api:4001/health
+      MONITOR_KEYCLOAK_HEALTH_URL: http://keycloak:8080/realms/mis-student-portal
+      MONITOR_INTERVAL_MS: ${MONITOR_INTERVAL_MS:-30000}
+      MONITOR_FAILURE_THRESHOLD: ${MONITOR_FAILURE_THRESHOLD:-2}
+      MONITOR_STARTUP_GRACE_MS: ${MONITOR_STARTUP_GRACE_MS:-90000}
+    command: ["npm", "run", "monitor"]
+    depends_on:
+      internal-api:
+        condition: service_started
+    networks:
+      - service-net
+    restart: unless-stopped
+
+  # =========================================================
+  # API GATEWAY (api + auth public entrypoint)
+  # =========================================================
+  api-gateway:
+    image: ${GATEWAY_IMAGE:-mis-single-api-gateway:prod}
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      ENABLE_HSTS: ${ENABLE_HSTS:-true}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      CORS_ORIGIN: ${CORS_ORIGINS:?Set CORS_ORIGINS for both frontends}
+      STUDENT_API_URL: http://student-api:4001
+      INTERNAL_API_URL: http://internal-api:4002
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_REALM: mis-student-portal
+      KEYCLOAK_ROLE_READER_CLIENT_ID: ${KEYCLOAK_ROLE_READER_CLIENT_ID:-mis-role-reader}
+      KEYCLOAK_ROLE_READER_CLIENT_SECRET: ${KEYCLOAK_ROLE_READER_CLIENT_SECRET:?Set KEYCLOAK_ROLE_READER_CLIENT_SECRET}
+      KEYCLOAK_PUBLIC_HOST: ${AUTH_DOMAIN:?Set AUTH_DOMAIN}
+      KEYCLOAK_ISSUER: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}/realms/mis-student-portal
+      KEYCLOAK_JWKS_INTERNAL_URL: http://keycloak:8080/realms/mis-student-portal/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCES: ${KEYCLOAK_AUDIENCES:-mis-student-portal-frontend,student-portal-frontend}
+      GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
+      SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
+    expose:
+      - "4000"
+    ports:
+      # Loopback-only host access; Dokploy routes through dokploy-network.
+      - "127.0.0.1:${GATEWAY_LOCAL_PORT:-4100}:4000"
+    depends_on:
+      keycloak:
+        condition: service_started
+      student-api:
+        condition: service_started
+      internal-api:
+        condition: service_started
+    networks:
+      - dokploy-network
+      - service-net
+    restart: unless-stopped
+
+  # =========================================================
+  # FRONTENDS (Next.js production builds)
+  # =========================================================
+  frontend:
+    image: ${INTERNAL_FRONTEND_IMAGE:-mis-single-internal-frontend:prod}
+    build:
+      context: .
+      dockerfile: app/fe/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_SCHEME:-https}://${API_DOMAIN:?Set API_DOMAIN}
+        NEXT_PUBLIC_KEYCLOAK_URL: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}
+        NEXT_PUBLIC_KEYCLOAK_REALM: mis-student-portal
+        NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: mis-student-portal-frontend
+    environment:
+      NODE_ENV: production
+    expose:
+      - "3000"
+    ports:
+      - "127.0.0.1:${INTERNAL_FRONTEND_LOCAL_PORT:-3100}:3000"
+    depends_on:
+      - api-gateway
+    networks:
+      - dokploy-network
+    restart: unless-stopped
+
+  student-frontend:
+    image: ${STUDENT_FRONTEND_IMAGE:-mis-single-student-frontend:prod}
+    build:
+      context: .
+      dockerfile: app/student-fe/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_SCHEME:-https}://${API_DOMAIN:?Set API_DOMAIN}
+        NEXT_PUBLIC_KEYCLOAK_URL: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}
+        NEXT_PUBLIC_KEYCLOAK_REALM: mis-student-portal
+        NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: student-portal-frontend
+    environment:
+      NODE_ENV: production
+    expose:
+      - "3000"
+    ports:
+      - "127.0.0.1:${STUDENT_FRONTEND_LOCAL_PORT:-3101}:3000"
+    networks:
+      - dokploy-network
+    restart: unless-stopped
+
+networks:
+  # Ingress network created by Dokploy (docker network create dokploy-network).
+  dokploy-network:
+    external: true
+    name: ${DOKPLOY_NETWORK_NAME:-dokploy-network}
+  # All internal service-to-service traffic (gateway, APIs, Keycloak, monitor).
+  service-net:

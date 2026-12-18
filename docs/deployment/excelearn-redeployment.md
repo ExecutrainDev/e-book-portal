@@ -7,6 +7,10 @@ kebutuhan eksternal (storage, SMTP, domain, credential) harus dibuat baru.
 
 > Status repo: dikerjakan dari branch `development`. Jangan push ke remote
 > ExecuTrain. Remote baru untuk Excelearn akan disiapkan terpisah.
+>
+> Mode hemat resource untuk pitching (satu server, satu database eksternal,
+> tiga schema) dibahas terpisah di
+> [`single-server-pitch.md`](./single-server-pitch.md).
 
 ---
 

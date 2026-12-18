@@ -10,6 +10,8 @@ coverage/
 **/.env.server
 .env.server-*
 **/.env.server-*
+!.env.server-*.example
+!**/.env.server-*.example
 .env.local
 .env.*.local
 .DS_Store

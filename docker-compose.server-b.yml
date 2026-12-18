@@ -105,7 +105,16 @@ services:
       AZURE_STORAGE_IMAGE_CONTAINER: ${AZURE_STORAGE_IMAGE_CONTAINER:-image}
       AZURE_STORAGE_VIDEO_CONTAINER: ${AZURE_STORAGE_VIDEO_CONTAINER:-video}
       AZURE_STORAGE_DOCUMENTS_CONTAINER: ${AZURE_STORAGE_DOCUMENTS_CONTAINER:-documents}
-    command: ["npm", "run", "migrate"]
+    command:
+      - sh
+      - -c
+      - |
+        # Fresh-database bootstrap order: create tables first, then master
+        # data (Personal industry), then the personal-student profile step
+        # (safe to re-run; it no-ops once the Personal account exists).
+        npx sequelize-cli db:migrate --config config/database.cjs &&
+        npx sequelize-cli db:seed --seed 202612140001-seed-industry-master.cjs --config config/database.cjs &&
+        npm run migrate:personal-students
     depends_on:
       internal-db:
         condition: service_healthy

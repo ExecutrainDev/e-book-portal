@@ -11,10 +11,10 @@ module.exports = {
           FROM pg_constraint
           WHERE contype = 'f'
             AND (
-              (confrelid = to_regclass('public.pic_profile')
-                AND conrelid IN (to_regclass('public.request_form'), to_regclass('public.training')))
-              OR (conrelid = to_regclass('public.pic_account_assignment')
-                AND confrelid = to_regclass('public.account'))
+              (confrelid = to_regclass('pic_profile')
+                AND conrelid IN (to_regclass('request_form'), to_regclass('training')))
+              OR (conrelid = to_regclass('pic_account_assignment')
+                AND confrelid = to_regclass('account'))
             )
         LOOP
           EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', constraint_row.table_name, constraint_row.conname);
