@@ -8,7 +8,7 @@
     "build": "tsc",
     "prestart": "npm run build --workspace @mis/shared-types && npm run build --workspace @mis/logger",
     "start": "node dist/server.js",
-    "monitor": "tsx src/modules/monitoring/monitor.ts",
+    "monitor": "tsx src/modules/monitoring/monitor.cli.ts",
     "premonitor": "npm run build --workspace @mis/shared-types && npm run build --workspace @mis/logger && npm run build --workspace @mis/internal-api",
     "test": "npm run build && node --test test/*.test.cjs",
     "migrate": "npm run migrate:personal-students && sequelize-cli db:migrate --config config/database.cjs",

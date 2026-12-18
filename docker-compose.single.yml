@@ -46,7 +46,11 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
-      - service-net
+      # Unique alias so multi-homed consumers (gateway) can never resolve
+      # a same-named service from another project on dokploy-network.
+      service-net:
+        aliases:
+          - mis-single-keycloak
     restart: unless-stopped
 
   # =========================================================
@@ -69,7 +73,7 @@ services:
       DB_PASSWORD: ${STUDENT_DB_PASSWORD:?Set STUDENT_DB_PASSWORD}
       GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
       SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
-      API_GATEWAY_URL: http://api-gateway:4000
+      API_GATEWAY_URL: http://mis-single-api-gateway:4000
     command: ["npm", "run", "migrate"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -94,8 +98,8 @@ services:
       DB_PASSWORD: ${INTERNAL_DB_PASSWORD:?Set INTERNAL_DB_PASSWORD}
       GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
       SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
-      API_GATEWAY_URL: http://api-gateway:4000
-      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      API_GATEWAY_URL: http://mis-single-api-gateway:4000
+      KEYCLOAK_INTERNAL_URL: http://mis-single-keycloak:8080
       KEYCLOAK_PUBLIC_URL: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}
       KEYCLOAK_REALM: mis-student-portal
       KEYCLOAK_PROVISIONER_CLIENT_ID: ${KEYCLOAK_PROVISIONER_CLIENT_ID:-mis-account-provisioner}
@@ -161,7 +165,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
-      - service-net
+      service-net:
+        aliases:
+          - mis-single-student-api
     restart: unless-stopped
 
   # =========================================================
@@ -179,7 +185,9 @@ services:
       keycloak:
         condition: service_started
     networks:
-      - service-net
+      service-net:
+        aliases:
+          - mis-single-internal-api
     restart: unless-stopped
 
   # =========================================================
@@ -189,10 +197,10 @@ services:
     image: ${INTERNAL_API_IMAGE:-mis-single-internal-api:prod}
     environment:
       <<: *internal-api-environment
-      MONITOR_GATEWAY_HEALTH_URL: http://api-gateway:4000/health
-      MONITOR_INTERNAL_HEALTH_URL: http://internal-api:4002/health
-      MONITOR_STUDENT_HEALTH_URL: http://student-api:4001/health
-      MONITOR_KEYCLOAK_HEALTH_URL: http://keycloak:8080/realms/mis-student-portal
+      MONITOR_GATEWAY_HEALTH_URL: http://mis-single-api-gateway:4000/health
+      MONITOR_INTERNAL_HEALTH_URL: http://mis-single-internal-api:4002/health
+      MONITOR_STUDENT_HEALTH_URL: http://mis-single-student-api:4001/health
+      MONITOR_KEYCLOAK_HEALTH_URL: http://mis-single-keycloak:8080/realms/mis-student-portal
       MONITOR_INTERVAL_MS: ${MONITOR_INTERVAL_MS:-30000}
       MONITOR_FAILURE_THRESHOLD: ${MONITOR_FAILURE_THRESHOLD:-2}
       MONITOR_STARTUP_GRACE_MS: ${MONITOR_STARTUP_GRACE_MS:-90000}
@@ -218,15 +226,15 @@ services:
       ENABLE_HSTS: ${ENABLE_HSTS:-true}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       CORS_ORIGIN: ${CORS_ORIGINS:?Set CORS_ORIGINS for both frontends}
-      STUDENT_API_URL: http://student-api:4001
-      INTERNAL_API_URL: http://internal-api:4002
-      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      STUDENT_API_URL: http://mis-single-student-api:4001
+      INTERNAL_API_URL: http://mis-single-internal-api:4002
+      KEYCLOAK_INTERNAL_URL: http://mis-single-keycloak:8080
       KEYCLOAK_REALM: mis-student-portal
       KEYCLOAK_ROLE_READER_CLIENT_ID: ${KEYCLOAK_ROLE_READER_CLIENT_ID:-mis-role-reader}
       KEYCLOAK_ROLE_READER_CLIENT_SECRET: ${KEYCLOAK_ROLE_READER_CLIENT_SECRET:?Set KEYCLOAK_ROLE_READER_CLIENT_SECRET}
       KEYCLOAK_PUBLIC_HOST: ${AUTH_DOMAIN:?Set AUTH_DOMAIN}
       KEYCLOAK_ISSUER: ${PUBLIC_SCHEME:-https}://${AUTH_DOMAIN:?Set AUTH_DOMAIN}/realms/mis-student-portal
-      KEYCLOAK_JWKS_INTERNAL_URL: http://keycloak:8080/realms/mis-student-portal/protocol/openid-connect/certs
+      KEYCLOAK_JWKS_INTERNAL_URL: http://mis-single-keycloak:8080/realms/mis-student-portal/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCES: ${KEYCLOAK_AUDIENCES:-mis-student-portal-frontend,student-portal-frontend}
       GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
       SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
@@ -260,8 +268,10 @@ services:
       internal-api:
         condition: service_started
     networks:
-      - dokploy-network
-      - service-net
+      dokploy-network: null
+      service-net:
+        aliases:
+          - mis-single-api-gateway
     restart: unless-stopped
 
   # =========================================================
