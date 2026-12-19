@@ -246,7 +246,7 @@ export default function EvaluationFormPage() {
         id: Date.now().toString(),
         courseName: course.courseName,
         trainerName: course.trainerName,
-        gradient: "from-red-400 to-sky-600",
+        gradient: "from-sky-400 to-sky-600",
         classId: classId || course.classId || "E001",
         ratings: { ...ratings },
         recommend,
@@ -375,7 +375,7 @@ export default function EvaluationFormPage() {
                                 onClick={() => handleRatingSelect(q.id, val)}
                                 className={`flex h-8 flex-1 items-center justify-center rounded-full text-xs font-medium transition-all ${
                                   isSelected
-                                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs"
+                                    ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-xs"
                                     : "bg-sky-600/10 text-sky-600 hover:bg-sky-600/20"
                                 }`}
                               >
@@ -565,7 +565,7 @@ export default function EvaluationFormPage() {
                         type="button"
                         title="View Evaluation"
                         onClick={() => handleViewEvaluation(item)}
-                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs transition-all duration-150 hover:opacity-90 hover:shadow-md active:scale-95"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-xs transition-all duration-150 hover:opacity-90 hover:shadow-md active:scale-95"
                       >
                         <LordIcon
                           src="eye"
