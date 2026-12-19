@@ -127,21 +127,21 @@ function SalesDashboard() {
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
-          <article key={card.label} className="rounded-3xl border border-[#ff3157] bg-white px-4 py-3.5">
+          <article key={card.label} className="rounded-3xl border border-[#00aeef] bg-white px-4 py-3.5">
             <div className="flex items-center gap-2 text-xs text-[#62637d]">
               <LordIcon src={card.icon} size={16} trigger="hover" colors="primary:#73758c,secondary:#a0a1b0" />
               <span>{card.label}</span>
             </div>
-            <div className="mt-1 text-2xl font-medium leading-7 text-[#ed1644]">{!data ? "—" : card.value}</div>
+            <div className="mt-1 text-2xl font-medium leading-7 text-[#00aeef]">{!data ? "—" : card.value}</div>
             <p className="mt-1 text-[11px] leading-4 text-[#45465F]">{card.note}</p>
           </article>
         ))}
-        <article className="rounded-3xl border border-[#ff3157] bg-white px-4 py-3.5">
+        <article className="rounded-3xl border border-[#00aeef] bg-white px-4 py-3.5">
           <div className="flex items-center gap-2 text-xs text-[#62637d]">
             <LordIcon src="pen-nib" size={16} trigger="hover" colors="primary:#73758c,secondary:#a0a1b0" />
             <span>Form Made</span>
           </div>
-          <div className="mt-1 text-2xl font-medium leading-7 text-[#ed1644]">{!data ? "—" : data.metrics.formMade}</div>
+          <div className="mt-1 text-2xl font-medium leading-7 text-[#00aeef]">{!data ? "—" : data.metrics.formMade}</div>
           <p className="mt-1 text-[11px] leading-4 text-[#45465F]">
             {!data ? "Data belum tersedia" : <><span className={data.metrics.formChange > 0 ? "text-green-600" : "text-zinc-500"}>{data.metrics.formChange > 0 ? `+${data.metrics.formChange} More` : data.metrics.formChange < 0 ? `${data.metrics.formChange} Less` : "No Change"}</span> vs Last Year</>}
           </p>
@@ -157,7 +157,7 @@ function SalesDashboard() {
             </h2>
             <div className="flex items-center gap-2">
               {refreshing && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-zinc-500"><span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-sky-200 border-t-sky-600" />Loading {year}…</span>}
-              <select aria-label="Tahun grafik form" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-full bg-gradient-to-r from-[#f21a45] to-[#d9153f] px-3 py-1.5 text-xs font-medium text-white outline-none">
+              <select aria-label="Tahun grafik form" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-full bg-gradient-to-r from-[#22c2f5] to-[#00aeef] px-3 py-1.5 text-xs font-medium text-white outline-none">
                 {Array.from({ length: 6 }, (_, index) => jakartaYear() - index).map((optionYear) => <option key={optionYear} value={optionYear} className="bg-white text-zinc-800">{optionYear}</option>)}
               </select>
             </div>
@@ -175,7 +175,7 @@ function SalesDashboard() {
                   const value = data?.monthlyForms[index] ?? 0;
                   const height = value ? Math.max((value / chartScale.max) * 100, 3) : 0;
                   return <div key={month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-                    <div title={`${value} form`} className={`w-full max-w-8 rounded-t-md transition-[height] duration-500 ease-out ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#ff6578] to-[#ed1644]" : "bg-[#ff9caf]"}`} style={{ height: `${height}%` }} />
+                    <div title={`${value} form`} className={`w-full max-w-8 rounded-t-md transition-[height] duration-500 ease-out ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#55cdf6] to-[#00aeef]" : "bg-[#a3ddf7]"}`} style={{ height: `${height}%` }} />
                   </div>;
                 })}
               </div>
@@ -196,7 +196,7 @@ function SalesDashboard() {
             {!loading && data?.needsAction.length === 0 && <p className="py-4 text-center text-xs text-zinc-500">There are no follow-up actions at this time.</p>}
             {data?.needsAction.map((pic) => (
               <Link key={pic.id} href="/sales/person-in-charge" className="group flex items-start gap-3 rounded-2xl border border-sky-100 bg-[#fffafb] p-3 transition-colors hover:bg-sky-50">
-                <LordIcon src="warning-circle" size={20} trigger="hover" colors="primary:#ff3157,secondary:#ff3157" className="mt-0.5 shrink-0" />
+                <LordIcon src="warning-circle" size={20} trigger="hover" colors="primary:#00aeef,secondary:#00aeef" className="mt-0.5 shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-sky-600">PIC has not Login</span>
                   <span className="mt-0.5 block text-xs leading-5 text-zinc-500">PIC with an account of {pic.accountName || "-"} has never logged in since the account was created.</span>
@@ -281,12 +281,12 @@ function AdminDashboard() {
 
       <section aria-busy={refreshing} className={`grid grid-cols-1 gap-3 transition-opacity duration-300 sm:grid-cols-2 xl:grid-cols-4 ${refreshing ? "opacity-70" : "opacity-100"}`}>
         {cards.map((card) => (
-          <article key={card.label} className="rounded-3xl border border-[#ff3157] bg-white px-4 py-3">
+          <article key={card.label} className="rounded-3xl border border-[#00aeef] bg-white px-4 py-3">
             <div className="flex items-center gap-2 text-xs text-[#62637d]">
               <LordIcon src={card.icon} size={16} trigger="hover" colors="primary:#73758c,secondary:#a0a1b0" />
               <span>{card.label}</span>
             </div>
-            <div className="mt-1 text-2xl font-medium leading-7 text-[#ed1644]">{!data ? "—" : card.value}</div>
+            <div className="mt-1 text-2xl font-medium leading-7 text-[#00aeef]">{!data ? "—" : card.value}</div>
             <p className="mt-1 text-[11px] leading-4 text-[#272847]">{card.note}</p>
           </article>
         ))}
@@ -301,7 +301,7 @@ function AdminDashboard() {
             </h2>
             <div className="flex items-center gap-2">
               {refreshing && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-zinc-500"><span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-sky-200 border-t-sky-600" />Memuat {year}…</span>}
-              <select aria-label="Tahun grafik student aktif" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-full bg-gradient-to-r from-[#f21a45] to-[#d9153f] px-3 py-1.5 text-xs font-medium text-white outline-none">
+              <select aria-label="Tahun grafik student aktif" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-full bg-gradient-to-r from-[#22c2f5] to-[#00aeef] px-3 py-1.5 text-xs font-medium text-white outline-none">
                 {Array.from({ length: 6 }, (_, index) => jakartaYear() - index).map((optionYear) => <option key={optionYear} value={optionYear} className="bg-white text-zinc-800">{optionYear}</option>)}
               </select>
             </div>
@@ -319,7 +319,7 @@ function AdminDashboard() {
                   const value = data?.monthlyActiveStudents[index] ?? 0;
                   const height = value ? Math.min(Math.max((value / chartScale.max) * 100, 3), 100) : 0;
                   return <div key={month} className="flex h-full min-w-0 flex-1 items-end justify-center">
-                    <div title={`${value} student aktif`} className={`w-full max-w-6 rounded-t-md transition-[height] duration-500 ease-out ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#ff6578] to-[#ed1644]" : "bg-[#ff9caf]"}`} style={{ height: `${height}%` }} />
+                    <div title={`${value} student aktif`} className={`w-full max-w-6 rounded-t-md transition-[height] duration-500 ease-out ${index === new Date().getMonth() && year === jakartaYear() ? "bg-gradient-to-b from-[#55cdf6] to-[#00aeef]" : "bg-[#a3ddf7]"}`} style={{ height: `${height}%` }} />
                   </div>;
                 })}
               </div>
@@ -340,7 +340,7 @@ function AdminDashboard() {
             {!loading && data?.needsAction.trainingRequests.length === 0 && <p className="py-4 text-center text-xs text-zinc-500">There are no follow-up actions at this time.</p>}
             {data?.needsAction.trainingRequests.map((item) => (
               <Link key={item.id} href={`/admin/trainings?tab=requested&requestFormId=${encodeURIComponent(item.id)}`} className="group flex items-start gap-2 rounded-2xl border border-sky-100 bg-[#fffafb] p-2.5 transition-colors hover:bg-sky-50">
-                <LordIcon src="bookmark" size={15} trigger="hover" colors="primary:#ff3157,secondary:#ff3157" className="mt-0.5 shrink-0" />
+                <LordIcon src="bookmark" size={15} trigger="hover" colors="primary:#00aeef,secondary:#00aeef" className="mt-0.5 shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] font-medium text-sky-600">Training request not viewed</span>
                   <span className="mt-0.5 block text-[9px] leading-3 text-zinc-500">{item.requestFormNumber} · {item.title} · {item.accountName} needs approval.</span>
@@ -358,7 +358,7 @@ function AdminDashboard() {
             <LordIcon src="bookmark" size={17} trigger="hover" colors="primary:#45465f,secondary:#9b9cb0" />
             Running Training
           </h2>
-          <Link href="/admin/trainings" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#f21a45] to-[#d9153f] px-3 py-1.5 text-[10px] font-medium text-white hover:brightness-105">View All Training <span aria-hidden>→</span></Link>
+          <Link href="/admin/trainings" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#22c2f5] to-[#00aeef] px-3 py-1.5 text-[10px] font-medium text-white hover:brightness-105">View All Training <span aria-hidden>→</span></Link>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left text-sm text-zinc-600">

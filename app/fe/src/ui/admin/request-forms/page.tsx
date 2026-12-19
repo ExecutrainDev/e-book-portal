@@ -287,7 +287,7 @@ function QuotationPreviewCard({
     <div className="w-full rounded-2xl bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] border border-sky-50 flex flex-col justify-center items-start gap-4 overflow-hidden">
       <div className="self-stretch inline-flex justify-between items-center gap-3">
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-full flex justify-center items-center gap-3 shrink-0">
+          <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-sky-400 to-sky-600 rounded-full flex justify-center items-center gap-3 shrink-0">
             <LordIcon src="receipt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
           </div>
           <div className="flex-1 inline-flex flex-col justify-center items-start min-w-0">
@@ -1195,7 +1195,7 @@ export default function RequestFormReviewPage() {
                 setActiveTab("TRAININGS");
               }}
               className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeTab === "TRAININGS"
-                ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm"
                 : "text-sky-600 hover:bg-sky-50"
                 }`}
             >
@@ -1211,7 +1211,7 @@ export default function RequestFormReviewPage() {
                 setActiveTab("REQUESTED");
               }}
               className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeTab === "REQUESTED"
-                ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm"
                 : "text-sky-600 hover:bg-sky-50"
                 }`}
             >
@@ -1546,7 +1546,7 @@ export default function RequestFormReviewPage() {
                   aria-selected={trainingDetailTab === "FORM"}
                   onClick={() => setTrainingDetailTab("FORM")}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "FORM"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                    ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm"
                     : "text-sky-600"
                     }`}
                 >
@@ -1562,7 +1562,7 @@ export default function RequestFormReviewPage() {
                   aria-selected={trainingDetailTab === "PARTICIPANT"}
                   onClick={() => setTrainingDetailTab("PARTICIPANT")}
                   className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-all ${trainingDetailTab === "PARTICIPANT"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                    ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm"
                     : "text-sky-600"
                     }`}
                 >
@@ -1584,7 +1584,7 @@ export default function RequestFormReviewPage() {
                   <h3 className="font-medium text-sky-600">Course Detail</h3>
                   <div className="space-y-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                     <div className="flex items-center gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm">
                         <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -2027,7 +2027,7 @@ export default function RequestFormReviewPage() {
                       <div className="w-full rounded-2xl bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] border border-sky-50 flex flex-col justify-center items-start gap-3 overflow-hidden">
                         <div className="self-stretch inline-flex justify-between items-center gap-3">
                           <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-full flex justify-center items-center gap-3 shrink-0">
+                            <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-sky-400 to-sky-600 rounded-full flex justify-center items-center gap-3 shrink-0">
                               <LordIcon src="receipt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                             </div>
                             <div className="flex-1 inline-flex flex-col justify-center items-start min-w-0">
@@ -2790,7 +2790,7 @@ export default function RequestFormReviewPage() {
 
                 <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                   <div className="flex items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm">
                       <LordIcon src={detail.item.quotation_id ? "receipt" : "building"} size={20} colors="primary:#ffffff,secondary:#ffffff" />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -2995,7 +2995,7 @@ export default function RequestFormReviewPage() {
                           href={a.download_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm hover:opacity-95 transition-opacity"
+                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm hover:opacity-95 transition-opacity"
                         >
                           <LordIcon src="arrow-right" size={18} colors="primary:#ffffff,secondary:#ffffff" />
                         </a>

@@ -406,7 +406,7 @@ export default function DashboardPage() {
               /* Active Course Layout (retained when class exists) */
               <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-neutral-50 p-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-orange-600">
                     <LordIcon
                       src="book"
                       size={20}
@@ -621,7 +621,7 @@ export default function DashboardPage() {
                       <div
                         className={
                           isCurrent
-                            ? "size-3 shrink-0 rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600"
+                            ? "size-3 shrink-0 rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600"
                             : "size-3 shrink-0 rounded-full bg-zinc-300"
                         }
                       />

@@ -356,7 +356,7 @@ export function AssessStudentModal({ open, onClose, students, trainingId }: Asse
                           onClick={() => handleScoreChange(criterion.id, score)}
                           className={`flex-1 h-8 px-3 py-2 rounded-[100px] flex justify-center items-center gap-2 text-xs font-medium font-sans transition-all cursor-pointer ${
                             isSelected
-                              ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs"
+                              ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-xs"
                               : "bg-sky-600/10 text-sky-600 hover:bg-sky-600/20"
                           }`}
                         >

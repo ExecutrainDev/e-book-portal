@@ -406,7 +406,7 @@ export default function TrainerCalendarPage() {
                                     e.stopPropagation();
                                     router.push("/trainer/my-class-list");
                                   }}
-                                  className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#F90237] transition-all"
+                                  className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-sky-400 to-sky-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#009bdc] transition-all"
                                 >
                                   <span>Session Plan</span>
                                   <LordIcon
@@ -422,7 +422,7 @@ export default function TrainerCalendarPage() {
                                     e.stopPropagation();
                                     router.push(`/trainer/monitor-class?trainingId=${firstSession.trainingId}`);
                                   }}
-                                  className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#F90237] transition-all"
+                                  className="self-stretch h-8 px-3 py-2 bg-radial-[at_50%_0%] from-sky-400 to-sky-600 rounded-[100px] flex justify-center items-center gap-2 text-white text-xs font-medium font-sans cursor-pointer hover:to-[#009bdc] transition-all"
                                 >
                                   <span>Monitor Class</span>
                                   <LordIcon src="arrow-right" size={14} colors="primary:#ffffff,secondary:#ffffff" />

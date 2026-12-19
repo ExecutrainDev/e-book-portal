@@ -534,7 +534,7 @@ export default function TrainerMonitorClassPage() {
                 className={[
                   "flex h-8 items-center gap-2 rounded-full px-3 py-2 text-xs font-medium font-sans transition-all cursor-pointer",
                   activeTab === "attendance"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                    ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm"
                     : "text-sky-600 hover:bg-sky-50",
                 ].join(" ")}
               >
@@ -555,7 +555,7 @@ export default function TrainerMonitorClassPage() {
                 className={[
                   "flex h-8 items-center gap-2 rounded-full px-3 py-2 text-xs font-medium font-sans transition-all cursor-pointer",
                   activeTab === "test"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                    ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm"
                     : "text-sky-600 hover:bg-sky-50",
                 ].join(" ")}
               >

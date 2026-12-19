@@ -190,7 +190,7 @@ export default function PresentCodePage() {
         <div className="w-full max-w-[1438px] flex justify-center items-center">
           <div className="shadow-[0px_4px_40px_0px_rgba(0,0,0,0.05)] flex flex-col md:flex-row justify-start items-stretch rounded-[40px]">
             {/* Left Card: Red Radial with QR Code */}
-            <div className="self-stretch px-8 py-10 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-t-[40px] md:rounded-tr-none md:rounded-l-[40px] flex flex-col justify-center items-center gap-4 shrink-0">
+            <div className="self-stretch px-8 py-10 bg-radial-[at_50%_0%] from-sky-400 to-sky-600 rounded-t-[40px] md:rounded-tr-none md:rounded-l-[40px] flex flex-col justify-center items-center gap-4 shrink-0">
               <div className="size-52 p-5 bg-white rounded-3xl outline outline-2 outline-offset-[-2px] outline-gray-200 flex justify-center items-center">
                 <AttendanceQRCode />
               </div>

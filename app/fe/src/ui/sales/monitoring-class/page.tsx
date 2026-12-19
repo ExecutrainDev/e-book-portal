@@ -217,7 +217,7 @@ export default function SalesMonitoringClassPage() {
               <div key={selectedTraining.key} className="flex flex-col gap-6">
                 <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-sky-50 bg-white p-5 shadow-sm">
                   <div className="flex items-center gap-3">
-                    <span className="flex size-10 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white">
+                    <span className="flex size-10 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white">
                       <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                     </span>
                     <div>

@@ -94,7 +94,7 @@ export function TrainerDetailsDialog({
               <h3 className="text-base font-normal text-zinc-950/60">Trainer Information</h3>
               <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                 <div className="flex items-center gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-base font-medium text-white shadow-sm">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-base font-medium text-white shadow-sm">
                     {initials(trainer.name)}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -180,7 +180,7 @@ export function TrainerDetailsDialog({
                       key={training.id}
                       className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]"
                     >
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm">
                         <LordIcon src="book" size={18} colors="primary:#ffffff,secondary:#ffffff" />
                       </div>
                       <div className="min-w-0 flex-1">

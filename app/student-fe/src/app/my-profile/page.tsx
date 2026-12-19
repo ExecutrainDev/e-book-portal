@@ -161,7 +161,7 @@ export default function MyProfilePage() {
               <div className="w-full p-3 bg-neutral-50 rounded-xl border border-sky-50 flex flex-col justify-center items-start gap-4">
                 {/* User Identity Header */}
                 <div className="w-full flex items-center gap-3">
-                  <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-[100px] flex justify-center items-center text-white text-base font-medium font-sans shrink-0 shadow-xs">
+                  <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-sky-400 to-orange-600 rounded-[100px] flex justify-center items-center text-white text-base font-medium font-sans shrink-0 shadow-xs">
                     {userInitials}
                   </div>
                   <div className="flex-1 flex flex-col justify-center items-start gap-0.5 min-w-0">

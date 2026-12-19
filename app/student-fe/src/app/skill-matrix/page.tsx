@@ -321,7 +321,7 @@ export default function SkillMatrixPage() {
                 }}
                 className={`h-8 px-3 py-2 rounded-[100px] flex items-center gap-2 text-xs font-medium font-sans transition-all cursor-pointer ${
                   activeTab === "skill-matrix"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs"
+                    ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-xs"
                     : "text-sky-600 hover:bg-sky-50"
                 }`}
               >
@@ -342,7 +342,7 @@ export default function SkillMatrixPage() {
                 }}
                 className={`h-8 px-3 py-2 rounded-[100px] flex items-center gap-2 text-xs font-medium font-sans transition-all cursor-pointer ${
                   activeTab === "knowledge-gain"
-                    ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs"
+                    ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-xs"
                     : "text-sky-600 hover:bg-sky-50"
                 }`}
               >

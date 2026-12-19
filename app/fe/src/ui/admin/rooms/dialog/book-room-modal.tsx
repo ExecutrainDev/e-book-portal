@@ -64,7 +64,7 @@ export function BookRoomModal({
         <div className="h-px bg-zinc-950/20" />
 
         <section className="flex items-center gap-3 rounded-xl border border-sky-50 bg-[#FFFAFB] p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
-          <span className="flex size-10 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600 text-sm font-medium text-white shadow-sm">
+          <span className="flex size-10 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-orange-600 text-sm font-medium text-white shadow-sm">
             {room.name.slice(0, 2).toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">

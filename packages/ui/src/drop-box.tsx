@@ -127,7 +127,7 @@ export function DropBox({
             else onFileChange?.(droppedFiles[0] ?? null);
           }}
         >
-          <span className="flex size-10 items-center justify-center rounded-[100px] bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-xs group-hover/dropbox:scale-105 transition-transform duration-200">
+          <span className="flex size-10 items-center justify-center rounded-[100px] bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-xs group-hover/dropbox:scale-105 transition-transform duration-200">
             {icon ?? (
               <LordIcon
                 src="upload"

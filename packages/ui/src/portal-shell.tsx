@@ -58,7 +58,7 @@ function NavigationLink({ item, active, collapsed, onNavigate }: {
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2",
     collapsed ? "size-10 justify-center px-0" : "w-full justify-start",
     active
-      ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white hover:to-[#F90237]"
+      ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white hover:to-[#009bdc]"
       : "text-gray-600 hover:bg-sky-100 hover:text-sky-700",
   ].join(" ");
   const iconNode = typeof item.icon === "function" ? item.icon({ active, collapsed }) : item.icon;

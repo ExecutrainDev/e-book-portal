@@ -327,7 +327,7 @@ export default function TrainingCalendarPage() {
               </span>
             </div>
             <div className="flex w-full items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-white">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-orange-600 text-white">
                 <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
               </span>
               <div className="min-w-0 flex-1">
@@ -376,7 +376,7 @@ export default function TrainingCalendarPage() {
         >
           <div className="flex flex-col gap-3 rounded-xl border border-sky-50 bg-white p-3 shadow-[0px_4px_4px_0px_rgba(0,0,0,0.15)]">
             <div className="flex items-center gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-sm font-medium text-white">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-orange-600 text-sm font-medium text-white">
                 {initials(item.trainerName)}
               </span>
               <span className="min-w-0">
@@ -661,7 +661,7 @@ export default function TrainingCalendarPage() {
                     <h3 className="font-medium text-sky-600">Course Detail</h3>
                     <div className="space-y-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                       <div className="flex items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-white">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-orange-600 text-white">
                           <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                         </span>
                         <div className="min-w-0 flex-1">
@@ -782,7 +782,7 @@ export default function TrainingCalendarPage() {
                         {participants.length ? (
                           participants.map((participant) => (
                             <div key={participant.id} className="flex items-center gap-3 border-b border-sky-50 pb-3">
-                              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-sm font-medium text-white">
+                              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-orange-600 text-sm font-medium text-white">
                                 {initials(participant.name)}
                               </span>
                               <div className="min-w-0">

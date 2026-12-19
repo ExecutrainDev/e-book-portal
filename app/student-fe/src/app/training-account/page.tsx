@@ -149,7 +149,7 @@ export default function TrainingAccountPage() {
     name: row.participantName,
     division: row.participantDivision ?? "—",
     initials: row.participantName.split(/\s+/).map(part => part[0]).join("").slice(0, 2).toUpperCase(),
-    gradient: "from-red-400 to-orange-600",
+    gradient: "from-sky-400 to-orange-600",
   }));
 
   return (
@@ -423,7 +423,7 @@ export default function TrainingAccountPage() {
                   <div className="p-3 bg-neutral-50 rounded-xl border border-sky-50 flex flex-col gap-3">
                     {/* Header item */}
                     <div className="flex items-center gap-3">
-                      <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-[100px] flex justify-center items-center text-white shrink-0 shadow-xs">
+                      <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-sky-400 to-orange-600 rounded-[100px] flex justify-center items-center text-white shrink-0 shadow-xs">
                         <LordIcon
                           src="student-cap"
                           size={20}

@@ -53,7 +53,7 @@ export function TabButton({
         "group inline-flex h-8 items-center gap-2 rounded-[100px] px-3 py-2 text-xs font-medium font-sans leading-none",
         "transition-all duration-200 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
         active
-          ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm hover:to-[#F90237]"
+          ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm hover:to-[#009bdc]"
           : "bg-transparent text-sky-600 hover:bg-sky-50 hover:text-sky-700",
         className,
       ]

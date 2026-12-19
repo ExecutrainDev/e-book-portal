@@ -190,7 +190,7 @@ export default function LearningPathPage() {
               <button
                 type="button"
                 onClick={() => setDropdownOpen(!dropdownOpen)}
-                className="h-8 px-3 py-2 bg-radial-[at_50%_0%] from-red-400 to-sky-600 hover:opacity-95 rounded-[100px] flex justify-center items-center gap-2 cursor-pointer shadow-xs transition-opacity"
+                className="h-8 px-3 py-2 bg-radial-[at_50%_0%] from-sky-400 to-sky-600 hover:opacity-95 rounded-[100px] flex justify-center items-center gap-2 cursor-pointer shadow-xs transition-opacity"
               >
                 <span className="justify-start text-white text-xs font-medium font-sans">
                   {currentPath.name}
@@ -264,10 +264,10 @@ export default function LearningPathPage() {
                     {/* Timeline Node (Dot) positioned at top-[26px] matching Figma */}
                     <div className="mt-[26px] shrink-0">
                       {isFinished && (
-                        <div className="size-3 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-full shadow-xs" />
+                        <div className="size-3 bg-radial-[at_50%_0%] from-sky-400 to-sky-600 rounded-full shadow-xs" />
                       )}
                       {isRunning && (
-                        <div className="size-3 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-full outline outline-1 outline-red-500 shadow-xs" />
+                        <div className="size-3 bg-radial-[at_50%_0%] from-sky-400 to-sky-600 rounded-full outline outline-1 outline-red-500 shadow-xs" />
                       )}
                       {(isAvailable || isLocked) && (
                         <div className="size-3 bg-zinc-950/20 rounded-full border border-gray-200" />
@@ -279,7 +279,7 @@ export default function LearningPathPage() {
                       <div
                         className={`w-1 flex-1 my-1 rounded-[100px] ${
                           isFinished
-                            ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600"
+                            ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600"
                             : "bg-zinc-950/20 border border-gray-200"
                         }`}
                       />
@@ -338,7 +338,7 @@ export default function LearningPathPage() {
                           className={`h-8 px-3 py-2 rounded-[100px] flex justify-center items-center gap-2 cursor-pointer shadow-xs transition-all ${
                             isInterested
                               ? "bg-green-600 hover:bg-green-700 text-white"
-                              : "bg-radial-[at_50%_0%] from-red-400 to-sky-600 hover:opacity-95 text-white"
+                              : "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 hover:opacity-95 text-white"
                           }`}
                         >
                           <span className="justify-start text-xs font-medium font-sans">
@@ -409,7 +409,7 @@ export default function LearningPathPage() {
             <button
               type="button"
               onClick={() => setShowInterestModal(null)}
-              className="mt-2 w-full py-2.5 bg-radial-[at_50%_0%] from-red-400 to-sky-600 hover:opacity-95 text-white font-medium text-sm rounded-[100px] shadow-xs cursor-pointer"
+              className="mt-2 w-full py-2.5 bg-radial-[at_50%_0%] from-sky-400 to-sky-600 hover:opacity-95 text-white font-medium text-sm rounded-[100px] shadow-xs cursor-pointer"
             >
               Got it
             </button>

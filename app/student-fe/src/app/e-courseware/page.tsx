@@ -158,7 +158,7 @@ export default function ECoursewarePage() {
                     </div>
                     <div className="h-2 relative bg-gray-200 rounded-xl overflow-hidden">
                       <div
-                        className={`h-full rounded-xl transition-all duration-300 ${course.isShared ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600" : "bg-neutral-300"}`}
+                        className={`h-full rounded-xl transition-all duration-300 ${course.isShared ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600" : "bg-neutral-300"}`}
                         style={{ width: `${course.progress}%` }}
                       />
                     </div>

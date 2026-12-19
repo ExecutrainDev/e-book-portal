@@ -46,9 +46,9 @@ export function SidebarItem({
         active
           ? [
               "text-white",
-              "bg-[radial-gradient(circle_at_center,_#FF686B_0%,_#00aeef_100%)]",
+              "bg-[radial-gradient(circle_at_center,_#55cdf6_0%,_#00aeef_100%)]",
               "hover:text-white",
-              "hover:bg-[radial-gradient(circle_at_center,_#FF686B_0%,_#F90237_100%)]",
+              "hover:bg-[radial-gradient(circle_at_center,_#55cdf6_0%,_#009bdc_100%)]",
             ].join(" ")
           : [
               "bg-transparent",

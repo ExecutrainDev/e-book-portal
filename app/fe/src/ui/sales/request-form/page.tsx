@@ -188,7 +188,7 @@ function QuotationPreviewCard({
     <div className="w-full rounded-2xl bg-[#FFFAFB] p-4 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB] border border-sky-50 flex flex-col justify-center items-start gap-4 overflow-hidden">
       <div className="self-stretch inline-flex justify-between items-center gap-3">
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-sky-600 rounded-full flex justify-center items-center gap-3 shrink-0">
+          <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-sky-400 to-sky-600 rounded-full flex justify-center items-center gap-3 shrink-0">
             <LordIcon src="receipt" size={20} colors="primary:#ffffff,secondary:#ffffff" />
           </div>
           <div className="flex-1 inline-flex flex-col justify-center items-start min-w-0">
@@ -1295,7 +1295,7 @@ export default function RequestFormPage({
               {/* Left Column: Quotation / Manual Details */}
               <div className="flex flex-col space-y-5 overflow-y-auto rounded-2xl border border-sky-100/70 bg-neutral-50/40 p-4">
                 <div className="flex items-center gap-2 border-b border-sky-100/80 pb-2.5">
-                  <div className="size-8 rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 flex items-center justify-center text-white shrink-0 shadow-xs">
+                  <div className="size-8 rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 flex items-center justify-center text-white shrink-0 shadow-xs">
                     <LordIcon src="receipt" size={16} colors="primary:#ffffff,secondary:#ffffff" />
                   </div>
                   <h3 className="text-sm font-medium text-gray-800 font-sans">Quotation Details</h3>
@@ -1821,7 +1821,7 @@ export default function RequestFormPage({
               {/* Right Column: Form Inputs */}
               <div className="flex flex-col space-y-5 overflow-y-auto rounded-2xl border border-sky-100/70 bg-neutral-50/40 p-4">
                 <div className="flex items-center gap-2 border-b border-sky-100/80 pb-2.5">
-                  <div className="size-8 rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 flex items-center justify-center text-white shrink-0 shadow-xs">
+                  <div className="size-8 rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 flex items-center justify-center text-white shrink-0 shadow-xs">
                     <LordIcon
                       src="file-text"
                       size={16}
@@ -2027,7 +2027,7 @@ export default function RequestFormPage({
                 {mode === "REQUEST" && (
                   <section className="space-y-3 rounded-2xl border border-sky-100 bg-neutral-50/70 p-4">
                     <div className="flex items-center gap-2 border-b border-sky-100/80 pb-2.5">
-                      <div className="size-8 rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 flex items-center justify-center text-white shrink-0 shadow-xs">
+                      <div className="size-8 rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 flex items-center justify-center text-white shrink-0 shadow-xs">
                         <LordIcon
                           src="clipboard"
                           size={16}
@@ -2232,7 +2232,7 @@ export default function RequestFormPage({
 
                 <div className="flex flex-col gap-4 rounded-xl border border-sky-50 bg-neutral-50 p-3 outline outline-1 outline-offset-[-1px] outline-[#FFE7EB]">
                   <div className="flex items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm">
                       <LordIcon
                         src={selected.item.quotation_id ? "receipt" : "building"}
                         size={20}
@@ -2516,7 +2516,7 @@ export default function RequestFormPage({
                           href={a.download_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm hover:opacity-95 transition-opacity"
+                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm hover:opacity-95 transition-opacity"
                         >
                           <LordIcon
                             src="arrow-right"

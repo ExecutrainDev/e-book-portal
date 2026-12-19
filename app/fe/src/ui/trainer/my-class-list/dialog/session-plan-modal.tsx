@@ -424,7 +424,7 @@ export function SessionPlanModal({
               className={[
                 "flex h-8 flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-xs font-medium font-sans transition-all",
                 activeTab === "module"
-                  ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                  ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm"
                   : "text-sky-600 hover:bg-sky-50",
               ].join(" ")}
             >
@@ -445,7 +445,7 @@ export function SessionPlanModal({
               className={[
                 "flex h-8 flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-xs font-medium font-sans transition-all",
                 activeTab === "resource"
-                  ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-white shadow-sm"
+                  ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-white shadow-sm"
                   : "text-sky-600 hover:bg-sky-50",
               ].join(" ")}
             >
@@ -478,7 +478,7 @@ export function SessionPlanModal({
                     <div className="flex flex-col gap-3 rounded-xl border border-sky-50 bg-neutral-50 p-3">
                       {/* Course Identity */}
                       <div className="flex items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-orange-600 text-white shadow-sm">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-orange-600 text-white shadow-sm">
                           <LordIcon src="book" size={20} colors="primary:#ffffff,secondary:#ffffff" />
                         </span>
                         <div className="min-w-0 flex-1">
@@ -648,7 +648,7 @@ export function SessionPlanModal({
                                         className="flex items-center justify-between rounded-lg border border-sky-50 bg-white p-2.5"
                                       >
                                         <div className="flex items-center gap-2.5 min-w-0">
-                                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-red-400 to-sky-600 text-xs font-medium text-white">
+                                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-radial-[at_50%_0%] from-sky-400 to-sky-600 text-xs font-medium text-white">
                                             {student.name
                                               .split(" ")
                                               .map((n) => n[0])

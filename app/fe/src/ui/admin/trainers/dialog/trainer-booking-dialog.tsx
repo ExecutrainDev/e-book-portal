@@ -81,7 +81,7 @@ export function TrainerBookingDialog({ api, onClose, onBooked }: { api: ApiReque
       </header>
       <div className="h-px bg-zinc-950/20" />
       {selectedTrainer && <section className={`flex items-center gap-3 rounded-xl border p-3 ${selectedTrainer.availability === "AVAILABLE" ? "border-sky-50 bg-neutral-50" : "border-amber-300 bg-amber-50"}`}>
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-orange-600 text-base font-medium text-white">{selectedTrainer.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</div>
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-orange-600 text-base font-medium text-white">{selectedTrainer.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</div>
         <div className="min-w-0 flex-1"><p className="truncate text-base font-medium text-gray-600">{selectedTrainer.name}</p><p className="truncate text-sm font-medium text-zinc-600">{selectedTrainer.specialization}</p></div>
         <span className="flex shrink-0 items-center gap-1 text-base font-medium text-orange-400"><LordIcon src="star" size={16} trigger="hover" colors="primary:#fb923c,secondary:#fb923c"/>{Number(selectedTrainer.rating).toFixed(1)}</span>
         <span className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${selectedTrainer.availability === "AVAILABLE" ? "border-green-500 bg-green-500/20 text-green-600" : "border-amber-500 bg-amber-100 text-amber-700"}`}>{selectedTrainer.availability === "AVAILABLE" ? "Available" : "Unavailable on selected dates"}</span>

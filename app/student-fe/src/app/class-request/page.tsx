@@ -204,7 +204,7 @@ export default function ClassRequestPage() {
 
                   {/* Requester user details */}
                   <div className="flex items-center gap-3">
-                    <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-red-400 to-orange-600 rounded-[100px] flex justify-center items-center gap-3 shadow-xs shrink-0">
+                    <div className="size-10 px-3 py-2.5 bg-radial-[at_50%_0%] from-sky-400 to-orange-600 rounded-[100px] flex justify-center items-center gap-3 shadow-xs shrink-0">
                       <span className="text-white text-base font-medium font-sans">
                         {item.requesterInitials}
                       </span>

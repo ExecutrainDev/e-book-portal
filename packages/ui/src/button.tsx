@@ -57,10 +57,10 @@ export function Button({
         return [
           "text-white",
           "bg-radial-[at_50%_0%]",
-          "from-red-400",
+          "from-sky-400",
           "to-sky-600",
           "hover:text-white",
-          "hover:to-[#F90237]",
+          "hover:to-[#009bdc]",
         ].join(" ");
       }
 
@@ -76,9 +76,9 @@ export function Button({
       return [
         "text-white",
         "bg-radial-[at_50%_0%]",
-        "from-red-400",
+        "from-sky-400",
         "to-sky-600",
-        "hover:to-[#F90237]",
+        "hover:to-[#009bdc]",
       ].join(" ");
     }
 

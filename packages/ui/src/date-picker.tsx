@@ -431,7 +431,7 @@ export function DatePicker({
                       isPastDisabled
                         ? "cursor-not-allowed text-slate-300"
                         : isSelected
-                          ? "bg-radial-[at_50%_0%] from-red-400 to-sky-600 font-medium text-white shadow-sm"
+                          ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600 font-medium text-white shadow-sm"
                           : isToday
                             ? "border border-sky-500 font-medium text-sky-600 hover:bg-sky-50"
                             : "text-slate-700 hover:bg-sky-50 hover:text-sky-600"
