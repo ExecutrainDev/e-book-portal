@@ -197,6 +197,18 @@
   ],
   "users": [
     {
+      "username": "service-account-mis-account-provisioner",
+      "enabled": true,
+      "serviceAccountClientId": "mis-account-provisioner",
+      "clientRoles": {
+        "realm-management": [
+          "view-realm",
+          "view-users",
+          "manage-users"
+        ]
+      }
+    },
+    {
       "username": "service-account-mis-audit-reader",
       "enabled": true,
       "serviceAccountClientId": "mis-audit-reader",

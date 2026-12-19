@@ -157,7 +157,7 @@ body.mis-login-page {
 .promo-pagination button.is-active {
   width: 32px;
   background: #00aeef;
-  box-shadow: 0 0 14px rgba(222, 22, 65, 0.95), 0 0 4px rgba(222, 22, 65, 1);
+  box-shadow: 0 0 14px rgba(0, 174, 239, 0.95), 0 0 4px rgba(0, 174, 239, 1);
   transform: scale(1);
 }
 
@@ -191,7 +191,7 @@ body.mis-login-page {
 .cancel-password-update:focus-visible,
 .back-to-login:focus-visible,
 .forgot-password a:focus-visible {
-  outline: 3px solid #fca5a5;
+  outline: 3px solid #7dd3fc;
   outline-offset: 3px;
 }
 
@@ -254,7 +254,7 @@ body.mis-login-page {
   height: 36px;
   min-width: 0;
   padding: 8px 12px;
-  border: 1px solid #e11d48;
+  border: 1px solid #00aeef;
   border-radius: 999px;
   outline: 0;
   background: #fafafa;
@@ -269,7 +269,7 @@ body.mis-login-page {
 
 .field-group input:focus {
   border-color: #00aeef;
-  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+  box-shadow: 0 0 0 3px rgba(0, 174, 239, 0.12);
 }
 
 .field-group input[aria-invalid="true"] {
@@ -330,7 +330,7 @@ body.mis-login-page {
 }
 
 .remember-control input {
-  accent-color: #e11d48;
+  accent-color: #00aeef;
 }
 
 .form-divider {
@@ -353,20 +353,20 @@ body.mis-login-page {
   padding: 10px 16px;
   border: 0;
   border-radius: 999px;
-  background: radial-gradient(circle at center, #FF686B 0%, #00aeef 100%);
+  background: radial-gradient(circle at center, #55cdf6 0%, #00aeef 100%);
   color: #fff;
   font: 500 16px "DM Sans", Arial, sans-serif;
   cursor: pointer;
   transition: all 200ms ease;
-  box-shadow: 0 4px 12px rgba(222, 22, 65, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 174, 239, 0.2);
 }
 
 #kc-login:hover,
 .reset-submit:hover,
 #kc-submit:hover,
 .info-continue:hover {
-  background: radial-gradient(circle at center, #FF686B 0%, #F90237 100%);
-  box-shadow: 0 6px 16px rgba(249, 2, 55, 0.3);
+  background: radial-gradient(circle at center, #55cdf6 0%, #009bdc 100%);
+  box-shadow: 0 6px 16px rgba(0, 155, 220, 0.3);
   filter: brightness(1.02);
 }
 
@@ -423,7 +423,7 @@ body.mis-login-page {
 }
 
 .forgot-password a {
-  color: #e11d48;
+  color: #00aeef;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -532,7 +532,7 @@ body.mis-login-page {
 }
 
 .back-to-login:hover {
-  background: rgba(222, 22, 65, 0.1);
+  background: rgba(0, 174, 239, 0.1);
   color: #00aeef;
 }
 
@@ -591,7 +591,7 @@ body.mis-login-page {
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: #e11d48;
+  accent-color: #00aeef;
 }
 
 .cancel-password-update {
@@ -600,7 +600,7 @@ body.mis-login-page {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #e11d48;
+  color: #00aeef;
   font: 500 16px/24px "DM Sans", Arial, sans-serif;
   cursor: pointer;
 }
@@ -642,7 +642,7 @@ body.mis-login-page {
 
 .profile-required-note span,
 .profile-field .required {
-  color: #e11d48;
+  color: #00aeef;
 }
 
 .profile-field [id^="input-error-"] {
@@ -658,7 +658,7 @@ body.mis-login-page {
   width: 100%;
   min-height: 36px;
   padding: 8px 12px;
-  border: 1px solid #e11d48;
+  border: 1px solid #00aeef;
   border-radius: 18px;
   background: #fafafa;
   color: #27272a;
@@ -679,7 +679,7 @@ body.mis-login-page {
   height: 16px;
   padding: 0;
   vertical-align: middle;
-  accent-color: #e11d48;
+  accent-color: #00aeef;
 }
 
 @media (max-width: 900px) {
