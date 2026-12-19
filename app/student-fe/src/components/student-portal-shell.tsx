@@ -10,6 +10,7 @@ import {
 import { PortalShell, type PortalNavigation, type PortalNavigationSection } from "@mis/ui/portal-shell";
 import { ROLES } from "@mis/shared-types";
 import { useStudentPortalAuth } from "@/providers/student-portal-auth-provider";
+import { PITCH_E_COURSEWARE_ONLY } from "@/lib/pitch-mode";
 
 function renderNavIcon(Icon: LucideIcon) {
   return <Icon size={20} strokeWidth={1.8} aria-hidden="true" />;
@@ -76,6 +77,21 @@ const studentSections: PortalNavigationSection[] = [
   },
 ];
 
+// PITCH MODE: e-Courseware only for students (see @/lib/pitch-mode.ts).
+const pitchSections: PortalNavigationSection[] = [
+  {
+    title: "STUDENT PORTAL",
+    items: [
+      {
+        key: "e-courseware",
+        label: "e-Courseware",
+        icon: renderNavIcon(GraduationCap),
+        href: "/e-courseware",
+      },
+    ],
+  },
+];
+
 const picSections: PortalNavigationSection[] = [
   {
     title: "PIC PORTAL",
@@ -124,16 +140,21 @@ export function StudentPortalShell({ children, title = "Dashboard" }: { children
   const router = useRouter();
   const rawUserName = keycloak.tokenParsed?.name || keycloak.tokenParsed?.preferred_username || keycloak.tokenParsed?.email;
   const isPic = activeRole === ROLES.PIC;
+  // PITCH MODE: students only see e-Courseware, no dashboard menu.
+  const studentNavigation = PITCH_E_COURSEWARE_ONLY ? pitchSections : studentSections;
+  const hideDashboardMenu = PITCH_E_COURSEWARE_ONLY && !isPic;
   const userName = rawUserName || (isPic ? "Yudi Prasetya" : "Rizky Ananda");
 
   const navigation: PortalNavigation = {
-    dashboard: {
-      key: "dashboard",
-      label: isPic ? "PIC Dashboard" : "Student Dashboard",
-      icon: renderNavIcon(isPic ? BarChart3 : Home),
-      href: isPic ? "/pic-dashboard" : "/dashboard",
-    },
-    sections: isPic ? picSections : studentSections,
+    dashboard: hideDashboardMenu
+      ? undefined
+      : {
+          key: "dashboard",
+          label: isPic ? "PIC Dashboard" : "Student Dashboard",
+          icon: renderNavIcon(isPic ? BarChart3 : Home),
+          href: isPic ? "/pic-dashboard" : "/dashboard",
+        },
+    sections: isPic ? picSections : studentNavigation,
   };
 
   return (
@@ -149,11 +170,13 @@ export function StudentPortalShell({ children, title = "Dashboard" }: { children
         const selected = availableRoles.find((candidate) => candidate === role);
         if (selected) {
           setActiveRole(selected);
-          router.replace(role === ROLES.PIC ? "/pic-dashboard" : "/dashboard");
+          // PITCH MODE: students land on e-Courseware.
+          const studentHome = PITCH_E_COURSEWARE_ONLY ? "/e-courseware" : "/dashboard";
+          router.replace(role === ROLES.PIC ? "/pic-dashboard" : studentHome);
         }
       }}
       roleLabel={(role) => (role === ROLES.PIC ? "PIC" : role[0].toUpperCase() + role.slice(1))}
-      onLogout={() => void keycloak.logout({ redirectUri: `${window.location.origin}/dashboard` })}
+      onLogout={() => void keycloak.logout({ redirectUri: `${window.location.origin}${PITCH_E_COURSEWARE_ONLY && !isPic ? "/e-courseware" : "/dashboard"}` })}
     >
       {children}
     </PortalShell>

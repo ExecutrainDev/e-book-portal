@@ -6,6 +6,7 @@ import { createApiClient } from "@mis/api-client";
 import { getAvailableRoles, getSelectableActiveRole, resolveActiveRole, watchAccountSession } from "@mis/auth";
 import { ROLES } from "@mis/shared-types";
 import { usePathname, useRouter } from "next/navigation";
+import { PITCH_E_COURSEWARE_ONLY } from "@/lib/pitch-mode";
 
 const STUDENT_PORTAL_ROLES = [ROLES.STUDENT, ROLES.PIC] as const;
 type StudentPortalRole = (typeof STUDENT_PORTAL_ROLES)[number];
@@ -28,8 +29,10 @@ function initializeKeycloak() {
       url.searchParams.delete("state");
       url.searchParams.delete("session_state");
       url.searchParams.delete("iss");
-      const isRoot = url.pathname === "/" || url.pathname === "";
-      redirectUri = isRoot ? `${url.origin}/dashboard` : url.toString();
+      // PITCH MODE: students land on e-Courseware after login (see @/lib/pitch-mode.ts).
+      const studentHome = PITCH_E_COURSEWARE_ONLY ? "/e-courseware" : "/dashboard";
+      const isRoot = url.pathname === "/" || url.pathname === "" || url.pathname === "/dashboard";
+      redirectUri = isRoot ? `${url.origin}${studentHome}` : url.toString();
     }
     initPromise = keycloak.init({
       onLoad: "login-required",
@@ -95,7 +98,8 @@ export function StudentPortalAuthProvider({ children }: { children: ReactNode })
 
   useEffect(() => {
     if (!authenticated || !ready) return;
-    const redirectUri = `${window.location.origin}/dashboard`;
+    // PITCH MODE: logout returns to e-Courseware entry point.
+    const redirectUri = `${window.location.origin}${PITCH_E_COURSEWARE_ONLY ? "/e-courseware" : "/dashboard"}`;
     return watchAccountSession({
       apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://api.localhost:4000",
       getAccessToken: async () => {
