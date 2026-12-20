@@ -35,7 +35,7 @@
 
         <section class="form-panel" aria-labelledby="update-password-title">
             <div class="login-form-wrap update-password-form-wrap">
-                <img class="brand-logo" src="${url.resourcesPath}/img/Excelearn_logo.png" alt="Excelearn" width="160" height="40">
+                <img class="brand-logo" src="${url.resourcesPath}/img/brand-logo.jpg" alt="Excelearn" width="160" height="40">
                 <div class="update-password-heading">
                     <h2 id="update-password-title">${msg("updatePasswordTitle")}</h2>
                     <p>Enter and confirm your new password to continue.</p>

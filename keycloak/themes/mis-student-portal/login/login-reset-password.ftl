@@ -29,7 +29,7 @@
 
         <section class="form-panel" aria-labelledby="reset-title">
             <div class="login-form-wrap reset-form-wrap">
-                <img class="brand-logo" src="${url.resourcesPath}/img/Excelearn_logo.png" alt="Excelearn" width="160" height="40">
+                <img class="brand-logo" src="${url.resourcesPath}/img/brand-logo.jpg" alt="Excelearn" width="160" height="40">
                 <div class="reset-heading">
                     <h2 id="reset-title">Forgot your password</h2>
                     <p>Please enter the email address you'd like your password reset information sent to</p>

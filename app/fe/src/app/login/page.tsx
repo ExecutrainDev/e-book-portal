@@ -120,10 +120,10 @@ export default function LoginPage() {
         <div className="w-full max-w-[384px] flex flex-col">
           <div className="mb-6">
             <Image
-              src="/brand/Excelearn_logo.png"
+              src="/brand/brand-logo.jpg"
               alt="Excelearn"
-              width={160}
-              height={40}
+              width={447}
+              height={94}
               className="h-10 w-auto object-contain"
               priority
             />

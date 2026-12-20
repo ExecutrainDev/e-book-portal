@@ -141,7 +141,7 @@ function PreviewCertificateVerificationContent() {
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-sky-50 bg-white px-6 py-4 shadow-xs">
           <div className="flex items-center gap-4">
             <img
-              src="/brand/Excelearn_logo.png"
+              src="/brand/brand-logo.jpg"
               alt="Excelearn"
               className="h-8 w-auto object-contain"
             />

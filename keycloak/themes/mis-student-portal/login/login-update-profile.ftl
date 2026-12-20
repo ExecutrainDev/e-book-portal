@@ -43,7 +43,7 @@
 
         <section class="form-panel" aria-labelledby="profile-title">
             <div class="login-form-wrap profile-form-wrap">
-                <img class="brand-logo" src="${url.resourcesPath}/img/Excelearn_logo.png" alt="Excelearn" width="160" height="40">
+                <img class="brand-logo" src="${url.resourcesPath}/img/brand-logo.jpg" alt="Excelearn" width="160" height="40">
                 <div class="profile-heading">
                     <h2 id="profile-title">${msg("loginProfileTitle")}</h2>
                     <p>${msg("misProfileInstruction")}</p>

@@ -42,7 +42,7 @@
 
         <section class="form-panel" aria-labelledby="info-title">
             <div class="login-form-wrap update-password-form-wrap">
-                <img class="brand-logo" src="${url.resourcesPath}/img/Excelearn_logo.png" alt="Excelearn" width="160" height="40">
+                <img class="brand-logo" src="${url.resourcesPath}/img/brand-logo.jpg" alt="Excelearn" width="160" height="40">
                 <div class="update-password-heading">
                     <#if requiredActions?? && requiredActions?has_content>
                         <h2 id="info-title">Complete account setup</h2>

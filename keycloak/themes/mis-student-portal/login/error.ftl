@@ -18,7 +18,7 @@
         </section>
         <section class="form-panel" aria-labelledby="reset-link-title">
             <div class="login-form-wrap">
-                <img class="brand-logo" src="${url.resourcesPath}/img/Excelearn_logo.png" alt="Excelearn" width="160" height="40">
+                <img class="brand-logo" src="${url.resourcesPath}/img/brand-logo.jpg" alt="Excelearn" width="160" height="40">
                 <h2 id="reset-link-title">${msg("misActionUnavailableTitle")}</h2>
                 <div class="login-message login-message-error" role="alert">
                     <#if message?? && message.summary?has_content>
