@@ -18,7 +18,7 @@ const CACHE_TTL_MS = 2 * 60 * 1000;
 const CACHE_MAX_BYTES = 150 * 1024 * 1024;
 const PAGE_CACHE_TTL_MS = 10 * 60 * 1000;
 const PAGE_CACHE_MAX_BYTES = 150 * 1024 * 1024;
-const pdfCache = new Map<string, { buffer: Buffer; pageCount: number; expiresAt: number }>();
+const pdfCache = new Map<string, { buffer: Buffer; pageCount: number; pageWidth: number; pageHeight: number; expiresAt: number }>();
 const pageImageCache = new Map<string, { image: Buffer; expiresAt: number }>();
 const pageImageInFlight = new Map<string, Promise<Buffer>>();
 
@@ -145,6 +145,18 @@ export async function authorizeAdminTrainingCoursewareBookPdf(trainingId: string
   };
 }
 
+function parsePageSize(pdfInfoStdout: string): { pageWidth: number; pageHeight: number } {
+  const match = pdfInfoStdout.match(/^Page size:\s+([0-9.]+)\s*x\s+([0-9.]+)/m);
+  let width = Number(match?.[1]);
+  let height = Number(match?.[2]);
+  const rotation = Number(pdfInfoStdout.match(/^Page rot:\s+(\d+)/m)?.[1]);
+  if (rotation === 90 || rotation === 270) [width, height] = [height, width];
+  if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
+    return { pageWidth: 595, pageHeight: 842 };
+  }
+  return { pageWidth: width, pageHeight: height };
+}
+
 async function loadPdfBuffer(document: AuthorizedCoursewarePdf) {
   const key = document.cacheKey;
   const now = Date.now();
@@ -190,6 +202,7 @@ async function loadPdfBuffer(document: AuthorizedCoursewarePdf) {
     }
     const pages = Number(stdout.match(/^Pages:\s+(\d+)\s*$/m)?.[1]);
     if (!Number.isSafeInteger(pages) || pages < 1 || pages > MAX_PDF_PAGES) throw new AppError(415, `PDF must contain between 1 and ${MAX_PDF_PAGES} pages`);
+    const { pageWidth, pageHeight } = parsePageSize(stdout);
 
     while (pdfCache.size >= 3 || [...pdfCache.values()].reduce((sum, item) => sum + item.buffer.byteLength, 0) + buffer.byteLength > CACHE_MAX_BYTES) {
       const oldestKey = pdfCache.keys().next().value as string | undefined;
@@ -197,7 +210,7 @@ async function loadPdfBuffer(document: AuthorizedCoursewarePdf) {
       pdfCache.delete(oldestKey);
     }
     if (buffer.byteLength <= CACHE_MAX_BYTES) {
-      const value = { buffer, pageCount: pages, expiresAt: now + CACHE_TTL_MS };
+      const value = { buffer, pageCount: pages, pageWidth, pageHeight, expiresAt: now + CACHE_TTL_MS };
       pdfCache.set(key, value);
       const expiry = setTimeout(() => {
         if (pdfCache.get(key) === value) pdfCache.delete(key);
@@ -205,7 +218,7 @@ async function loadPdfBuffer(document: AuthorizedCoursewarePdf) {
       expiry.unref();
       return value;
     }
-    return { buffer, pageCount: pages, expiresAt: now + CACHE_TTL_MS };
+    return { buffer, pageCount: pages, pageWidth, pageHeight, expiresAt: now + CACHE_TTL_MS };
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
@@ -267,5 +280,5 @@ export async function coursewarePdfPage(document: AuthorizedCoursewarePdf, pageN
 
 export async function coursewarePdfInfo(document: AuthorizedCoursewarePdf) {
   const pdf = await loadPdfBuffer(document);
-  return { fileName: document.fileName, pageCount: pdf.pageCount };
+  return { fileName: document.fileName, pageCount: pdf.pageCount, pageWidth: pdf.pageWidth, pageHeight: pdf.pageHeight };
 }

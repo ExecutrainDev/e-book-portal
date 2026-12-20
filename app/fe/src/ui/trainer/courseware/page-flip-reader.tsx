@@ -14,12 +14,20 @@ type Props = {
   isStandaloneTab?: boolean;
 };
 
-type DocumentInfo = { pageCount: number };
+type DocumentInfo = { pageCount: number; pageWidth?: number; pageHeight?: number };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
 
-const PLACEHOLDER_PAGE =
-  "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='1130' viewBox='0 0 800 1130'%3E%3Crect width='100%25' height='100%25' fill='%23171717'/%3E%3Cg fill='%2352525b' font-family='sans-serif' text-anchor='middle'%3E%3Ccircle cx='400' cy='520' r='28' fill='%2327272a'/%3E%3Ctext x='400' y='575' font-size='15'%3ELoading page...%3C/text%3E%3C/g%3E%3C/svg%3E";
+const DEFAULT_PAGE_ASPECT = 0.74;
+
+function makePlaceholderPage(aspect: number): string {
+  const width = 800;
+  const height = Math.max(200, Math.round(width / aspect));
+  const midY = Math.round(height / 2);
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}' viewBox='0 0 ${width} ${height}'><rect width='100%' height='100%' fill='#17171a'/><g fill='#52525b' font-family='sans-serif' text-anchor='middle'><circle cx='400' cy='${midY - 35}' r='28' fill='#27272a'/><text x='400' y='${midY + 20}' font-size='15'>Loading page...</text></g></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 
 export function PageFlipReader({
   documentPath,
@@ -40,6 +48,7 @@ export function PageFlipReader({
   const [pagesLoadedCount, setPagesLoadedCount] = useState(0);
   const [orientation, setOrientation] = useState<"portrait" | "landscape">("landscape");
   const [dimensions, setDimensions] = useState<{ width: number; height: number }>({ width: 680, height: 920 });
+  const [pageAspect, setPageAspect] = useState(DEFAULT_PAGE_ASPECT);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const pageFlipRef = useRef<PageFlipType | null>(null);
@@ -48,35 +57,55 @@ export function PageFlipReader({
   const rootContainerRef = useRef<HTMLDivElement>(null);
   const currentPageRef = useRef(0);
   const dimensionsRef = useRef<{ width: number; height: number }>({ width: 680, height: 920 });
+  const aspectRef = useRef(DEFAULT_PAGE_ASPECT);
+  const singlePageModeRef = useRef(false);
+  const imagesRef = useRef<string[]>([]);
+  const reinitGuardRef = useRef(0);
 
   const cleanTitle = documentTitle.replace(/\.(pdf|epub)$/i, "").trim();
 
-  // Dynamic viewport sizing for a prominent, crisp book
-  useEffect(() => {
-    function updateDimensions() {
-      if (typeof window === "undefined") return;
-      const isMobile = window.innerWidth < 768;
-      if (isMobile) {
-        const w = Math.min(window.innerWidth - 32, 440);
-        dimensionsRef.current = { width: w, height: Math.round(w * 1.414) };
-        setDimensions({ width: w, height: Math.round(w * 1.414) });
-        return;
-      }
-      // Available height minus header (56px) and footer (56px) plus margins
+  // Dynamic viewport sizing for a prominent, crisp book.
+  // Landscape pages (e.g. slide decks, aspect >= 1) are shown one page at a time at
+  // their true ratio; portrait pages keep the classic two-page spread.
+  const updateDimensions = useCallback((aspect: number) => {
+    if (typeof window === "undefined") return;
+    aspectRef.current = aspect;
+    singlePageModeRef.current = aspect >= 1;
+    setPageAspect(aspect);
+    const isMobile = window.innerWidth < 768;
+    if (aspect >= 1) {
+      const availW = isMobile ? Math.min(window.innerWidth - 32, 440) : Math.max(760, window.innerWidth - 64);
       const availH = Math.max(540, window.innerHeight - 130);
-      const availW = Math.max(760, window.innerWidth - 64);
-      // Spread width is 2 pages ≈ 2 * (height * 0.74) = 1.48 * height
-      const maxHByWidth = availW / 1.48;
-      const targetH = Math.min(940, Math.floor(Math.min(availH, maxHByWidth)));
-      const targetPageW = Math.round(targetH * 0.74);
-      dimensionsRef.current = { width: targetPageW, height: targetH };
-      setDimensions({ width: targetPageW, height: targetH });
+      const w = Math.min(availW, Math.floor(availH * aspect), 1800);
+      const next = { width: Math.round(w), height: Math.round(w / aspect) };
+      dimensionsRef.current = next;
+      setDimensions(next);
+      return;
     }
-
-    updateDimensions();
-    window.addEventListener("resize", updateDimensions);
-    return () => window.removeEventListener("resize", updateDimensions);
+    if (isMobile) {
+      const w = Math.min(window.innerWidth - 32, 440);
+      const next = { width: w, height: Math.round(w / aspect) };
+      dimensionsRef.current = next;
+      setDimensions(next);
+      return;
+    }
+    // Available height minus header (56px) and footer (56px) plus margins
+    const availH = Math.max(540, window.innerHeight - 130);
+    const availW = Math.max(760, window.innerWidth - 64);
+    // Spread width is 2 pages ≈ 2 * (height * aspect)
+    const maxHByWidth = availW / (2 * aspect);
+    const targetH = Math.min(940, Math.floor(Math.min(availH, maxHByWidth)));
+    const targetPageW = Math.round(targetH * aspect);
+    dimensionsRef.current = { width: targetPageW, height: targetH };
+    setDimensions({ width: targetPageW, height: targetH });
   }, []);
+
+  useEffect(() => {
+    updateDimensions(aspectRef.current);
+    const onResize = () => updateDimensions(aspectRef.current);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [updateDimensions]);
 
   // Fetch document info (page count)
   useEffect(() => {
@@ -126,6 +155,7 @@ export function PageFlipReader({
   const initFlipbook = useCallback(
     async (images: string[]) => {
       if (!containerRef.current) return;
+      imagesRef.current = images;
 
       // Dynamically import PageFlip to prevent SSR issues in Next.js
       const { PageFlip } = await import("page-flip");
@@ -148,9 +178,11 @@ export function PageFlipReader({
         width: dimensionsRef.current.width,
         height: dimensionsRef.current.height,
         size: "stretch",
-        minWidth: 320,
+        // Landscape books: keep one page wider than minWidth * 2 so the renderer
+        // stays in single-page (portrait) orientation instead of two-page spreads.
+        minWidth: singlePageModeRef.current ? Math.floor(dimensionsRef.current.width / 2) + 1 : 320,
         maxWidth: 1800,
-        minHeight: 440,
+        minHeight: singlePageModeRef.current ? 240 : 440,
         maxHeight: 2400,
         maxShadowOpacity: 0.5,
         showCover: true,
@@ -172,7 +204,18 @@ export function PageFlipReader({
       });
 
       pageFlip.on("changeOrientation", (e: { data: unknown }) => {
-        setOrientation(e.data as "portrait" | "landscape");
+        const orient = e.data as "portrait" | "landscape";
+        setOrientation(orient);
+        // Landscape (slide) books must stay in single-page mode: if the window grew
+        // past 2x minWidth the renderer would switch to two-page spreads, so rebuild
+        // the flipbook with a fresh minWidth at the new size.
+        if (singlePageModeRef.current && orient === "landscape" && imagesRef.current.length) {
+          const now = Date.now();
+          if (now - reinitGuardRef.current > 400) {
+            reinitGuardRef.current = now;
+            void initFlipbook(imagesRef.current);
+          }
+        }
       });
 
       pageFlip.loadFromImages(images);
@@ -236,7 +279,11 @@ export function PageFlipReader({
 
     let active = true;
     const pageCount = documentInfo.pageCount;
-    const urls: string[] = new Array(pageCount).fill(PLACEHOLDER_PAGE);
+    const aspect = documentInfo.pageWidth && documentInfo.pageHeight
+      ? documentInfo.pageWidth / documentInfo.pageHeight
+      : DEFAULT_PAGE_ASPECT;
+    updateDimensions(aspect);
+    const urls: string[] = new Array(pageCount).fill(makePlaceholderPage(aspect));
     blobUrlsRef.current = new Array(pageCount).fill("");
 
     async function fetchSinglePage(pageNum: number, token: string) {
@@ -333,7 +380,7 @@ export function PageFlipReader({
         pageFlipRef.current = null;
       }
     };
-  }, [activeRole, documentInfo, documentPath, getAccessToken, initFlipbook]);
+  }, [activeRole, documentInfo, documentPath, getAccessToken, initFlipbook, updateDimensions]);
 
   // On-demand priority fetch when user navigates near pages not yet fetched
   useEffect(() => {
@@ -632,7 +679,7 @@ export function PageFlipReader({
             ref={containerRef}
             className="page-flip-container shadow-2xl"
             style={{
-              width: `${dimensions.width * 2}px`,
+              width: `${dimensions.width * (pageAspect >= 1 ? 1 : 2)}px`,
               height: `${dimensions.height}px`,
               maxWidth: "96vw",
               maxHeight: "calc(100vh - 130px)",
