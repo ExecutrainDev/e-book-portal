@@ -120,7 +120,7 @@ function PortalSidebar({ navigation, activePath, userName, activeRole, collapsed
 export function PortalShell({
   children,
   title = "Dashboard",
-  brandSrc = "/brand/Excelearn_logo.png",
+  brandSrc = "/brand/brand-logo.jpg",
   navigation,
   userName,
   activeRole,
@@ -143,7 +143,7 @@ export function PortalShell({
     <header className="sticky top-0 z-40 flex min-h-[68px] items-center justify-between border-b border-sky-50 bg-white px-4 py-3 md:px-8">
       <div className="flex min-w-0 flex-1 items-center gap-4">
         <div className="md:hidden"><IconButton label="Open menu" icon={<Menu size={20} strokeWidth={1.7} />} onClick={() => setMobileSidebarOpen(true)} /></div>
-        <Image src={brandSrc} alt="Excelearn" width={553} height={140} priority className="h-10 w-40 shrink-0 object-contain" />
+        <Image src={brandSrc} alt="Excelearn" width={447} height={94} priority className="h-10 w-40 shrink-0 object-contain" />
         <div className="hidden h-6 w-px bg-zinc-950/20 md:block" />
         <div className="hidden min-w-0 items-center gap-2 md:flex">
           <IconButton label={sidebarCollapsed ? "Open sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Open sidebar" : "Collapse sidebar"} variant="ghost-red" icon={sidebarCollapsed ? "chevron-right-circle" : "chevron-left-circle"} onClick={() => setSidebarCollapsed((collapsed) => !collapsed)} />
@@ -154,7 +154,6 @@ export function PortalShell({
         {headerActions}
         {availableRoles.length > 0 && activeRole && (
           <Dropdown
-            label={<span className="hidden whitespace-nowrap text-sm font-medium text-gray-600 sm:inline">Role (For Development)</span>}
             value={activeRole}
             onChange={(val) => onRoleChange(val)}
             options={availableRoles.map((role) => ({
