@@ -38,6 +38,11 @@ type CoursewareItem = {
   files: PracticeFile[];
 };
 
+// PITCH (temporary): courseware with no shared files ("Locked") is presented as "Active" —
+// badge label, description text and card styling — for the demo showing.
+// Revert after the pitch: set to false (restores "Locked" + "Access Locked" + greyed card).
+const PITCH_LOCKED_AS_ACTIVE = true;
+
 export default function ECoursewarePage() {
   const { keycloak, activeRole } = useStudentPortalAuth();
   const [courses, setCourses] = useState<CoursewareItem[]>([]);
@@ -139,26 +144,34 @@ export default function ECoursewarePage() {
 
         {!loading && courses.length > 0 && (
           <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {courses.map((course) => (
-              <article key={course.id} className={`p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] flex flex-col justify-between gap-4 shadow-xs transition-all ${course.isShared ? "outline-sky-50 hover:shadow-md" : "outline-neutral-200/60 bg-neutral-50/50 opacity-90"}`}>
+            {courses.map((course) => {
+              const lockedAsActive = PITCH_LOCKED_AS_ACTIVE && course.status === "Locked";
+              const presentActive = course.isShared || lockedAsActive;
+              return (
+              <article key={course.id} className={`p-5 bg-white rounded-3xl outline outline-1 outline-offset-[-1px] flex flex-col justify-between gap-4 shadow-xs transition-all ${presentActive ? "outline-sky-50 hover:shadow-md" : "outline-neutral-200/60 bg-neutral-50/50 opacity-90"}`}>
                 <div className="flex flex-col gap-3">
                   <div className="inline-flex justify-between items-start gap-2">
                     <div className="flex-1 flex flex-col gap-0.5 min-w-0">
                       <h2 className="text-gray-700 text-base font-medium truncate">{course.courseName}</h2>
                       <span className="text-sky-600 text-xs font-medium">{course.category}</span>
                     </div>
-                    <Badge variant={course.status === "In Progress" ? "warning" : course.status === "Completed" ? "success" : "neutral"} showDot>{course.status}</Badge>
+                    <Badge
+                      variant={lockedAsActive ? "success" : course.status === "In Progress" ? "warning" : course.status === "Completed" ? "success" : "neutral"}
+                      showDot
+                    >
+                      {lockedAsActive ? "Active" : course.status}
+                    </Badge>
                   </div>
 
                   {/* Percentage Progress Bar positioned above the list */}
                   <div className="flex flex-col gap-1.5 mt-0.5">
                     <div className="flex justify-between items-center text-[11px] text-zinc-500">
-                      <span className="truncate pr-2">{course.isShared ? course.description : "Access Locked"}</span>
+                      <span className="truncate pr-2">{presentActive ? course.description : "Access Locked"}</span>
                       <span className="shrink-0 tabular-nums font-medium text-zinc-600">{course.progress}%</span>
                     </div>
                     <div className="h-2 relative bg-gray-200 rounded-xl overflow-hidden">
                       <div
-                        className={`h-full rounded-xl transition-all duration-300 ${course.isShared ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600" : "bg-neutral-300"}`}
+                        className={`h-full rounded-xl transition-all duration-300 ${presentActive ? "bg-radial-[at_50%_0%] from-sky-400 to-sky-600" : "bg-neutral-300"}`}
                         style={{ width: `${course.progress}%` }}
                       />
                     </div>
@@ -222,7 +235,8 @@ export default function ECoursewarePage() {
                   )}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
