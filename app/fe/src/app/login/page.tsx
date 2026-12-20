@@ -122,8 +122,8 @@ export default function LoginPage() {
             <Image
               src="/brand/brand-logo.jpg"
               alt="Excelearn"
-              width={447}
-              height={94}
+              width={378}
+              height={75}
               className="h-10 w-auto object-contain"
               priority
             />
