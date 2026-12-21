@@ -239,8 +239,7 @@ services:
       GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:?Set shared GATEWAY_SHARED_SECRET}
       SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:?Set shared SERVICE_SHARED_SECRET}
       RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
-      # TEMP (stress test): disable per-IP gateway rate limit. Revert to 100 after test.
-      RATE_LIMIT_MAX: "100000"
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
     expose:
       - "4000"
     ports:
